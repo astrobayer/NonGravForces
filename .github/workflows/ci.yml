@@ -37,6 +37,13 @@ on:
   # Re-run main by hand with workflow_dispatch when needed (2026-11-14).
   pull_request:          # one run per dev push on the merge-preview commit
   workflow_dispatch:
+    inputs:
+      extended:
+        description: >-
+          Also run the benchmarks (tag speed). Pull requests run without them
+          since 2026-11-14 (owner: benchmarks apart from the unit tests).
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -281,7 +288,7 @@ jobs:
 
       - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
         with:
-          command: cd NonGravForces; ciGate
+          command: cd NonGravForces; ciGate('ExcludeSlow', ${{ inputs.extended && 'false' || 'true' }})
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()               # wanted most when the run is red

@@ -17,8 +17,11 @@ function ciGate(options)
 %                               Default: the parent of this repository, which
 %                               is the CI checkout layout and the owner's
 %                               local layout.
-%   ExcludeSlow     1x1 logical Skip the 'speed' tag (default false in CI:
-%                               the speed tests are ratios, not host times).
+%   ExcludeSlow     1x1 logical Skip the 'speed' tag. Default false: a local
+%                               postflight runs everything. CI's pull-request
+%                               runs pass true since 2026-11-14 (owner:
+%                               benchmarks apart from the unit tests); its
+%                               manual 'extended' run passes false.
 %
 % ERRORS
 %   NonGravForces:ciGate:depMissing   a required dependency setup was not found, MICE is absent,

@@ -158,7 +158,7 @@ doc NonGravForces
 the MEX gateway against a `mex.h` shim and runs `mex/ngfKernel.c` against the frozen
 mirror fixtures. CI runs it in the `audit` job.
 
-`matlab -batch ciGate` is the same gate CI runs (installs dependencies from
+`matlab -batch ciGate` is the same gate CI runs (CI's pull-request runs add `'ExcludeSlow', true`: the speed tag runs only in the manual `extended` run, 2026-11-14) (installs dependencies from
 sibling folders, runs the suite, judges, raises `NonGravForces:ciGate:red`).
 
 **CI** (`.github/workflows/ci.yml`): job `audit` on `ubuntu-latest`
