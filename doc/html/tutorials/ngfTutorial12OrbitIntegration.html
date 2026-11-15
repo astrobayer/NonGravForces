@@ -231,7 +231,7 @@ fprintf(<span class="string">'one state: native %.3f ms, MATLAB %.3f ms (ratio %
 srcN.release(); srcM.release();
 </pre>
 <pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.468 ms, MATLAB 28.185 ms (ratio 0.017, this host)
+one state: native 0.473 ms, MATLAB 22.454 ms (ratio 0.021, this host)
 </pre>
 <h2 id="6">Step 6 - Propagate five minutes with both bindings</h2>
 <p>
@@ -260,8 +260,8 @@ a multistep method silently loses its order across one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
 that knows where its own discontinuities are should declare them as breakpoints;
 a multistep method silently loses its order across one it did not know about. 
-vectorized: 61 nodes, 163 force evaluations, 4.60 s
-native:     61 nodes, 163 force evaluations, 0.19 s
+vectorized: 61 nodes, 163 force evaluations, 4.46 s
+native:     61 nodes, 163 force evaluations, 0.20 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
 </pre>
@@ -290,7 +290,7 @@ xlabel(<span class="string">'t (s from the run epoch)'</span>), ylabel(<span cla
 </pre>
 <pre class="codeoutput">native vs Model.accel along the arc: worst 1.01e-15 at table nodes, 8.12e-12 between them
 </pre>
-<p class="footer">
+<img vspace="5" hspace="5" src="ngfTutorial12OrbitIntegration_01.png" alt=""> <p class="footer">
 <br>
 <a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
 <br>

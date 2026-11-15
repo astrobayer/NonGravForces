@@ -178,7 +178,7 @@ drivers (spaceWeather): F10.7 70.9 sfu, F10.7A 71.4 sfu, daily Ap 3
 msis21 is not available here: NonGravForces:density:depMissing
 dtm2020 is not available here: NonGravForces:density:depMissing
 </pre>
-<h2 id="3">Step 3 - Composition: which gas the satellite flies through</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_01.png" alt=""> <h2 id="3">Step 3 - Composition: which gas the satellite flies through</h2>
 <p>At GRACE-FO's height in solar minimum the air is mostly atomic oxygen and helium, not "air". The drag kernel works per species (each has its own thermal speed, so its own speed ratio), which is why the species matter, not just the total. Below: the mean number density of each species, its share of the mass (number density times molar mass over Avogadro's number) and the mean molar mass of the mixture.</p>
 <pre class="codeinput">c = NonGravForces.const();
 massDensity = sp .* (c.speciesMass(:) / c.NA);                       <span class="comment">% 8 x K, kg/m^3</span>
@@ -205,7 +205,7 @@ N                 1.400e+10       0.0082
 O_anomalous       1.820e+10       0.0121
 mean molar mass 11.61 g/mol; the species re-form the total density to 5.2e-04 (molar masses differ)
 </pre>
-<h2 id="4">Step 4 - The exponential atmosphere, and why its species are NaN</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_02.png" alt=""> <h2 id="4">Step 4 - The exponential atmosphere, and why its species are NaN</h2>
 <p>rho = rho0 exp(-(h - h0)/H) is the fast preset's atmosphere: a sizing model with the caller's three parameters and no drivers. It models neither composition nor temperature, and says so by returning NaN for both - a unit that silently invented them would make every downstream gas-surface model look valid. Here its parameters are taken from NRLMSISE-00 itself: rho0 the arc's mean density at the arc's mean height h0, and H a local scale height from two MSIS evaluations 25 km above and below h0 at the first epoch. The difference that remains along the arc is everything an exponential cannot know: latitude, local time, the day-night bulge.</p>
 <pre class="codeinput">h0 = mean(lla(3, :));
 e2 = referenceSystem.daySecondToEpoch([double(ep.day([1 1])) double(ep.sec([1 1]))], string(ep.scale));
@@ -241,7 +241,7 @@ day      Swarm A (f, km)   Swarm B (f, km)   Swarm C (f, km)
 58850     0.478   446.1        0.412   513.0        0.478   446.1    
 58851     0.501   445.7        0.427   513.3        0.503   445.7    
 </pre>
-<h2 id="6">Step 6 - The predicted scale from the drivers</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_03.png" alt=""> <h2 id="6">Step 6 - The predicted scale from the drivers</h2>
 <p>Swarm flies since late 2013 and has gaps. <tt>env.densityDriverScale(sw, cls)</tt> PREDICTS the factor for any date from drivers that exist since 1951: the 81-day mean of CLS's F30 ending the day before, the previous day's deviation from it, the day's Ap, annual and semiannual harmonics and a square term - a regression fitted to Swarm, CHAMP, GRACE and GRACE-FO densities over 2000-2026 (its held-out error is about 18 % per day, its help says). One factor per UTC day, independent of height. <tt>'Offset'</tt> adds a satellite's own level in log f (-0.041 for GRACE-FO 1). Below, the predicted factor over four months beside Swarm's measured factor at GRACE-C's height.</p>
 <pre class="codeinput">D = NonGravForces.env.densityDriverScale(sw, cls);
 DG = NonGravForces.env.densityDriverScale(sw, cls, <span class="string">'Offset'</span>, -0.041);
@@ -263,7 +263,7 @@ legend(<span class="string">"driver"</span>, <span class="string">"driver, GRACE
 <pre class="codeoutput">driver scale (F30 proxy): 0.548 .. 0.650 over 2019-12..2020-03; Swarm 2020-01-01..03 at 490 km: [0.442 0.434 0.452]
 on 2020-01-01: driver 0.578, with the GRACE-FO offset 0.555, Swarm 0.442
 </pre>
-<h2 id="7">Step 7 - "combined": the standard preset's scale</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_04.png" alt=""> <h2 id="7">Step 7 - "combined": the standard preset's scale</h2>
 <p>The standard preset uses drag.densityScale = "combined": Swarm's factor on every UTC day that has one, the driver prediction on every other day, never mixed within a day. It is <tt>env.densityScale</tt> with the driver scale as <tt>'Fallback'</tt>; <tt>C.source(epoch)</tt> says which one serves each epoch. The committed Swarm excerpt ends on 2020-01-03, so from 2020-01-04 on the driver takes over. A standard <tt>Model</tt> refuses to evaluate without this object as its <tt>'DensityScale'</tt> (Tutorial 1, Step 6) rather than run unscaled. Applied to the arc, the scaled density is the model density times <tt>C.at(epoch, h)</tt>.</p>
 <pre class="codeinput">C = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, D);
 e5 = referenceSystem.mjdToEpoch((58849:58853)' + 0.5, <span class="string">"UTC"</span>);
@@ -298,7 +298,7 @@ legend(<span class="string">"TOLEOS (accelerometer)"</span>, <span class="string
 </pre>
 <pre class="codeoutput">GRACE-C (GF_OPER_DNS1ACC_2_), 360 records: TOLEOS / msis00 = 0.461; the combined scale there 0.425; TOLEOS / scaled msis00 = 1.066
 </pre>
-<h2 id="9">Step 9 - The wind: the air co-rotates with the Earth</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_05.png" alt=""> <h2 id="9">Step 9 - The wind: the air co-rotates with the Earth</h2>
 <p>The drag acts along the velocity of the satellite RELATIVE TO THE GAS, not along its inertial velocity. The atmosphere co-rotates with the Earth, up to about 470 m/s at the equator, which turns the relative velocity by a few degrees cross-track. <tt>env.wind("corotation", ...)</tt> removes it as v - Rdot (R' r), with R and Rdot from the same <tt>referenceSystem</tt> rotation that made the GCRS state - never a hand-written omega x r, which would miss polar motion and the length of day. Inputs and outputs are GCRS, m and m/s. "hwm14" adds NRL's Horizontal Wind Model 14 (quiet-time winds of 40-80 m/s); it is compiled from sources <tt>setupNonGravForces</tt> fetches and is the precise preset's choice, so it is not used in this offline tutorial.</p>
 <pre class="codeinput">[vrel, winfo] = NonGravForces.env.wind(<span class="string">"corotation"</span>, ep, r, v, <span class="string">'Eop'</span>, eop);
 turn = atan2d(vecnorm(cross(v, vrel)), dot(v, vrel));
@@ -310,7 +310,7 @@ xlabel(<span class="string">'geodetic latitude (deg)'</span>), ylabel(<span clas
 </pre>
 <pre class="codeoutput">co-rotation removed: 255.8 .. 467.3 m/s; |v_rel| 7598.6 m/s against |v| 7597.9 m/s; direction turned by up to 3.52 deg
 </pre>
-<h2 id="10">Step 10 - Accommodation: how the gas leaves the surface</h2>
+<img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_06.png" alt=""> <h2 id="10">Step 10 - Accommodation: how the gas leaves the surface</h2>
 <p>A molecule that hits a panel is re-emitted with part of the wall's temperature: the energy accommodation coefficient alpha (0 = it keeps its energy, 1 = it leaves at the wall temperature). <tt>kernel.accommodation</tt> returns it per epoch from the gas the density model gives. "fixed" is the caller's value - all three presets take March et al. (2021)'s fitted 0.85. "pilinski2010" is a fitted Langmuir law in n_O T; "walker2014" and "sesam" describe a surface partly covered by adsorbed oxygen (coverage theta), whose effective coefficient is theta + (1 - theta) alpha_substrate. The computed models were fitted at lower heights; at GRACE-FO they extrapolate, <tt>info.insideFit</tt> says so per epoch, and they WARN (<tt>NonGravForces:accommodation:outsideFit</tt>). The warning is silenced here because it is the point of the step, then restored. SESAM needs the relative speed: its pressure is a ram pressure.</p>
 <pre class="codeinput">ws = warning(<span class="string">'off'</span>, <span class="string">'NonGravForces:accommodation:outsideFit'</span>);
 [aF, iF] = NonGravForces.kernel.accommodation(<span class="string">"fixed"</span>, sp, T(2, :), <span class="string">'Alpha'</span>, 0.85);

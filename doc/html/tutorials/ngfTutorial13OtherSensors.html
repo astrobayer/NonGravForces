@@ -196,7 +196,7 @@ mean phase -0.0455 rad = -1.1298e-08 m/s^2; fringe numbers 0 .. 0; wrapped phase
 weighted vs sampled a_x at the readings: largest difference 1.103e-10 m/s^2
 phase ASD at 1e-3 / 0.1 / 1 Hz: [0.001 0.001 Inf] rad/rtHz (Inf above half the cycle rate, 0.25 Hz)
 </pre>
-<h2 id="4">Step 4 - The Coriolis phase</h2>
+<img vspace="5" hspace="5" src="ngfTutorial13OtherSensors_01.png" alt=""> <h2 id="4">Step 4 - The Coriolis phase</h2>
 <p>A rotating instrument reads the transverse velocity of the ATOMS as an acceleration: -2 k_eff T^2 <a href="n,">omega x v_at</a>. v_at is the velocity of the atom cloud RELATIVE TO THE INSTRUMENT - its launch and release residual, millimetres per second - and NOT the orbital velocity, which atoms and satellite share. With 'Rotation' true the class needs <tt>dyn.omega</tt> and <tt>dyn.atomVelocity</tt> (3xK, body frame, m/s); here 1 mm/s along z, perpendicular to both the beam (x) and the rotation (y), the worst case. The printed equivalent acceleration is to be read against the drag of Step 1: the rotation term is not a small correction.</p>
 <pre class="codeinput">sr = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], <span class="string">'SampleRate'</span>, fs, <span class="string">'Rotation'</span>, true);
 dynR = dyn;
@@ -248,7 +248,7 @@ title(<span class="string">'What a drag-free loop leaves behind'</span>)
 </pre>
 <pre class="codeoutput">authority 1.520e-08 m/s^2: 5991 of 5991 samples saturated; residual |a| up to 1.520e-08 m/s^2
 </pre>
-<h2 id="7">Step 7 - Calibration parameters of the other sensors</h2>
+<img vspace="5" hspace="5" src="ngfTutorial13OtherSensors_02.png" alt=""> <h2 id="7">Step 7 - Calibration parameters of the other sensors</h2>
 <p>Each instrument names its own calibration parameters and returns the partial derivatives of its reading with respect to them, the design matrix a calibration of that instrument would use. For the atom interferometer: a phase bias and a relative gain error of k_eff T^2; for the drag-free loop: a residual bias per axis and a gain error. Both enter linearly, so the partials are exact. Printed: the shapes, and the gain column against the phase it multiplies.</p>
 <pre class="codeinput">[Jai, nai] = ai.partials(dyn);
 [Jdf, ndf] = df.partials(dyn);

@@ -223,7 +223,7 @@ common  S_xx 0.96008 +- 0.00008 (truth 0.96000), S_zz 0.95002 +- 0.00006 (truth 
 per-day x bias, estimate minus planted: largest 2.01e-11 m/s^2
 perArc  S_xx over the ten days: mean 0.96008, spread (std) 0.00023, range 0.95981 .. 0.96046
 </pre>
-<h2 id="4">Step 4 - Which bias model? Blocked cross-validation</h2>
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_01.png" alt=""> <h2 id="4">Step 4 - Which bias model? Blocked cross-validation</h2>
 <p>A richer bias model always fits better, so the residual cannot choose between models. <tt>app.compareCalibrations(obs, ref, specs)</tt> cuts the arc into contiguous blocks ('Folds', default 5), fits each candidate on the rest with a buffer of at least the CRN span on either side, and predicts the held-out block: the mean squared prediction error per axis (<tt>cvMse</tt>) ranks the candidates, and <tt>T.Properties.UserData.best</tt> names the winner per axis. AIC and BIC are listed too, flagged IC_unreliable: they count correlated filtered samples as independent and favour the most flexible model. The synthetic default bias drifts linearly on x and z and is constant on y.</p>
 <pre class="codeinput">[o1, r1] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.25, <span class="string">'Seed'</span>, 11);
 specs = {{<span class="string">'BiasBasis'</span>, <span class="string">"constant"</span>}, {<span class="string">'BiasBasis'</span>, <span class="string">"linear"</span>}, {<span class="string">'BiasBasis'</span>, <span class="string">"pspline"</span>, <span class="string">'BiasKnotSpacing_s'</span>, 5400}};
@@ -277,7 +277,7 @@ fprintf(<span class="string">'figure "%s"\n'</span>, figA.Name);
 drivers offered: time
 figure "attribution"
 </pre>
-<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_01.png" alt=""> <h2 id="7">Step 7 - A time-varying scale and its drift test</h2>
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_02.png" alt=""> <h2 id="7">Step 7 - A time-varying scale and its drift test</h2>
 <p>Instead of windows, the scale can be one curve: with 'ScaleBasis' "linear" (or "hat", "pspline" with 'ScaleKnotSpacing_s') every estimated entry becomes S_ij(t) on that basis, and the Calibration carries the curve (<tt>scaleCurve</tt>), its pointwise sigma (<tt>scaleSigmaAt</tt>) and a Wald test of constancy (<tt>drift</tt>, <tt>isDriftSignificant</tt>). The test needs the BOOTSTRAP covariance: on the formal white-noise one it warns, because that covariance is an order of magnitude too small for a filtered residual. Here half a day with a planted drift of 0.01 per day on S_xx and none on S_zz.</p>
 <pre class="codeinput">D = zeros(3); D(1, 1) = 0.01;
 [o3, r3, tr3] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.5, <span class="string">'Seed'</span>, 4, <span class="string">'ScaleDrift'</span>, D);
@@ -294,7 +294,7 @@ fprintf(<span class="string">'figure "%s": the S_xx panel shows the curve and it
 drift test: p(S_xx) = 3.76e-17, p(S_zz) = 0.545, significant at 5 %: S_xx 1, S_zz 0
 figure "calibration": the S_xx panel shows the curve and its band
 </pre>
-<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_02.png" alt=""> <p class="footer">
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_03.png" alt=""> <p class="footer">
 <br>
 <a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
 <br>

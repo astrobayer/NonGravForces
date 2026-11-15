@@ -19,7 +19,7 @@ This is the first of the first-time tutorials of NonGravForces. It checks the in
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial01FirstSteps.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:37 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial01FirstSteps.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:38 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Check the installation}
 
@@ -249,7 +249,7 @@ Every number NonGravForces computes starts from a file somebody else wrote: the 
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Nothing is downloaded. Run time: about half a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial02ReadingData.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:37 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial02ReadingData.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:38 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The orbit: GNV1B, Earth-fixed in the file, inertial in the toolbox}
 
@@ -602,7 +602,7 @@ fprintf('constants: S0 = %g W/m^2, au = %.0f m, species %s\n', c.S0, c.au, strjo
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-provenance of readGNV1B: unit io.readGNV1B, toolbox 0.20.1, option hash ecab3acb, 1 file(s), created 15-Nov-2026 05:37:17
+provenance of readGNV1B: unit io.readGNV1B, toolbox 0.20.1, option hash ecab3acb, 1 file(s), created 15-Nov-2026 06:38:17
 my own record: unit tutorial02, note "orbit of Step 1", dependencies referenceSystem, gracefoReading, gjToolbox, timeSeriesPreparation, lsqvce, mice
 the data pool on this machine: C:\Users\Matthias Weigelt\Documents\DATAPOOL
 dataPool() with Required true returns it too
@@ -662,7 +662,7 @@ Drag is the largest non-gravitational force on GRACE-FO and the least certain on
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. NRLMSISE-00 runs through the MEX that \texttt{setupNonGravForces} builds. Run time: well under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial03Atmosphere.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:37 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial03Atmosphere.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:38 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Where the satellite is: GCRS state and geodetic position}
 
@@ -955,7 +955,7 @@ Radiation pressure is the second largest non-gravitational force on GRACE-FO, an
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}, the CERES excerpt and the IGRF-14 coefficients included. Run time: well under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:38 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Thirty minutes of orbit with a shadow entry}
 
@@ -1198,7 +1198,7 @@ NonGravForces sees a satellite as a set of flat panels (``macro model''): each w
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Run time: about a minute (the occlusion tables are built once).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial05SpacecraftGeometry.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:38 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial05SpacecraftGeometry.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The panel table of GRACE-C}
 
@@ -1486,7 +1486,7 @@ Tutorial 1 called \texttt{Model.accel} and got an acceleration. This tutorial op
 
 \textbf{Requirements:} none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the compiled kernel (\texttt{NonGravForces.buildMex('Target', "kernel")}; \texttt{ciGate} builds it) and says so if it is missing. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial06Kernel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:38 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial06Kernel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - One epoch of the real orbit: the gas the satellite meets}
 
@@ -1856,7 +1856,7 @@ radiation / pressure scale     1.5581e-05      0.0e+00
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}. The precise preset is described but not evaluated: it needs model sources and data the data pool provides. Run time: under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial07ForceModel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:39 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial07ForceModel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:40 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Three models on one arc}
 
@@ -2150,7 +2150,7 @@ recovered cdScale 0.900000000000 (planted 0.9), crScale 1.050000000000 (planted 
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}; timeSeriesPreparation provides the CRN kernel. Run time: about twenty seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:40 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:41 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true dynamics: the model along ten minutes}
 
@@ -2379,6 +2379,329 @@ max |J theta - y| on valid samples = 1.1e-20 m/s^2 (signal 3.0e-06)
 \end{lstlisting}
 
 \clearpage\phantomsection
+\addcontentsline{toc}{section}{Tutorial 9: Calibrating the accelerometer: bias and scale}
+\section*{Tutorial 9: Calibrating the accelerometer: bias and scale}\label{tut:09}
+
+An electrostatic accelerometer does not report the non-gravitational acceleration a; it reports y = b(t) + S a, with a bias b(t) of order 1e-7 m/s\textsuperscript{2} that drifts and a scale S near one, and Level-1B (ACT1B) has passed the reading through the CRN low-pass filter. Calibrating means estimating b(t) and S against an a-priori model of a. This tutorial does it twice: first on a SYNTHETIC pair whose bias and scale are known because they were planted, so that every number the estimator returns can be checked against the truth; then on the real GRACE-C excerpt of 2020-01-01, against the standard Model, with the thruster firings of THR1B masked.
+
+\textbf{What you will learn}
+
+\begin{itemize}\setlength\itemsep{0pt}
+\item what \texttt{app.syntheticPair} plants and how it passes the truth through the real Level-1B (CRN) chain;
+\item how \texttt{app.calibrate} composes the instrument stages (\texttt{timeSeriesPreparation.run}) and the estimator (\texttt{app.fitCalibration} over \texttt{lsqvce.fit});
+\item why the bootstrap sigma, not the formal one, is the uncertainty to quote, and what the inflation and the errors-in-variables (EIV) bound say;
+\item how to use an \texttt{app.Calibration}: scale, bias curve, \texttt{apply}, \texttt{invert}, \texttt{save}/\texttt{load}, \texttt{summaryTable}, and its figure \texttt{app.plotCalibration};
+\item how to calibrate real ACT1B against a Model along GNV1B with SCA1B attitude, with THR1B firings masked, and how to declare a noise law with \texttt{lsqvce.Noise}.
+\end{itemize}
+
+\textbf{Requirements:} none - the real data are the committed excerpts in \texttt{data/}; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.
+
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:42 UTC (\texttt{tools/runTutorials.m}).}
+
+\subsection*{Step 1 - A planted truth: app.syntheticPair}
+
+\texttt{app.syntheticPair} builds, on the 10 Hz raw grid of the instrument, an orbital-band model acceleration (an along-track drag-like signal, a small cross-track and a radial part), forms the RAW reading \texttt{S model + b(t) + noise + spikes}, and passes it through the real Level-1B CRN filter (\texttt{timeSeriesPreparation.crnKernel("ACC")}), sampled at the whole seconds as ACT1B is. It returns three things:
+
+\begin{itemize}\setlength\itemsep{0pt}
+\item \texttt{obs} - the 1 Hz observation, a \texttt{timeSeriesPreparation.Arc} (epochs \texttt{obs.t} in int64 GPS nanoseconds since 2000-01-01 12:00, values \texttt{obs.obs} K x 3 in m/s\textsuperscript{2}, body frame), NaN where the 140.7 s filter window met an edge or the planted gap;
+\item \texttt{ref} - the model on the 10 Hz grid, the reference the estimator filters exactly as the observation was filtered;
+\item \texttt{truth} - every planted number: the scale matrix, the bias at the start and its drift per day, the noise, the spikes, the gap.
+\end{itemize}
+
+Everything random comes from \texttt{'Seed'}, so the same seed gives the same arcs bit for bit.
+
+\begin{lstlisting}[style=tutcode]
+[obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', 7);
+fprintf('observation: %d epochs at 1 Hz (%d with a NaN), product %s\n', numel(obs.t), ...
+    nnz(any(isnan(obs.obs), 2)), obs.product);
+fprintf('reference:   %d epochs at 10 Hz\n', numel(ref.t));
+fprintf('planted scale diag  [%.4f %.4f %.4f]\n', diag(truth.scale));
+fprintf('planted bias at t0  [%.3e %.3e %.3e] m/s^2, drift [%.2e %.2e %.2e] m/s^2/day\n', ...
+    truth.bias0, truth.biasDrift_per_day);
+fprintf('planted spikes %d, gap %s\n', height(truth.spikes), mat2str(~isempty(truth.gap)));
+hObs = double(obs.t - obs.t(1)) / 3600e9;
+hRef = double(ref.t - obs.t(1)) / 3600e9;
+figure
+for j = 1:3
+    subplot(3, 1, j)
+    plot(hRef(1:10:end), 1e9 * ref.obs(1:10:end, j), hObs, 1e9 * obs.obs(:, j))
+    ylabel('nm/s^2'), grid on
+    title("axis " + j)
+end
+xlabel('hours since the first observation epoch')
+legend(["model (reference)" "observation y = b + S a, CRN-filtered"], 'Location', 'southoutside')
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+observation: 21600 epochs at 1 Hz (312 with a NaN), product ACT1B
+reference:   216000 epochs at 10 Hz
+planted scale diag  [0.9600 0.9800 0.9500]
+planted bias at t0  [2.000e-07 -1.000e-07 5.000e-08] m/s^2, drift [1.00e-09 0.00e+00 -5.00e-10] m/s^2/day
+planted spikes 3, gap true
+\end{lstlisting}
+
+\begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell02_fig1.png}\end{center}
+
+\subsection*{Step 2 - Calibrate the synthetic pair}
+
+\texttt{app.calibrate(acc, ref)} takes the observation Arc and a reference - here the 10 Hz model Arc of Step 1, later a \texttt{NonGravForces.Model}. It runs \texttt{timeSeriesPreparation.run} (mask, the CRN filter of the reference, alignment, quality control; what QC removes becomes a zero weight) and then \texttt{app.fitCalibration}, which solves, per axis,
+
+\[y_i = H b_i + \sum_j S_{ij} (H a_j) + e_i\]
+
+with H the CRN filter applied to every deterministic column. 'Fit' passes options to the estimator: the bias basis is \texttt{"linear"} by default; 'FixCrossTrack' false estimates S\_yy too (by default it is held at one, because the real cross-track signal is too small to calibrate a scale against); 'NBoot' sets the number of bootstrap replicates and 'Seed' their seed.
+
+\begin{lstlisting}[style=tutcode]
+res = NonGravForces.app.calibrate(obs, ref, 'Fit', {'FixCrossTrack', false, 'NBoot', 50, 'Seed', 2});
+cal = res.calibration;
+fprintf('stages run: %s\n', strjoin(res.diagnostics.stages, ', '));
+fprintf('rows fitted per axis: %s of %d\n', mat2str(sum(res.diagnostics.fit.rows, 1)), numel(obs.t));
+fprintf('%-5s %10s %10s %12s %10s\n', 'axis', 'truth', 'estimate', 'boot sigma', 'error/sig');
+for i = 1:3
+    sb = cal.uncertainty.sigmaScaleBootstrap(i, i);
+    fprintf('S_%d%d  %10.5f %10.5f %12.2e %10.2f\n', i, i, truth.scale(i, i), cal.scale(i, i), sb, ...
+        abs(cal.scale(i, i) - truth.scale(i, i)) / sb);
+end
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+Warning: checkAlignment: lin_accl_y (11.48 s): lag above the 1 s threshold; nothing was shifted.
+stages run: mask, crn, align, qc, fill
+rows fitted per axis: [21216 21216 21216] of 21600
+axis       truth   estimate   boot sigma  error/sig
+S_11     0.96000    0.95980     2.25e-04       0.90
+S_22     0.98000    0.95600     7.92e-03       3.03
+S_33     0.95000    0.94989     9.45e-05       1.11
+\end{lstlisting}
+
+\subsection*{Step 3 - Bootstrap against formal sigma, inflation and the EIV bound}
+
+The least-squares solve gives FORMAL sigmas, which assume white noise. A CRN-filtered residual is anything but white - it is band-limited at 0.035 Hz - so the formal sigmas are far too small. With 'NBoot' \textgreater{} 0 the estimator therefore refits moving-block bootstrap replicates of the residual, and the covariance the Calibration carries is the BOOTSTRAP one; \texttt{uncertainty.inflation} is the ratio bootstrap / formal. The second check is the errors-in-variables bound: the model a is itself uncertain, which attenuates a regression scale towards zero by a factor lambda. \texttt{uncertainty.eiv.lambda} is a lower bound on that factor (computed with the residual variance as an upper bound on the model error), and \texttt{eiv.scaleBiasBound} = 1 - lambda the worst-case relative bias of the scale. It is a bound, not a correction. The gates report the observability checks the fit passed.
+
+\begin{lstlisting}[style=tutcode]
+u = cal.uncertainty;
+fprintf('%-5s %12s %12s %10s %12s %12s\n', 'axis', 'formal', 'bootstrap', 'inflation', 'EIV lambda', 'resid RMS');
+for i = 1:3
+    fprintf('%-5d %12.2e %12.2e %10.1f %12.6f %12.3e\n', i, u.sigmaScaleFormal(i, i), ...
+        u.sigmaScaleBootstrap(i, i), u.inflation(i, i), u.eiv.lambda(i), u.residualRms(i));
+end
+fprintf('noise model %s, %d replicates; gates: %s (condition numbers %s)\n', u.noise, u.nBoot, ...
+    strjoin(cal.gates.verdict, ' / '), mat2str(cal.gates.cond, 3));
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+axis        formal    bootstrap  inflation   EIV lambda    resid RMS
+1         1.18e-05     2.25e-04       19.1     0.999997    1.013e-10
+2         4.73e-04     7.92e-03       16.7     0.994948    5.086e-10
+3         1.25e-05     9.45e-05        7.6     0.999996    6.311e-11
+noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [9.06 3.8 3.77])
+\end{lstlisting}
+
+\subsection*{Step 4 - The Calibration object: scale and bias curve}
+
+\texttt{res.calibration} is an \texttt{app.Calibration}. It holds the OBSERVATION direction y = b(t) + S a (\texttt{cal.convention}), the 3x3 \texttt{scale} with its 9x9 covariance \texttt{covScale}, and the bias as a CURVE: \texttt{bias.basis} names the basis, \texttt{bias.coef} (3xP) its coefficients, and \texttt{biasAt(t)} evaluates it at int64 GPS-ns epochs. For the linear basis the coefficients are the value at \texttt{bias.t0} and the slope per day, which can be put beside the planted bias directly. \texttt{summaryTable} lists every parameter with its sigma.
+
+\begin{lstlisting}[style=tutcode]
+fprintf('convention %s, bias basis %s, %d coefficients per axis\n', cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
+b0 = cal.biasAt(obs.t(1));
+bTrue0 = truth.bias(:, 1);
+fprintf('bias at the first epoch: estimate [%.4e %.4e %.4e], planted [%.4e %.4e %.4e] m/s^2\n', b0, bTrue0);
+disp(cal.summaryTable())
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+convention observation, bias basis linear, 2 coefficients per axis
+bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [2.0000e-07 -1.0000e-07 5.0000e-08] m/s^2
+    parameter       value         sigma
+    _________    ___________    __________
+
+     "S_11"           0.9598    0.00022527
+     "S_21"                0             0
+     "S_31"                0             0
+     "S_12"                0             0
+     "S_22"            0.956     0.0079179
+     "S_32"                0             0
+     "S_13"                0             0
+     "S_23"                0             0
+     "S_33"          0.94989    9.4498e-05
+     "b_x_1"      2.0003e-07    4.7026e-11
+     "b_x_2"      3.8352e-10    1.6224e-10
+     "b_y_1"     -1.0006e-07    1.2921e-10
+     "b_y_2"        5.27e-10    8.8382e-10
+     "b_z_1"      5.0005e-08    7.4178e-12
+     "b_z_2"     -5.3349e-10    4.6121e-11
+\end{lstlisting}
+
+\subsection*{Step 5 - apply and invert}
+
+\texttt{cal.apply(arc)} inverts the observation equation epoch by epoch, a = S \textbackslash{} (y - b(t)), and returns a new Arc of calibrated accelerations. For the synthetic pair the right answer is known: the CRN-filtered model (\texttt{timeSeriesPreparation.crnApply} of the reference at the observation epochs); what is left is the planted noise and spikes. \texttt{cal.invert()} returns the same calibration in the CORRECTION direction a = b'(t) + S' y (the one GRACE TN-02 uses), with the covariance propagated to first order; applying either gives the same accelerations. A number quoted without its direction is the commonest way two calibrations disagree.
+
+\begin{lstlisting}[style=tutcode]
+aCal = cal.apply(obs);
+K = timeSeriesPreparation.crnKernel("ACC");
+Href = timeSeriesPreparation.crnApply(ref, K, 'OutputEpochs', obs.t);
+d = aCal.obs - Href.obs;
+ok = all(isfinite(d), 2);
+fprintf('calibrated minus filtered model, RMS over %d epochs: [%.3e %.3e %.3e] m/s^2\n', nnz(ok), ...
+    sqrt(mean(d(ok, :) .^ 2, 1)));
+calInv = cal.invert();
+aInv = calInv.apply(obs);
+fprintf('inverted calibration: convention %s, S''_xx = %.6f (1/S_xx = %.6f)\n', calInv.convention, ...
+    calInv.scale(1, 1), 1 / cal.scale(1, 1));
+fprintf('apply(invert) vs apply, largest difference: %.3e m/s^2\n', max(abs(aInv.obs(ok, :) - aCal.obs(ok, :)), [], 'all'));
+figure
+plot(hObs, 1e9 * d(:, 1), hObs, 1e9 * d(:, 3)), grid on
+xlabel('hours'), ylabel('nm/s^2'), legend(["x" "z"])
+title('calibrated observation minus the filtered model')
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+calibrated minus filtered model, RMS over 21288 epochs: [1.055e-10 5.362e-10 1.366e-10] m/s^2
+inverted calibration: convention correction, S'_xx = 1.041887 (1/S_xx = 1.041887)
+apply(invert) vs apply, largest difference: 1.059e-22 m/s^2
+\end{lstlisting}
+
+\begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell06_fig1.png}\end{center}
+
+\subsection*{Step 6 - save and load}
+
+A Calibration is saved as a versioned MAT file (\texttt{schemaVersion}), so a file written today is read by a later release - with a warning if it was written by a newer schema. Write only to \texttt{tempdir} in a tutorial.
+
+\begin{lstlisting}[style=tutcode]
+file = fullfile(tempdir, 'ngfTutorial09_calibration.mat');
+cal.save(file);
+cal2 = NonGravForces.app.Calibration.load(file);
+fprintf('saved to %s and loaded: scale identical %d, bias identical %d\n', file, ...
+    isequal(cal2.scale, cal.scale), isequal(cal2.bias.coef, cal.bias.coef));
+delete(file);
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+saved to C:\Users\Matthias Weigelt\AppData\Local\Temp\ngfTutorial09_calibration.mat and loaded: scale identical 1, bias identical 1
+\end{lstlisting}
+
+\subsection*{Step 7 - The calibration figure}
+
+\texttt{app.plotCalibration(cal, t)} draws, per axis, the scale with its 1-sigma band, the bias curve with its band and - with 'Residual' - the residual's autocorrelation before and after a low-order AR whitening, with the 95 \% white-noise band. The first ACF is why the formal sigmas lie; the second whether a simple AR law would have explained the colour. It opens its own figure and draws only numbers the Calibration's methods return.
+
+\begin{lstlisting}[style=tutcode]
+fig = NonGravForces.app.plotCalibration(cal, obs.t, 'Residual', res.diagnostics.fit.residual);
+fprintf('figure "%s" with %d axes\n', fig.Name, numel(findobj(fig, 'Type', 'axes')));
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+figure "calibration" with 9 axes
+\end{lstlisting}
+
+\begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell08_fig1.png}\end{center}
+
+\subsection*{Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B}
+
+Now the same on real data: the first 30 minutes (1800 records at 1 Hz) of GRACE-C's ACT1B of 2020-01-01, from \texttt{data/samples/multiday}. Thirty, not the ten of Tutorial 1: the mask cuts every firing with a margin of half the CRN window (70.35 s) on each side, and the filter edges cost another 70 s at each end, so on ten minutes the two firings and the edges would leave less than half of the samples, and \texttt{app.fitCalibration} would refuse the fit (its minimum-data gate, 'MinWeightFraction', default 0.5, raises \texttt{timeSeriesPreparation:observability:insufficientData}). The observation must be a \texttt{timeSeriesPreparation.Arc} with three columns in m/s2; its product name (``ACT1B'') selects the CRN preset. The reference comes from a Model evaluated along the GNV1B orbit (rotated into the GCRS with the EOP; \texttt{'Orbit'} is a struct with .epoch, .r and .v) with the SCA1B attitude (BODY -\textgreater{} GCRS). THR1B, the thruster firings, is read with \texttt{gracefoReading.readL1b} into an Arc whose \texttt{on\_time\_...} columns (ms) the mask stage reads: every firing, widened by the preset's margin, is cut before the fit.
+
+\begin{lstlisting}[style=tutcode]
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+[ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'multiday', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+orb = struct('epoch', ep, 'r', r, 'v', v);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'multiday', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+[epC, aMeas] = NonGravForces.io.readACC1B(f('samples', 'multiday', 'ACT1B_2020-01-01_C_04.txt'));
+names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
+aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
+    "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), aMeas.', aux);
+[tt, ot, at] = gracefoReading.readL1b(f('samples', 'THR1B_2020-01-01_C_04.txt'), "TimeFormat", "gpsns");
+thr = timeSeriesPreparation.Arc(tt, ot, at);
+on = startsWith(thr.names, "on_time_");
+fired = any(thr.obs(:, on) > 0, 2);
+inArc = thr.t >= acc.t(1) & thr.t <= acc.t(end);
+fprintf('ACT1B: %d epochs; GNV1B: %d epochs; SCA1B: %d quaternions\n', numel(acc.t), numel(ep.sec), size(q, 2));
+fprintf('THR1B: %d records over the day, %d with a firing, %d of those inside the ACT1B excerpt\n', ...
+    numel(thr.t), nnz(fired), nnz(fired & inArc));
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+ACT1B: 1800 epochs; GNV1B: 1800 epochs; SCA1B: 1800 quaternions
+THR1B: 471 records over the day, 471 with a firing, 3 of those inside the ACT1B excerpt
+\end{lstlisting}
+
+\subsection*{Step 9 - Calibrate the real day against the standard Model}
+
+The a priori is the standard preset as shipped, so it needs its observed density scale (Tutorial 1, Step 6). \texttt{app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr)} evaluates the Model per effect at the orbit epochs over the arc plus half a CRN window, interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S\_yy is held at one (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis is regressed on the filtered drag, radiation and thermal series, and the coefficients say which a-priori effect would need correcting - or ``unresolved'' when the effects are collinear, which on half an hour of data they will usually be.
+
+\begin{lstlisting}[style=tutcode]
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+    'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+resR = NonGravForces.app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr, 'Fit', {'NBoot', 50});
+calR = resR.calibration;
+fprintf('samples with zero weight after the stages (filter edges, firings, QC): %d of %d\n', ...
+    nnz(resR.arc.weights == 0), numel(resR.arc.weights));
+fprintf('S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (bootstrap), S_yy held at %.1f\n', calR.scale(1, 1), ...
+    calR.uncertainty.sigmaScaleBootstrap(1, 1), calR.scale(3, 3), calR.uncertainty.sigmaScaleBootstrap(3, 3), calR.scale(2, 2));
+fprintf('bias at the first epoch [%.3e %.3e %.3e] m/s^2\n', calR.biasAt(acc.t(1)));
+fprintf('residual RMS [%.3e %.3e %.3e] m/s^2\n', calR.uncertainty.residualRms);
+A = resR.attribution;
+fprintf('attribution per axis: %s\n', strjoin(A.verdict, ' / '));
+disp(array2table(A.relativeCorrection, 'RowNames', cellstr(A.effects), 'VariableNames', {'x', 'y', 'z'}))
+pred = resR.diagnostics.fit.prediction;
+tm = double(acc.t - acc.t(1)) / 1e9;
+figure
+ax = ["x (along track)" "y (cross track)" "z (radial)"];
+for j = 1:3
+    subplot(3, 1, j)
+    plot(tm, 1e9 * acc.obs(:, j), tm, 1e9 * pred.obs(:, j)), grid on
+    ylabel('nm/s^2'), title(ax(j))
+end
+xlabel('seconds since 2020-01-01 00:00 GPS')
+legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
+1 s threshold; nothing was shifted.
+samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
+S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
+bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
+residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
+attribution per axis: resolved / resolved / resolved
+                     x           y            z
+                 _________    ________    _________
+
+    drag           -1.4072     -7.3781       6.2684
+    radiation    -0.062551    0.091673    0.0096387
+    thermal         2.0772    -0.47286    -0.061208
+\end{lstlisting}
+
+\begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell10_fig1.png}\end{center}
+
+\subsection*{Step 10 - A declared noise law}
+
+The default 'Noise' is ``white'', made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an \texttt{lsqvce.Noise} object (lsqvce \textgreater{}= 7.0; the struct of lsqvce 6 is refused): \texttt{lsqvce.Noise.arma(ar, sigma)} is a known whitening filter with AR coefficients [1 a1 ... ap], \texttt{lsqvce.Noise.white(sigma)} white noise, \texttt{lsqvce.Noise.psd(f, S)} a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (\texttt{diagnostics.rawReference}), which gives the same calibration as the Model itself would and skips a second Model evaluation.
+
+\begin{lstlisting}[style=tutcode]
+law = lsqvce.Noise.arma([1 -0.5], 1);
+resN = NonGravForces.app.calibrate(acc, resR.diagnostics.rawReference, 'Thrusters', thr, ...
+    'Fit', {'NBoot', 0, 'Noise', law});
+calN = resN.calibration;
+fprintf('noise %s: S_xx %.4f (formal sigma %.2e), S_zz %.4f (formal sigma %.2e)\n', calN.uncertainty.noise, ...
+    calN.scale(1, 1), calN.uncertainty.sigmaScaleFormal(1, 1), calN.scale(3, 3), calN.uncertainty.sigmaScaleFormal(3, 3));
+fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), calR.scale(3, 3));
+\end{lstlisting}
+
+\begin{lstlisting}[style=tutout]
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
+1 s threshold; nothing was shifted.
+noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
+\end{lstlisting}
+
+\clearpage\phantomsection
 \addcontentsline{toc}{section}{Tutorial 10: Several days, one scale; does the scale vary?}
 \section*{Tutorial 10: Several days, one scale; does the scale vary?}\label{tut:10}
 
@@ -2396,7 +2719,7 @@ One arc pins a bias well and a scale poorly: the scale is set by the spread of t
 
 \textbf{Requirements:} none - the real days are the committed excerpts in \texttt{data/samples/multiday}; the rest is generated by \texttt{app.syntheticPair}. Run time: two to three minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:42 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:46 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Three real days as an Arc array}
 
@@ -2633,7 +2956,7 @@ An accelerometer on a low satellite measures, after calibration, the sum of drag
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}. Run time: about twenty seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial11DensityInversion.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:43 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial11DensityInversion.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:47 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Two models: NRLMSISE-00 with and without the observed scale}
 
@@ -2835,7 +3158,7 @@ NonGravForces computes forces; it does not integrate orbits. An integrator - her
 
 \textbf{Requirements:} none - every file read is committed in \texttt{data/}. gjToolbox must be installed (\texttt{gjToolboxSetup}) with its native stepping kernel built (\texttt{buildtool mex} in odeSuite), and NonGravForces' MEX target ``rhs'' must be built (\texttt{NonGravForces.buildMex}); the gate's \texttt{ciGate} builds both. Run time: under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:44 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:48 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Check the integrator and the native evaluator}
 
@@ -2973,7 +3296,7 @@ srcN.release(); srcM.release();
 
 \begin{lstlisting}[style=tutout]
 native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.465 ms, MATLAB 28.781 ms (ratio 0.016, this host)
+one state: native 0.465 ms, MATLAB 27.256 ms (ratio 0.017, this host)
 \end{lstlisting}
 
 \subsection*{Step 6 - Propagate five minutes with both bindings}
@@ -3008,7 +3331,7 @@ one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own
 discontinuities are should declare them as breakpoints; a multistep method silently loses its order across
 one it did not know about.
-vectorized: 61 nodes, 163 force evaluations, 5.61 s
+vectorized: 61 nodes, 163 force evaluations, 5.45 s
 native:     61 nodes, 163 force evaluations, 0.40 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
@@ -3063,7 +3386,7 @@ The physics core of NonGravForces returns TRUE dynamics: the non-gravitational a
 
 \textbf{Requirements:} none - the acceleration is the standard Model's along the committed ten minutes of 2020-01-01. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:45 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:49 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true acceleration on a 10 Hz grid}
 
@@ -3268,7 +3591,7 @@ The committed excerpts are minutes long; a calibration that means something is d
 
 \textbf{Requirements:} the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on the CI runner (the standard Model at 1 Hz over whole days dominates).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 05:58 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 07:02 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Resolve the pool}
 
@@ -3405,7 +3728,7 @@ Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above 
 was shifted.
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
 sigma as indicative, or use 10 days or more
-GRACE-C (254 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (250 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1
 s threshold; nothing was shifted.
@@ -3419,7 +3742,7 @@ Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
 threshold; nothing was shifted.
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
 sigma as indicative, or use 10 days or more
-GRACE-D (215 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (217 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 \end{lstlisting}
 

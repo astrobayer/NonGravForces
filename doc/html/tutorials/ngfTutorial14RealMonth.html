@@ -235,7 +235,7 @@ Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (247 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (256 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
 lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
@@ -249,7 +249,7 @@ Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
 (5.57 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (216 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (218 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
@@ -295,7 +295,7 @@ D    2020-01-25       1.87      0.65      2.24    3.049e-07   -1.632e-07
 D    2020-01-26       1.89      0.63      2.19    3.043e-07   -1.634e-07
 (rms in nm/s^2, bias in m/s^2)
 </pre>
-<h2 id="6">Step 6 - What the firings do to one day</h2>
+<img vspace="5" hspace="5" src="ngfTutorial14RealMonth_01.png" alt=""> <h2 id="6">Step 6 - What the firings do to one day</h2>
 <p>GRACE-D's 2020-01-22 is the first day after a safe mode; <tt>tools/dayDiagnosis.m</tt> found its ACT1B resuming around noon and the attitude re-acquired on thrusters, with over a hundred firings in one hour, and the day's cross-track residual dropping to below 1 nm/s^2 once every firing is cut (CLAUDE.md, PR #131). Here that day alone is calibrated twice against the same reference - the Model's reference of the first call, handed back as an Arc (<tt>diagnostics.rawReference</tt>), so the Model is not evaluated twice - once with its THR1B masked and once without.</p>
 <pre class="codeinput">iD = find(data.D.used == <span class="string">"2020-01-22"</span>, 1);
 <span class="keyword">if</span> isempty(iD)
@@ -337,7 +337,7 @@ GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:
    THR1B not masked: [3.54 84.93 13.43], 1438 samples with zero weight
    THR1B records with a firing that day: 310
 </pre>
-<h2 id="7">Step 7 - The whole month: the tools</h2>
+<img vspace="5" hspace="5" src="ngfTutorial14RealMonth_02.png" alt=""> <h2 id="7">Step 7 - The whole month: the tools</h2>
 <p>Two tools in <tt>tools/</tt> take this further on the pool; they are development instruments, run on the CI runner by <tt>.github/workflows/release-checks.yml</tt>, not parts of the toolbox's surface:</p>
 <div>
 <ul>

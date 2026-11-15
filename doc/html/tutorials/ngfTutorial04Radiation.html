@@ -189,7 +189,7 @@ cylindrical         750 s        750 s        0 s
 conical             742 s        758 s       16 s
 solaarsCF           713 s        768 s       55 s
 </pre>
-<h2 id="4">Step 4 - The Moon's shadow</h2>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_01.png" alt=""> <h2 id="4">Step 4 - The Moon's shadow</h2>
 <p>With <tt>'Moon'</tt> the factor also includes a lunar eclipse (always geometric-conical) and multiplies the Earth's and the Moon's factors; <tt>info.moon</tt> is the lunar factor alone. Lunar eclipses of a LEO satellite are rare and short - the option exists (<tt>srp.lunarEclipse</tt>), the presets leave it off. On this arc:</p>
 <pre class="codeinput">[nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, <span class="string">'Moon'</span>, rm);
 fprintf(<span class="string">'lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n'</span>, <span class="keyword">...</span>
@@ -219,7 +219,7 @@ legend(<span class="string">"Sun"</span>, <span class="string">"Earth albedo"</s
 <pre class="codeoutput">options: srp.eclipse conical, erp.backend knocke, erp.grid [12 24]; M = 577 sources (289 vis, 288 ir), 180 epochs
 sunlit: Sun 1407.7 W/m^2; summed over the tiles: albedo up to 74.4 W/m^2, infrared 241.2 .. 342.3 W/m^2
 </pre>
-<h2 id="6">Step 6 - The Earth's cap, tile by tile (Knocke)</h2>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_02.png" alt=""> <h2 id="6">Step 6 - The Earth's cap, tile by tile (Knocke)</h2>
 <p>
 <tt>env.earthRadiance("knocke", epoch, grid, r)</tt> tiles the cap of the Earth visible from the satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal azimuth (<tt>erp.grid</tt> = [rings sectors]). Rings are needed because the sub-satellite tiles dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile count misses the flux by half at 490 km. Each tile carries Knocke, Ries &amp; Tapley's (1988) zonal albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the cap area exactly.</p>
 <pre class="codeinput">e1 = referenceSystem.daySecondToEpoch([double(ep.day(1)) double(ep.sec(1))], string(ep.scale));
@@ -268,7 +268,7 @@ legend(<span class="string">"albedo, Knocke"</span>, <span class="string">"albed
 the cap at the first epoch: area-weighted albedo Knocke 0.416, CERES 0.464
 along the arc, CERES / Knocke: albedo irradiance 1.031, infrared 0.993 (sums over the arc)
 </pre>
-<h2 id="8">Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B</h2>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_03.png" alt=""> <h2 id="8">Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B</h2>
 <p>Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field turns the satellite (Tutorial 2, Step 5). <tt>io.igrfCoefficients(file, 'Epoch', year)</tt> reads the IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); <tt>env.magneticField</tt> synthesises the main field at Earth-fixed positions in TESLA and, with <tt>'Rotation'</tt>, rotates it into any frame - here ITRS -&gt; GCRS -&gt; body, to compare with the magnetometer in the SRF. The magnetometer is raw and the model is the main field only (no crust above degree 13, no ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly. MAG1B samples in pairs every second; each is matched to the GNV1B second it rounds to.</p>
 <pre class="codeinput">cf = NonGravForces.io.igrfCoefficients(f(<span class="string">'igrf'</span>, <span class="string">'igrf14coeffs.txt'</span>), <span class="string">'Epoch'</span>, 2020.0);
 [eG, rI] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Frame'</span>, <span class="string">"ITRS"</span>);
@@ -295,7 +295,7 @@ title(<span class="string">'Magnetic field in the body frame: magnetometer and I
 <pre class="codeoutput">IGRF-14 at 2020.0, degree 13: |B| 33.66 .. 36.88 microtesla; MAG1B / IGRF intensity 0.9961 .. 0.9985
 the dipole alone differs from degree 13 by up to 33.7 % of the intensity
 </pre>
-<p class="footer">
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_04.png" alt=""> <p class="footer">
 <br>
 <a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
 <br>

@@ -201,7 +201,7 @@ xlabel(<span class="string">'area (m^2)'</span>), title(<span class="string">'Th
 <pre class="codeoutput">GRACE-C: 8 panels, total area 16.916 m^2, mass 601.214 kg
 silhouette defect sum(A_k n_k) = [0.000 0.000 0.141] m^2
 </pre>
-<h2 id="5">Step 5 - Orbit and attitude of the reference day</h2>
+<img vspace="5" hspace="5" src="ngfTutorial01FirstSteps_01.png" alt=""> <h2 id="5">Step 5 - Orbit and attitude of the reference day</h2>
 <p>
 <tt>io.readGNV1B</tt> reads the GPS orbit, which GNV1B gives Earth-fixed (ITRS), and rotates it into the inertial GCRS with the Earth orientation parameters - positions <tt>r</tt> in m and velocities <tt>v</tt> in m/s, 3 x K. Its epochs <tt>ep</tt> are referenceSystem epoch structs (day and second in a named time scale, here GPS). <tt>io.readSCA1B</tt> reads the star-camera quaternions and returns them as BODY -&gt; GCRS rotations (SCA1B stores the inverse; the reader conjugates exactly once), and <tt>geom.AttitudeProvider</tt> interpolates them to any epoch.</p>
 <pre class="codeinput">eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
@@ -268,7 +268,7 @@ legend([<span class="string">"drag"</span> <span class="string">"radiation"</spa
 <pre class="codeoutput">|a| RMS 2.712e-08 m/s^2: drag 2.867e-09, radiation 2.425e-08, thermal 5.660e-09
 density 1.661e-14 kg/m^3 (observed scale 0.415), |v_rel| 7598.6 m/s
 </pre>
-<h2 id="8">Step 8 - Beside the accelerometer</h2>
+<img vspace="5" hspace="5" src="ngfTutorial01FirstSteps_02.png" alt=""> <h2 id="8">Step 8 - Beside the accelerometer</h2>
 <p>ACT1B is the measured acceleration in the same body frame, after JPL's calibration. It carries an unknown bias and scale and is filtered (Tutorials 7 and 8 do this properly). Removing the means and comparing the shapes already shows whether the model is right: the cross-track and radial correlations should be close to one.</p>
 <pre class="codeinput">[epa, am] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
 [tf, loc] = ismember(ep.sec(idx), epa.sec);
@@ -286,7 +286,7 @@ xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
 </pre>
 <pre class="codeoutput">correlation model vs ACT1B (means removed): x 0.688, y 0.329, z 0.993
 </pre>
-<p class="footer">
+<img vspace="5" hspace="5" src="ngfTutorial01FirstSteps_03.png" alt=""> <p class="footer">
 <br>
 <a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
 <br>

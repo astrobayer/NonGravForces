@@ -164,7 +164,7 @@ set(gca, <span class="string">'ZDir'</span>, <span class="string">'reverse'</spa
 xlabel(<span class="string">'x (m)'</span>), ylabel(<span class="string">'y (m)'</span>), zlabel(<span class="string">'z (m, nadir)'</span>)
 legend([macro.panels.name], <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>), title(<span class="string">'GRACE-C macro model'</span>)
 </pre>
-<h2 id="3">Step 3 - Does the panel set close? The silhouette defect</h2>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_01.png" alt=""> <h2 id="3">Step 3 - Does the panel set close? The silhouette defect</h2>
 <p>For ANY closed body, convex or not, the area-weighted sum of the outward normals is zero (the divergence theorem). <tt>macro.silhouetteDefect()</tt> returns sum(A_k n_k), so it is a one-line check of a panel table. The handbook's printed areas do not close on each other: the defect is not zero along z. The polygons, built from the exterior dimensions so that they do close, differ from the printed areas by up to 2 % - computed below with the cross-product formula for a planar polygon.</p>
 <pre class="codeinput">fprintf(<span class="string">'silhouette defect sum(A n) = %s m^2\n'</span>, mat2str(macro.silhouetteDefect()', 4));
 fprintf(<span class="string">'%-16s %10s %10s %8s\n'</span>, <span class="string">'panel'</span>, <span class="string">'printed'</span>, <span class="string">'polygon'</span>, <span class="string">'diff'</span>);
@@ -260,7 +260,7 @@ legend(<span class="string">"ray cast, 40 samples"</span>, <span class="string">
 plates the table ever shades: StarboardInner, PortInner, Nadir
 nadir plate, 85 deg from nadir: ray cast 0.700, table 0.644; largest difference 0.056
 </pre>
-<h2 id="7">Step 7 - The gas has its own shadow: geom.flowShadow</h2>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_02.png" alt=""> <h2 id="7">Step 7 - The gas has its own shadow: geom.flowShadow</h2>
 <p>Molecules do not arrive as a parallel beam. Relative to the satellite the gas is a Maxwellian drifting at the relative velocity, so molecules come from a spread of directions of angular width about 1/s, s the speed ratio (about 8 for atomic oxygen, 3.5 for helium at 500 km). Sentman's coefficients are integrals over that spread, which is why an edge-on or even leeward plate feels a force; an obstruction must act INSIDE those integrals, weighted by the flux each direction delivers. <tt>geom.flowShadow(macro, vrel_body, T_K, ...)</tt> returns per plate, epoch and species the ratios (with obstruction) / (without) of the number, normal-momentum and tangential-momentum fluxes, and <tt>S.beam</tt>, the parallel-beam occlusion along v_rel. Method "lut" integrates them directly on the occlusion table; Method "table" (the standard preset) reads them from a grid over the stream direction and s_O that is built once per session (a few seconds) and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.</p>
 <pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
@@ -296,11 +296,11 @@ ylabel(<span class="string">'number-flux ratio (obstructed / free)'</span>), leg
 title(<span class="string">'Flow shadow per plate along the arc'</span>)
 </pre>
 <pre class="codeoutput">v_rel in the body frame: mean [-7588.7 366.0 106.1] m/s; gas temperature 764 K
-60 epochs: "lut" 0.08 s (lut); "table" 0.02 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
+60 epochs: "lut" 0.07 s (lut); "table" 0.02 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
 nadir plate, atomic oxygen (speed ratio 8.5): beam 0.9661, number 0.9869, normal 0.9933, tangential 0.9869
 table vs lut, largest difference over every plate and species: number 2.8e-04, normal 2.1e-04, tangential 2.8e-04
 </pre>
-<h2 id="8">Step 8 - Wall temperatures: steady state and transient walls</h2>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_03.png" alt=""> <h2 id="8">Step 8 - Wall temperatures: steady state and transient walls</h2>
 <p>The panels absorb sunlight, albedo and Earth infrared and re-emit it; the asymmetry of that emission is the thermal recoil force. <tt>geom.thermalState(macro, src)</tt> forms the absorbed flux per panel from the radiation source list of Tutorial 4 (visible absorptivity for the Sun and the albedo, infrared emissivity for the Earth's infrared) and solves for the temperature:</p>
 <div>
 <ul>
@@ -341,7 +341,7 @@ PortInner          212..232     225..227                 39
 Nadir              233..274     236..272                  1
 Zenith               0..210     189..210                 69
 </pre>
-<p class="footer">
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_04.png" alt=""> <p class="footer">
 <br>
 <a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
 <br>

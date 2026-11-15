@@ -237,7 +237,7 @@ legend(<span class="string">"sentman"</span>, <span class="string">"maxwell"</sp
 head-on: Cp sentman 2.5150, maxwell 2.6665, constantCd 2.2000
 leeward (theta = 120 deg): Cp sentman 2.851e-11, constantCd -0.000e+00
 </pre>
-<h2 id="4">Step 4 - Why the mixture is summed species by species</h2>
+<img vspace="5" hspace="5" src="ngfTutorial06Kernel_01.png" alt=""> <h2 id="4">Step 4 - Why the mixture is summed species by species</h2>
 <p>
 <tt>kernel.dragPanelForce</tt> calls <tt>gsiCoefficients</tt> once per species with that species' own s and weights the coefficients by the species' mass density rho_j = n_j m_j (Doornbos 2011 eq. 3.57). Here that mixture is formed by hand for the same angles and compared with the coefficient of ONE gas at the mean molar mass. On the ram face they agree closely; at grazing and leeward angles, where only the slow light species still reach the plate, they do not.</p>
 <pre class="codeinput">rhoJ = (sp .* mj)';                                    <span class="comment">% 1x8 mass densities</span>

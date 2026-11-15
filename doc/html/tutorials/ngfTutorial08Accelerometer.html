@@ -210,7 +210,7 @@ xline(kc.B, <span class="string">':'</span>, <span class="string">'B'</span>), y
 </pre>
 <pre class="codeoutput">CRN "ACC": 1407 taps at 10 Hz, bandwidth 0.035 Hz, f0 3.70e-04 Hz, DC gain 1 + 1.115e-07
 </pre>
-<h2 id="5">Step 5 - The model through the sensor, sampled like ACT1B</h2>
+<img vspace="5" hspace="5" src="ngfTutorial08Accelerometer_01.png" alt=""> <h2 id="5">Step 5 - The model through the sensor, sampled like ACT1B</h2>
 <p>The CRN default needs 10 Hz dynamics, and <tt>observe</tt> checks that from <tt>dyn.epoch</tt> (here seconds, 1 x N): a 1 Hz arc convolved with 0.1 s taps would be a filter of ten times the span. The model is therefore interpolated from its 1 Hz epochs onto the 10 Hz grid by pchip, as <tt>app.calibrate</tt> does (its help measures the interpolation error after the filter at 9e-13 m/s^2), and so are omega and omegaDot. <tt>'OutputRate', 1</tt> then SAMPLES every tenth filtered value - L1B forms ACT1B the same way; it never averages. dr is left at zero for the comparison with ACT1B; Step 3 showed its size.</p>
 <pre class="codeinput">t10 = (0:10 * t1(end)) / 10;                            <span class="comment">% 10 Hz grid over the same span</span>
 a10 = interp1(t1, a', t10, <span class="string">'pchip'</span>)';
@@ -287,7 +287,7 @@ x (along track)  without the firing windows: residual RMS 0.29 nm/s^2 (all sampl
 y (cross track)  without the firing windows: residual RMS 0.37 nm/s^2 (all samples 1.77)
 z (radial)       without the firing windows: residual RMS 0.32 nm/s^2 (all samples 0.45)
 </pre>
-<h2 id="8">Step 8 - The sensor's partials: why a bias and a scale are estimated</h2>
+<img vspace="5" hspace="5" src="ngfTutorial08Accelerometer_02.png" alt=""> <h2 id="8">Step 8 - The sensor's partials: why a bias and a scale are estimated</h2>
 <p>The reading is linear in the bias and in S (and in dr for a fixed S: the coupling term is S times C dr, a product), so <tt>[J, names] = s.partials(dyn)</tt> - (3M) x 15 for theta = [bias; S(:); dr], axis fastest, through the same filter and sampling - is the design matrix of a calibration. With dr = 0, as here, J theta reproduces the reading exactly. That is the structure <tt>app.fitCalibration</tt> exploits (with a bias that may vary in time, many days and a day bootstrap). Step 6 showed what is at stake: a bias of the order of micro-m/s^2 against a signal of tens of nano-m/s^2, and scales a few per cent from 1. Next: Tutorial 9.</p>
 <pre class="codeinput">th = [b; Sc(:); zeros(3, 1)];
 sP = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), <span class="string">"crn"</span>, <span class="string">'OutputRate'</span>, 1);

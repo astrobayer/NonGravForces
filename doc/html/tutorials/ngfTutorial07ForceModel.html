@@ -223,7 +223,7 @@ std, steady  radiation    13.130   17.412   10.599
 std, steady  thermal       0.989    4.695    1.217
 standard: accel minus the sum of its effects, max |.| = 0.0e+00 m/s^2
 </pre>
-<h2 id="3">Step 3 - Model.budget: which effect carries the arc</h2>
+<img vspace="5" hspace="5" src="ngfTutorial07ForceModel_01.png" alt=""> <h2 id="3">Step 3 - Model.budget: which effect carries the arc</h2>
 <p>
 <tt>M.budget(epoch, r, v)</tt> reduces the same per-effect arrays to a table: one row per effect plus the total, the RMS and the maximum magnitude per axis and the norm of the RMS (all m/s^2). It is evaluated from ONE call to <tt>accel</tt>, so the total row is bitwise the RMS of what <tt>accel</tt> returns.</p>
 <pre class="codeinput">B = Ms.budget(e, rr, vv);
@@ -305,7 +305,7 @@ title(<span class="string">'radial thermal recoil, transient walls'</span>), leg
 </pre>
 <pre class="codeoutput">thermal recoil vs one call: restarted walls 2.02e-09, carried walls 0.00e+00 m/s^2 (max difference)
 </pre>
-<h2 id="7">Step 7 - Torques</h2>
+<img vspace="5" hspace="5" src="ngfTutorial07ForceModel_02.png" alt=""> <h2 id="7">Step 7 - Torques</h2>
 <p>
 <tt>M.torque(epoch, r, v)</tt> returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (<tt>info.drag</tt>, <tt>info.radiation</tt>, <tt>info.thermal</tt>, reductions of the same per-panel forces as <tt>accel</tt>) plus the BODY torques, which no preset enables. <tt>torques.gravityGradient = true</tt> adds 3 GM/|r|^5 r x (I r) with the handbook inertia, in <tt>info.bodyTorque</tt>; the magnetic torque would also need <tt>'B_body'</tt> and <tt>'Dipole_Am2'</tt> at the call. The gravity gradient acts on the attitude, never on the accelerometer.</p>
 <pre class="codeinput">Mg = NonGravForces.Model(macro, optS.set(<span class="string">"torques.gravityGradient"</span>, true), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
