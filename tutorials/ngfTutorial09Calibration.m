@@ -152,7 +152,8 @@ title('calibrated observation minus the filtered model')
 file = fullfile(tempdir, 'ngfTutorial09_calibration.mat');
 cal.save(file);
 cal2 = NonGravForces.app.Calibration.load(file);
-fprintf('saved to %s and loaded: scale identical %d, bias identical %d\n', file, ...
+[~, fileName, fileExt] = fileparts(file);
+fprintf('saved to <tempdir>/%s%s and loaded: scale identical %d, bias identical %d\n', fileName, fileExt, ...
     isequal(cal2.scale, cal.scale), isequal(cal2.bias.coef, cal.bias.coef));
 delete(file);
 
@@ -207,8 +208,18 @@ fprintf('THR1B: %d records over the day, %d with a firing, %d of those inside th
 % interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S_yy is held at one
 % (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis
 % is regressed on the filtered drag, radiation and thermal series, and the coefficients say
-% which a-priori effect would need correcting - or "unresolved" when the effects are collinear,
-% which on half an hour of data they will usually be.
+% which a-priori effect would need correcting - or "unresolved" when the effects are collinear.
+% "resolved" says only that the regression is identifiable, not that its coefficients mean
+% anything: on half an hour the cross-track drag is a few nm/s^2 and a coefficient of several
+% units on it (y below) is a fit to noise. Read the attribution over days (Tutorial 10).
+%
+% Two things in the output are expected on a 30 min arc. checkAlignment WARNS that the model
+% leads or lags ACT1B by ~12 s and shifts nothing (a diagnostic, not a correction). And S_zz
+% comes out near 0.8, not the ~1.09 of the month baseline (Tutorial 14). Half an hour carries
+% little radial signal, and the transient wall temperatures start from their steady state at the
+% arc's first epoch, with time constants of 20-30 min (HANDOVER O-56): the first half hour of any
+% arc holds the start-up of the radial thermal recoil, the likely reason for most of the
+% difference (inferred, not measured). Calibrate days, not minutes.
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
