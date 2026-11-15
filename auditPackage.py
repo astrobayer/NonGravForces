@@ -523,7 +523,8 @@ else:
 #     browser shows the published page (tools/publishTutorials.m). tools/makeTutorialsTex.py --check
 #     refuses a record whose CODE differs from the script (comments and blank lines excepted, so the
 #     explanations can be edited without a new run), a missing record or figure, and a tutorials.tex
-#     that is not what it writes; this check also refuses a tutorial without its published page.
+#     that is not what it writes; this check also refuses a tutorial without its published page and
+#     a record or page that holds a home path (a user name; tools/hostNeutral.m writes placeholders).
 #     WHAT IT DOES NOT CHECK: that a tutorial still RUNS (tests/tNgfTutorials.m does, in every gate),
 #     nor that a published page is as recent as the record (both come from the same run).
 import subprocess
@@ -537,6 +538,16 @@ if TUTS:
             if ln.startswith("STALE:"):
                 note("tutorials: " + ln[len("STALE:"):].strip() +
                      " -> record them on the runner (release-checks, what: tutorials), then push once more")
+    # No path of the recording machine in a record or a published page (tools/hostNeutral.m writes
+    # placeholders): a home folder carries a user name, and both are committed and shown to users.
+    home_path = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/home/[^/\s]+/|/Users/[^/\s]+/")
+    for p in sorted(glob.glob(os.path.join(ROOT, "doc", "src", "tutorials", "*", "run.json")) +
+                    glob.glob(os.path.join(ROOT, "doc", "html", "tutorials", "*.html"))):
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            m = home_path.search(fh.read())
+        if m:
+            note("tutorials: %s holds a home path (%r...) -> record it again; tools/hostNeutral.m "
+                 "replaces the recording machine's paths" % (os.path.relpath(p, ROOT), m.group(0)))
     for t in TUTS:
         if not os.path.isfile(os.path.join(ROOT, "doc", "html", "tutorials", t + ".html")):
             note("tutorials: %s has no published page doc/html/tutorials/%s.html -> record it "

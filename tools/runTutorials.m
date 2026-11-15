@@ -11,6 +11,10 @@ function report = runTutorials(names, options)
 %   tutorial ONCE, cell by cell (a cell starts at a line beginning with %%), and records per cell
 %   the code that ran, what it printed (evalc) and every figure it created (PNG at 200 dpi: a
 %   built PDF is never committed, auditPackage.py check 6b, so the figures are raster).
+%   Paths of the recording machine never reach a record (hostNeutral): the data pool, tempdir, the
+%   toolbox root and the home folder are written as <pool>, <tempdir>, <toolbox> and <home>, so a
+%   record carries no user name; auditPackage.py check 15 refuses a record or page that still holds
+%   a home path.
 %   tools/makeTutorialsTex.py builds the chapter from that record and REFUSES a record whose code
 %   differs from the script (full-line comments and blank lines excepted), so the PDF never shows
 %   output of code that is no longer there.
@@ -60,6 +64,10 @@ try
     feature('hotlinks', false);
 catch
 end
+% a warning prints its message and no backtrace (the backtrace is machine paths, not tutorial output)
+bt = warning('query', 'backtrace');
+warning('off', 'backtrace');
+restoreBt = onCleanup(@() warning(bt.state, 'backtrace'));
 set(groot, 'DefaultFigureVisible', 'off', 'DefaultFigurePosition', [100 100 options.FigureSize]);
 restore = onCleanup(@() set(groot, 'DefaultFigureVisible', 'remove', 'DefaultFigurePosition', 'remove'));
 v = NonGravForces.toolboxVersion();
@@ -111,7 +119,7 @@ for ngfTut__k = 1:numel(ngfTut__cells)
         ngfTut__figs{end + 1} = {ngfTut__new(ngfTut__j), ngfTut__files(ngfTut__j)}; %#ok<AGROW>
     end
     ngfTut__rec(ngfTut__k) = struct('title', ngfTut__cells(ngfTut__k).title, ...
-        'code', ngfTut__cells(ngfTut__k).code, 'output', string(ngfTut__txt), ...
+        'code', ngfTut__cells(ngfTut__k).code, 'output', hostNeutral(string(ngfTut__txt)), ...
         'figures', ngfTut__files, 'seconds', ngfTut__sec);
 end
 end

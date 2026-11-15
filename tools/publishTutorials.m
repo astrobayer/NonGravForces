@@ -43,6 +43,10 @@ if ~isfolder(out), mkdir(out); end
 % tutorial and put back after it, everything the tutorial left there is cleared, so no tutorial
 % sees or changes another's variables or the caller's (a script calling this in a loop keeps its
 % loop variable even when a tutorial assigns the same name).
+% a warning prints its message and no backtrace (the backtrace is machine paths, not tutorial output)
+bt = warning('query', 'backtrace');
+warning('off', 'backtrace');
+restoreBt = onCleanup(@() warning(bt.state, 'backtrace'));
 files = strings(1, numel(names));
 for k = 1:numel(names)
     close all force
@@ -50,6 +54,9 @@ for k = 1:numel(names)
     try
         files(k) = string(publish(fullfile(src, names(k) + ".m"), 'format', 'html', 'outputDir', out, ...
             'catchError', false, 'imageFormat', 'png'));
+        % no path of this machine on the page (hostNeutral): it is committed and shown in the Help browser
+        html = string(fileread(files(k)));
+        fid = fopen(files(k), 'w', 'n', 'UTF-8'); fprintf(fid, '%s', hostNeutral(html)); fclose(fid);
     catch err
         localRestoreBase(saved);
         rethrow(err);
