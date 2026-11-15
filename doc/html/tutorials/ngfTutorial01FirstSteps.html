@@ -1,0 +1,462 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 1 - First steps: the toolbox, its data and one modelled acceleration</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial01FirstSteps.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 1 - First steps: the toolbox, its data and one modelled acceleration</h1>
+<!--introduction-->
+<p>This is the first of the first-time tutorials of NonGravForces. It checks the installation, looks at the data the toolbox ships, builds the model of GRACE-C and evaluates the non-gravitational acceleration -- drag, radiation pressure and thermal recoil -- along ten minutes of the real orbit of 2020-01-01, and puts it beside what the accelerometer measured. Nothing is calibrated yet; the later tutorials take every step apart, one layer each.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>how to check that NonGravForces and its five sibling toolboxes are installed;</li>
+<li>where the committed data live and what the reference day is;</li>
+<li>what a preset is, and what the three presets fast, standard and precise choose;</li>
+<li>how to build a <tt>NonGravForces.Model</tt> and call <tt>accel</tt> on an arc;</li>
+<li>the units and frames of every input and output (SI, the body frame, GPS epochs).</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file this tutorial reads is committed in <tt>data/</tt>. Run time: about ten seconds.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Check the installation</a>
+</li>
+<li>
+<a href="#2">Step 2 - The committed data: one real day of GRACE-C</a>
+</li>
+<li>
+<a href="#3">Step 3 - Presets: the fidelity ladder</a>
+</li>
+<li>
+<a href="#4">Step 4 - The spacecraft: a panel model of GRACE-C</a>
+</li>
+<li>
+<a href="#5">Step 5 - Orbit and attitude of the reference day</a>
+</li>
+<li>
+<a href="#6">Step 6 - The model: configure once, evaluate many</a>
+</li>
+<li>
+<a href="#7">Step 7 - Evaluate the acceleration over ten minutes</a>
+</li>
+<li>
+<a href="#8">Step 8 - Beside the accelerometer</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Check the installation</h2>
+<p>
+<tt>setupNonGravForces</tt> (run once per MATLAB session, after the setups of the five sibling toolboxes; see the user guide's chapter Installation) puts the toolbox, its tests, tools, demos and these tutorials on the path. <tt>NonGravForces.toolboxVersion</tt> tells you which release you run - quote it when you report a result - and <tt>NonGravForces.dependencyReport</tt> which siblings it found: referenceSystem (time scales, frames, the Sun) and gracefoReading (the Level-1B reader) are required; gjToolbox (orbit integration), timeSeriesPreparation (the accelerometer filter, quality control) and lsqvce (the least-squares estimator of the calibration) are needed by the tutorials that use them.</p>
+<pre class="codeinput">v = NonGravForces.toolboxVersion();
+fprintf(<span class="string">'NonGravForces %s of %s\n'</span>, v.semantic, v.date)
+deps = NonGravForces.dependencyReport(<span class="string">'Verbose'</span>, false);
+disp(struct2table(rmfield(deps, {<span class="string">'setup'</span>, <span class="string">'role'</span>})))
+</pre>
+<pre class="codeoutput">NonGravForces 0.20.1 of 2026-11-09
+             name              required    present       version        minimum    comparable    belowMinimum
+    _______________________    ________    _______    ______________    _______    __________    ____________
+
+    "referenceSystem"           true        true      "3.0.2"           "3.0"        true           false    
+    "gracefoReading"            true        true      "1.4.0"           "1.1"        true           false    
+    "gjToolbox"                 false       true      "0.2.1"           "0.1"        true           false    
+    "timeSeriesPreparation"     false       true      "1.6.0"           "1.5"        true           false    
+    "lsqvce"                    false       true      "7.0.1"           "7.0"        true           false    
+    "mice"                      false       true      "CSPICE_N0067"    "N0067"      false          false    
+
+</pre>
+<h2 id="2">Step 2 - The committed data: one real day of GRACE-C</h2>
+<p>The toolbox ships EXCERPTS of real data so that every test and tutorial runs without a download: the first ten minutes (600 records at 1 Hz) of GRACE-C's Level-1B products of 2020-01-01 - GNV1B (orbit), SCA1B (attitude), ACT1B (the calibrated accelerometer) - the whole day of THR1B (thruster firings) and MAS1B (tank masses), and 30 minutes of 2020-01-01..03 in <tt>data/samples/multiday</tt>. Beside them: the Earth orientation parameters (IERS finals2000A) and the space weather (CelesTrak SW-All, CLS F30) of 2019-09..2020-03, and three days of Swarm POD densities. Full months live in the DATA POOL (the folder DATAPOOL names), never in the toolbox. <tt>f</tt> below is a helper that builds a path into <tt>data/</tt>.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+d = dir(f(<span class="string">'samples'</span>, <span class="string">'*.txt'</span>));
+fprintf(<span class="string">'%-28s %8s\n'</span>, <span class="string">'file'</span>, <span class="string">'bytes'</span>);
+<span class="keyword">for</span> k = 1:numel(d)
+    fprintf(<span class="string">'%-28s %8d\n'</span>, d(k).name, d(k).bytes);
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">file                            bytes
+ACT1B_2020-01-01_C_04.txt      104053
+GNV1B_2020-01-01_C_04.txt      163852
+MAG1B_2020-01-01_C_04.txt      113611
+MAS1B_2020-01-01_C_04.txt        8318
+SCA1B_2020-01-01_C_04.txt       78606
+THR1B_2020-01-01_C_04.txt       96341
+</pre>
+<h2 id="3">Step 3 - Presets: the fidelity ladder</h2>
+<p>A <tt>NonGravForces.Options</tt> object fixes every modelling choice. It starts from one of three PRESETS and is changed one dotted field at a time (<tt>opt.set("srp.tsi", 1367)</tt>); an unknown field or value is refused, so a typo can never select a default silently. "fast" is an exponential atmosphere and a constant drag coefficient for quick looks; "standard" is the reference for GRACE-FO work (NRLMSISE-00 times an OBSERVED daily density scale from Swarm, Sentman's gas-surface model, Earth radiation, transient wall temperatures); "precise" takes the slower models (NRLMSIS 2.1, CERES, JPL's DE440 Sun) and needs data the pool provides.</p>
+<pre class="codeinput">presets = [<span class="string">"fast"</span> <span class="string">"standard"</span> <span class="string">"precise"</span>];
+fields = [<span class="string">"drag.density"</span> <span class="string">"drag.densityScale"</span> <span class="string">"drag.gsi"</span> <span class="string">"srp.eclipse"</span> <span class="string">"erp.backend"</span> <span class="string">"thermal.model"</span>];
+T = table(<span class="string">'Size'</span>, [numel(fields) 3], <span class="string">'VariableTypes'</span>, repmat(<span class="string">"string"</span>, 1, 3), <span class="keyword">...</span>
+    <span class="string">'VariableNames'</span>, presets, <span class="string">'RowNames'</span>, fields);
+<span class="keyword">for</span> p = presets
+    s = NonGravForces.Options(p).toStruct();
+    <span class="keyword">for</span> k = 1:numel(fields)
+        part = split(fields(k), <span class="string">"."</span>);
+        T{fields(k), p} = string(s.(part(1)).(part(2)));
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+disp(T)
+</pre>
+<pre class="codeoutput">                             fast          standard        precise  
+                         _____________    ___________    ___________
+
+    drag.density         "exponential"    "msis00"       "msis21"   
+    drag.densityScale    "none"           "combined"     "none"     
+    drag.gsi             "constantCd"     "sentman"      "sentman"  
+    srp.eclipse          "conical"        "conical"      "solaarsCF"
+    erp.backend          "none"           "knocke"       "ceres"    
+    thermal.model        "none"           "transient"    "transient"
+
+</pre>
+<h2 id="4">Step 4 - The spacecraft: a panel model of GRACE-C</h2>
+<p>Every force is a sum over flat panels, each with an area, an outward normal, optical properties in the visible and the infrared, a heat capacity and a polygon (for shadowing). <tt>NonGravForces.geom.graceFO("C")</tt> builds GRACE-C from the GRACE-FO handbook's table. The printed handbook areas do not quite enclose a volume - the "silhouette defect", the area-weighted sum of the normals, is not zero along z - which Tutorial 5 explains. The mass is the handbook's spacecraft mass, NOT MAS1B's tank mass (Tutorial 2).</p>
+<pre class="codeinput">macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+fprintf(<span class="string">'%s: %d panels, total area %.3f m^2, mass %.3f kg\n'</span>, macro.name, macro.n, sum(macro.A), macro.mass_kg);
+fprintf(<span class="string">'silhouette defect sum(A_k n_k) = [%.3f %.3f %.3f] m^2\n'</span>, macro.silhouetteDefect());
+figure
+barh(macro.A), set(gca, <span class="string">'YTick'</span>, 1:macro.n, <span class="string">'YTickLabel'</span>, cellstr([macro.panels.name]), <span class="string">'TickLabelInterpreter'</span>, <span class="string">'none'</span>)
+xlabel(<span class="string">'area (m^2)'</span>), title(<span class="string">'The panels of GRACE-C'</span>)
+</pre>
+<pre class="codeoutput">GRACE-C: 8 panels, total area 16.916 m^2, mass 601.214 kg
+silhouette defect sum(A_k n_k) = [0.000 0.000 0.141] m^2
+</pre>
+<h2 id="5">Step 5 - Orbit and attitude of the reference day</h2>
+<p>
+<tt>io.readGNV1B</tt> reads the GPS orbit, which GNV1B gives Earth-fixed (ITRS), and rotates it into the inertial GCRS with the Earth orientation parameters - positions <tt>r</tt> in m and velocities <tt>v</tt> in m/s, 3 x K. Its epochs <tt>ep</tt> are referenceSystem epoch structs (day and second in a named time scale, here GPS). <tt>io.readSCA1B</tt> reads the star-camera quaternions and returns them as BODY -&gt; GCRS rotations (SCA1B stores the inverse; the reader conjugates exactly once), and <tt>geom.AttitudeProvider</tt> interpolates them to any epoch.</p>
+<pre class="codeinput">eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+fprintf(<span class="string">'GNV1B: %d epochs (%s), mean |r| %.1f km, mean |v| %.4f km/s\n'</span>, numel(ep.day), string(ep.scale), <span class="keyword">...</span>
+    mean(vecnorm(r)) / 1e3, mean(vecnorm(vel)) / 1e3)
+fprintf(<span class="string">'SCA1B: %d quaternions, interpolated by %s\n'</span>, size(q, 2), att.method)
+</pre>
+<pre class="codeoutput">GNV1B: 600 epochs (GPS), mean |r| 6887.5 km, mean |v| 7.5979 km/s
+SCA1B: 600 quaternions, interpolated by slerp
+</pre>
+<h2 id="6">Step 6 - The model: configure once, evaluate many</h2>
+<p>
+<tt>NonGravForces.Model</tt> binds the spacecraft, the options and the environment's inputs (attitude, Earth orientation, space weather). The standard preset multiplies the NRLMSISE-00 density by an observed daily scale, so it needs a <tt>DensityScale</tt> object: Swarm's density ratio where Swarm flew, a scale predicted from the F30 solar flux elsewhere (Tutorial 3). A standard Model without one is refused at evaluation rather than run unscaled.</p>
+<pre class="codeinput">cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+disp(M)
+</pre>
+<pre class="codeoutput">  Model with properties:
+
+           macro: [1&times;1 NonGravForces.geom.MacroModel]
+         options: [1&times;1 NonGravForces.Options]
+        attitude: [1&times;1 NonGravForces.geom.AttitudeProvider]
+            mass: [1&times;1 struct]
+             eop: [1&times;1 struct]
+    spaceWeather: [1&times;1 struct]
+       ephemeris: []
+     exponential: []
+           ceres: []
+     climatology: []
+    densityScale: [1&times;1 struct]
+             lut: [1&times;1 struct]
+      provenance: [1&times;1 struct]
+
+</pre>
+<h2 id="7">Step 7 - Evaluate the acceleration over ten minutes</h2>
+<p>
+<tt>M.accel(e, r, v)</tt> returns the non-gravitational acceleration in the BODY frame (the spacecraft's science reference frame: x along track towards the other satellite, z towards nadir), in m/s^2, 3 x K, one column per epoch. The second output <tt>info</tt> carries every part: <tt>info.drag</tt>, <tt>info.radiation</tt> (Sun and Earth), <tt>info.thermal</tt> and the environment the model saw (density, its scale, the relative velocity). One call over the whole arc is much cheaper per epoch than one call per epoch (the user guide's section Cost).</p>
+<pre class="codeinput">idx = 1:600;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+[a, info] = M.accel(e, r(:, idx), vel(:, idx));
+rmsOf = @(x) sqrt(mean(vecnorm(x) .^ 2));
+fprintf(<span class="string">'|a| RMS %.3e m/s^2: drag %.3e, radiation %.3e, thermal %.3e\n'</span>, rmsOf(a), <span class="keyword">...</span>
+    rmsOf(info.drag), rmsOf(info.radiation), rmsOf(info.thermal));
+fprintf(<span class="string">'density %.3e kg/m^3 (observed scale %.3f), |v_rel| %.1f m/s\n'</span>, mean(info.rho), <span class="keyword">...</span>
+    mean(info.densityScale), mean(vecnorm(info.vrel_body)));
+t = (ep.sec(idx) - ep.sec(1))';
+figure
+ax = [<span class="string">"x (along track)"</span> <span class="string">"y (cross track)"</span> <span class="string">"z (radial)"</span>];
+<span class="keyword">for</span> j = 1:3
+    subplot(3, 1, j)
+    plot(t, 1e9 * info.drag(j, :), t, 1e9 * info.radiation(j, :), t, 1e9 * info.thermal(j, :), t, 1e9 * a(j, :), <span class="string">'k'</span>)
+    ylabel(<span class="string">'nm/s^2'</span>), title(ax(j)), grid <span class="string">on</span>
+<span class="keyword">end</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+legend([<span class="string">"drag"</span> <span class="string">"radiation"</span> <span class="string">"thermal"</span> <span class="string">"total"</span>], <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>)
+</pre>
+<pre class="codeoutput">|a| RMS 2.712e-08 m/s^2: drag 2.867e-09, radiation 2.425e-08, thermal 5.660e-09
+density 1.661e-14 kg/m^3 (observed scale 0.415), |v_rel| 7598.6 m/s
+</pre>
+<h2 id="8">Step 8 - Beside the accelerometer</h2>
+<p>ACT1B is the measured acceleration in the same body frame, after JPL's calibration. It carries an unknown bias and scale and is filtered (Tutorials 7 and 8 do this properly). Removing the means and comparing the shapes already shows whether the model is right: the cross-track and radial correlations should be close to one.</p>
+<pre class="codeinput">[epa, am] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
+[tf, loc] = ismember(ep.sec(idx), epa.sec);
+x = a(:, tf) - mean(a(:, tf), 2);
+y = am(:, loc(tf)) - mean(am(:, loc(tf)), 2);
+c = sum(x .* y, 2) ./ sqrt(sum(x .^ 2, 2) .* sum(y .^ 2, 2));
+fprintf(<span class="string">'correlation model vs ACT1B (means removed): x %.3f, y %.3f, z %.3f\n'</span>, c)
+figure
+<span class="keyword">for</span> j = 2:3
+    subplot(2, 1, j - 1)
+    plot(t(tf), 1e9 * x(j, :), t(tf), 1e9 * y(j, :)), grid <span class="string">on</span>
+    ylabel(<span class="string">'nm/s^2'</span>), title(ax(j) + <span class="string">", means removed"</span>), legend(<span class="string">"model"</span>, <span class="string">"ACT1B"</span>)
+<span class="keyword">end</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+</pre>
+<pre class="codeoutput">correlation model vs ACT1B (means removed): x 0.688, y 0.329, z 0.993
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 1 - First steps: the toolbox, its data and one modelled acceleration
+% This is the first of the first-time tutorials of NonGravForces. It checks the installation,
+% looks at the data the toolbox ships, builds the model of GRACE-C and evaluates the
+% non-gravitational acceleration REPLACE_WITH_DASH_DASH drag, radiation pressure and thermal recoil REPLACE_WITH_DASH_DASH along ten
+% minutes of the real orbit of 2020-01-01, and puts it beside what the accelerometer measured.
+% Nothing is calibrated yet; the later tutorials take every step apart, one layer each.
+%
+% *What you will learn*
+%
+% * how to check that NonGravForces and its five sibling toolboxes are installed;
+% * where the committed data live and what the reference day is;
+% * what a preset is, and what the three presets fast, standard and precise choose;
+% * how to build a |NonGravForces.Model| and call |accel| on an arc;
+% * the units and frames of every input and output (SI, the body frame, GPS epochs).
+%
+% *Requirements:* none - every file this tutorial reads is committed in |data/|. Run time: about
+% ten seconds.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Check the installation
+% |setupNonGravForces| (run once per MATLAB session, after the setups of the five sibling
+% toolboxes; see the user guide's chapter Installation) puts the toolbox, its tests, tools,
+% demos and these tutorials on the path. |NonGravForces.toolboxVersion| tells you which
+% release you run - quote it when you report a result - and |NonGravForces.dependencyReport|
+% which siblings it found: referenceSystem (time scales, frames, the Sun) and gracefoReading
+% (the Level-1B reader) are required; gjToolbox (orbit integration), timeSeriesPreparation
+% (the accelerometer filter, quality control) and lsqvce (the least-squares estimator of the
+% calibration) are needed by the tutorials that use them.
+v = NonGravForces.toolboxVersion();
+fprintf('NonGravForces %s of %s\n', v.semantic, v.date)
+deps = NonGravForces.dependencyReport('Verbose', false);
+disp(struct2table(rmfield(deps, {'setup', 'role'})))
+
+%% Step 2 - The committed data: one real day of GRACE-C
+% The toolbox ships EXCERPTS of real data so that every test and tutorial runs without a
+% download: the first ten minutes (600 records at 1 Hz) of GRACE-C's Level-1B products of
+% 2020-01-01 - GNV1B (orbit), SCA1B (attitude), ACT1B (the calibrated accelerometer) - the whole
+% day of THR1B (thruster firings) and MAS1B (tank masses), and 30 minutes of 2020-01-01..03 in
+% |data/samples/multiday|. Beside them: the Earth orientation parameters (IERS finals2000A) and
+% the space weather (CelesTrak SW-All, CLS F30) of 2019-09..2020-03, and three days of Swarm
+% POD densities. Full months live in the DATA POOL (the folder DATAPOOL names), never in the
+% toolbox. |f| below is a helper that builds a path into |data/|.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+d = dir(f('samples', '*.txt'));
+fprintf('%-28s %8s\n', 'file', 'bytes');
+for k = 1:numel(d)
+    fprintf('%-28s %8d\n', d(k).name, d(k).bytes);
+end
+
+%% Step 3 - Presets: the fidelity ladder
+% A |NonGravForces.Options| object fixes every modelling choice. It starts from one of three
+% PRESETS and is changed one dotted field at a time (|opt.set("srp.tsi", 1367)|); an unknown
+% field or value is refused, so a typo can never select a default silently. "fast" is an
+% exponential atmosphere and a constant drag coefficient for quick looks; "standard" is the
+% reference for GRACE-FO work (NRLMSISE-00 times an OBSERVED daily density scale from Swarm,
+% Sentman's gas-surface model, Earth radiation, transient wall temperatures); "precise" takes
+% the slower models (NRLMSIS 2.1, CERES, JPL's DE440 Sun) and needs data the pool provides.
+presets = ["fast" "standard" "precise"];
+fields = ["drag.density" "drag.densityScale" "drag.gsi" "srp.eclipse" "erp.backend" "thermal.model"];
+T = table('Size', [numel(fields) 3], 'VariableTypes', repmat("string", 1, 3), ...
+    'VariableNames', presets, 'RowNames', fields);
+for p = presets
+    s = NonGravForces.Options(p).toStruct();
+    for k = 1:numel(fields)
+        part = split(fields(k), ".");
+        T{fields(k), p} = string(s.(part(1)).(part(2)));
+    end
+end
+disp(T)
+
+%% Step 4 - The spacecraft: a panel model of GRACE-C
+% Every force is a sum over flat panels, each with an area, an outward normal, optical
+% properties in the visible and the infrared, a heat capacity and a polygon (for shadowing).
+% |NonGravForces.geom.graceFO("C")| builds GRACE-C from the GRACE-FO handbook's table. The
+% printed handbook areas do not quite enclose a volume - the "silhouette defect", the
+% area-weighted sum of the normals, is not zero along z - which Tutorial 5 explains. The mass is
+% the handbook's spacecraft mass, NOT MAS1B's tank mass (Tutorial 2).
+macro = NonGravForces.geom.graceFO("C");
+fprintf('%s: %d panels, total area %.3f m^2, mass %.3f kg\n', macro.name, macro.n, sum(macro.A), macro.mass_kg);
+fprintf('silhouette defect sum(A_k n_k) = [%.3f %.3f %.3f] m^2\n', macro.silhouetteDefect());
+figure
+barh(macro.A), set(gca, 'YTick', 1:macro.n, 'YTickLabel', cellstr([macro.panels.name]), 'TickLabelInterpreter', 'none')
+xlabel('area (m^2)'), title('The panels of GRACE-C')
+
+%% Step 5 - Orbit and attitude of the reference day
+% |io.readGNV1B| reads the GPS orbit, which GNV1B gives Earth-fixed (ITRS), and rotates it into
+% the inertial GCRS with the Earth orientation parameters - positions |r| in m and velocities
+% |v| in m/s, 3 x K. Its epochs |ep| are referenceSystem epoch structs (day and second in a
+% named time scale, here GPS). |io.readSCA1B| reads the star-camera quaternions and returns them
+% as BODY -> GCRS rotations (SCA1B stores the inverse; the reader conjugates exactly once), and
+% |geom.AttitudeProvider| interpolates them to any epoch.
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+fprintf('GNV1B: %d epochs (%s), mean |r| %.1f km, mean |v| %.4f km/s\n', numel(ep.day), string(ep.scale), ...
+    mean(vecnorm(r)) / 1e3, mean(vecnorm(vel)) / 1e3)
+fprintf('SCA1B: %d quaternions, interpolated by %s\n', size(q, 2), att.method)
+
+%% Step 6 - The model: configure once, evaluate many
+% |NonGravForces.Model| binds the spacecraft, the options and the environment's inputs (attitude,
+% Earth orientation, space weather). The standard preset multiplies the NRLMSISE-00 density by
+% an observed daily scale, so it needs a |DensityScale| object: Swarm's density ratio where Swarm
+% flew, a scale predicted from the F30 solar flux elsewhere (Tutorial 3). A standard Model
+% without one is refused at evaluation rather than run unscaled.
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+disp(M)
+
+%% Step 7 - Evaluate the acceleration over ten minutes
+% |M.accel(e, r, v)| returns the non-gravitational acceleration in the BODY frame (the
+% spacecraft's science reference frame: x along track towards the other satellite, z towards
+% nadir), in m/s^2, 3 x K, one column per epoch. The second output |info| carries every part:
+% |info.drag|, |info.radiation| (Sun and Earth), |info.thermal| and the environment the model
+% saw (density, its scale, the relative velocity). One call over the whole arc is much cheaper
+% per epoch than one call per epoch (the user guide's section Cost).
+idx = 1:600;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+[a, info] = M.accel(e, r(:, idx), vel(:, idx));
+rmsOf = @(x) sqrt(mean(vecnorm(x) .^ 2));
+fprintf('|a| RMS %.3e m/s^2: drag %.3e, radiation %.3e, thermal %.3e\n', rmsOf(a), ...
+    rmsOf(info.drag), rmsOf(info.radiation), rmsOf(info.thermal));
+fprintf('density %.3e kg/m^3 (observed scale %.3f), |v_rel| %.1f m/s\n', mean(info.rho), ...
+    mean(info.densityScale), mean(vecnorm(info.vrel_body)));
+t = (ep.sec(idx) - ep.sec(1))';
+figure
+ax = ["x (along track)" "y (cross track)" "z (radial)"];
+for j = 1:3
+    subplot(3, 1, j)
+    plot(t, 1e9 * info.drag(j, :), t, 1e9 * info.radiation(j, :), t, 1e9 * info.thermal(j, :), t, 1e9 * a(j, :), 'k')
+    ylabel('nm/s^2'), title(ax(j)), grid on
+end
+xlabel('seconds since 2020-01-01 00:00:00 GPS')
+legend(["drag" "radiation" "thermal" "total"], 'Location', 'eastoutside')
+
+%% Step 8 - Beside the accelerometer
+% ACT1B is the measured acceleration in the same body frame, after JPL's calibration. It carries
+% an unknown bias and scale and is filtered (Tutorials 7 and 8 do this properly). Removing the
+% means and comparing the shapes already shows whether the model is right: the cross-track and
+% radial correlations should be close to one.
+[epa, am] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
+[tf, loc] = ismember(ep.sec(idx), epa.sec);
+x = a(:, tf) - mean(a(:, tf), 2);
+y = am(:, loc(tf)) - mean(am(:, loc(tf)), 2);
+c = sum(x .* y, 2) ./ sqrt(sum(x .^ 2, 2) .* sum(y .^ 2, 2));
+fprintf('correlation model vs ACT1B (means removed): x %.3f, y %.3f, z %.3f\n', c)
+figure
+for j = 2:3
+    subplot(2, 1, j - 1)
+    plot(t(tf), 1e9 * x(j, :), t(tf), 1e9 * y(j, :)), grid on
+    ylabel('nm/s^2'), title(ax(j) + ", means removed"), legend("model", "ACT1B")
+end
+xlabel('seconds since 2020-01-01 00:00:00 GPS')
+
+##### SOURCE END #####
+-->
+</body>
+</html>

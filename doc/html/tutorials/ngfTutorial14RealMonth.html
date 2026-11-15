@@ -1,0 +1,605 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 14 - A real month from the data pool</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial14RealMonth.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 14 - A real month from the data pool</h1>
+<!--introduction-->
+<p>The committed excerpts are minutes long; a calibration that means something is days long. Whole days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the environment variable DATAPOOL names (<tt>setupNonGravForces('FetchPool', ...)</tt> or the toolbox installer fill it). This tutorial reads five days of January 2020 for both GRACE-FO satellites from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with the standard Model and the thruster firings of THR1B masked, and looks at the residual day by day. The days are chosen to contain a known event: GRACE-D came out of a safe mode on 2020-01-22 and re-acquired its attitude on thrusters.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>how to resolve the pool with <tt>NonGravForces.dataPool</tt> and where the products lie in it;</li>
+<li>how to read whole Level-1B days (ACT1B, GNV1B, SCA1B, THR1B) into the Arcs, orbits and attitude <tt>app.calibrate</tt> takes, and how to skip a day without records;</li>
+<li>how to build the standard preset's density scale from the pool's Swarm month and CLS F30;</li>
+<li>how to calibrate a campaign with THR1B, read the per-day residuals, and see what the firings do to one day;</li>
+<li>which tools in <tt>tools/</tt> run the full month (<tt>regressionBaseline</tt>, <tt>dayDiagnosis</tt>).</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on the CI runner (the standard Model at 1 Hz over whole days dominates).</p>
+<p>Requirements: data pool</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Resolve the pool</a>
+</li>
+<li>
+<a href="#2">Step 2 - The auxiliary data and the density scale</a>
+</li>
+<li>
+<a href="#3">Step 3 - Read the days of both satellites</a>
+</li>
+<li>
+<a href="#4">Step 4 - Calibrate each satellite jointly over the days</a>
+</li>
+<li>
+<a href="#5">Step 5 - The residual day by day</a>
+</li>
+<li>
+<a href="#6">Step 6 - What the firings do to one day</a>
+</li>
+<li>
+<a href="#7">Step 7 - The whole month: the tools</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Resolve the pool</h2>
+<p>
+<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the older READING_DATA_POOL, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;/</tt> for Level-1B days, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
+<pre class="codeinput">pool = NonGravForces.dataPool();
+root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+monthDir = fullfile(pool, <span class="string">"GRACEFO"</span>, <span class="string">"L1B"</span>, <span class="string">"RL04"</span>, <span class="string">"2020"</span>);
+eopFile = fullfile(pool, <span class="string">"EOP"</span>, <span class="string">"finals2000A.all"</span>);
+swFile = fullfile(pool, <span class="string">"SpaceWeather"</span>, <span class="string">"SW-All.csv"</span>);
+<span class="keyword">if</span> ~isfile(eopFile), eopFile = fullfile(root, <span class="string">'data'</span>, <span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>); <span class="keyword">end</span>
+<span class="keyword">if</span> ~isfile(swFile), swFile = fullfile(root, <span class="string">'data'</span>, <span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>); <span class="keyword">end</span>
+swarm = string(fullfile(pool, <span class="string">"Swarm"</span>, <span class="string">"DNSxPOD"</span>, <span class="string">"2020"</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01.csv"</span>));
+f30 = fullfile(pool, <span class="string">"SpaceWeather"</span>, <span class="string">"F30"</span>, <span class="string">"radio_flux_adjusted_observation.txt"</span>);
+assert(isfolder(monthDir), <span class="string">'the pool holds no GRACE-FO Level-1B for 2020: fetch the month (setupNonGravForces ''PoolMonths'')'</span>);
+assert(all(isfile(swarm)) &amp;&amp; isfile(f30), <span class="string">'the pool lacks the Swarm month 2020-01 or CLS F30: setupNonGravForces(''FetchPool'', ...)'</span>);
+fprintf(<span class="string">'pool %s\nEOP %s\nspace weather %s\n'</span>, pool, eopFile, swFile);
+days = <span class="string">"2020-01-"</span> + compose(<span class="string">"%02d"</span>, 22:26);
+fprintf(<span class="string">'days: %s\n'</span>, strjoin(days, <span class="string">', '</span>));
+</pre>
+<pre class="codeoutput">pool C:\Users\Matthias Weigelt\Documents\DATAPOOL
+EOP C:\Users\Matthias Weigelt\Documents\DATAPOOL\EOP\finals2000A.all
+space weather C:\Users\Matthias Weigelt\Documents\DATAPOOL\SpaceWeather\SW-All.csv
+days: 2020-01-22, 2020-01-23, 2020-01-24, 2020-01-25, 2020-01-26
+</pre>
+<h2 id="2">Step 2 - The auxiliary data and the density scale</h2>
+<p>The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the preset's.</p>
+<pre class="codeinput">eop = referenceSystem.readEop(eopFile);
+sw = NonGravForces.io.spaceWeather(swFile);
+o = NonGravForces.Options(<span class="string">"standard"</span>);
+D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Model'</span>, o.drag.density, <span class="string">'Fallback'</span>, D);
+fprintf(<span class="string">'preset standard: density %s x scale %s, thermal %s\n'</span>, o.drag.density, o.drag.densityScale, o.thermal.model);
+</pre>
+<pre class="codeoutput">preset standard: density msis00 x scale combined, thermal transient
+</pre>
+<h2 id="3">Step 3 - Read the days of both satellites</h2>
+<p>Each day folder holds the products as <tt><a href="PRODUCT">PRODUCT</a><i><a href="yyyy-mm-dd">yyyy-mm-dd</a></i><a href="sat">sat</a>_04.txt</tt>. Per satellite and day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all days, THR1B into an Arc for the mask stage. A day whose files hold no records (<tt>gracefoReading:readL1b:noData</tt>, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped and listed; every other reader error stops the run. A THR1B file without records is a day without firings ([]). This is the loop of <tt>tools/regressionBaseline.m</tt> (its <tt>localReadMonth</tt>), written out.</p>
+<pre class="codeinput">names = {<span class="string">'lin_accl_x'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'lin_accl_z'</span>};
+units = struct(<span class="string">'lin_accl_x'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_z'</span>, <span class="string">'m/s2'</span>);
+data = struct();
+<span class="keyword">for</span> sat = [<span class="string">"C"</span> <span class="string">"D"</span>]
+    acc = timeSeriesPreparation.Arc.empty; orb = struct(<span class="string">'epoch'</span>, {}, <span class="string">'r'</span>, {}, <span class="string">'v'</span>, {});
+    thr = cell(1, 0); used = strings(1, 0); skipped = strings(1, 0);
+    dayS = []; secS = []; qS = [];
+    <span class="keyword">for</span> d = days
+        fp = @(p) fullfile(monthDir, d, p + <span class="string">"_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>);
+        <span class="keyword">if</span> ~all(arrayfun(@(p) isfile(fp(p)), [<span class="string">"ACT1B"</span> <span class="string">"GNV1B"</span> <span class="string">"SCA1B"</span> <span class="string">"THR1B"</span>]))
+            skipped(end + 1) = d + <span class="string">" (files missing)"</span>; <span class="comment">%#ok&lt;SAGROW&gt;</span>
+            <span class="keyword">continue</span>
+        <span class="keyword">end</span>
+        <span class="keyword">try</span>
+            [epC, a] = NonGravForces.io.readACC1B(fp(<span class="string">"ACT1B"</span>));
+            [ep, r, v] = NonGravForces.io.readGNV1B(fp(<span class="string">"GNV1B"</span>), <span class="string">'Eop'</span>, eop);
+            [e, q] = NonGravForces.io.readSCA1B(fp(<span class="string">"SCA1B"</span>));
+        <span class="keyword">catch</span> err
+            <span class="keyword">if</span> err.identifier ~= <span class="string">"gracefoReading:readL1b:noData"</span>, rethrow(err); <span class="keyword">end</span>
+            skipped(end + 1) = d + <span class="string">" (no records)"</span>; <span class="comment">%#ok&lt;SAGROW&gt;</span>
+            <span class="keyword">continue</span>
+        <span class="keyword">end</span>
+        th = [];
+        <span class="keyword">try</span>
+            [tt, ot, at] = gracefoReading.readL1b(fp(<span class="string">"THR1B"</span>), <span class="string">"TimeFormat"</span>, <span class="string">"gpsns"</span>);
+            th = timeSeriesPreparation.Arc(tt, ot, at);
+        <span class="keyword">catch</span> err
+            <span class="keyword">if</span> err.identifier ~= <span class="string">"gracefoReading:readL1b:noData"</span>, rethrow(err); <span class="keyword">end</span>
+        <span class="keyword">end</span>
+        aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
+            <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), a.', aux); <span class="comment">%#ok&lt;SAGROW&gt;</span>
+        orb(end + 1) = struct(<span class="string">'epoch'</span>, ep, <span class="string">'r'</span>, r, <span class="string">'v'</span>, v); <span class="comment">%#ok&lt;SAGROW&gt;</span>
+        thr{end + 1} = th; <span class="comment">%#ok&lt;SAGROW&gt;</span>
+        dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; <span class="comment">%#ok&lt;AGROW&gt;</span>
+        used(end + 1) = d; <span class="comment">%#ok&lt;SAGROW&gt;</span>
+    <span class="keyword">end</span>
+    att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], <span class="string">"GPS"</span>), qS);
+    data.(sat) = struct(<span class="string">'acc'</span>, acc, <span class="string">'orb'</span>, orb, <span class="string">'thr'</span>, {thr}, <span class="string">'att'</span>, att, <span class="string">'used'</span>, used, <span class="string">'skipped'</span>, skipped);
+    fprintf(<span class="string">'GRACE-%s: %d days read (%s), ACT1B records per day %s\n'</span>, sat, numel(used), strjoin(used, <span class="string">' '</span>), <span class="keyword">...</span>
+        mat2str(arrayfun(@(x) numel(x.t), acc)));
+    <span class="keyword">if</span> ~isempty(skipped), fprintf(<span class="string">'   skipped: %s\n'</span>, strjoin(skipped, <span class="string">', '</span>)); <span class="keyword">end</span>
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">GRACE-C: 5 days read (2020-01-22 2020-01-23 2020-01-24 2020-01-25 2020-01-26), ACT1B records per day [86400 86400 86400 86400 86400]
+GRACE-D: 5 days read (2020-01-22 2020-01-23 2020-01-24 2020-01-25 2020-01-26), ACT1B records per day [43015 86400 86400 86400 86400]
+</pre>
+<h2 id="4">Step 4 - Calibrate each satellite jointly over the days</h2>
+<p>One <tt>app.calibrate</tt> call per satellite: the Arc array, the Model of THAT satellite (its own panel model and mass), the orbits as a struct array, one attitude provider, and 'Thrusters' as a cell with one THR1B Arc per day. The fit is the regression baseline's: a linear bias per day, one common scale; the bootstrap over days is short ('NBoot' 20; with fewer than ten days the estimator warns that a day bootstrap rests on few days). Each call evaluates the standard Model at 1 Hz over every day and is what takes the time.</p>
+<pre class="codeinput">out = struct();
+<span class="keyword">for</span> sat = [<span class="string">"C"</span> <span class="string">"D"</span>]
+    dd = data.(sat);
+    M = NonGravForces.Model(NonGravForces.geom.graceFO(sat), o, <span class="string">'Attitude'</span>, dd.att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+        <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+    t0 = tic;
+    res = NonGravForces.app.calibrate(dd.acc, M, <span class="string">'Orbit'</span>, dd.orb, <span class="string">'Attitude'</span>, dd.att, <span class="string">'Thrusters'</span>, dd.thr, <span class="keyword">...</span>
+        <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 20, <span class="string">'BiasBasis'</span>, <span class="string">"linear"</span>});
+    out.(sat) = res;
+    c = res.calibration{find(res.used, 1)};
+    fprintf(<span class="string">'GRACE-%s (%.0f s): S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (day bootstrap), %d of %d days used\n'</span>, sat, toc(t0), <span class="keyword">...</span>
+        c.scale(1, 1), c.uncertainty.sigmaScaleBootstrap(1, 1), c.scale(3, 3), c.uncertainty.sigmaScaleBootstrap(3, 3), <span class="keyword">...</span>
+        nnz(res.used), numel(res.used));
+    fprintf(<span class="string">'   residual RMS over the days [%.2f %.2f %.2f] nm/s^2\n'</span>, 1e9 * c.uncertainty.residualRms);
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s),
+lin_accl_z (1.167 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5
+independent draws -&gt; read its sigma as indicative, or use 10 days or more 
+GRACE-C (247 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.95 0.53 2.14] nm/s^2
+Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
+lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z
+(8.197 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z
+(5.982 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
+(5.57 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5
+independent draws -&gt; read its sigma as indicative, or use 10 days or more 
+GRACE-D (216 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.86 0.62 2.36] nm/s^2
+</pre>
+<h2 id="5">Step 5 - The residual day by day</h2>
+<p>
+<tt>res.fit.residual</tt> holds one residual Arc per USED day (the fit's observation minus its prediction, NaN where not fitted). Its RMS per day and axis is the first thing to read: a residual over several days can be carried by one of them. The bias coefficients are each day's own (value at the day's first epoch and slope per day).</p>
+<pre class="codeinput">fprintf(<span class="string">'%-4s %-11s %9s %9s %9s %12s %12s\n'</span>, <span class="string">'sat'</span>, <span class="string">'day'</span>, <span class="string">'rms x'</span>, <span class="string">'rms y'</span>, <span class="string">'rms z'</span>, <span class="string">'b_x(t0)'</span>, <span class="string">'b_z(t0)'</span>);
+rmsTab = struct();
+<span class="keyword">for</span> sat = [<span class="string">"C"</span> <span class="string">"D"</span>]
+    res = out.(sat);
+    idxU = find(res.used);
+    rr = nan(numel(idxU), 3);
+    <span class="keyword">for</span> j = 1:numel(idxU)
+        y = res.fit.residual{j}.obs;
+        <span class="keyword">for</span> i = 1:3
+            yi = y(isfinite(y(:, i)), i);
+            rr(j, i) = sqrt(mean(yi .^ 2));
+        <span class="keyword">end</span>
+        b = res.calibration{idxU(j)}.bias.coef;
+        fprintf(<span class="string">'%-4s %-11s %9.2f %9.2f %9.2f %12.3e %12.3e\n'</span>, sat, data.(sat).used(idxU(j)), 1e9 * rr(j, :), b(1, 1), b(3, 1));
+    <span class="keyword">end</span>
+    rmsTab.(sat) = rr;
+<span class="keyword">end</span>
+fprintf(<span class="string">'(rms in nm/s^2, bias in m/s^2)\n'</span>);
+figure
+ax = [<span class="string">"x"</span> <span class="string">"y"</span> <span class="string">"z"</span>];
+<span class="keyword">for</span> i = 1:3
+    subplot(1, 3, i)
+    plot(1:size(rmsTab.C, 1), 1e9 * rmsTab.C(:, i), <span class="string">'o-'</span>, 1:size(rmsTab.D, 1), 1e9 * rmsTab.D(:, i), <span class="string">'s-'</span>), grid <span class="string">on</span>
+    xlabel(<span class="string">'day of the campaign'</span>), ylabel(<span class="string">'residual RMS (nm/s^2)'</span>), title(<span class="string">"axis "</span> + ax(i))
+<span class="keyword">end</span>
+legend([<span class="string">"GRACE-C"</span> <span class="string">"GRACE-D"</span>], <span class="string">'Location'</span>, <span class="string">'best'</span>)
+</pre>
+<pre class="codeoutput">sat  day             rms x     rms y     rms z      b_x(t0)      b_z(t0)
+C    2020-01-22       2.01      0.52      2.10   -3.049e-07   -1.628e-07
+C    2020-01-23       1.82      0.52      2.30   -3.048e-07   -1.617e-07
+C    2020-01-24       2.02      0.59      2.18   -3.040e-07   -1.618e-07
+C    2020-01-25       1.96      0.51      2.05   -3.044e-07   -1.627e-07
+C    2020-01-26       1.95      0.52      2.01   -3.041e-07   -1.634e-07
+D    2020-01-22       1.98      0.55      2.09    3.036e-07   -1.622e-07
+D    2020-01-23       1.76      0.57      2.40    3.046e-07   -1.617e-07
+D    2020-01-24       1.85      0.69      2.72    3.043e-07   -1.623e-07
+D    2020-01-25       1.87      0.65      2.24    3.049e-07   -1.632e-07
+D    2020-01-26       1.89      0.63      2.19    3.043e-07   -1.634e-07
+(rms in nm/s^2, bias in m/s^2)
+</pre>
+<h2 id="6">Step 6 - What the firings do to one day</h2>
+<p>GRACE-D's 2020-01-22 is the first day after a safe mode; <tt>tools/dayDiagnosis.m</tt> found its ACT1B resuming around noon and the attitude re-acquired on thrusters, with over a hundred firings in one hour, and the day's cross-track residual dropping to below 1 nm/s^2 once every firing is cut (CLAUDE.md, PR #131). Here that day alone is calibrated twice against the same reference - the Model's reference of the first call, handed back as an Arc (<tt>diagnostics.rawReference</tt>), so the Model is not evaluated twice - once with its THR1B masked and once without.</p>
+<pre class="codeinput">iD = find(data.D.used == <span class="string">"2020-01-22"</span>, 1);
+<span class="keyword">if</span> isempty(iD)
+    fprintf(<span class="string">'GRACE-D 2020-01-22 is not in the pool; skipped\n'</span>);
+<span class="keyword">else</span>
+    dd = data.D;
+    MD = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"D"</span>), o, <span class="string">'Attitude'</span>, dd.att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+    thrArgs = {};
+    <span class="keyword">if</span> ~isempty(dd.thr{iD}), thrArgs = {<span class="string">'Thrusters'</span>, dd.thr{iD}}; <span class="keyword">end</span>
+    r1 = NonGravForces.app.calibrate(dd.acc(iD), MD, <span class="string">'Orbit'</span>, dd.orb(iD), <span class="string">'Attitude'</span>, dd.att, thrArgs{:}, <span class="keyword">...</span>
+        <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0, <span class="string">'BiasBasis'</span>, <span class="string">"linear"</span>});
+    r0 = NonGravForces.app.calibrate(dd.acc(iD), r1.diagnostics.rawReference, <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0, <span class="string">'BiasBasis'</span>, <span class="string">"linear"</span>});
+    fprintf(<span class="string">'GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:\n'</span>);
+    fprintf(<span class="string">'   THR1B masked:     [%.2f %.2f %.2f], %d samples with zero weight\n'</span>, 1e9 * r1.calibration.uncertainty.residualRms, <span class="keyword">...</span>
+        nnz(r1.arc.weights == 0));
+    fprintf(<span class="string">'   THR1B not masked: [%.2f %.2f %.2f], %d samples with zero weight\n'</span>, 1e9 * r0.calibration.uncertainty.residualRms, <span class="keyword">...</span>
+        nnz(r0.arc.weights == 0));
+    th = dd.thr{iD};
+    <span class="keyword">if</span> ~isempty(th)
+        on = startsWith(th.names, <span class="string">"on_time_"</span>);
+        fprintf(<span class="string">'   THR1B records with a firing that day: %d\n'</span>, nnz(any(th.obs(:, on) &gt; 0, 2)));
+    <span class="keyword">end</span>
+    res0 = r0.diagnostics.fit.residual.obs(:, 2); res1 = r1.diagnostics.fit.residual.obs(:, 2);
+    th0 = double(dd.acc(iD).t - dd.acc(iD).t(1)) / 3600e9;
+    figure
+    plot(th0, 1e9 * res0, th0, 1e9 * res1), grid <span class="string">on</span>
+    xlabel(<span class="string">'hours since the first ACT1B record of the day'</span>), ylabel(<span class="string">'cross-track residual (nm/s^2)'</span>)
+    legend([<span class="string">"THR1B not masked"</span> <span class="string">"THR1B masked"</span>]), title(<span class="string">'GRACE-D, 2020-01-22'</span>)
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
+lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search
+edge; check the time systems, nothing was shifted. 
+GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:
+   THR1B masked:     [1.98 0.55 2.07], 11136 samples with zero weight
+   THR1B not masked: [3.54 84.93 13.43], 1438 samples with zero weight
+   THR1B records with a firing that day: 310
+</pre>
+<h2 id="7">Step 7 - The whole month: the tools</h2>
+<p>Two tools in <tt>tools/</tt> take this further on the pool; they are development instruments, run on the CI runner by <tt>.github/workflows/release-checks.yml</tt>, not parts of the toolbox's surface:</p>
+<div>
+<ul>
+<li>
+<tt>regressionBaseline</tt> calibrates every day of 2020-01 for C and D exactly as Step 4 does (THR1B passed since PR #134, 100 day-bootstrap replicates) and compares every scale and bias with the frozen <tt>tools/baseline_reference.json</tt>; a release must leave each within three of its sigmas. A quick trial: <tt>regressionBaseline('Days', 22:24, 'Satellites', "D", 'NBoot', 0, 'Mode', "trial")</tt>.</li>
+<li>
+<tt>dayDiagnosis</tt> takes one day apart hour by hour - residual, firings, attitude rate, flags - and is where the GRACE-D 2020-01-22 finding of Step 6 came from: <tt>dayDiagnosis('Cases', ["D 2020-01-22" "C 2020-01-22"])</tt>.</li>
+</ul>
+</div>
+<p>Neither is called here: the month takes over an hour.</p>
+<pre class="codeinput">fprintf(<span class="string">'frozen baseline: %s\n'</span>, fullfile(root, <span class="string">'tools'</span>, <span class="string">'baseline_reference.json'</span>));
+ref = jsondecode(fileread(fullfile(root, <span class="string">'tools'</span>, <span class="string">'baseline_reference.json'</span>)));
+<span class="keyword">for</span> sat = [<span class="string">"C"</span> <span class="string">"D"</span>]
+    <span class="keyword">if</span> isfield(ref.result, sat)
+        rs = ref.result.(sat);
+        fprintf(<span class="string">'GRACE-%s over %d days of 2020-01: S_xx %.4f +- %.4f, S_zz %.4f +- %.4f, residual RMS [%.2f %.2f %.2f] nm/s^2\n'</span>, <span class="keyword">...</span>
+            sat, numel(rs.usedDays), rs.scale(1), rs.scaleSigma(1), rs.scale(3), rs.scaleSigma(3), 1e9 * rs.residualRms);
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">frozen baseline: C:\actions-runner\_work\NonGravForces\NonGravForces\NonGravForces\tools\baseline_reference.json
+GRACE-C over 31 days of 2020-01: S_xx 0.9991 +- 0.0026, S_zz 1.0924 +- 0.0026, residual RMS [2.24 0.71 2.03] nm/s^2
+GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, residual RMS [2.20 0.81 2.27] nm/s^2
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 14 - A real month from the data pool
+% The committed excerpts are minutes long; a calibration that means something is days long. Whole
+% days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the
+% environment variable DATAPOOL names (|setupNonGravForces('FetchPool', ...)| or the toolbox
+% installer fill it). This tutorial reads five days of January 2020 for both GRACE-FO satellites
+% from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with
+% the standard Model and the thruster firings of THR1B masked, and looks at the residual day by
+% day. The days are chosen to contain a known event: GRACE-D came out of a safe mode on
+% 2020-01-22 and re-acquired its attitude on thrusters.
+%
+% *What you will learn*
+%
+% * how to resolve the pool with |NonGravForces.dataPool| and where the products lie in it;
+% * how to read whole Level-1B days (ACT1B, GNV1B, SCA1B, THR1B) into the Arcs, orbits and
+%   attitude |app.calibrate| takes, and how to skip a day without records;
+% * how to build the standard preset's density scale from the pool's Swarm month and CLS F30;
+% * how to calibrate a campaign with THR1B, read the per-day residuals, and see what the firings
+%   do to one day;
+% * which tools in |tools/| run the full month (|regressionBaseline|, |dayDiagnosis|).
+%
+% *Requirements:* the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and
+% D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the
+% pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on
+% the CI runner (the standard Model at 1 Hz over whole days dominates).
+%
+% Requirements: data pool
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Resolve the pool
+% |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
+% older READING_DATA_POOL, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
+% set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
+% |GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/| for Level-1B days, |EOP/finals2000A.all|,
+% |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.
+pool = NonGravForces.dataPool();
+root = fileparts(which('setupNonGravForces'));
+monthDir = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020");
+eopFile = fullfile(pool, "EOP", "finals2000A.all");
+swFile = fullfile(pool, "SpaceWeather", "SW-All.csv");
+if ~isfile(eopFile), eopFile = fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'); end
+if ~isfile(swFile), swFile = fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'); end
+swarm = string(fullfile(pool, "Swarm", "DNSxPOD", "2020", "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01.csv"));
+f30 = fullfile(pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
+assert(isfolder(monthDir), 'the pool holds no GRACE-FO Level-1B for 2020: fetch the month (setupNonGravForces ''PoolMonths'')');
+assert(all(isfile(swarm)) && isfile(f30), 'the pool lacks the Swarm month 2020-01 or CLS F30: setupNonGravForces(''FetchPool'', ...)');
+fprintf('pool %s\nEOP %s\nspace weather %s\n', pool, eopFile, swFile);
+days = "2020-01-" + compose("%02d", 22:26);
+fprintf('days: %s\n', strjoin(days, ', '));
+
+%% Step 2 - The auxiliary data and the density scale
+% The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The
+% standard preset multiplies the density by an observed daily scale: Swarm's density over
+% NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise
+% ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the
+% preset's.
+eop = referenceSystem.readEop(eopFile);
+sw = NonGravForces.io.spaceWeather(swFile);
+o = NonGravForces.Options("standard");
+D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
+S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback', D);
+fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
+
+%% Step 3 - Read the days of both satellites
+% Each day folder holds the products as |<PRODUCT>_<yyyy-mm-dd>_<sat>_04.txt|. Per satellite and
+% day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all
+% days, THR1B into an Arc for the mask stage. A day whose files hold no records
+% (|gracefoReading:readL1b:noData|, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped
+% and listed; every other reader error stops the run. A THR1B file without records is a day
+% without firings ([]). This is the loop of |tools/regressionBaseline.m| (its |localReadMonth|),
+% written out.
+names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
+data = struct();
+for sat = ["C" "D"]
+    acc = timeSeriesPreparation.Arc.empty; orb = struct('epoch', {}, 'r', {}, 'v', {});
+    thr = cell(1, 0); used = strings(1, 0); skipped = strings(1, 0);
+    dayS = []; secS = []; qS = [];
+    for d = days
+        fp = @(p) fullfile(monthDir, d, p + "_" + d + "_" + sat + "_04.txt");
+        if ~all(arrayfun(@(p) isfile(fp(p)), ["ACT1B" "GNV1B" "SCA1B" "THR1B"]))
+            skipped(end + 1) = d + " (files missing)"; %#ok<SAGROW>
+            continue
+        end
+        try
+            [epC, a] = NonGravForces.io.readACC1B(fp("ACT1B"));
+            [ep, r, v] = NonGravForces.io.readGNV1B(fp("GNV1B"), 'Eop', eop);
+            [e, q] = NonGravForces.io.readSCA1B(fp("SCA1B"));
+        catch err
+            if err.identifier ~= "gracefoReading:readL1b:noData", rethrow(err); end
+            skipped(end + 1) = d + " (no records)"; %#ok<SAGROW>
+            continue
+        end
+        th = [];
+        try
+            [tt, ot, at] = gracefoReading.readL1b(fp("THR1B"), "TimeFormat", "gpsns");
+            th = timeSeriesPreparation.Arc(tt, ot, at);
+        catch err
+            if err.identifier ~= "gracefoReading:readL1b:noData", rethrow(err); end
+        end
+        aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
+            "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B");
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux); %#ok<SAGROW>
+        orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<SAGROW>
+        thr{end + 1} = th; %#ok<SAGROW>
+        dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>
+        used(end + 1) = d; %#ok<SAGROW>
+    end
+    att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], "GPS"), qS);
+    data.(sat) = struct('acc', acc, 'orb', orb, 'thr', {thr}, 'att', att, 'used', used, 'skipped', skipped);
+    fprintf('GRACE-%s: %d days read (%s), ACT1B records per day %s\n', sat, numel(used), strjoin(used, ' '), ...
+        mat2str(arrayfun(@(x) numel(x.t), acc)));
+    if ~isempty(skipped), fprintf('   skipped: %s\n', strjoin(skipped, ', ')); end
+end
+
+%% Step 4 - Calibrate each satellite jointly over the days
+% One |app.calibrate| call per satellite: the Arc array, the Model of THAT satellite (its own
+% panel model and mass), the orbits as a struct array, one attitude provider, and 'Thrusters' as a
+% cell with one THR1B Arc per day. The fit is the regression baseline's: a linear bias per day,
+% one common scale; the bootstrap over days is short ('NBoot' 20; with fewer than ten days the
+% estimator warns that a day bootstrap rests on few days). Each call evaluates the standard
+% Model at 1 Hz over every day and is what takes the time.
+out = struct();
+for sat = ["C" "D"]
+    dd = data.(sat);
+    M = NonGravForces.Model(NonGravForces.geom.graceFO(sat), o, 'Attitude', dd.att, 'Eop', eop, ...
+        'SpaceWeather', sw, 'DensityScale', S);
+    t0 = tic;
+    res = NonGravForces.app.calibrate(dd.acc, M, 'Orbit', dd.orb, 'Attitude', dd.att, 'Thrusters', dd.thr, ...
+        'Fit', {'NBoot', 20, 'BiasBasis', "linear"});
+    out.(sat) = res;
+    c = res.calibration{find(res.used, 1)};
+    fprintf('GRACE-%s (%.0f s): S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (day bootstrap), %d of %d days used\n', sat, toc(t0), ...
+        c.scale(1, 1), c.uncertainty.sigmaScaleBootstrap(1, 1), c.scale(3, 3), c.uncertainty.sigmaScaleBootstrap(3, 3), ...
+        nnz(res.used), numel(res.used));
+    fprintf('   residual RMS over the days [%.2f %.2f %.2f] nm/s^2\n', 1e9 * c.uncertainty.residualRms);
+end
+
+%% Step 5 - The residual day by day
+% |res.fit.residual| holds one residual Arc per USED day (the fit's observation minus its
+% prediction, NaN where not fitted). Its RMS per day and axis is the first thing to read: a
+% residual over several days can be carried by one of them. The bias coefficients are each day's
+% own (value at the day's first epoch and slope per day).
+fprintf('%-4s %-11s %9s %9s %9s %12s %12s\n', 'sat', 'day', 'rms x', 'rms y', 'rms z', 'b_x(t0)', 'b_z(t0)');
+rmsTab = struct();
+for sat = ["C" "D"]
+    res = out.(sat);
+    idxU = find(res.used);
+    rr = nan(numel(idxU), 3);
+    for j = 1:numel(idxU)
+        y = res.fit.residual{j}.obs;
+        for i = 1:3
+            yi = y(isfinite(y(:, i)), i);
+            rr(j, i) = sqrt(mean(yi .^ 2));
+        end
+        b = res.calibration{idxU(j)}.bias.coef;
+        fprintf('%-4s %-11s %9.2f %9.2f %9.2f %12.3e %12.3e\n', sat, data.(sat).used(idxU(j)), 1e9 * rr(j, :), b(1, 1), b(3, 1));
+    end
+    rmsTab.(sat) = rr;
+end
+fprintf('(rms in nm/s^2, bias in m/s^2)\n');
+figure
+ax = ["x" "y" "z"];
+for i = 1:3
+    subplot(1, 3, i)
+    plot(1:size(rmsTab.C, 1), 1e9 * rmsTab.C(:, i), 'o-', 1:size(rmsTab.D, 1), 1e9 * rmsTab.D(:, i), 's-'), grid on
+    xlabel('day of the campaign'), ylabel('residual RMS (nm/s^2)'), title("axis " + ax(i))
+end
+legend(["GRACE-C" "GRACE-D"], 'Location', 'best')
+
+%% Step 6 - What the firings do to one day
+% GRACE-D's 2020-01-22 is the first day after a safe mode; |tools/dayDiagnosis.m| found its ACT1B
+% resuming around noon and the attitude re-acquired on thrusters, with over a hundred firings in
+% one hour, and the day's cross-track residual dropping to below 1 nm/s^2 once every firing is
+% cut (CLAUDE.md, PR #131). Here that day alone is calibrated twice against the same reference -
+% the Model's reference of the first call, handed back as an Arc (|diagnostics.rawReference|),
+% so the Model is not evaluated twice - once with its THR1B masked and once without.
+iD = find(data.D.used == "2020-01-22", 1);
+if isempty(iD)
+    fprintf('GRACE-D 2020-01-22 is not in the pool; skipped\n');
+else
+    dd = data.D;
+    MD = NonGravForces.Model(NonGravForces.geom.graceFO("D"), o, 'Attitude', dd.att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+    thrArgs = {};
+    if ~isempty(dd.thr{iD}), thrArgs = {'Thrusters', dd.thr{iD}}; end
+    r1 = NonGravForces.app.calibrate(dd.acc(iD), MD, 'Orbit', dd.orb(iD), 'Attitude', dd.att, thrArgs{:}, ...
+        'Fit', {'NBoot', 0, 'BiasBasis', "linear"});
+    r0 = NonGravForces.app.calibrate(dd.acc(iD), r1.diagnostics.rawReference, 'Fit', {'NBoot', 0, 'BiasBasis', "linear"});
+    fprintf('GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:\n');
+    fprintf('   THR1B masked:     [%.2f %.2f %.2f], %d samples with zero weight\n', 1e9 * r1.calibration.uncertainty.residualRms, ...
+        nnz(r1.arc.weights == 0));
+    fprintf('   THR1B not masked: [%.2f %.2f %.2f], %d samples with zero weight\n', 1e9 * r0.calibration.uncertainty.residualRms, ...
+        nnz(r0.arc.weights == 0));
+    th = dd.thr{iD};
+    if ~isempty(th)
+        on = startsWith(th.names, "on_time_");
+        fprintf('   THR1B records with a firing that day: %d\n', nnz(any(th.obs(:, on) > 0, 2)));
+    end
+    res0 = r0.diagnostics.fit.residual.obs(:, 2); res1 = r1.diagnostics.fit.residual.obs(:, 2);
+    th0 = double(dd.acc(iD).t - dd.acc(iD).t(1)) / 3600e9;
+    figure
+    plot(th0, 1e9 * res0, th0, 1e9 * res1), grid on
+    xlabel('hours since the first ACT1B record of the day'), ylabel('cross-track residual (nm/s^2)')
+    legend(["THR1B not masked" "THR1B masked"]), title('GRACE-D, 2020-01-22')
+end
+
+%% Step 7 - The whole month: the tools
+% Two tools in |tools/| take this further on the pool; they are development instruments, run on
+% the CI runner by |.github/workflows/release-checks.yml|, not parts of the toolbox's surface:
+%
+% * |regressionBaseline| calibrates every day of 2020-01 for C and D exactly as Step 4 does
+%   (THR1B passed since PR #134, 100 day-bootstrap replicates) and compares every scale and bias
+%   with the frozen |tools/baseline_reference.json|; a release must leave each within three of its
+%   sigmas. A quick trial: |regressionBaseline('Days', 22:24, 'Satellites', "D", 'NBoot', 0, 'Mode', "trial")|.
+% * |dayDiagnosis| takes one day apart hour by hour - residual, firings, attitude rate, flags -
+%   and is where the GRACE-D 2020-01-22 finding of Step 6 came from:
+%   |dayDiagnosis('Cases', ["D 2020-01-22" "C 2020-01-22"])|.
+%
+% Neither is called here: the month takes over an hour.
+fprintf('frozen baseline: %s\n', fullfile(root, 'tools', 'baseline_reference.json'));
+ref = jsondecode(fileread(fullfile(root, 'tools', 'baseline_reference.json')));
+for sat = ["C" "D"]
+    if isfield(ref.result, sat)
+        rs = ref.result.(sat);
+        fprintf('GRACE-%s over %d days of 2020-01: S_xx %.4f +- %.4f, S_zz %.4f +- %.4f, residual RMS [%.2f %.2f %.2f] nm/s^2\n', ...
+            sat, numel(rs.usedDays), rs.scale(1), rs.scaleSigma(1), rs.scale(3), rs.scaleSigma(3), 1e9 * rs.residualRms);
+    end
+end
+
+##### SOURCE END #####
+-->
+</body>
+</html>

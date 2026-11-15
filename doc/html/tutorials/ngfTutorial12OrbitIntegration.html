@@ -1,0 +1,499 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 12 - Driving an orbit integrator</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial12OrbitIntegration.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 12 - Driving an orbit integrator</h1>
+<!--introduction-->
+<p>NonGravForces computes forces; it does not integrate orbits. An integrator - here gjToolbox, the Gauss-Jackson integrator of odeSuite - needs the non-gravitational acceleration as a right-hand side it can call at any time and state, thousands of times. <tt>app.DynamicsSource</tt> is that seam: it implements gjToolbox's frozen <tt>DynamicsSource</tt> interface, and it has two evaluation paths, the normative MATLAB one (<tt>Model.accel</tt> at every call) and a NATIVE one in which everything that depends on time only is tabulated once and the whole force chain is evaluated in C. This tutorial builds both, shows what the native path refuses, checks the two against each other and against <tt>Model.accel</tt>, and propagates a five-minute arc with both bindings.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>what <tt>app.DynamicsSource</tt> needs (a complete Model, a TAI run epoch) and its three-phase life: construct, <tt>prepare</tt> per run, <tt>accel</tt> per step, <tt>release</tt>;</li>
+<li>which options the native path refuses by name (dtm2020, ceresClimatology, transient walls without 'ThermalOrbit' or on the MATLAB path) and why;</li>
+<li>how 'ThermalOrbit' serves the standard preset's transient wall temperatures as a table;</li>
+<li>how close the native evaluator is to <tt>Model.accel</tt> at a table node and between nodes;</li>
+<li>how to propagate with <tt>gjToolbox.propagate</tt> on the "vectorized" and the "native" binding and compare the accelerations along the propagated arc with <tt>Model.accel</tt>.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file read is committed in <tt>data/</tt>. gjToolbox must be installed (<tt>gjToolboxSetup</tt>) with its native stepping kernel built (<tt>buildtool mex</tt> in odeSuite), and NonGravForces' MEX target "rhs" must be built (<tt>NonGravForces.buildMex</tt>); the gate's <tt>ciGate</tt> builds both. Run time: under a minute.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Check the integrator and the native evaluator</a>
+</li>
+<li>
+<a href="#2">Step 2 - The data and the run epoch</a>
+</li>
+<li>
+<a href="#3">Step 3 - What the native path refuses</a>
+</li>
+<li>
+<a href="#4">Step 4 - The standard preset on the native path, with 'ThermalOrbit'</a>
+</li>
+<li>
+<a href="#5">Step 5 - The two paths of one source</a>
+</li>
+<li>
+<a href="#6">Step 6 - Propagate five minutes with both bindings</a>
+</li>
+<li>
+<a href="#7">Step 7 - The accelerations along the propagated arc</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Check the integrator and the native evaluator</h2>
+<p>
+<tt>app.DynamicsSource</tt> subclasses <tt>gjToolbox.DynamicsSource</tt>, so the class does not even load without gjToolbox. The native path needs the compiled evaluator <tt>mex/ngfRhs.c</tt>, the <tt>NonGravForces.buildMex</tt> target "rhs"; <tt>'Check', true</tt> only reports whether it is built and current, it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own compiled stepping kernel.</p>
+<pre class="codeinput">assert(~isempty(which(<span class="string">'gjToolbox.DynamicsSource'</span>)), <span class="string">'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout'</span>);
+rep = NonGravForces.buildMex(<span class="string">'Check'</span>, true, <span class="string">'Target'</span>, <span class="string">"rhs"</span>);
+fprintf(<span class="string">'rhs evaluator %s: up to date %d\n'</span>, rep.file, rep.upToDate);
+fprintf(<span class="string">'gjToolbox native stepping kernel available: %d\n'</span>, gjToolbox.nativeStepper(<span class="string">"available"</span>));
+assert(rep.upToDate, <span class="string">'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")'</span>);
+</pre>
+<pre class="codeoutput">rhs evaluator C:\actions-runner\_work\NonGravForces\NonGravForces\NonGravForces\+NonGravForces\+app\private\rhsGateway.mexw64: up to date 1
+gjToolbox native stepping kernel available: 1
+</pre>
+<h2 id="2">Step 2 - The data and the run epoch</h2>
+<p>The reference day's ten minutes: the GNV1B orbit (rotated into the GCRS), the SCA1B attitude, the space weather and the EOP. An integrator counts time in SECONDS FROM A RUN EPOCH; gjToolbox takes that epoch as an unzoned datetime in TAI, and the source must be given the same one. Here it is the first GNV1B epoch, so t = 0 is 2020-01-01 00:00:00 GPS and t = k - 1 is record k. <tt>orbAll</tt> packs the whole excerpt as a struct (.epoch, .r, .v) - the form 'ThermalOrbit' takes.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+[ep, r, v] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+e1 = referenceSystem.daySecondToEpoch([ep.day(1) ep.sec(1)], ep.scale);
+tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, <span class="string">"TAI"</span>), <span class="string">"datetime"</span>);
+orbAll = struct(<span class="string">'epoch'</span>, referenceSystem.daySecondToEpoch([ep.day(:) ep.sec(:)], ep.scale), <span class="string">'r'</span>, r, <span class="string">'v'</span>, v);
+fprintf(<span class="string">'run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n'</span>, string(tai), numel(ep.sec), round(ep.sec(end) - ep.sec(1)));
+</pre>
+<pre class="codeoutput">run epoch (TAI) 01-Jan-2020 00:00:19; 600 orbit records, t = 0 .. 599 s
+</pre>
+<h2 id="3">Step 3 - What the native path refuses</h2>
+<p>The native evaluator ports the whole chain to C, and an option it does not port is REFUSED by name rather than evaluated as something else. Four cases, each caught and its identifier printed:</p>
+<div>
+<ul>
+<li>
+<tt>drag.density</tt> "dtm2020" and <tt>erp.backend</tt> "ceresClimatology" have no native evaluator (<tt>unsupportedOption</tt>, at construction) - use them through <tt>Model.accel</tt> or <tt>series</tt>;</li>
+<li>the standard preset's TRANSIENT wall temperatures depend on their history, while an integrator calls <tt>accel</tt> at times out of order and repeatedly at one t. The native path therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by time; without it, or on the MATLAB path ('Native' false), where every call would restart the walls from the steady state, construction is refused (<tt>inputModel</tt>).</li>
+</ul>
+</div>
+<p>The first two Models use the standard preset unscaled with steady walls, so that the refusal shown is the one about the option named.</p>
+<pre class="codeinput">base = NonGravForces.Options(<span class="string">"standard"</span>, <span class="string">"drag.densityScale"</span>, <span class="string">"none"</span>, <span class="string">"thermal.model"</span>, <span class="string">"steadyState"</span>);
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+Mstd = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+cases = {
+    <span class="string">"dtm2020"</span>,             NonGravForces.Model(macro, base.set(<span class="string">"drag.density"</span>, <span class="string">"dtm2020"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw), {}
+    <span class="string">"ceresClimatology"</span>,    NonGravForces.Model(macro, base.set(<span class="string">"erp.backend"</span>, <span class="string">"ceresClimatology"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw), {}
+    <span class="string">"transient, no orbit"</span>, Mstd, {}
+    <span class="string">"transient, MATLAB"</span>,   Mstd, {<span class="string">'Native'</span>, false, <span class="string">'ThermalOrbit'</span>, orbAll}};
+<span class="keyword">for</span> c = 1:size(cases, 1)
+    <span class="keyword">try</span>
+        NonGravForces.app.DynamicsSource(cases{c, 2}, <span class="string">'Epoch'</span>, tai, cases{c, 3}{:});
+        fprintf(<span class="string">'%-22s accepted\n'</span>, cases{c, 1});
+    <span class="keyword">catch</span> err
+        fprintf(<span class="string">'%-22s refused: %s\n'</span>, cases{c, 1}, err.identifier);
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">dtm2020                refused: NonGravForces:DynamicsSource:unsupportedOption
+ceresClimatology       refused: NonGravForces:DynamicsSource:unsupportedOption
+transient, no orbit    refused: NonGravForces:DynamicsSource:inputModel
+transient, MATLAB      refused: NonGravForces:DynamicsSource:inputModel
+</pre>
+<h2 id="4">Step 4 - The standard preset on the native path, with 'ThermalOrbit'</h2>
+<p>The standard preset as shipped, with the reference orbit for its walls. <tt>prepare(context)</tt> binds the source to one run: the context's 'Span' (and the integrator's 'StencilSpan') in seconds from the run epoch, plus 'Margin_s' on either side, is what the tables cover - the attitude and the thermal orbit must cover it too. 'TableStep_s' is the table spacing. The tables are exact at their nodes (every multiple of 60 s here), so at a node the native acceleration and <tt>Model.accel</tt> are two implementations of the same expressions. <tt>Model.accel</tt> is evaluated along the WHOLE orbit, as the table was: the transient walls start from the steady state at the first epoch of a call.</p>
+<pre class="codeinput">src = NonGravForces.app.DynamicsSource(Mstd, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30, <span class="string">'TableStep_s'</span>, 60, <span class="string">'ThermalOrbit'</span>, orbAll);
+src = src.prepare(struct(<span class="string">'Span'</span>, [120 420], <span class="string">'StencilSpan'</span>, [120 420], <span class="string">'MaxColumns'</span>, 1));
+aG = Mstd.accel(orbAll.epoch, orbAll.r, orbAll.v, [], <span class="string">'Frame'</span>, <span class="string">"gcrs"</span>);
+fprintf(<span class="string">'%6s %10s %14s %12s\n'</span>, <span class="string">'t [s]'</span>, <span class="string">'node'</span>, <span class="string">'|a| [m/s^2]'</span>, <span class="string">'rel. diff'</span>);
+<span class="keyword">for</span> k = [121 151 181 241 301 361 391 421]
+    t = double(ep.sec(k) - ep.sec(1));
+    a1 = src.accel(t, r(:, k), v(:, k));
+    fprintf(<span class="string">'%6d %10d %14.4e %12.2e\n'</span>, t, mod(t, 60) == 0, norm(aG(:, k)), norm(a1 - aG(:, k)) / norm(aG(:, k)));
+<span class="keyword">end</span>
+d = src.diagnostics(180, r(:, 181), v(:, 181));
+fprintf(<span class="string">'native diagnostics at t = 180 s: rho %.3e kg/m^3 (scale %.3f), shadow factor %.2f, mass %.3f kg\n'</span>, <span class="keyword">...</span>
+    d.rho, d.densityScale, d.nu, d.mass_kg);
+src.release();
+</pre>
+<pre class="codeoutput"> t [s]       node    |a| [m/s^2]    rel. diff
+   120          1     2.6080e-08     6.70e-16
+   150          0     2.5596e-08     1.16e-05
+   180          1     2.5551e-08     5.62e-16
+   240          1     2.5811e-08     0.00e+00
+   300          1     2.6209e-08     6.54e-16
+   360          1     2.6636e-08     4.35e-16
+   390          0     2.6962e-08     6.17e-06
+   420          1     2.7288e-08     8.94e-16
+native diagnostics at t = 180 s: rho 1.742e-14 kg/m^3 (scale 0.408), shadow factor 1.00, mass 601.214 kg
+</pre>
+<h2 id="5">Step 5 - The two paths of one source</h2>
+<p>With steady-state walls ('thermal.model' "steadyState") the MATLAB path can serve the same Model: 'Native' false makes <tt>accel</tt> call <tt>Model.accel</tt> itself. The two paths of one source agree at a node to rounding; the native one exists to be cheap in an integrator's inner loop, which the timing of single-state calls shows.</p>
+<pre class="codeinput">Ms = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>).set(<span class="string">"thermal.model"</span>, <span class="string">"steadyState"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+    <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+srcN = NonGravForces.app.DynamicsSource(Ms, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30, <span class="string">'TableStep_s'</span>, 60);
+srcN = srcN.prepare(struct(<span class="string">'Span'</span>, [120 420], <span class="string">'StencilSpan'</span>, [120 420], <span class="string">'MaxColumns'</span>, 1));
+srcM = NonGravForces.app.DynamicsSource(Ms, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30, <span class="string">'TableStep_s'</span>, 60, <span class="string">'Native'</span>, false);
+srcM = srcM.prepare(struct(<span class="string">'Span'</span>, [120 420], <span class="string">'StencilSpan'</span>, [120 420], <span class="string">'MaxColumns'</span>, 1));
+aN = srcN.accel(180, r(:, 181), v(:, 181));
+aM = srcM.accel(180, r(:, 181), v(:, 181));
+fprintf(<span class="string">'native vs MATLAB path at t = 180 s: relative difference %.2e\n'</span>, norm(aN - aM) / norm(aM));
+n = 20;
+t0 = tic; <span class="keyword">for</span> k = 1:n, srcN.accel(180, r(:, 181), v(:, 181)); <span class="keyword">end</span>, tN = toc(t0) / n;
+t0 = tic; <span class="keyword">for</span> k = 1:n, srcM.accel(180, r(:, 181), v(:, 181)); <span class="keyword">end</span>, tM = toc(t0) / n;
+fprintf(<span class="string">'one state: native %.3f ms, MATLAB %.3f ms (ratio %.3f, this host)\n'</span>, 1e3 * tN, 1e3 * tM, tN / tM);
+srcN.release(); srcM.release();
+</pre>
+<pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 6.18e-16
+one state: native 0.468 ms, MATLAB 28.185 ms (ratio 0.017, this host)
+</pre>
+<h2 id="6">Step 6 - Propagate five minutes with both bindings</h2>
+<p>
+<tt>gjToolbox.Dynamics(source, 'Binding', b)</tt> tells the integrator how to call the source: "vectorized" calls <tt>accel</tt> from MATLAB, "native" hands the source's compiled entry to the C stepper, which then steps AND evaluates in C. <tt>gjToolbox.Options</tt> sets the run epoch (the same TAI datetime), the step (s), the order and the start-up. <tt>gjToolbox.propagate(dyn, [t0 t1], r0, v0, opt)</tt> returns a Solution whose <tt>T</tt> (s from the epoch), <tt>R</tt> and <tt>V</tt> (N x 3, GCRS) are the nodes.</p>
+<p>The arc has NO GRAVITY: this toolbox computes none, and a gravity source is another toolbox's (the 'Gravity' option). The state therefore flies a straight line and climbs tens of kilometres in five minutes - out of the Swarm height bracket the observed density scale is defined over, where the standard scale refuses. So this run uses the DRIVER scale (one factor per day, no height dependence) and steady walls, as the toolbox's own integration test does. The point is that the source is the same on both bindings, not that the arc is an orbit.</p>
+<pre class="codeinput">Ma = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>).set(<span class="string">"drag.densityScale"</span>, <span class="string">"driver"</span>).set(<span class="string">"thermal.model"</span>, <span class="string">"steadyState"</span>), <span class="keyword">...</span>
+    <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+warnState = warning(<span class="string">'off'</span>, <span class="string">'gjToolbox:dynamics:fdGradient'</span>);
+opt = gjToolbox.Options(<span class="string">'Epoch'</span>, tai, <span class="string">'Step'</span>, 5, <span class="string">'Order'</span>, 8, <span class="string">'Startup'</span>, <span class="string">"onesided"</span>);
+srcV = NonGravForces.app.DynamicsSource(Ma, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30, <span class="string">'Native'</span>, false);
+srcC = NonGravForces.app.DynamicsSource(Ma, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30);
+dynV = gjToolbox.Dynamics(srcV, <span class="string">'Binding'</span>, <span class="string">"vectorized"</span>, <span class="string">'ValidateGradient'</span>, false, <span class="string">'FiniteDifferenceFallback'</span>, false);
+dynC = gjToolbox.Dynamics(srcC, <span class="string">'Binding'</span>, <span class="string">"native"</span>, <span class="string">'ValidateGradient'</span>, false, <span class="string">'FiniteDifferenceFallback'</span>, false);
+r0 = r(:, 121); v0 = v(:, 121);
+t1 = tic; solV = gjToolbox.propagate(dynV, [120 420], r0, v0, opt); secV = toc(t1);
+t1 = tic; solC = gjToolbox.propagate(dynC, [120 420], r0, v0, opt); secC = toc(t1);
+warning(warnState);
+fprintf(<span class="string">'vectorized: %d nodes, %d force evaluations, %.2f s\n'</span>, numel(solV.T), solV.Diagnostics.ForceEvals.total, secV);
+fprintf(<span class="string">'native:     %d nodes, %d force evaluations, %.2f s\n'</span>, numel(solC.T), solC.Diagnostics.ForceEvals.total, secC);
+fprintf(<span class="string">'final positions differ by %.3e m\n'</span>, norm(solC.R(end, :) - solV.R(end, :)));
+fprintf(<span class="string">'height above the start: %+.1f km after %d s (no gravity)\n'</span>, (norm(solC.R(end, :)) - norm(r0)) / 1e3, round(solC.T(end) - solC.T(1)));
+</pre>
+<pre class="codeoutput">Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
+that knows where its own discontinuities are should declare them as breakpoints;
+a multistep method silently loses its order across one it did not know about. 
+Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
+that knows where its own discontinuities are should declare them as breakpoints;
+a multistep method silently loses its order across one it did not know about. 
+vectorized: 61 nodes, 163 force evaluations, 4.60 s
+native:     61 nodes, 163 force evaluations, 0.19 s
+final positions differ by 0.000e+00 m
+height above the start: +369.8 km after 300 s (no gravity)
+</pre>
+<h2 id="7">Step 7 - The accelerations along the propagated arc</h2>
+<p>The last check closes the loop: at every node of the propagated arc, the native source's acceleration against <tt>Model.accel</tt> at the same epoch and state (<tt>Frame</tt> "gcrs"). The epoch of node time t is the first GNV1B epoch plus t seconds, in GPS. At the 60 s table nodes the two agree to rounding; between them what is left is the cubic interpolation of the time tables.</p>
+<pre class="codeinput">srcP = NonGravForces.app.DynamicsSource(Ma, <span class="string">'Epoch'</span>, tai, <span class="string">'Margin_s'</span>, 30);
+srcP = srcP.prepare(struct(<span class="string">'Span'</span>, [120 420], <span class="string">'StencilSpan'</span>, [120 420], <span class="string">'MaxColumns'</span>, 1));
+T = solC.T(:); R = solC.R.'; V = solC.V.';
+eT = referenceSystem.daySecondToEpoch([repmat(ep.day(1), numel(T), 1), ep.sec(1) + T], ep.scale);
+aModel = Ma.accel(eT, R, V, [], <span class="string">'Frame'</span>, <span class="string">"gcrs"</span>);
+aSrc = zeros(3, numel(T));
+<span class="keyword">for</span> k = 1:numel(T)
+    aSrc(:, k) = srcP.accel(T(k), R(:, k), V(:, k));
+<span class="keyword">end</span>
+srcP.release();
+rel = vecnorm(aSrc - aModel) ./ vecnorm(aModel);
+node = mod(round(T.'), 60) == 0;
+fprintf(<span class="string">'native vs Model.accel along the arc: worst %.2e at table nodes, %.2e between them\n'</span>, max(rel(node)), max(rel(~node)));
+figure
+subplot(2, 1, 1)
+plot(T, 1e9 * vecnorm(aModel), T, 1e9 * vecnorm(aSrc), <span class="string">'--'</span>), grid <span class="string">on</span>
+ylabel(<span class="string">'|a| (nm/s^2)'</span>), legend([<span class="string">"Model.accel"</span> <span class="string">"native source"</span>]), title(<span class="string">'along the propagated arc'</span>)
+subplot(2, 1, 2)
+semilogy(T, max(rel, eps), <span class="string">'.-'</span>), grid <span class="string">on</span>
+xlabel(<span class="string">'t (s from the run epoch)'</span>), ylabel(<span class="string">'relative difference'</span>)
+</pre>
+<pre class="codeoutput">native vs Model.accel along the arc: worst 1.01e-15 at table nodes, 8.12e-12 between them
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 12 - Driving an orbit integrator
+% NonGravForces computes forces; it does not integrate orbits. An integrator - here gjToolbox, the
+% Gauss-Jackson integrator of odeSuite - needs the non-gravitational acceleration as a right-hand
+% side it can call at any time and state, thousands of times. |app.DynamicsSource| is that seam:
+% it implements gjToolbox's frozen |DynamicsSource| interface, and it has two evaluation paths, the
+% normative MATLAB one (|Model.accel| at every call) and a NATIVE one in which everything that
+% depends on time only is tabulated once and the whole force chain is evaluated in C. This
+% tutorial builds both, shows what the native path refuses, checks the two against each other and
+% against |Model.accel|, and propagates a five-minute arc with both bindings.
+%
+% *What you will learn*
+%
+% * what |app.DynamicsSource| needs (a complete Model, a TAI run epoch) and its three-phase
+%   life: construct, |prepare| per run, |accel| per step, |release|;
+% * which options the native path refuses by name (dtm2020, ceresClimatology, transient walls
+%   without 'ThermalOrbit' or on the MATLAB path) and why;
+% * how 'ThermalOrbit' serves the standard preset's transient wall temperatures as a table;
+% * how close the native evaluator is to |Model.accel| at a table node and between nodes;
+% * how to propagate with |gjToolbox.propagate| on the "vectorized" and the "native" binding and
+%   compare the accelerations along the propagated arc with |Model.accel|.
+%
+% *Requirements:* none - every file read is committed in |data/|. gjToolbox must be installed
+% (|gjToolboxSetup|) with its native stepping kernel built (|buildtool mex| in odeSuite), and
+% NonGravForces' MEX target "rhs" must be built (|NonGravForces.buildMex|); the gate's |ciGate|
+% builds both. Run time: under a minute.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Check the integrator and the native evaluator
+% |app.DynamicsSource| subclasses |gjToolbox.DynamicsSource|, so the class does not even load
+% without gjToolbox. The native path needs the compiled evaluator |mex/ngfRhs.c|, the
+% |NonGravForces.buildMex| target "rhs"; |'Check', true| only reports whether it is built and
+% current, it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own
+% compiled stepping kernel.
+assert(~isempty(which('gjToolbox.DynamicsSource')), 'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout');
+rep = NonGravForces.buildMex('Check', true, 'Target', "rhs");
+fprintf('rhs evaluator %s: up to date %d\n', rep.file, rep.upToDate);
+fprintf('gjToolbox native stepping kernel available: %d\n', gjToolbox.nativeStepper("available"));
+assert(rep.upToDate, 'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")');
+
+%% Step 2 - The data and the run epoch
+% The reference day's ten minutes: the GNV1B orbit (rotated into the GCRS), the SCA1B attitude,
+% the space weather and the EOP. An integrator counts time in SECONDS FROM A RUN EPOCH; gjToolbox
+% takes that epoch as an unzoned datetime in TAI, and the source must be given the same one. Here
+% it is the first GNV1B epoch, so t = 0 is 2020-01-01 00:00:00 GPS and t = k - 1 is record k.
+% |orbAll| packs the whole excerpt as a struct (.epoch, .r, .v) - the form 'ThermalOrbit' takes.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+[ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO("C");
+e1 = referenceSystem.daySecondToEpoch([ep.day(1) ep.sec(1)], ep.scale);
+tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
+orbAll = struct('epoch', referenceSystem.daySecondToEpoch([ep.day(:) ep.sec(:)], ep.scale), 'r', r, 'v', v);
+fprintf('run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n', string(tai), numel(ep.sec), round(ep.sec(end) - ep.sec(1)));
+
+%% Step 3 - What the native path refuses
+% The native evaluator ports the whole chain to C, and an option it does not port is REFUSED by
+% name rather than evaluated as something else. Four cases, each caught and its identifier
+% printed:
+%
+% * |drag.density| "dtm2020" and |erp.backend| "ceresClimatology" have no native evaluator
+%   (|unsupportedOption|, at construction) - use them through |Model.accel| or |series|;
+% * the standard preset's TRANSIENT wall temperatures depend on their history, while an
+%   integrator calls |accel| at times out of order and repeatedly at one t. The native path
+%   therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by
+%   time; without it, or on the MATLAB path ('Native' false), where every call would restart the
+%   walls from the steady state, construction is refused (|inputModel|).
+%
+% The first two Models use the standard preset unscaled with steady walls, so that the refusal
+% shown is the one about the option named.
+base = NonGravForces.Options("standard", "drag.densityScale", "none", "thermal.model", "steadyState");
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+Mstd = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+cases = {
+    "dtm2020",             NonGravForces.Model(macro, base.set("drag.density", "dtm2020"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
+    "ceresClimatology",    NonGravForces.Model(macro, base.set("erp.backend", "ceresClimatology"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
+    "transient, no orbit", Mstd, {}
+    "transient, MATLAB",   Mstd, {'Native', false, 'ThermalOrbit', orbAll}};
+for c = 1:size(cases, 1)
+    try
+        NonGravForces.app.DynamicsSource(cases{c, 2}, 'Epoch', tai, cases{c, 3}{:});
+        fprintf('%-22s accepted\n', cases{c, 1});
+    catch err
+        fprintf('%-22s refused: %s\n', cases{c, 1}, err.identifier);
+    end
+end
+
+%% Step 4 - The standard preset on the native path, with 'ThermalOrbit'
+% The standard preset as shipped, with the reference orbit for its walls. |prepare(context)| binds
+% the source to one run: the context's 'Span' (and the integrator's 'StencilSpan') in seconds from
+% the run epoch, plus 'Margin_s' on either side, is what the tables cover - the attitude and the
+% thermal orbit must cover it too. 'TableStep_s' is the table spacing. The tables are exact at their
+% nodes (every multiple of 60 s here), so at a node the native acceleration and |Model.accel| are
+% two implementations of the same expressions. |Model.accel| is evaluated along the WHOLE orbit,
+% as the table was: the transient walls start from the steady state at the first epoch of a call.
+src = NonGravForces.app.DynamicsSource(Mstd, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60, 'ThermalOrbit', orbAll);
+src = src.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+aG = Mstd.accel(orbAll.epoch, orbAll.r, orbAll.v, [], 'Frame', "gcrs");
+fprintf('%6s %10s %14s %12s\n', 't [s]', 'node', '|a| [m/s^2]', 'rel. diff');
+for k = [121 151 181 241 301 361 391 421]
+    t = double(ep.sec(k) - ep.sec(1));
+    a1 = src.accel(t, r(:, k), v(:, k));
+    fprintf('%6d %10d %14.4e %12.2e\n', t, mod(t, 60) == 0, norm(aG(:, k)), norm(a1 - aG(:, k)) / norm(aG(:, k)));
+end
+d = src.diagnostics(180, r(:, 181), v(:, 181));
+fprintf('native diagnostics at t = 180 s: rho %.3e kg/m^3 (scale %.3f), shadow factor %.2f, mass %.3f kg\n', ...
+    d.rho, d.densityScale, d.nu, d.mass_kg);
+src.release();
+
+%% Step 5 - The two paths of one source
+% With steady-state walls ('thermal.model' "steadyState") the MATLAB path can serve the same Model:
+% 'Native' false makes |accel| call |Model.accel| itself. The two paths of one source agree at a
+% node to rounding; the native one exists to be cheap in an integrator's inner loop, which the
+% timing of single-state calls shows.
+Ms = NonGravForces.Model(macro, NonGravForces.Options("standard").set("thermal.model", "steadyState"), 'Attitude', att, ...
+    'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+srcN = NonGravForces.app.DynamicsSource(Ms, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60);
+srcN = srcN.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+srcM = NonGravForces.app.DynamicsSource(Ms, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60, 'Native', false);
+srcM = srcM.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+aN = srcN.accel(180, r(:, 181), v(:, 181));
+aM = srcM.accel(180, r(:, 181), v(:, 181));
+fprintf('native vs MATLAB path at t = 180 s: relative difference %.2e\n', norm(aN - aM) / norm(aM));
+n = 20;
+t0 = tic; for k = 1:n, srcN.accel(180, r(:, 181), v(:, 181)); end, tN = toc(t0) / n;
+t0 = tic; for k = 1:n, srcM.accel(180, r(:, 181), v(:, 181)); end, tM = toc(t0) / n;
+fprintf('one state: native %.3f ms, MATLAB %.3f ms (ratio %.3f, this host)\n', 1e3 * tN, 1e3 * tM, tN / tM);
+srcN.release(); srcM.release();
+
+%% Step 6 - Propagate five minutes with both bindings
+% |gjToolbox.Dynamics(source, 'Binding', b)| tells the integrator how to call the source:
+% "vectorized" calls |accel| from MATLAB, "native" hands the source's compiled entry to the C
+% stepper, which then steps AND evaluates in C. |gjToolbox.Options| sets the run epoch (the same
+% TAI datetime), the step (s), the order and the start-up.
+% |gjToolbox.propagate(dyn, [t0 t1], r0, v0, opt)| returns a Solution whose |T| (s from the
+% epoch), |R| and |V| (N x 3, GCRS) are the nodes.
+%
+% The arc has NO GRAVITY: this toolbox computes none, and a gravity source is another toolbox's
+% (the 'Gravity' option). The state therefore flies a straight line and climbs tens of kilometres
+% in five minutes - out of the Swarm height bracket the observed density scale is defined over,
+% where the standard scale refuses. So this run uses the DRIVER scale (one factor per day, no
+% height dependence) and steady walls, as the toolbox's own integration test does. The point is
+% that the source is the same on both bindings, not that the arc is an orbit.
+Ma = NonGravForces.Model(macro, NonGravForces.Options("standard").set("drag.densityScale", "driver").set("thermal.model", "steadyState"), ...
+    'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', NonGravForces.env.densityDriverScale(sw, cls));
+warnState = warning('off', 'gjToolbox:dynamics:fdGradient');
+opt = gjToolbox.Options('Epoch', tai, 'Step', 5, 'Order', 8, 'Startup', "onesided");
+srcV = NonGravForces.app.DynamicsSource(Ma, 'Epoch', tai, 'Margin_s', 30, 'Native', false);
+srcC = NonGravForces.app.DynamicsSource(Ma, 'Epoch', tai, 'Margin_s', 30);
+dynV = gjToolbox.Dynamics(srcV, 'Binding', "vectorized", 'ValidateGradient', false, 'FiniteDifferenceFallback', false);
+dynC = gjToolbox.Dynamics(srcC, 'Binding', "native", 'ValidateGradient', false, 'FiniteDifferenceFallback', false);
+r0 = r(:, 121); v0 = v(:, 121);
+t1 = tic; solV = gjToolbox.propagate(dynV, [120 420], r0, v0, opt); secV = toc(t1);
+t1 = tic; solC = gjToolbox.propagate(dynC, [120 420], r0, v0, opt); secC = toc(t1);
+warning(warnState);
+fprintf('vectorized: %d nodes, %d force evaluations, %.2f s\n', numel(solV.T), solV.Diagnostics.ForceEvals.total, secV);
+fprintf('native:     %d nodes, %d force evaluations, %.2f s\n', numel(solC.T), solC.Diagnostics.ForceEvals.total, secC);
+fprintf('final positions differ by %.3e m\n', norm(solC.R(end, :) - solV.R(end, :)));
+fprintf('height above the start: %+.1f km after %d s (no gravity)\n', (norm(solC.R(end, :)) - norm(r0)) / 1e3, round(solC.T(end) - solC.T(1)));
+
+%% Step 7 - The accelerations along the propagated arc
+% The last check closes the loop: at every node of the propagated arc, the native source's
+% acceleration against |Model.accel| at the same epoch and state (|Frame| "gcrs"). The epoch of
+% node time t is the first GNV1B epoch plus t seconds, in GPS. At the 60 s table nodes the two
+% agree to rounding; between them what is left is the cubic interpolation of the time tables.
+srcP = NonGravForces.app.DynamicsSource(Ma, 'Epoch', tai, 'Margin_s', 30);
+srcP = srcP.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+T = solC.T(:); R = solC.R.'; V = solC.V.';
+eT = referenceSystem.daySecondToEpoch([repmat(ep.day(1), numel(T), 1), ep.sec(1) + T], ep.scale);
+aModel = Ma.accel(eT, R, V, [], 'Frame', "gcrs");
+aSrc = zeros(3, numel(T));
+for k = 1:numel(T)
+    aSrc(:, k) = srcP.accel(T(k), R(:, k), V(:, k));
+end
+srcP.release();
+rel = vecnorm(aSrc - aModel) ./ vecnorm(aModel);
+node = mod(round(T.'), 60) == 0;
+fprintf('native vs Model.accel along the arc: worst %.2e at table nodes, %.2e between them\n', max(rel(node)), max(rel(~node)));
+figure
+subplot(2, 1, 1)
+plot(T, 1e9 * vecnorm(aModel), T, 1e9 * vecnorm(aSrc), 'REPLACE_WITH_DASH_DASH'), grid on
+ylabel('|a| (nm/s^2)'), legend(["Model.accel" "native source"]), title('along the propagated arc')
+subplot(2, 1, 2)
+semilogy(T, max(rel, eps), '.-'), grid on
+xlabel('t (s from the run epoch)'), ylabel('relative difference')
+
+##### SOURCE END #####
+-->
+</body>
+</html>
