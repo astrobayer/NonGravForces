@@ -1,0 +1,583 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 5 - The spacecraft: panels, shadows and wall temperatures</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial05SpacecraftGeometry.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 5 - The spacecraft: panels, shadows and wall temperatures</h1>
+<!--introduction-->
+<p>NonGravForces sees a satellite as a set of flat panels ("macro model"): each with an area, an outward normal, optical properties in the visible and the infrared, a heat capacity and a polygon. Every force is a sum over these panels. This tutorial builds the GRACE-FO and GRACE models from their handbooks and a generic box-wing, checks whether the panels close, asks which panel shadows which - for a beam of sunlight and for a stream of gas molecules - and computes the wall temperatures that drive the thermal recoil, in steady state and with thermal inertia, across a real shadow entry.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>what a <tt>geom.MacroModel</tt> holds, and how to draw one;</li>
+<li>what the silhouette defect sum(A n) says about a panel table;</li>
+<li>how <tt>geom.graceFO</tt>, <tt>geom.grace</tt> and <tt>geom.boxWing</tt> differ;</li>
+<li>how <tt>geom.selfShadow</tt> computes occlusion by ray casting or from a cube-map table, and what the table's sample count is;</li>
+<li>why the gas needs its own shadow (<tt>geom.flowShadow</tt>), and the exact and tabulated methods;</li>
+<li>how <tt>geom.thermalState</tt> turns the radiation sources into wall temperatures, steady state against the transient walls the standard preset uses.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file this tutorial reads is committed in <tt>data/</tt>. Run time: about a minute (the occlusion tables are built once).</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - The panel table of GRACE-C</a>
+</li>
+<li>
+<a href="#2">Step 2 - Drawing the panels</a>
+</li>
+<li>
+<a href="#3">Step 3 - Does the panel set close? The silhouette defect</a>
+</li>
+<li>
+<a href="#4">Step 4 - Classic GRACE and the arrays switched off</a>
+</li>
+<li>
+<a href="#5">Step 5 - A generic box-wing</a>
+</li>
+<li>
+<a href="#6">Step 6 - Who shadows whom: geom.selfShadow</a>
+</li>
+<li>
+<a href="#7">Step 7 - The gas has its own shadow: geom.flowShadow</a>
+</li>
+<li>
+<a href="#8">Step 8 - Wall temperatures: steady state and transient walls</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - The panel table of GRACE-C</h2>
+<p>
+<tt>geom.graceFO("C")</tt> transcribes the GRACE-FO handbook (JPL D-56935, Tables 4 and 5): eight plates in the Science Reference Frame (+X towards the K-band horn, i.e. towards the other satellite, +Z to nadir). The side panels slope at 50 deg and carry the solar arrays on their outer faces; their inner faces overhang the nadir plate. The S-band boom is left out: a flat plate cannot represent a cylinder (0.27 % of the area). Visible absorptivity absVis and infrared emissivity emisIR are per panel (each band's absorbed, specular and diffuse parts sum to 1), as is the heat capacity per area of the wall behind it (Woeske 2019, Table 6.1). The MASS is the handbook spacecraft mass, the inertia tensor is Table 4's.</p>
+<pre class="codeinput">macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', <span class="keyword">...</span>
+    macro.optIR(1, :)', macro.heatCapacity', <span class="string">'VariableNames'</span>, {<span class="string">'panel'</span>, <span class="string">'group'</span>, <span class="string">'area_m2'</span>, <span class="string">'normal'</span>, <span class="string">'absVis'</span>, <span class="string">'emisIR'</span>, <span class="string">'C_J_m2K'</span>});
+disp(P)
+fprintf(<span class="string">'%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n'</span>, macro.name, macro.n, sum(macro.A), <span class="keyword">...</span>
+    macro.mass_kg, mat2str(diag(macro.inertia)', 6));
+</pre>
+<pre class="codeoutput">         panel           group     area_m2             normal             absVis    emisIR    C_J_m2K
+    ________________    _______    _______    ________________________    ______    ______    _______
+
+    "Front"             "bus"      0.95516     1          0          0     0.34      0.62     3843.3 
+    "Rear"              "bus"      0.95516    -1          0          0     0.34      0.62     3843.3 
+    "StarboardOuter"    "array"     3.1555     0      0.766    -0.6428     0.65      0.81       6015 
+    "StarboardInner"    "bus"      0.22829     0     -0.766     0.6428     0.34      0.62     3843.3 
+    "PortOuter"         "array"     3.1555     0     -0.766    -0.6428     0.65      0.81       6015 
+    "PortInner"         "bus"      0.22829     0      0.766     0.6428     0.34      0.62     3843.3 
+    "Nadir"             "bus"       6.0711     0          0          1     0.12      0.75        219 
+    "Zenith"            "array"     2.1674     0          0         -1     0.65      0.81       6015 
+
+GRACE-C: 8 panels, 16.916 m^2 in all, mass 601.214 kg, Ixx Iyy Izz = [110.491 580.673 649.69] kg m^2
+</pre>
+<h2 id="2">Step 2 - Drawing the panels</h2>
+<p>The polygons <tt>macro.V{k}</tt> (3 x V corners in the body frame, wound counter-clockwise about the outward normal) exist for occlusion only; every force uses the printed area. Below, each plate and its outward normal from its centroid <tt>macro.C(:, k)</tt>. Note the view: +Z points DOWN to the Earth.</p>
+<pre class="codeinput">figure, hold <span class="string">on</span>
+col = lines(macro.n);
+<span class="keyword">for</span> k = 1:macro.n
+    vk = macro.V{k};
+    patch(<span class="string">'XData'</span>, vk(1, :), <span class="string">'YData'</span>, vk(2, :), <span class="string">'ZData'</span>, vk(3, :), <span class="string">'FaceColor'</span>, col(k, :), <span class="string">'FaceAlpha'</span>, 0.6);
+<span class="keyword">end</span>
+quiver3(macro.C(1, :), macro.C(2, :), macro.C(3, :), 0.5 * macro.N(1, :), 0.5 * macro.N(2, :), 0.5 * macro.N(3, :), 0, <span class="string">'k'</span>);
+hold <span class="string">off</span>, axis(<span class="string">'equal'</span>), grid <span class="string">on</span>, view(35, -25)
+set(gca, <span class="string">'ZDir'</span>, <span class="string">'reverse'</span>)
+xlabel(<span class="string">'x (m)'</span>), ylabel(<span class="string">'y (m)'</span>), zlabel(<span class="string">'z (m, nadir)'</span>)
+legend([macro.panels.name], <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>), title(<span class="string">'GRACE-C macro model'</span>)
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_01.png" alt=""> <h2 id="3">Step 3 - Does the panel set close? The silhouette defect</h2>
+<p>For ANY closed body, convex or not, the area-weighted sum of the outward normals is zero (the divergence theorem). <tt>macro.silhouetteDefect()</tt> returns sum(A_k n_k), so it is a one-line check of a panel table. The handbook's printed areas do not close on each other: the defect is not zero along z. The polygons, built from the exterior dimensions so that they do close, differ from the printed areas by up to 2 % - computed below with the cross-product formula for a planar polygon.</p>
+<pre class="codeinput">fprintf(<span class="string">'silhouette defect sum(A n) = %s m^2\n'</span>, mat2str(macro.silhouetteDefect()', 4));
+fprintf(<span class="string">'%-16s %10s %10s %8s\n'</span>, <span class="string">'panel'</span>, <span class="string">'printed'</span>, <span class="string">'polygon'</span>, <span class="string">'diff'</span>);
+<span class="keyword">for</span> k = 1:macro.n
+    vk = macro.V{k}; s = [0; 0; 0];
+    <span class="keyword">for</span> j = 1:size(vk, 2)
+        s = s + cross(vk(:, j), vk(:, mod(j, size(vk, 2)) + 1));
+    <span class="keyword">end</span>
+    fprintf(<span class="string">'%-16s %10.4f %10.4f %7.2f%%\n'</span>, macro.panels(k).name, macro.A(k), norm(s) / 2, 100 * (norm(s) / 2 / macro.A(k) - 1));
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">silhouette defect sum(A n) = [0 1.388e-16 0.1406] m^2
+panel               printed    polygon     diff
+Front                0.9552     0.9373   -1.87%
+Rear                 0.9552     0.9373   -1.87%
+StarboardOuter       3.1555     3.1672    0.37%
+StarboardInner       0.2283     0.2283   -0.00%
+PortOuter            3.1555     3.1672    0.37%
+PortInner            0.2283     0.2283   -0.00%
+Nadir                6.0711     5.9483   -2.02%
+Zenith               2.1674     2.1701    0.13%
+</pre>
+<h2 id="4">Step 4 - Classic GRACE and the arrays switched off</h2>
+<p>
+<tt>geom.grace("A")</tt> builds GRACE-A/B from the GRACE Product Specification (Bettadpur 2012); its surface table is the GRACE-FO handbook's, digit for digit, but the exterior dimensions differ by millimetres, the mass is the LAUNCH mass and no inertia is printed (NaN). Both builders take <tt>'SolarArrayOperating', false</tt>: a non-operating array absorbs more of the visible light (the handbook's note 2).</p>
+<pre class="codeinput">ga = NonGravForces.geom.grace(<span class="string">"A"</span>);
+fprintf(<span class="string">'%-16s %10s   %-16s %10s\n'</span>, <span class="string">'GRACE-C panel'</span>, <span class="string">'area'</span>, <span class="string">'GRACE-A panel'</span>, <span class="string">'area'</span>);
+<span class="keyword">for</span> k = 1:macro.n
+    fprintf(<span class="string">'%-16s %10.4f   %-16s %10.4f\n'</span>, macro.panels(k).name, macro.A(k), ga.panels(k).name, ga.A(k));
+<span class="keyword">end</span>
+fprintf(<span class="string">'GRACE-A: mass %.1f kg (launch), inertia known: %d; silhouette defect %s m^2\n'</span>, ga.mass_kg, all(isfinite(ga.inertia(:))), <span class="keyword">...</span>
+    mat2str(ga.silhouetteDefect()', 4));
+off = NonGravForces.geom.graceFO(<span class="string">"C"</span>, <span class="string">'SolarArrayOperating'</span>, false);
+isArr = [macro.panels.group] == <span class="string">"array"</span>;
+fprintf(<span class="string">'array absVis operating %s, not operating %s\n'</span>, mat2str(unique(macro.optVis(1, isArr))), mat2str(unique(off.optVis(1, isArr))));
+</pre>
+<pre class="codeoutput">GRACE-C panel          area   GRACE-A panel          area
+Front                0.9552   Front                0.9552
+Rear                 0.9552   Rear                 0.9552
+StarboardOuter       3.1555   StarboardOuter       3.1555
+StarboardInner       0.2283   StarboardInner       0.2283
+PortOuter            3.1555   PortOuter            3.1555
+PortInner            0.2283   PortInner            0.2283
+Nadir                6.0711   Nadir                6.0711
+Zenith               2.1674   Zenith               2.1674
+GRACE-A: mass 487.2 kg (launch), inertia known: 0; silhouette defect [0 1.388e-16 0.1406] m^2
+array absVis operating 0.65, not operating 0.72
+</pre>
+<h2 id="5">Step 5 - A generic box-wing</h2>
+<p>
+<tt>geom.boxWing([Lx Ly Lz], optics)</tt> builds a box of six plates centred at the origin, with the caller's optics (<tt>.bus.vis</tt> = [abs spec diff], <tt>.bus.ir</tt> = [emis spec diff]) and, optionally, solar-array plates given by area, normal and centroid. Nothing in it is a spacecraft: every number is yours. A closed box has zero defect; a ONE-sided array plate opens it by its own area, and a two-sided wing (two entries with opposite normals) closes it again. Array plates carry no polygon, so a box-wing with arrays cannot be ray cast: <tt>selfShadow</tt> refuses it.</p>
+<pre class="codeinput">o = struct(<span class="string">'bus'</span>, struct(<span class="string">'vis'</span>, [0.34 0.40 0.26], <span class="string">'ir'</span>, [0.62 0.23 0.15]), <span class="string">'array'</span>, struct(<span class="string">'vis'</span>, [0.65 0.05 0.30], <span class="string">'ir'</span>, [0.81 0.03 0.16]));
+bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Name'</span>, <span class="string">"box"</span>, <span class="string">'Mass_kg'</span>, 500);
+wing = struct(<span class="string">'area_m2'</span>, {2, 2}, <span class="string">'normal'</span>, {[0; 0; -1], [0; 0; 1]}, <span class="string">'centroid_m'</span>, {[0; 2; 0], [0; 2; 0]}, <span class="string">'name'</span>, {<span class="string">"wingTop"</span>, <span class="string">"wingBottom"</span>});
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Array'</span>, wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Array'</span>, wing);
+fprintf(<span class="string">'box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n'</span>, bw.n, <span class="keyword">...</span>
+    mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
+<span class="keyword">try</span>
+    NonGravForces.geom.selfShadow(bw2, [0; 0; 1]);
+<span class="keyword">catch</span> err
+    fprintf(<span class="string">'selfShadow on the box-wing with arrays: %s (polygons on every plate: %d)\n'</span>, err.identifier, bw2.hasVertices);
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">box: 6 plates, defect [0 0 0]; one-sided wing: 7 plates, defect [0 0 -2]; two-sided: 8 plates, defect [0 0 0]
+selfShadow on the box-wing with arrays: NonGravForces:selfShadow:inputMacro (polygons on every plate: 0)
+</pre>
+<h2 id="6">Step 6 - Who shadows whom: geom.selfShadow</h2>
+<p>For each plate and each direction d (a unit vector FROM the body TOWARD the source), f is the fraction of the plate's area from which a ray along d leaves the body without hitting another plate. It is occlusion and nothing else: whether the plate FACES d is the consumer's factor (n . d)+. On GRACE-FO only the nadir plate is ever shadowed - by the overhanging inner faces of the side panels, for directions low over its horizon. Two methods:</p>
+<div>
+<ul>
+<li>"raycast": an m x m grid of points per plate (<tt>'Samples'</tt>, default 40), exact to about 2/m at a shadow edge;</li>
+<li>"lut": the ray cast evaluated once at the nodes of a cube map on the sphere (<tt>'LutResolution'</tt> n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.</li>
+</ul>
+</div>
+<p>A table is built once and passed back as <tt>'Lut'</tt>; a reused table reports ITS OWN sample count in <tt>info.samples</tt>, whatever <tt>'Samples'</tt> says. Below, the nadir plate for directions tilted from straight down (+Z) towards +Y.</p>
+<pre class="codeinput">kN = find([macro.panels.name] == <span class="string">"Nadir"</span>);
+lut = NonGravForces.geom.selfShadow(macro, [], <span class="string">'Method'</span>, <span class="string">"lut"</span>);
+el = 0:5:85;
+dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
+fR = NonGravForces.geom.selfShadow(macro, dirs, <span class="string">'Plate'</span>, kN);
+[fL, infoL] = NonGravForces.geom.selfShadow(macro, dirs, <span class="string">'Method'</span>, <span class="string">"lut"</span>, <span class="string">'Lut'</span>, lut, <span class="string">'Samples'</span>, 7);
+fprintf(<span class="string">'table: resolution %d, %d directions, built with %d samples (info.samples %d although Samples 7 was passed)\n'</span>, <span class="keyword">...</span>
+    lut.resolution, size(lut.nodes, 2), lut.samples, infoL.samples);
+fprintf(<span class="string">'plates the table ever shades: %s\n'</span>, strjoin([macro.panels(~all(lut.f == 1, 2)).name], <span class="string">", "</span>));
+fprintf(<span class="string">'nadir plate, 85 deg from nadir: ray cast %.3f, table %.3f; largest difference %.3f\n'</span>, fR(end), fL(kN, end), max(abs(fR - fL(kN, :))));
+figure
+plot(el, fR, <span class="string">'o-'</span>, el, fL(kN, :), <span class="string">'s-'</span>), grid <span class="string">on</span>
+xlabel(<span class="string">'angle of the direction from +Z towards +Y (deg)'</span>), ylabel(<span class="string">'unobstructed fraction'</span>)
+legend(<span class="string">"ray cast, 40 samples"</span>, <span class="string">"cube-map table"</span>, <span class="string">'Location'</span>, <span class="string">'southwest'</span>), title(<span class="string">'Self-shadowing of the GRACE-C nadir plate'</span>)
+</pre>
+<pre class="codeoutput">table: resolution 16, 1734 directions, built with 40 samples (info.samples 40 although Samples 7 was passed)
+plates the table ever shades: StarboardInner, PortInner, Nadir
+nadir plate, 85 deg from nadir: ray cast 0.700, table 0.644; largest difference 0.056
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_02.png" alt=""> <h2 id="7">Step 7 - The gas has its own shadow: geom.flowShadow</h2>
+<p>Molecules do not arrive as a parallel beam. Relative to the satellite the gas is a Maxwellian drifting at the relative velocity, so molecules come from a spread of directions of angular width about 1/s, s the speed ratio (about 8 for atomic oxygen, 3.5 for helium at 500 km). Sentman's coefficients are integrals over that spread, which is why an edge-on or even leeward plate feels a force; an obstruction must act INSIDE those integrals, weighted by the flux each direction delivers. <tt>geom.flowShadow(macro, vrel_body, T_K, ...)</tt> returns per plate, epoch and species the ratios (with obstruction) / (without) of the number, normal-momentum and tangential-momentum fluxes, and <tt>S.beam</tt>, the parallel-beam occlusion along v_rel. Method "lut" integrates them directly on the occlusion table; Method "table" (the standard preset) reads them from a grid over the stream direction and s_O that is built once per session (a few seconds) and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+gnv = f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>);
+[ep, r, v] = NonGravForces.io.readGNV1B(gnv, <span class="string">'Eop'</span>, eop);
+[~, rI] = NonGravForces.io.readGNV1B(gnv, <span class="string">'Frame'</span>, <span class="string">"ITRS"</span>);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+idx = 1:10:numel(ep.day);
+e = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
+lla = referenceSystem.cartesianToGeodetic(rI(:, idx)', <span class="string">'Ellipsoid'</span>, <span class="string">"WGS84"</span>)';
+[~, ~, Tgas] = NonGravForces.env.density(<span class="string">"msis00"</span>, e, lla, sw);
+vrel = NonGravForces.env.wind(<span class="string">"corotation"</span>, e, r(:, idx), v(:, idx), <span class="string">'Eop'</span>, eop);
+Rb = referenceSystem.rotationFromQuaternion(att.at(e));                       <span class="comment">% BODY -&gt; GCRS</span>
+vb = reshape(pagemtimes(Rb, <span class="string">'transpose'</span>, reshape(vrel, 3, 1, []), <span class="string">'none'</span>), 3, []);
+fprintf(<span class="string">'v_rel in the body frame: mean [%.1f %.1f %.1f] m/s; gas temperature %.0f K\n'</span>, mean(vb, 2), mean(Tgas(2, :)));
+tic; [SL, iL] = NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), <span class="string">'Method'</span>, <span class="string">"lut"</span>, <span class="string">'Lut'</span>, lut); tL = toc;
+tic; [ST, iT] = NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), <span class="string">'Method'</span>, <span class="string">"table"</span>, <span class="string">'Lut'</span>, lut); tT = toc;
+tic; NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), <span class="string">'Method'</span>, <span class="string">"table"</span>, <span class="string">'Lut'</span>, lut); tT2 = toc;
+iO = find(NonGravForces.const().speciesName == <span class="string">"O"</span>);
+fprintf(<span class="string">'%d epochs: "lut" %.2f s (%s); "table" %.2f s the first time (builds the grid), %.3f s again; %d fallback epochs\n'</span>, <span class="keyword">...</span>
+    numel(idx), tL, iL.method, tT, tT2, iT.fallbackEpochs);
+fprintf(<span class="string">'nadir plate, atomic oxygen (speed ratio %.1f): beam %.4f, number %.4f, normal %.4f, tangential %.4f\n'</span>, <span class="keyword">...</span>
+    mean(SL.speedRatio(iO, :)), mean(SL.beam(kN, :)), mean(SL.number(kN, :, iO)), mean(SL.normal(kN, :, iO)), mean(SL.tangential(kN, :, iO)));
+fprintf(<span class="string">'table vs lut, largest difference over every plate and species: number %.1e, normal %.1e, tangential %.1e\n'</span>, <span class="keyword">...</span>
+    max(abs(ST.number - SL.number), [], <span class="string">'all'</span>), max(abs(ST.normal - SL.normal), [], <span class="string">'all'</span>), max(abs(ST.tangential - SL.tangential), [], <span class="string">'all'</span>));
+figure
+names = cellstr([macro.panels.name]);
+bar(categorical(names, names), squeeze(mean(SL.number(:, :, [1 2 3]), 2))), grid <span class="string">on</span>
+ylabel(<span class="string">'number-flux ratio (obstructed / free)'</span>), legend(NonGravForces.const().speciesName([1 2 3]), <span class="string">'Location'</span>, <span class="string">'southwest'</span>)
+title(<span class="string">'Flow shadow per plate along the arc'</span>)
+</pre>
+<pre class="codeoutput">v_rel in the body frame: mean [-7588.7 366.0 106.1] m/s; gas temperature 764 K
+60 epochs: "lut" 0.07 s (lut); "table" 0.02 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
+nadir plate, atomic oxygen (speed ratio 8.5): beam 0.9661, number 0.9869, normal 0.9933, tangential 0.9869
+table vs lut, largest difference over every plate and species: number 2.8e-04, normal 2.1e-04, tangential 2.8e-04
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_03.png" alt=""> <h2 id="8">Step 8 - Wall temperatures: steady state and transient walls</h2>
+<p>The panels absorb sunlight, albedo and Earth infrared and re-emit it; the asymmetry of that emission is the thermal recoil force. <tt>geom.thermalState(macro, src)</tt> forms the absorbed flux per panel from the radiation source list of Tutorial 4 (visible absorptivity for the Sun and the albedo, infrared emissivity for the Earth's infrared) and solves for the temperature:</p>
+<div>
+<ul>
+<li>"steadyState": emitted = absorbed at every epoch, no thermal inertia - a panel that absorbs nothing is at 0 K the moment the light goes;</li>
+<li>"transient" (the standard and precise presets since 0.18.0): C dT/dt = absorbed - emitted with the heat capacity C of each wall, integrated from <tt>'T0_K'</tt> across the epochs.</li>
+</ul>
+</div>
+<p>Across the shadow entry of the 30-minute arc the difference is the point: the steady walls follow the light instantly, the transient ones cool over minutes - which is what ACT1B sees (moving the standard preset to transient walls took the radial residual from 3.25 to 2.28 nm/s^2, CLAUDE.md, PR #126). Here the first epoch's steady state is the initial temperature; <tt>Model.accel</tt> takes <tt>'T0_K'</tt> the same way.</p>
+<pre class="codeinput">md = f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>);
+[ep30, r30] = NonGravForces.io.readGNV1B(fullfile(md, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq30, q30] = NonGravForces.io.readSCA1B(fullfile(md, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att30 = NonGravForces.geom.AttitudeProvider(eq30, q30);
+i30 = 1:10:numel(ep30.day);
+e30 = referenceSystem.daySecondToEpoch([double(ep30.day(i30)) double(ep30.sec(i30))], string(ep30.scale));
+src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.Options(<span class="string">"standard"</span>));
+Ts = NonGravForces.geom.thermalState(macro, src);
+[Tt, it] = NonGravForces.geom.thermalState(macro, src, <span class="string">'Model'</span>, <span class="string">"transient"</span>, <span class="string">'Epoch'</span>, e30, <span class="string">'T0_K'</span>, Ts(:, 1)');
+t30 = double(ep30.sec(i30)' - ep30.sec(1));
+fprintf(<span class="string">'%-16s %12s %12s %16s\n'</span>, <span class="string">'panel'</span>, <span class="string">'steady (K)'</span>, <span class="string">'transient'</span>, <span class="string">'time const. (min)'</span>);
+<span class="keyword">for</span> k = 1:macro.n
+    fprintf(<span class="string">'%-16s %5.0f..%-5.0f %5.0f..%-5.0f %16.0f\n'</span>, macro.panels(k).name, min(Ts(k, :)), max(Ts(k, :)), min(Tt(k, :)), max(Tt(k, :)), <span class="keyword">...</span>
+        median(it.timeConstant_s(k, :)) / 60);
+<span class="keyword">end</span>
+show = find(ismember([macro.panels.name], [<span class="string">"Zenith"</span> <span class="string">"Nadir"</span> <span class="string">"PortOuter"</span> <span class="string">"Front"</span>]));
+figure
+plot(t30, Ts(show, :), <span class="string">'--'</span>, t30, Tt(show, :), <span class="string">'-'</span>), grid <span class="string">on</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'K'</span>)
+legend([[macro.panels(show).name] + <span class="string">" steady"</span>, [macro.panels(show).name] + <span class="string">" transient"</span>], <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>)
+title(<span class="string">'Wall temperatures across the shadow entry'</span>)
+</pre>
+<pre class="codeoutput">panel              steady (K)    transient time const. (min)
+Front              176..311     260..311                 17
+Rear               170..188     183..184                 74
+StarboardOuter     110..119     114..114                367
+StarboardInner     212..347     277..329                 14
+PortOuter          110..342     269..342                 17
+PortInner          212..232     225..227                 39
+Nadir              233..274     236..272                  1
+Zenith               0..210     189..210                 69
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_04.png" alt=""> <p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 5 - The spacecraft: panels, shadows and wall temperatures
+% NonGravForces sees a satellite as a set of flat panels ("macro model"): each with an area, an
+% outward normal, optical properties in the visible and the infrared, a heat capacity and a
+% polygon. Every force is a sum over these panels. This tutorial builds the GRACE-FO and GRACE
+% models from their handbooks and a generic box-wing, checks whether the panels close, asks which
+% panel shadows which - for a beam of sunlight and for a stream of gas molecules - and computes
+% the wall temperatures that drive the thermal recoil, in steady state and with thermal inertia,
+% across a real shadow entry.
+%
+% *What you will learn*
+%
+% * what a |geom.MacroModel| holds, and how to draw one;
+% * what the silhouette defect sum(A n) says about a panel table;
+% * how |geom.graceFO|, |geom.grace| and |geom.boxWing| differ;
+% * how |geom.selfShadow| computes occlusion by ray casting or from a cube-map table, and what
+%   the table's sample count is;
+% * why the gas needs its own shadow (|geom.flowShadow|), and the exact and tabulated methods;
+% * how |geom.thermalState| turns the radiation sources into wall temperatures, steady state
+%   against the transient walls the standard preset uses.
+%
+% *Requirements:* none - every file this tutorial reads is committed in |data/|. Run time: about
+% a minute (the occlusion tables are built once).
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - The panel table of GRACE-C
+% |geom.graceFO("C")| transcribes the GRACE-FO handbook (JPL D-56935, Tables 4 and 5): eight
+% plates in the Science Reference Frame (+X towards the K-band horn, i.e. towards the other
+% satellite, +Z to nadir). The side panels slope at 50 deg and carry the solar arrays on their
+% outer faces; their inner faces overhang the nadir plate. The S-band boom is left out: a flat
+% plate cannot represent a cylinder (0.27 % of the area). Visible absorptivity absVis and infrared
+% emissivity emisIR are per panel (each band's absorbed, specular and diffuse parts sum to 1), as
+% is the heat capacity per area of the wall behind it (Woeske 2019, Table 6.1). The MASS is the
+% handbook spacecraft mass, the inertia tensor is Table 4's.
+macro = NonGravForces.geom.graceFO("C");
+P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', ...
+    macro.optIR(1, :)', macro.heatCapacity', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
+disp(P)
+fprintf('%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n', macro.name, macro.n, sum(macro.A), ...
+    macro.mass_kg, mat2str(diag(macro.inertia)', 6));
+
+%% Step 2 - Drawing the panels
+% The polygons |macro.V{k}| (3 x V corners in the body frame, wound counter-clockwise about the
+% outward normal) exist for occlusion only; every force uses the printed area. Below, each plate
+% and its outward normal from its centroid |macro.C(:, k)|. Note the view: +Z points DOWN to the
+% Earth.
+figure, hold on
+col = lines(macro.n);
+for k = 1:macro.n
+    vk = macro.V{k};
+    patch('XData', vk(1, :), 'YData', vk(2, :), 'ZData', vk(3, :), 'FaceColor', col(k, :), 'FaceAlpha', 0.6);
+end
+quiver3(macro.C(1, :), macro.C(2, :), macro.C(3, :), 0.5 * macro.N(1, :), 0.5 * macro.N(2, :), 0.5 * macro.N(3, :), 0, 'k');
+hold off, axis('equal'), grid on, view(35, -25)
+set(gca, 'ZDir', 'reverse')
+xlabel('x (m)'), ylabel('y (m)'), zlabel('z (m, nadir)')
+legend([macro.panels.name], 'Location', 'eastoutside'), title('GRACE-C macro model')
+
+%% Step 3 - Does the panel set close? The silhouette defect
+% For ANY closed body, convex or not, the area-weighted sum of the outward normals is zero (the
+% divergence theorem). |macro.silhouetteDefect()| returns sum(A_k n_k), so it is a one-line check
+% of a panel table. The handbook's printed areas do not close on each other: the defect is not
+% zero along z. The polygons, built from the exterior dimensions so that they do close, differ
+% from the printed areas by up to 2 % - computed below with the cross-product formula for a
+% planar polygon.
+fprintf('silhouette defect sum(A n) = %s m^2\n', mat2str(macro.silhouetteDefect()', 4));
+fprintf('%-16s %10s %10s %8s\n', 'panel', 'printed', 'polygon', 'diff');
+for k = 1:macro.n
+    vk = macro.V{k}; s = [0; 0; 0];
+    for j = 1:size(vk, 2)
+        s = s + cross(vk(:, j), vk(:, mod(j, size(vk, 2)) + 1));
+    end
+    fprintf('%-16s %10.4f %10.4f %7.2f%%\n', macro.panels(k).name, macro.A(k), norm(s) / 2, 100 * (norm(s) / 2 / macro.A(k) - 1));
+end
+
+%% Step 4 - Classic GRACE and the arrays switched off
+% |geom.grace("A")| builds GRACE-A/B from the GRACE Product Specification (Bettadpur 2012); its
+% surface table is the GRACE-FO handbook's, digit for digit, but the exterior dimensions differ by
+% millimetres, the mass is the LAUNCH mass and no inertia is printed (NaN). Both builders take
+% |'SolarArrayOperating', false|: a non-operating array absorbs more of the visible light (the
+% handbook's note 2).
+ga = NonGravForces.geom.grace("A");
+fprintf('%-16s %10s   %-16s %10s\n', 'GRACE-C panel', 'area', 'GRACE-A panel', 'area');
+for k = 1:macro.n
+    fprintf('%-16s %10.4f   %-16s %10.4f\n', macro.panels(k).name, macro.A(k), ga.panels(k).name, ga.A(k));
+end
+fprintf('GRACE-A: mass %.1f kg (launch), inertia known: %d; silhouette defect %s m^2\n', ga.mass_kg, all(isfinite(ga.inertia(:))), ...
+    mat2str(ga.silhouetteDefect()', 4));
+off = NonGravForces.geom.graceFO("C", 'SolarArrayOperating', false);
+isArr = [macro.panels.group] == "array";
+fprintf('array absVis operating %s, not operating %s\n', mat2str(unique(macro.optVis(1, isArr))), mat2str(unique(off.optVis(1, isArr))));
+
+%% Step 5 - A generic box-wing
+% |geom.boxWing([Lx Ly Lz], optics)| builds a box of six plates centred at the origin, with the
+% caller's optics (|.bus.vis| = [abs spec diff], |.bus.ir| = [emis spec diff]) and, optionally,
+% solar-array plates given by area, normal and centroid. Nothing in it is a spacecraft: every
+% number is yours. A closed box has zero defect; a ONE-sided array plate opens it by its own area,
+% and a two-sided wing (two entries with opposite normals) closes it again. Array plates carry no
+% polygon, so a box-wing with arrays cannot be ray cast: |selfShadow| refuses it.
+o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
+bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Name', "box", 'Mass_kg', 500);
+wing = struct('area_m2', {2, 2}, 'normal', {[0; 0; -1], [0; 0; 1]}, 'centroid_m', {[0; 2; 0], [0; 2; 0]}, 'name', {"wingTop", "wingBottom"});
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing);
+fprintf('box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n', bw.n, ...
+    mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
+try
+    NonGravForces.geom.selfShadow(bw2, [0; 0; 1]);
+catch err
+    fprintf('selfShadow on the box-wing with arrays: %s (polygons on every plate: %d)\n', err.identifier, bw2.hasVertices);
+end
+
+%% Step 6 - Who shadows whom: geom.selfShadow
+% For each plate and each direction d (a unit vector FROM the body TOWARD the source), f is the
+% fraction of the plate's area from which a ray along d leaves the body without hitting another
+% plate. It is occlusion and nothing else: whether the plate FACES d is the consumer's factor
+% (n . d)+. On GRACE-FO only the nadir plate is ever shadowed - by the overhanging inner faces of
+% the side panels, for directions low over its horizon. Two methods:
+%
+% * "raycast": an m x m grid of points per plate (|'Samples'|, default 40), exact to about 2/m at
+%   a shadow edge;
+% * "lut": the ray cast evaluated once at the nodes of a cube map on the sphere (|'LutResolution'|
+%   n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.
+%
+% A table is built once and passed back as |'Lut'|; a reused table reports ITS OWN sample count in
+% |info.samples|, whatever |'Samples'| says. Below, the nadir plate for directions tilted from
+% straight down (+Z) towards +Y.
+kN = find([macro.panels.name] == "Nadir");
+lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut");
+el = 0:5:85;
+dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
+fR = NonGravForces.geom.selfShadow(macro, dirs, 'Plate', kN);
+[fL, infoL] = NonGravForces.geom.selfShadow(macro, dirs, 'Method', "lut", 'Lut', lut, 'Samples', 7);
+fprintf('table: resolution %d, %d directions, built with %d samples (info.samples %d although Samples 7 was passed)\n', ...
+    lut.resolution, size(lut.nodes, 2), lut.samples, infoL.samples);
+fprintf('plates the table ever shades: %s\n', strjoin([macro.panels(~all(lut.f == 1, 2)).name], ", "));
+fprintf('nadir plate, 85 deg from nadir: ray cast %.3f, table %.3f; largest difference %.3f\n', fR(end), fL(kN, end), max(abs(fR - fL(kN, :))));
+figure
+plot(el, fR, 'o-', el, fL(kN, :), 's-'), grid on
+xlabel('angle of the direction from +Z towards +Y (deg)'), ylabel('unobstructed fraction')
+legend("ray cast, 40 samples", "cube-map table", 'Location', 'southwest'), title('Self-shadowing of the GRACE-C nadir plate')
+
+%% Step 7 - The gas has its own shadow: geom.flowShadow
+% Molecules do not arrive as a parallel beam. Relative to the satellite the gas is a Maxwellian
+% drifting at the relative velocity, so molecules come from a spread of directions of angular
+% width about 1/s, s the speed ratio (about 8 for atomic oxygen, 3.5 for helium at 500 km).
+% Sentman's coefficients are integrals over that spread, which is why an edge-on or even leeward
+% plate feels a force; an obstruction must act INSIDE those integrals, weighted by the flux each
+% direction delivers. |geom.flowShadow(macro, vrel_body, T_K, ...)| returns per plate, epoch and
+% species the ratios (with obstruction) / (without) of the number, normal-momentum and
+% tangential-momentum fluxes, and |S.beam|, the parallel-beam occlusion along v_rel. Method "lut"
+% integrates them directly on the occlusion table; Method "table" (the standard preset) reads them
+% from a grid over the stream direction and s_O that is built once per session (a few seconds)
+% and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial
+% 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+gnv = f('samples', 'GNV1B_2020-01-01_C_04.txt');
+[ep, r, v] = NonGravForces.io.readGNV1B(gnv, 'Eop', eop);
+[~, rI] = NonGravForces.io.readGNV1B(gnv, 'Frame', "ITRS");
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+idx = 1:10:numel(ep.day);
+e = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
+lla = referenceSystem.cartesianToGeodetic(rI(:, idx)', 'Ellipsoid', "WGS84")';
+[~, ~, Tgas] = NonGravForces.env.density("msis00", e, lla, sw);
+vrel = NonGravForces.env.wind("corotation", e, r(:, idx), v(:, idx), 'Eop', eop);
+Rb = referenceSystem.rotationFromQuaternion(att.at(e));                       % BODY -> GCRS
+vb = reshape(pagemtimes(Rb, 'transpose', reshape(vrel, 3, 1, []), 'none'), 3, []);
+fprintf('v_rel in the body frame: mean [%.1f %.1f %.1f] m/s; gas temperature %.0f K\n', mean(vb, 2), mean(Tgas(2, :)));
+tic; [SL, iL] = NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), 'Method', "lut", 'Lut', lut); tL = toc;
+tic; [ST, iT] = NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), 'Method', "table", 'Lut', lut); tT = toc;
+tic; NonGravForces.geom.flowShadow(macro, vb, Tgas(2, :), 'Method', "table", 'Lut', lut); tT2 = toc;
+iO = find(NonGravForces.const().speciesName == "O");
+fprintf('%d epochs: "lut" %.2f s (%s); "table" %.2f s the first time (builds the grid), %.3f s again; %d fallback epochs\n', ...
+    numel(idx), tL, iL.method, tT, tT2, iT.fallbackEpochs);
+fprintf('nadir plate, atomic oxygen (speed ratio %.1f): beam %.4f, number %.4f, normal %.4f, tangential %.4f\n', ...
+    mean(SL.speedRatio(iO, :)), mean(SL.beam(kN, :)), mean(SL.number(kN, :, iO)), mean(SL.normal(kN, :, iO)), mean(SL.tangential(kN, :, iO)));
+fprintf('table vs lut, largest difference over every plate and species: number %.1e, normal %.1e, tangential %.1e\n', ...
+    max(abs(ST.number - SL.number), [], 'all'), max(abs(ST.normal - SL.normal), [], 'all'), max(abs(ST.tangential - SL.tangential), [], 'all'));
+figure
+names = cellstr([macro.panels.name]);
+bar(categorical(names, names), squeeze(mean(SL.number(:, :, [1 2 3]), 2))), grid on
+ylabel('number-flux ratio (obstructed / free)'), legend(NonGravForces.const().speciesName([1 2 3]), 'Location', 'southwest')
+title('Flow shadow per plate along the arc')
+
+%% Step 8 - Wall temperatures: steady state and transient walls
+% The panels absorb sunlight, albedo and Earth infrared and re-emit it; the asymmetry of that
+% emission is the thermal recoil force. |geom.thermalState(macro, src)| forms the absorbed flux
+% per panel from the radiation source list of Tutorial 4 (visible absorptivity for the Sun and the
+% albedo, infrared emissivity for the Earth's infrared) and solves for the temperature:
+%
+% * "steadyState": emitted = absorbed at every epoch, no thermal inertia - a panel that absorbs
+%   nothing is at 0 K the moment the light goes;
+% * "transient" (the standard and precise presets since 0.18.0): C dT/dt = absorbed - emitted
+%   with the heat capacity C of each wall, integrated from |'T0_K'| across the epochs.
+%
+% Across the shadow entry of the 30-minute arc the difference is the point: the steady walls
+% follow the light instantly, the transient ones cool over minutes - which is what ACT1B sees
+% (moving the standard preset to transient walls took the radial residual from 3.25 to 2.28
+% nm/s^2, CLAUDE.md, PR #126). Here the first epoch's steady state is the initial temperature;
+% |Model.accel| takes |'T0_K'| the same way.
+md = f('samples', 'multiday');
+[ep30, r30] = NonGravForces.io.readGNV1B(fullfile(md, 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq30, q30] = NonGravForces.io.readSCA1B(fullfile(md, 'SCA1B_2020-01-01_C_04.txt'));
+att30 = NonGravForces.geom.AttitudeProvider(eq30, q30);
+i30 = 1:10:numel(ep30.day);
+e30 = referenceSystem.daySecondToEpoch([double(ep30.day(i30)) double(ep30.sec(i30))], string(ep30.scale));
+src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.Options("standard"));
+Ts = NonGravForces.geom.thermalState(macro, src);
+[Tt, it] = NonGravForces.geom.thermalState(macro, src, 'Model', "transient", 'Epoch', e30, 'T0_K', Ts(:, 1)');
+t30 = double(ep30.sec(i30)' - ep30.sec(1));
+fprintf('%-16s %12s %12s %16s\n', 'panel', 'steady (K)', 'transient', 'time const. (min)');
+for k = 1:macro.n
+    fprintf('%-16s %5.0f..%-5.0f %5.0f..%-5.0f %16.0f\n', macro.panels(k).name, min(Ts(k, :)), max(Ts(k, :)), min(Tt(k, :)), max(Tt(k, :)), ...
+        median(it.timeConstant_s(k, :)) / 60);
+end
+show = find(ismember([macro.panels.name], ["Zenith" "Nadir" "PortOuter" "Front"]));
+figure
+plot(t30, Ts(show, :), 'REPLACE_WITH_DASH_DASH', t30, Tt(show, :), '-'), grid on
+xlabel('seconds since 2020-01-01 00:00:00 GPS'), ylabel('K')
+legend([[macro.panels(show).name] + " steady", [macro.panels(show).name] + " transient"], 'Location', 'eastoutside')
+title('Wall temperatures across the shadow entry')
+
+##### SOURCE END #####
+-->
+</body>
+</html>

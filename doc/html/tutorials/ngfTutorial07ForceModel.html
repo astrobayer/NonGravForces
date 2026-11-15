@@ -1,0 +1,583 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 7 - The force model: presets, budgets, series, torques and partials</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial07ForceModel.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 7 - The force model: presets, budgets, series, torques and partials</h1>
+<!--introduction-->
+<p>
+<tt>NonGravForces.Model</tt> is the single point of access of the toolbox: it composes the environment (wind, density, radiation sources, occlusion, panel temperatures) and the kernel of Tutorial 6, once per call, for every epoch of an arc. This tutorial uses all of its methods on the ten committed minutes of GRACE-C, 2020-01-01: <tt>accel</tt> per effect for several presets, <tt>budget</tt> and <tt>app.forceBudget</tt> (which effect carries the arc), <tt>series</tt> (long arcs in chunks, with the transient wall temperatures carried across them, and the <tt>'T0_K'</tt> option behind that), <tt>torque</tt>, and <tt>partials</tt> - and what the partials are for: estimating scale factors.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>how the fast and standard presets differ on a real arc, and what one changed option (<tt>thermal.model</tt>) does;</li>
+<li>the per-effect table of <tt>Model.budget</tt> and the multi-model table of <tt>app.forceBudget</tt>;</li>
+<li>how <tt>Model.series</tt> chunks an arc and why a transient thermal model must carry its wall temperatures across chunks (<tt>'T0_K'</tt>);</li>
+<li>the surface torques of <tt>Model.torque</tt> and the opt-in gravity-gradient torque;</li>
+<li>the parameter partials of <tt>Model.partials</tt> (cdScale, crScale, alpha), checked by finite differences, and a scale estimated with them.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file is committed in <tt>data/</tt>. The precise preset is described but not evaluated: it needs model sources and data the data pool provides. Run time: under a minute.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Three models on one arc</a>
+</li>
+<li>
+<a href="#2">Step 2 - accel, per effect, for the three models</a>
+</li>
+<li>
+<a href="#3">Step 3 - Model.budget: which effect carries the arc</a>
+</li>
+<li>
+<a href="#4">Step 4 - app.forceBudget: several models side by side</a>
+</li>
+<li>
+<a href="#5">Step 5 - Model.series: a long arc in chunks</a>
+</li>
+<li>
+<a href="#6">Step 6 - Carrying the walls yourself: 'T0_K'</a>
+</li>
+<li>
+<a href="#7">Step 7 - Torques</a>
+</li>
+<li>
+<a href="#8">Step 8 - Model.partials: derivatives with respect to the model parameters</a>
+</li>
+<li>
+<a href="#9">Step 9 - What the partials are for: estimating scale factors</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Three models on one arc</h2>
+<p>The data are those of Tutorial 1. Three models are built on the same spacecraft:</p>
+<div>
+<ul>
+<li>
+<tt>fast</tt>: exponential atmosphere (it needs an <tt>'Exponential'</tt> profile: rho0 at h0 and a scale height H, here 3e-12 kg/m^3 at 450 km and 60 km, as in <tt>demos/demoForceBudget.m</tt>), constant drag coefficient, no Earth radiation, no thermal recoil, no self-shadowing;</li>
+<li>
+<tt>standard</tt> as shipped: NRLMSISE-00 times the observed daily density scale (<tt>'DensityScale'</tt>), Sentman, Earth radiation from cap tiles, self-shadowing, TRANSIENT wall temperatures;</li>
+<li>
+<tt>standard</tt> with ONE option changed, <tt>thermal.model = "steadyState"</tt>: the walls follow the heating instantly, as the preset did until 0.18.0.</li>
+</ul>
+</div>
+<p>
+<tt>precise</tt> (NRLMSIS 2.1, HWM14 winds, CERES fluxes, the DE440 Sun) is not evaluated here: its model sources are fetched by <tt>setupNonGravForces</tt> and its data live in the data pool.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+expo = struct(<span class="string">'rho0_kg_m3'</span>, 3e-12, <span class="string">'h0_m'</span>, 450e3, <span class="string">'H_m'</span>, 60e3);
+
+optF = NonGravForces.Options(<span class="string">"fast"</span>);
+optS = NonGravForces.Options(<span class="string">"standard"</span>);
+optT = optS.set(<span class="string">"thermal.model"</span>, <span class="string">"steadyState"</span>);
+Mf = NonGravForces.Model(macro, optF, <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'Exponential'</span>, expo);
+Ms = NonGravForces.Model(macro, optS, <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+Mt = NonGravForces.Model(macro, optT, <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+
+fields = [<span class="string">"drag.density"</span> <span class="string">"drag.densityScale"</span> <span class="string">"drag.gsi"</span> <span class="string">"erp.backend"</span> <span class="string">"geom.selfShadow"</span> <span class="string">"thermal.model"</span>];
+optP = NonGravForces.Options(<span class="string">"precise"</span>);
+opts = {optF, optS, optT, optP};
+fprintf(<span class="string">'%-18s %-12s %-12s %-14s %-12s\n'</span>, <span class="string">'option'</span>, <span class="string">'fast'</span>, <span class="string">'standard'</span>, <span class="string">'std, steady'</span>, <span class="string">'precise'</span>);
+<span class="keyword">for</span> k = 1:numel(fields)
+    part = split(fields(k), <span class="string">"."</span>);
+    val = strings(1, 4);
+    <span class="keyword">for</span> i = 1:4, val(i) = string(opts{i}.(part(1)).(part(2))); <span class="keyword">end</span>
+    fprintf(<span class="string">'%-18s %-12s %-12s %-14s %-12s\n'</span>, fields(k), val);
+<span class="keyword">end</span>
+
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+rr = r(:, idx); vv = vel(:, idx);
+t = (ep.sec(idx) - ep.sec(1))';
+</pre>
+<pre class="codeoutput">option             fast         standard     std, steady    precise     
+drag.density       exponential  msis00       msis00         msis21      
+drag.densityScale  none         combined     combined       none        
+drag.gsi           constantCd   sentman      sentman        sentman     
+erp.backend        none         knocke       knocke         ceres       
+geom.selfShadow    none         lut          lut            lut         
+thermal.model      none         transient    steadyState    transient   
+</pre>
+<h2 id="2">Step 2 - accel, per effect, for the three models</h2>
+<p>
+<tt>[a, info] = M.accel(epoch, r, v)</tt> returns the acceleration (m/s^2, body frame, 3 x K) and, in <tt>info.drag</tt>, <tt>info.radiation</tt> and <tt>info.thermal</tt>, the three effects that add up to it exactly. Without a quaternion argument the Model asks its attitude provider. The table is the RMS per axis (x along track, y cross track, z radial) in nm/s^2.</p>
+<pre class="codeinput">models = {Mf, Ms, Mt}; labels = [<span class="string">"fast"</span> <span class="string">"standard"</span> <span class="string">"std, steady"</span>];
+infos = cell(1, 3); accs = cell(1, 3);
+rms3 = @(x) sqrt(mean(x .^ 2, 2))' * 1e9;
+fprintf(<span class="string">'%-12s %-10s %8s %8s %8s\n'</span>, <span class="string">'model'</span>, <span class="string">'effect'</span>, <span class="string">'x'</span>, <span class="string">'y'</span>, <span class="string">'z'</span>);
+<span class="keyword">for</span> i = 1:3
+    [accs{i}, infos{i}] = models{i}.accel(e, rr, vv);
+    <span class="keyword">for</span> eff = [<span class="string">"drag"</span> <span class="string">"radiation"</span> <span class="string">"thermal"</span>]
+        fprintf(<span class="string">'%-12s %-10s %8.3f %8.3f %8.3f\n'</span>, labels(i), eff, rms3(infos{i}.(eff)));
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+fprintf(<span class="string">'standard: accel minus the sum of its effects, max |.| = %.1e m/s^2\n'</span>, <span class="keyword">...</span>
+    max(abs(accs{2} - (infos{2}.drag + infos{2}.radiation + infos{2}.thermal)), [], <span class="string">'all'</span>));
+figure
+subplot(2, 1, 1)
+plot(t, 1e9 * [infos{1}.drag(1, :); infos{2}.drag(1, :)]), grid <span class="string">on</span>
+ylabel(<span class="string">'nm/s^2'</span>), title(<span class="string">'drag, along track'</span>), legend(<span class="string">"fast"</span>, <span class="string">"standard"</span>)
+subplot(2, 1, 2)
+plot(t, 1e9 * [infos{2}.thermal(3, :); infos{3}.thermal(3, :)]), grid <span class="string">on</span>
+ylabel(<span class="string">'nm/s^2'</span>), title(<span class="string">'thermal recoil, radial'</span>), legend(<span class="string">"transient walls"</span>, <span class="string">"steady state"</span>)
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+</pre>
+<pre class="codeoutput">model        effect            x        y        z
+fast         drag        115.500    5.788    1.618
+fast         radiation    13.298   17.766    5.105
+fast         thermal       0.000    0.000    0.000
+standard     drag          2.862    0.161    0.072
+standard     radiation    13.130   17.412   10.599
+standard     thermal       1.020    5.375    1.453
+std, steady  drag          2.862    0.161    0.072
+std, steady  radiation    13.130   17.412   10.599
+std, steady  thermal       0.989    4.695    1.217
+standard: accel minus the sum of its effects, max |.| = 0.0e+00 m/s^2
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial07ForceModel_01.png" alt=""> <h2 id="3">Step 3 - Model.budget: which effect carries the arc</h2>
+<p>
+<tt>M.budget(epoch, r, v)</tt> reduces the same per-effect arrays to a table: one row per effect plus the total, the RMS and the maximum magnitude per axis and the norm of the RMS (all m/s^2). It is evaluated from ONE call to <tt>accel</tt>, so the total row is bitwise the RMS of what <tt>accel</tt> returns.</p>
+<pre class="codeinput">B = Ms.budget(e, rr, vv);
+disp(B(:, {<span class="string">'effect'</span>, <span class="string">'rms_x'</span>, <span class="string">'rms_y'</span>, <span class="string">'rms_z'</span>, <span class="string">'rms_norm'</span>}))
+fprintf(<span class="string">'total row vs RMS of accel: max difference %.1e m/s^2\n'</span>, <span class="keyword">...</span>
+    max(abs(B{4, {<span class="string">'rms_x'</span>, <span class="string">'rms_y'</span>, <span class="string">'rms_z'</span>}} - sqrt(mean(accs{2} .^ 2, 2))')));
+</pre>
+<pre class="codeoutput">      effect         rms_x         rms_y         rms_z        rms_norm 
+    ___________    __________    __________    __________    __________
+
+    "drag"         2.8618e-09    1.6133e-10    7.1545e-11    2.8672e-09
+    "radiation"     1.313e-08    1.7412e-08    1.0599e-08    2.4247e-08
+    "thermal"      1.0195e-09    5.3748e-09    1.4534e-09    5.6604e-09
+    "total"        1.1308e-08    2.2624e-08    9.7955e-09    2.7124e-08
+
+total row vs RMS of accel: max difference 0.0e+00 m/s^2
+</pre>
+<h2 id="4">Step 4 - app.forceBudget: several models side by side</h2>
+<p>
+<tt>app.forceBudget(models, epoch, r, v, q)</tt> evaluates in chunks of <tt>'Chunk'</tt> epochs and keeps only sums of squares and running maxima, so its memory does not grow with the arc - a day at 1 Hz is 86400 epochs. With a cell array of models it stacks their tables; <tt>'Labels'</tt> names them. The <tt>share</tt> column is each effect's <tt>rms_norm</tt> over the total's; it can sum to more than one when effects partly cancel. q = [] takes each model's own attitude provider.</p>
+<pre class="codeinput">[Bm, bi] = NonGravForces.app.forceBudget({Mf, Ms, Mt}, e, rr, vv, [], <span class="string">'Chunk'</span>, 200, <span class="string">'Labels'</span>, labels);
+disp(Bm(:, {<span class="string">'model'</span>, <span class="string">'effect'</span>, <span class="string">'rms_norm'</span>, <span class="string">'share'</span>}))
+fprintf(<span class="string">'%d chunks of %d epochs\n'</span>, bi.chunks, bi.chunkSize);
+</pre>
+<pre class="codeoutput">        model          effect        rms_norm      share 
+    _____________    ___________    __________    _______
+
+    "fast"           "drag"         1.1566e-07     1.1203
+    "fast"           "radiation"    2.2771e-08    0.22057
+    "fast"           "thermal"               0          0
+    "fast"           "total"        1.0324e-07          1
+    "standard"       "drag"         2.8672e-09    0.10571
+    "standard"       "radiation"    2.4247e-08    0.89394
+    "standard"       "thermal"      5.6604e-09    0.20869
+    "standard"       "total"        2.7124e-08          1
+    "std, steady"    "drag"         2.8672e-09     0.1055
+    "std, steady"    "radiation"    2.4247e-08    0.89214
+    "std, steady"    "thermal"      4.9496e-09    0.18212
+    "std, steady"    "total"        2.7178e-08          1
+
+3 chunks of 200 epochs
+</pre>
+<h2 id="5">Step 5 - Model.series: a long arc in chunks</h2>
+<p>
+<tt>M.series(epoch, r, v)</tt> returns a timetable (<tt>ax</tt>, <tt>ay</tt>, <tt>az</tt> in m/s^2; with <tt>'Quantities', ["accel" "torque"]</tt> also <tt>tx</tt>, <tt>ty</tt>, <tt>tz</tt>) and evaluates in chunks of <tt>series.chunk</tt> epochs (8640 by default; 100 here to make the point). The result does not depend on the chunking beyond rounding, transient walls included: each chunk after the first starts one epoch early, at the previous chunk's last epoch and temperatures, and drops that epoch. Its Description records how it was computed.</p>
+<pre class="codeinput">Mc = NonGravForces.Model(macro, optS.set(<span class="string">"series.chunk"</span>, 100), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+Ts = Mc.series(e, rr, vv);
+fprintf(<span class="string">'%s\n'</span>, Ts.Properties.Description);
+fprintf(<span class="string">'series in chunks of 100 vs one accel call: max difference %.1e m/s^2 (signal %.1e)\n'</span>, <span class="keyword">...</span>
+    max(abs([Ts.ax Ts.ay Ts.az]' - accs{2}), [], <span class="string">'all'</span>), max(abs(accs{2}), [], <span class="string">'all'</span>));
+</pre>
+<pre class="codeoutput">NonGravForces.Model.series, body frame, 600 epochs in 6 chunk(s), parallel 0, preset standard
+series in chunks of 100 vs one accel call: max difference 0.0e+00 m/s^2 (signal 2.5e-08)
+</pre>
+<h2 id="6">Step 6 - Carrying the walls yourself: 'T0_K'</h2>
+<p>A TRANSIENT thermal model integrates the panel temperatures over the epochs of a call, starting from the steady state of the call's FIRST epoch. Cutting an arc into separate calls therefore restarts the walls at every cut. <tt>accel(..., 'T0_K', T0)</tt> starts them from given temperatures (one per panel, K) instead; <tt>info.temperature_K(:, end)</tt> of one call is the start of the next. Here the arc is cut into three calls twice: once naively, and once as <tt>series</tt> does it (the next call starts at the previous call's last epoch, with its temperatures, and drops it).</p>
+<pre class="codeinput">cuts = [1 200; 200 400; 400 600];
+sub = @(i) referenceSystem.daySecondToEpoch([ep.day(i) ep.sec(i)], ep.scale);
+naive = zeros(3, K); carried = zeros(3, K); T0 = [];
+<span class="keyword">for</span> c = 1:3
+    i0 = cuts(c, 1) + (c &gt; 1); i1 = cuts(c, 2);           <span class="comment">% 1:200, 201:400, 401:600</span>
+    [~, in] = Ms.accel(sub(i0:i1), rr(:, i0:i1), vv(:, i0:i1));
+    naive(:, i0:i1) = in.thermal;
+    j0 = cuts(c, 1);                                      <span class="comment">% 1:200, 200:400, 400:600</span>
+    [~, ic] = Ms.accel(sub(j0:i1), rr(:, j0:i1), vv(:, j0:i1), [], <span class="string">'T0_K'</span>, T0);
+    th = ic.thermal;
+    <span class="keyword">if</span> c &gt; 1, th = th(:, 2:end); <span class="keyword">end</span>
+    carried(:, i0:i1) = th;
+    T0 = ic.temperature_K(:, end);
+<span class="keyword">end</span>
+fprintf(<span class="string">'thermal recoil vs one call: restarted walls %.2e, carried walls %.2e m/s^2 (max difference)\n'</span>, <span class="keyword">...</span>
+    max(abs(naive - infos{2}.thermal), [], <span class="string">'all'</span>), max(abs(carried - infos{2}.thermal), [], <span class="string">'all'</span>));
+figure
+plot(t, 1e9 * [infos{2}.thermal(3, :); naive(3, :); carried(3, :)]), grid <span class="string">on</span>
+xline(t(cuts(2:3, 1)), <span class="string">':'</span>)
+ylabel(<span class="string">'nm/s^2'</span>), xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+title(<span class="string">'radial thermal recoil, transient walls'</span>), legend(<span class="string">"one call"</span>, <span class="string">"three calls, restarted"</span>, <span class="string">"three calls, T0\_K carried"</span>)
+</pre>
+<pre class="codeoutput">thermal recoil vs one call: restarted walls 2.02e-09, carried walls 0.00e+00 m/s^2 (max difference)
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial07ForceModel_02.png" alt=""> <h2 id="7">Step 7 - Torques</h2>
+<p>
+<tt>M.torque(epoch, r, v)</tt> returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (<tt>info.drag</tt>, <tt>info.radiation</tt>, <tt>info.thermal</tt>, reductions of the same per-panel forces as <tt>accel</tt>) plus the BODY torques, which no preset enables. <tt>torques.gravityGradient = true</tt> adds 3 GM/|r|^5 r x (I r) with the handbook inertia, in <tt>info.bodyTorque</tt>; the magnetic torque would also need <tt>'B_body'</tt> and <tt>'Dipole_Am2'</tt> at the call. The gravity gradient acts on the attitude, never on the accelerometer.</p>
+<pre class="codeinput">Mg = NonGravForces.Model(macro, optS.set(<span class="string">"torques.gravityGradient"</span>, true), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+[tau, tq] = Mg.torque(e, rr, vv);
+fprintf(<span class="string">'%-18s %10s %10s %10s  (RMS, N m)\n'</span>, <span class="string">'torque'</span>, <span class="string">'x'</span>, <span class="string">'y'</span>, <span class="string">'z'</span>);
+<span class="keyword">for</span> nm = [<span class="string">"drag"</span> <span class="string">"radiation"</span> <span class="string">"thermal"</span> <span class="string">"bodyTorque"</span>]
+    fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+<span class="keyword">end</span>
+fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, <span class="string">'total'</span>, sqrt(mean(tau .^ 2, 2)));
+</pre>
+<pre class="codeoutput">torque                      x          y          z  (RMS, N m)
+drag                2.281e-08  1.255e-07  6.594e-09
+radiation           1.526e-06  2.627e-07  1.019e-06
+thermal             1.924e-06  3.370e-08  1.052e-09
+bodyTorque          1.328e-07  2.768e-05  4.579e-09
+total               3.557e-06  2.785e-05  1.017e-06
+</pre>
+<h2 id="8">Step 8 - Model.partials: derivatives with respect to the model parameters</h2>
+<p>
+<tt>[J, names] = M.partials(epoch, r, v, 'WithRespectTo', ...)</tt> returns d a / d p as 3 x P x K (m/s^2 per unit of the parameter, body frame). Three scalar parameters have closed forms: <tt>cdScale</tt> and <tt>crScale</tt> scale the whole drag and the whole radiation force, so their partials ARE those forces divided by the current scale; <tt>alpha</tt> (only for <tt>drag.accommodation = "fixed"</tt>) goes through <tt>kernel.partials</tt>. <tt>'r'</tt> and <tt>'v'</tt> are central differences of <tt>accel</tt>. The <tt>'Method', "finiteDiff"</tt> route differentiates the scalar options numerically and exists to check the analytic one.</p>
+<pre class="codeinput">wrt = [<span class="string">"cdScale"</span> <span class="string">"crScale"</span> <span class="string">"alpha"</span>];
+[J, names] = Ms.partials(e, rr, vv, <span class="string">'WithRespectTo'</span>, wrt);
+Jn = Ms.partials(e, rr, vv, <span class="string">'WithRespectTo'</span>, wrt, <span class="string">'Method'</span>, <span class="string">"finiteDiff"</span>);
+fprintf(<span class="string">'%-9s %14s %12s\n'</span>, <span class="string">'parameter'</span>, <span class="string">'RMS |da/dp|'</span>, <span class="string">'analytic-FD'</span>);
+<span class="keyword">for</span> i = 1:3
+    Ji = squeeze(J(:, i, :)); Jni = squeeze(Jn(:, i, :));
+    fprintf(<span class="string">'%-9s %14.4e %12.1e\n'</span>, names(i), sqrt(mean(vecnorm(Ji) .^ 2)), max(abs(Ji - Jni), [], <span class="string">'all'</span>) / max(abs(Jni), [], <span class="string">'all'</span>));
+<span class="keyword">end</span>
+fprintf(<span class="string">'d a / d cdScale vs info.drag: max difference %.1e m/s^2\n'</span>, max(abs(squeeze(J(:, 1, :)) - infos{2}.drag), [], <span class="string">'all'</span>));
+</pre>
+<pre class="codeoutput">parameter    RMS |da/dp|  analytic-FD
+cdScale       2.8672e-09      6.6e-10
+crScale       2.4247e-08      2.7e-10
+alpha         1.1924e-09      1.8e-09
+d a / d cdScale vs info.drag: max difference 0.0e+00 m/s^2
+</pre>
+<h2 id="9">Step 9 - What the partials are for: estimating scale factors</h2>
+<p>Calibration and drag studies ask "which drag scale does the measurement want?" Here the answer is planted: the "measurement" is the standard model with <tt>drag.cdScale</tt> 0.9 and <tt>srp.crScale</tt> 1.05. The difference to the nominal model is LINEAR in both scales, so one least-squares solve with the two partial columns, stacked over all epochs and axes, recovers the planted changes to rounding. On real data the same columns enter the calibration of Tutorial 9 beside a bias and an accelerometer scale, and <tt>tools/dragScaleMonth.m</tt> estimates k_drag over whole months this way.</p>
+<pre class="codeinput">Mp = NonGravForces.Model(macro, optS.set(<span class="string">"drag.cdScale"</span>, 0.9).set(<span class="string">"srp.crScale"</span>, 1.05), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+    <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+aMeas = Mp.accel(e, rr, vv);
+A = [reshape(J(:, 1, :), [], 1), reshape(J(:, 2, :), [], 1)];
+dp = A \ reshape(aMeas - accs{2}, [], 1);
+fprintf(<span class="string">'recovered cdScale %.12f (planted 0.9), crScale %.12f (planted 1.05)\n'</span>, 1 + dp(1), 1 + dp(2));
+</pre>
+<pre class="codeoutput">recovered cdScale 0.900000000000 (planted 0.9), crScale 1.050000000000 (planted 1.05)
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 7 - The force model: presets, budgets, series, torques and partials
+% |NonGravForces.Model| is the single point of access of the toolbox: it composes the
+% environment (wind, density, radiation sources, occlusion, panel temperatures) and the kernel of
+% Tutorial 6, once per call, for every epoch of an arc. This tutorial uses all of its methods on
+% the ten committed minutes of GRACE-C, 2020-01-01: |accel| per effect for several presets,
+% |budget| and |app.forceBudget| (which effect carries the arc), |series| (long arcs in chunks,
+% with the transient wall temperatures carried across them, and the |'T0_K'| option behind
+% that), |torque|, and |partials| - and what the partials are for: estimating scale factors.
+%
+% *What you will learn*
+%
+% * how the fast and standard presets differ on a real arc, and what one changed option
+%   (|thermal.model|) does;
+% * the per-effect table of |Model.budget| and the multi-model table of |app.forceBudget|;
+% * how |Model.series| chunks an arc and why a transient thermal model must carry its wall
+%   temperatures across chunks (|'T0_K'|);
+% * the surface torques of |Model.torque| and the opt-in gravity-gradient torque;
+% * the parameter partials of |Model.partials| (cdScale, crScale, alpha), checked by finite
+%   differences, and a scale estimated with them.
+%
+% *Requirements:* none - every file is committed in |data/|. The precise preset is described but
+% not evaluated: it needs model sources and data the data pool provides. Run time: under a
+% minute.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Three models on one arc
+% The data are those of Tutorial 1. Three models are built on the same spacecraft:
+%
+% * |fast|: exponential atmosphere (it needs an |'Exponential'| profile: rho0 at h0 and a scale
+%   height H, here 3e-12 kg/m^3 at 450 km and 60 km, as in |demos/demoForceBudget.m|), constant
+%   drag coefficient, no Earth radiation, no thermal recoil, no self-shadowing;
+% * |standard| as shipped: NRLMSISE-00 times the observed daily density scale (|'DensityScale'|),
+%   Sentman, Earth radiation from cap tiles, self-shadowing, TRANSIENT wall temperatures;
+% * |standard| with ONE option changed, |thermal.model = "steadyState"|: the walls follow the
+%   heating instantly, as the preset did until 0.18.0.
+%
+% |precise| (NRLMSIS 2.1, HWM14 winds, CERES fluxes, the DE440 Sun) is not evaluated here: its
+% model sources are fetched by |setupNonGravForces| and its data live in the data pool.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO("C");
+expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
+
+optF = NonGravForces.Options("fast");
+optS = NonGravForces.Options("standard");
+optT = optS.set("thermal.model", "steadyState");
+Mf = NonGravForces.Model(macro, optF, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'Exponential', expo);
+Ms = NonGravForces.Model(macro, optS, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+Mt = NonGravForces.Model(macro, optT, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+
+fields = ["drag.density" "drag.densityScale" "drag.gsi" "erp.backend" "geom.selfShadow" "thermal.model"];
+optP = NonGravForces.Options("precise");
+opts = {optF, optS, optT, optP};
+fprintf('%-18s %-12s %-12s %-14s %-12s\n', 'option', 'fast', 'standard', 'std, steady', 'precise');
+for k = 1:numel(fields)
+    part = split(fields(k), ".");
+    val = strings(1, 4);
+    for i = 1:4, val(i) = string(opts{i}.(part(1)).(part(2))); end
+    fprintf('%-18s %-12s %-12s %-14s %-12s\n', fields(k), val);
+end
+
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+rr = r(:, idx); vv = vel(:, idx);
+t = (ep.sec(idx) - ep.sec(1))';
+
+%% Step 2 - accel, per effect, for the three models
+% |[a, info] = M.accel(epoch, r, v)| returns the acceleration (m/s^2, body frame, 3 x K) and, in
+% |info.drag|, |info.radiation| and |info.thermal|, the three effects that add up to it exactly.
+% Without a quaternion argument the Model asks its attitude provider. The table is the RMS per
+% axis (x along track, y cross track, z radial) in nm/s^2.
+models = {Mf, Ms, Mt}; labels = ["fast" "standard" "std, steady"];
+infos = cell(1, 3); accs = cell(1, 3);
+rms3 = @(x) sqrt(mean(x .^ 2, 2))' * 1e9;
+fprintf('%-12s %-10s %8s %8s %8s\n', 'model', 'effect', 'x', 'y', 'z');
+for i = 1:3
+    [accs{i}, infos{i}] = models{i}.accel(e, rr, vv);
+    for eff = ["drag" "radiation" "thermal"]
+        fprintf('%-12s %-10s %8.3f %8.3f %8.3f\n', labels(i), eff, rms3(infos{i}.(eff)));
+    end
+end
+fprintf('standard: accel minus the sum of its effects, max |.| = %.1e m/s^2\n', ...
+    max(abs(accs{2} - (infos{2}.drag + infos{2}.radiation + infos{2}.thermal)), [], 'all'));
+figure
+subplot(2, 1, 1)
+plot(t, 1e9 * [infos{1}.drag(1, :); infos{2}.drag(1, :)]), grid on
+ylabel('nm/s^2'), title('drag, along track'), legend("fast", "standard")
+subplot(2, 1, 2)
+plot(t, 1e9 * [infos{2}.thermal(3, :); infos{3}.thermal(3, :)]), grid on
+ylabel('nm/s^2'), title('thermal recoil, radial'), legend("transient walls", "steady state")
+xlabel('seconds since 2020-01-01 00:00:00 GPS')
+
+%% Step 3 - Model.budget: which effect carries the arc
+% |M.budget(epoch, r, v)| reduces the same per-effect arrays to a table: one row per effect plus
+% the total, the RMS and the maximum magnitude per axis and the norm of the RMS (all m/s^2). It is
+% evaluated from ONE call to |accel|, so the total row is bitwise the RMS of what |accel| returns.
+B = Ms.budget(e, rr, vv);
+disp(B(:, {'effect', 'rms_x', 'rms_y', 'rms_z', 'rms_norm'}))
+fprintf('total row vs RMS of accel: max difference %.1e m/s^2\n', ...
+    max(abs(B{4, {'rms_x', 'rms_y', 'rms_z'}} - sqrt(mean(accs{2} .^ 2, 2))')));
+
+%% Step 4 - app.forceBudget: several models side by side
+% |app.forceBudget(models, epoch, r, v, q)| evaluates in chunks of |'Chunk'| epochs and keeps only
+% sums of squares and running maxima, so its memory does not grow with the arc - a day at 1 Hz is
+% 86400 epochs. With a cell array of models it stacks their tables; |'Labels'| names them. The
+% |share| column is each effect's |rms_norm| over the total's; it can sum to more than one when
+% effects partly cancel. q = [] takes each model's own attitude provider.
+[Bm, bi] = NonGravForces.app.forceBudget({Mf, Ms, Mt}, e, rr, vv, [], 'Chunk', 200, 'Labels', labels);
+disp(Bm(:, {'model', 'effect', 'rms_norm', 'share'}))
+fprintf('%d chunks of %d epochs\n', bi.chunks, bi.chunkSize);
+
+%% Step 5 - Model.series: a long arc in chunks
+% |M.series(epoch, r, v)| returns a timetable (|ax|, |ay|, |az| in m/s^2; with
+% |'Quantities', ["accel" "torque"]| also |tx|, |ty|, |tz|) and evaluates in chunks of
+% |series.chunk| epochs (8640 by default; 100 here to make the point). The result does not depend on
+% the chunking beyond rounding, transient walls included: each chunk after the first starts one
+% epoch early, at the previous chunk's last epoch and temperatures, and drops that epoch. Its
+% Description records how it was computed.
+Mc = NonGravForces.Model(macro, optS.set("series.chunk", 100), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+Ts = Mc.series(e, rr, vv);
+fprintf('%s\n', Ts.Properties.Description);
+fprintf('series in chunks of 100 vs one accel call: max difference %.1e m/s^2 (signal %.1e)\n', ...
+    max(abs([Ts.ax Ts.ay Ts.az]' - accs{2}), [], 'all'), max(abs(accs{2}), [], 'all'));
+
+%% Step 6 - Carrying the walls yourself: 'T0_K'
+% A TRANSIENT thermal model integrates the panel temperatures over the epochs of a call, starting
+% from the steady state of the call's FIRST epoch. Cutting an arc into separate calls therefore
+% restarts the walls at every cut. |accel(..., 'T0_K', T0)| starts them from given temperatures
+% (one per panel, K) instead; |info.temperature_K(:, end)| of one call is the start of the next.
+% Here the arc is cut into three calls twice: once naively, and once as |series| does it (the
+% next call starts at the previous call's last epoch, with its temperatures, and drops it).
+cuts = [1 200; 200 400; 400 600];
+sub = @(i) referenceSystem.daySecondToEpoch([ep.day(i) ep.sec(i)], ep.scale);
+naive = zeros(3, K); carried = zeros(3, K); T0 = [];
+for c = 1:3
+    i0 = cuts(c, 1) + (c > 1); i1 = cuts(c, 2);           % 1:200, 201:400, 401:600
+    [~, in] = Ms.accel(sub(i0:i1), rr(:, i0:i1), vv(:, i0:i1));
+    naive(:, i0:i1) = in.thermal;
+    j0 = cuts(c, 1);                                      % 1:200, 200:400, 400:600
+    [~, ic] = Ms.accel(sub(j0:i1), rr(:, j0:i1), vv(:, j0:i1), [], 'T0_K', T0);
+    th = ic.thermal;
+    if c > 1, th = th(:, 2:end); end
+    carried(:, i0:i1) = th;
+    T0 = ic.temperature_K(:, end);
+end
+fprintf('thermal recoil vs one call: restarted walls %.2e, carried walls %.2e m/s^2 (max difference)\n', ...
+    max(abs(naive - infos{2}.thermal), [], 'all'), max(abs(carried - infos{2}.thermal), [], 'all'));
+figure
+plot(t, 1e9 * [infos{2}.thermal(3, :); naive(3, :); carried(3, :)]), grid on
+xline(t(cuts(2:3, 1)), ':')
+ylabel('nm/s^2'), xlabel('seconds since 2020-01-01 00:00:00 GPS')
+title('radial thermal recoil, transient walls'), legend("one call", "three calls, restarted", "three calls, T0\_K carried")
+
+%% Step 7 - Torques
+% |M.torque(epoch, r, v)| returns the torque about the centre of mass in N m, body frame: the
+% surface torques of drag, radiation and thermal recoil (|info.drag|, |info.radiation|,
+% |info.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
+% which no preset enables. |torques.gravityGradient = true| adds 3 GM/|r|^5 r x (I r) with the
+% handbook inertia, in |info.bodyTorque|; the magnetic torque would also need |'B_body'| and
+% |'Dipole_Am2'| at the call. The gravity gradient acts on the attitude, never on the
+% accelerometer.
+Mg = NonGravForces.Model(macro, optS.set("torques.gravityGradient", true), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+[tau, tq] = Mg.torque(e, rr, vv);
+fprintf('%-18s %10s %10s %10s  (RMS, N m)\n', 'torque', 'x', 'y', 'z');
+for nm = ["drag" "radiation" "thermal" "bodyTorque"]
+    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+end
+fprintf('%-18s %10.3e %10.3e %10.3e\n', 'total', sqrt(mean(tau .^ 2, 2)));
+
+%% Step 8 - Model.partials: derivatives with respect to the model parameters
+% |[J, names] = M.partials(epoch, r, v, 'WithRespectTo', ...)| returns d a / d p as 3 x P x K
+% (m/s^2 per unit of the parameter, body frame). Three scalar parameters have closed forms:
+% |cdScale| and |crScale| scale the whole drag and the whole radiation force, so their partials
+% ARE those forces divided by the current scale; |alpha| (only for |drag.accommodation = "fixed"|)
+% goes through |kernel.partials|. |'r'| and |'v'| are central differences of |accel|. The
+% |'Method', "finiteDiff"| route differentiates the scalar options numerically and exists to
+% check the analytic one.
+wrt = ["cdScale" "crScale" "alpha"];
+[J, names] = Ms.partials(e, rr, vv, 'WithRespectTo', wrt);
+Jn = Ms.partials(e, rr, vv, 'WithRespectTo', wrt, 'Method', "finiteDiff");
+fprintf('%-9s %14s %12s\n', 'parameter', 'RMS |da/dp|', 'analytic-FD');
+for i = 1:3
+    Ji = squeeze(J(:, i, :)); Jni = squeeze(Jn(:, i, :));
+    fprintf('%-9s %14.4e %12.1e\n', names(i), sqrt(mean(vecnorm(Ji) .^ 2)), max(abs(Ji - Jni), [], 'all') / max(abs(Jni), [], 'all'));
+end
+fprintf('d a / d cdScale vs info.drag: max difference %.1e m/s^2\n', max(abs(squeeze(J(:, 1, :)) - infos{2}.drag), [], 'all'));
+
+%% Step 9 - What the partials are for: estimating scale factors
+% Calibration and drag studies ask "which drag scale does the measurement want?" Here the
+% answer is planted: the "measurement" is the standard model with |drag.cdScale| 0.9 and
+% |srp.crScale| 1.05. The difference to the nominal model is LINEAR in both scales, so one
+% least-squares solve with the two partial columns, stacked over all epochs and axes, recovers
+% the planted changes to rounding. On real data the same columns enter the calibration of
+% Tutorial 9 beside a bias and an accelerometer scale, and |tools/dragScaleMonth.m| estimates
+% k_drag over whole months this way.
+Mp = NonGravForces.Model(macro, optS.set("drag.cdScale", 0.9).set("srp.crScale", 1.05), 'Attitude', att, ...
+    'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+aMeas = Mp.accel(e, rr, vv);
+A = [reshape(J(:, 1, :), [], 1), reshape(J(:, 2, :), [], 1)];
+dp = A \ reshape(aMeas - accs{2}, [], 1);
+fprintf('recovered cdScale %.12f (planted 0.9), crScale %.12f (planted 1.05)\n', 1 + dp(1), 1 + dp(2));
+
+##### SOURCE END #####
+-->
+</body>
+</html>

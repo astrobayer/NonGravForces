@@ -45,7 +45,8 @@ L3 geom     MacroModel, graceFO, grace, boxWing, selfShadow, flowShadow, thermal
 L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, earthRadiance, magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B, massModel, spaceWeather,
             importCERES, importGroopsGrid, igrfCoefficients, readSwarmDensity, readIMU1B
-L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex
+L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
+            fetchCatalog, dataPool
 ```
 
 66 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
@@ -90,7 +91,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
   third, at L8 and not in `Model`**: `app.DynamicsSource`'s native entry
   (`mex/ngfRhs.c`) evaluates the WHOLE chain in C over tables built once per run,
   for an integrator's inner loop. Same rule — MATLAB is normative, parity is
-  asserted in six configurations in `tNgfIntegration`, and `Model` is untouched.
+  asserted in seven configurations in `tNgfIntegration`, and `Model` is untouched.
 - **MATLAB is normative.** The C/MEX port (LP-6b, hand-written, no MATLAB Coder,
   `mex/ngfKernel.c` + `kernel.singleEpoch`) and the standard-library kernel mirror
   (WP-33) are verified *against* MATLAB, never the reverse. The C is written in the
@@ -180,6 +181,19 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-12..15, PR #144 (review of 0.20.1 and the first-time tutorials, owner: "review correctness, robustness and
+  validity, sync the documentation, tutorials as in lgdToolbox"):** four review lanes (HANDOVER: findings R1-R9, O-56..O-63;
+  every documentation mismatch fixed except `tests/last_run.txt`, which CI's log refreshes). Fourteen tutorials
+  `tutorials/ngfTutorial01..14` (13 offline, 14 needs the data pool), recorded cell by cell on the runner
+  (`release-checks` what `tutorials`, `tools/runTutorials.m`; `tools/publishTutorials.m` for the Help browser), built
+  into the user guide by `tools/makeTutorialsTex.py`, which refuses a record whose code differs from the script; audit
+  check 15 refuses a stale or missing record or page, and one holding a home path (`tools/hostNeutral.m` writes
+  placeholders). The recording runs found: 09's real day on 600 s fell below fitCalibration's minimum-data gate (two
+  firings and the CRN edges, 0.468 < 0.5; now the 30 min excerpt), publish snapped no invisible figure, publish's base
+  workspace let tutorial 12 overwrite the loop variable, evalc's warning markup (U+0008) stopped pdflatex, and the
+  records held the runner's user paths. Predicted 534 with the speed tag, 478 without it (PR #146's gate 464 + 13
+  tutorialRuns + 1). ☑ CI on 2bbc715 (run of 2026-11-15, `ciGate('ExcludeSlow', true)`): 478/478, GATE TRUE, predicted
+  478; audit and theory green. `tests/last_run.txt` and README's 516 stay until a full (extended) run records 534.
 - **2026-11-09, release 0.20.1 (a PATCH):** #140 (DensityMonths "all" no longer refuses itself at the TOLEOS gap; the toolbox
   installer's date pickers showed "all (refused by the catalogue)" on the release channel) and #141 (O-55: the HWM14 oracle reads
   referenceSystem's pinned EOP copy; referenceSystem >= 3.0). Release measurements on the CI runner: **baseline PASSED
@@ -906,7 +920,7 @@ repository had written down about them.
   under `tests/fixtures/groops/` and committed; neither CI nor the host needs a
   GROOPS installation.
 
-**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-55 with an owner
+**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-63 with an owner
 and a re-entry condition each. This file deliberately does NOT list them: the copy that
 used to live here had drifted to O-15 of 21 and showed two closed items as open, and no
 check compared the two (R1). Read Part H.

@@ -1,0 +1,659 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 9 - Calibrating the accelerometer: bias and scale</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial09Calibration.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 9 - Calibrating the accelerometer: bias and scale</h1>
+<!--introduction-->
+<p>An electrostatic accelerometer does not report the non-gravitational acceleration a; it reports y = b(t) + S a, with a bias b(t) of order 1e-7 m/s^2 that drifts and a scale S near one, and Level-1B (ACT1B) has passed the reading through the CRN low-pass filter. Calibrating means estimating b(t) and S against an a-priori model of a. This tutorial does it twice: first on a SYNTHETIC pair whose bias and scale are known because they were planted, so that every number the estimator returns can be checked against the truth; then on the real GRACE-C excerpt of 2020-01-01, against the standard Model, with the thruster firings of THR1B masked.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>what <tt>app.syntheticPair</tt> plants and how it passes the truth through the real Level-1B (CRN) chain;</li>
+<li>how <tt>app.calibrate</tt> composes the instrument stages (<tt>timeSeriesPreparation.run</tt>) and the estimator (<tt>app.fitCalibration</tt> over <tt>lsqvce.fit</tt>);</li>
+<li>why the bootstrap sigma, not the formal one, is the uncertainty to quote, and what the inflation and the errors-in-variables (EIV) bound say;</li>
+<li>how to use an <tt>app.Calibration</tt>: scale, bias curve, <tt>apply</tt>, <tt>invert</tt>, <tt>save</tt>/|load|, <tt>summaryTable</tt>, and its figure <tt>app.plotCalibration</tt>;</li>
+<li>how to calibrate real ACT1B against a Model along GNV1B with SCA1B attitude, with THR1B firings masked, and how to declare a noise law with <tt>lsqvce.Noise</tt>.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - the real data are the committed excerpts in <tt>data/</tt>; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - A planted truth: app.syntheticPair</a>
+</li>
+<li>
+<a href="#2">Step 2 - Calibrate the synthetic pair</a>
+</li>
+<li>
+<a href="#3">Step 3 - Bootstrap against formal sigma, inflation and the EIV bound</a>
+</li>
+<li>
+<a href="#4">Step 4 - The Calibration object: scale and bias curve</a>
+</li>
+<li>
+<a href="#5">Step 5 - apply and invert</a>
+</li>
+<li>
+<a href="#6">Step 6 - save and load</a>
+</li>
+<li>
+<a href="#7">Step 7 - The calibration figure</a>
+</li>
+<li>
+<a href="#8">Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B</a>
+</li>
+<li>
+<a href="#9">Step 9 - Calibrate the real day against the standard Model</a>
+</li>
+<li>
+<a href="#10">Step 10 - A declared noise law</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - A planted truth: app.syntheticPair</h2>
+<p>
+<tt>app.syntheticPair</tt> builds, on the 10 Hz raw grid of the instrument, an orbital-band model acceleration (an along-track drag-like signal, a small cross-track and a radial part), forms the RAW reading <tt>S model + b(t) + noise + spikes</tt>, and passes it through the real Level-1B CRN filter (<tt>timeSeriesPreparation.crnKernel("ACC")</tt>), sampled at the whole seconds as ACT1B is. It returns three things:</p>
+<div>
+<ul>
+<li>
+<tt>obs</tt> - the 1 Hz observation, a <tt>timeSeriesPreparation.Arc</tt> (epochs <tt>obs.t</tt> in int64 GPS nanoseconds since 2000-01-01 12:00, values <tt>obs.obs</tt> K x 3 in m/s^2, body frame), NaN where the 140.7 s filter window met an edge or the planted gap;</li>
+<li>
+<tt>ref</tt> - the model on the 10 Hz grid, the reference the estimator filters exactly as the observation was filtered;</li>
+<li>
+<tt>truth</tt> - every planted number: the scale matrix, the bias at the start and its drift per day, the noise, the spikes, the gap.</li>
+</ul>
+</div>
+<p>Everything random comes from <tt>'Seed'</tt>, so the same seed gives the same arcs bit for bit.</p>
+<pre class="codeinput">[obs, ref, truth] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.25, <span class="string">'Seed'</span>, 7);
+fprintf(<span class="string">'observation: %d epochs at 1 Hz (%d with a NaN), product %s\n'</span>, numel(obs.t), <span class="keyword">...</span>
+    nnz(any(isnan(obs.obs), 2)), obs.product);
+fprintf(<span class="string">'reference:   %d epochs at 10 Hz\n'</span>, numel(ref.t));
+fprintf(<span class="string">'planted scale diag  [%.4f %.4f %.4f]\n'</span>, diag(truth.scale));
+fprintf(<span class="string">'planted bias at t0  [%.3e %.3e %.3e] m/s^2, drift [%.2e %.2e %.2e] m/s^2/day\n'</span>, <span class="keyword">...</span>
+    truth.bias0, truth.biasDrift_per_day);
+fprintf(<span class="string">'planted spikes %d, gap %s\n'</span>, height(truth.spikes), mat2str(~isempty(truth.gap)));
+hObs = double(obs.t - obs.t(1)) / 3600e9;
+hRef = double(ref.t - obs.t(1)) / 3600e9;
+figure
+<span class="keyword">for</span> j = 1:3
+    subplot(3, 1, j)
+    plot(hRef(1:10:end), 1e9 * ref.obs(1:10:end, j), hObs, 1e9 * obs.obs(:, j))
+    ylabel(<span class="string">'nm/s^2'</span>), grid <span class="string">on</span>
+    title(<span class="string">"axis "</span> + j)
+<span class="keyword">end</span>
+xlabel(<span class="string">'hours since the first observation epoch'</span>)
+legend([<span class="string">"model (reference)"</span> <span class="string">"observation y = b + S a, CRN-filtered"</span>], <span class="string">'Location'</span>, <span class="string">'southoutside'</span>)
+</pre>
+<pre class="codeoutput">observation: 21600 epochs at 1 Hz (312 with a NaN), product ACT1B
+reference:   216000 epochs at 10 Hz
+planted scale diag  [0.9600 0.9800 0.9500]
+planted bias at t0  [2.000e-07 -1.000e-07 5.000e-08] m/s^2, drift [1.00e-09 0.00e+00 -5.00e-10] m/s^2/day
+planted spikes 3, gap true
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial09Calibration_01.png" alt=""> <h2 id="2">Step 2 - Calibrate the synthetic pair</h2>
+<p>
+<tt>app.calibrate(acc, ref)</tt> takes the observation Arc and a reference - here the 10 Hz model Arc of Step 1, later a <tt>NonGravForces.Model</tt>. It runs <tt>timeSeriesPreparation.run</tt> (mask, the CRN filter of the reference, alignment, quality control; what QC removes becomes a zero weight) and then <tt>app.fitCalibration</tt>, which solves, per axis,</p>
+<p>
+<img src="ngfTutorial09Calibration_eq11637449967136070544.png" alt="$$y_i = H b_i + \sum_j S_{ij} (H a_j) + e_i$$"></p>
+<p>with H the CRN filter applied to every deterministic column. 'Fit' passes options to the estimator: the bias basis is <tt>"linear"</tt> by default; 'FixCrossTrack' false estimates S_yy too (by default it is held at one, because the real cross-track signal is too small to calibrate a scale against); 'NBoot' sets the number of bootstrap replicates and 'Seed' their seed.</p>
+<pre class="codeinput">res = NonGravForces.app.calibrate(obs, ref, <span class="string">'Fit'</span>, {<span class="string">'FixCrossTrack'</span>, false, <span class="string">'NBoot'</span>, 50, <span class="string">'Seed'</span>, 2});
+cal = res.calibration;
+fprintf(<span class="string">'stages run: %s\n'</span>, strjoin(res.diagnostics.stages, <span class="string">', '</span>));
+fprintf(<span class="string">'rows fitted per axis: %s of %d\n'</span>, mat2str(sum(res.diagnostics.fit.rows, 1)), numel(obs.t));
+fprintf(<span class="string">'%-5s %10s %10s %12s %10s\n'</span>, <span class="string">'axis'</span>, <span class="string">'truth'</span>, <span class="string">'estimate'</span>, <span class="string">'boot sigma'</span>, <span class="string">'error/sig'</span>);
+<span class="keyword">for</span> i = 1:3
+    sb = cal.uncertainty.sigmaScaleBootstrap(i, i);
+    fprintf(<span class="string">'S_%d%d  %10.5f %10.5f %12.2e %10.2f\n'</span>, i, i, truth.scale(i, i), cal.scale(i, i), sb, <span class="keyword">...</span>
+        abs(cal.scale(i, i) - truth.scale(i, i)) / sb);
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_y (11.48 s): lag above the 1 s threshold;
+nothing was shifted. 
+stages run: mask, crn, align, qc, fill
+rows fitted per axis: [21216 21216 21216] of 21600
+axis       truth   estimate   boot sigma  error/sig
+S_11     0.96000    0.95980     2.25e-04       0.90
+S_22     0.98000    0.95600     7.92e-03       3.03
+S_33     0.95000    0.94989     9.45e-05       1.11
+</pre>
+<h2 id="3">Step 3 - Bootstrap against formal sigma, inflation and the EIV bound</h2>
+<p>The least-squares solve gives FORMAL sigmas, which assume white noise. A CRN-filtered residual is anything but white - it is band-limited at 0.035 Hz - so the formal sigmas are far too small. With 'NBoot' &gt; 0 the estimator therefore refits moving-block bootstrap replicates of the residual, and the covariance the Calibration carries is the BOOTSTRAP one; <tt>uncertainty.inflation</tt> is the ratio bootstrap / formal. The second check is the errors-in-variables bound: the model a is itself uncertain, which attenuates a regression scale towards zero by a factor lambda. <tt>uncertainty.eiv.lambda</tt> is a lower bound on that factor (computed with the residual variance as an upper bound on the model error), and <tt>eiv.scaleBiasBound</tt> = 1 - lambda the worst-case relative bias of the scale. It is a bound, not a correction. The gates report the observability checks the fit passed.</p>
+<pre class="codeinput">u = cal.uncertainty;
+fprintf(<span class="string">'%-5s %12s %12s %10s %12s %12s\n'</span>, <span class="string">'axis'</span>, <span class="string">'formal'</span>, <span class="string">'bootstrap'</span>, <span class="string">'inflation'</span>, <span class="string">'EIV lambda'</span>, <span class="string">'resid RMS'</span>);
+<span class="keyword">for</span> i = 1:3
+    fprintf(<span class="string">'%-5d %12.2e %12.2e %10.1f %12.6f %12.3e\n'</span>, i, u.sigmaScaleFormal(i, i), <span class="keyword">...</span>
+        u.sigmaScaleBootstrap(i, i), u.inflation(i, i), u.eiv.lambda(i), u.residualRms(i));
+<span class="keyword">end</span>
+fprintf(<span class="string">'noise model %s, %d replicates; gates: %s (condition numbers %s)\n'</span>, u.noise, u.nBoot, <span class="keyword">...</span>
+    strjoin(cal.gates.verdict, <span class="string">' / '</span>), mat2str(cal.gates.cond, 3));
+</pre>
+<pre class="codeoutput">axis        formal    bootstrap  inflation   EIV lambda    resid RMS
+1         1.18e-05     2.25e-04       19.1     0.999997    1.013e-10
+2         4.73e-04     7.92e-03       16.7     0.994948    5.086e-10
+3         1.25e-05     9.45e-05        7.6     0.999996    6.311e-11
+noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [9.06 3.8 3.77])
+</pre>
+<h2 id="4">Step 4 - The Calibration object: scale and bias curve</h2>
+<p>
+<tt>res.calibration</tt> is an <tt>app.Calibration</tt>. It holds the OBSERVATION direction y = b(t) + S a (<tt>cal.convention</tt>), the 3x3 <tt>scale</tt> with its 9x9 covariance <tt>covScale</tt>, and the bias as a CURVE: <tt>bias.basis</tt> names the basis, <tt>bias.coef</tt> (3xP) its coefficients, and <tt>biasAt(t)</tt> evaluates it at int64 GPS-ns epochs. For the linear basis the coefficients are the value at <tt>bias.t0</tt> and the slope per day, which can be put beside the planted bias directly. <tt>summaryTable</tt> lists every parameter with its sigma.</p>
+<pre class="codeinput">fprintf(<span class="string">'convention %s, bias basis %s, %d coefficients per axis\n'</span>, cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
+b0 = cal.biasAt(obs.t(1));
+bTrue0 = truth.bias(:, 1);
+fprintf(<span class="string">'bias at the first epoch: estimate [%.4e %.4e %.4e], planted [%.4e %.4e %.4e] m/s^2\n'</span>, b0, bTrue0);
+disp(cal.summaryTable())
+</pre>
+<pre class="codeoutput">convention observation, bias basis linear, 2 coefficients per axis
+bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [2.0000e-07 -1.0000e-07 5.0000e-08] m/s^2
+    parameter       value         sigma   
+    _________    ___________    __________
+
+     "S_11"           0.9598    0.00022527
+     "S_21"                0             0
+     "S_31"                0             0
+     "S_12"                0             0
+     "S_22"            0.956     0.0079179
+     "S_32"                0             0
+     "S_13"                0             0
+     "S_23"                0             0
+     "S_33"          0.94989    9.4498e-05
+     "b_x_1"      2.0003e-07    4.7026e-11
+     "b_x_2"      3.8352e-10    1.6224e-10
+     "b_y_1"     -1.0006e-07    1.2921e-10
+     "b_y_2"        5.27e-10    8.8382e-10
+     "b_z_1"      5.0005e-08    7.4178e-12
+     "b_z_2"     -5.3349e-10    4.6121e-11
+
+</pre>
+<h2 id="5">Step 5 - apply and invert</h2>
+<p>
+<tt>cal.apply(arc)</tt> inverts the observation equation epoch by epoch, a = S \ (y - b(t)), and returns a new Arc of calibrated accelerations. For the synthetic pair the right answer is known: the CRN-filtered model (<tt>timeSeriesPreparation.crnApply</tt> of the reference at the observation epochs); what is left is the planted noise and spikes. <tt>cal.invert()</tt> returns the same calibration in the CORRECTION direction a = b'(t) + S' y (the one GRACE TN-02 uses), with the covariance propagated to first order; applying either gives the same accelerations. A number quoted without its direction is the commonest way two calibrations disagree.</p>
+<pre class="codeinput">aCal = cal.apply(obs);
+K = timeSeriesPreparation.crnKernel(<span class="string">"ACC"</span>);
+Href = timeSeriesPreparation.crnApply(ref, K, <span class="string">'OutputEpochs'</span>, obs.t);
+d = aCal.obs - Href.obs;
+ok = all(isfinite(d), 2);
+fprintf(<span class="string">'calibrated minus filtered model, RMS over %d epochs: [%.3e %.3e %.3e] m/s^2\n'</span>, nnz(ok), <span class="keyword">...</span>
+    sqrt(mean(d(ok, :) .^ 2, 1)));
+calInv = cal.invert();
+aInv = calInv.apply(obs);
+fprintf(<span class="string">'inverted calibration: convention %s, S''_xx = %.6f (1/S_xx = %.6f)\n'</span>, calInv.convention, <span class="keyword">...</span>
+    calInv.scale(1, 1), 1 / cal.scale(1, 1));
+fprintf(<span class="string">'apply(invert) vs apply, largest difference: %.3e m/s^2\n'</span>, max(abs(aInv.obs(ok, :) - aCal.obs(ok, :)), [], <span class="string">'all'</span>));
+figure
+plot(hObs, 1e9 * d(:, 1), hObs, 1e9 * d(:, 3)), grid <span class="string">on</span>
+xlabel(<span class="string">'hours'</span>), ylabel(<span class="string">'nm/s^2'</span>), legend([<span class="string">"x"</span> <span class="string">"z"</span>])
+title(<span class="string">'calibrated observation minus the filtered model'</span>)
+</pre>
+<pre class="codeoutput">calibrated minus filtered model, RMS over 21288 epochs: [1.055e-10 5.362e-10 1.366e-10] m/s^2
+inverted calibration: convention correction, S'_xx = 1.041887 (1/S_xx = 1.041887)
+apply(invert) vs apply, largest difference: 1.059e-22 m/s^2
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial09Calibration_02.png" alt=""> <h2 id="6">Step 6 - save and load</h2>
+<p>A Calibration is saved as a versioned MAT file (<tt>schemaVersion</tt>), so a file written today is read by a later release - with a warning if it was written by a newer schema. Write only to <tt>tempdir</tt> in a tutorial.</p>
+<pre class="codeinput">file = fullfile(tempdir, <span class="string">'ngfTutorial09_calibration.mat'</span>);
+cal.save(file);
+cal2 = NonGravForces.app.Calibration.load(file);
+[~, fileName, fileExt] = fileparts(file);
+fprintf(<span class="string">'saved to &lt;tempdir&gt;/%s%s and loaded: scale identical %d, bias identical %d\n'</span>, fileName, fileExt, <span class="keyword">...</span>
+    isequal(cal2.scale, cal.scale), isequal(cal2.bias.coef, cal.bias.coef));
+delete(file);
+</pre>
+<pre class="codeoutput">saved to &lt;tempdir&gt;/ngfTutorial09_calibration.mat and loaded: scale identical 1, bias identical 1
+</pre>
+<h2 id="7">Step 7 - The calibration figure</h2>
+<p>
+<tt>app.plotCalibration(cal, t)</tt> draws, per axis, the scale with its 1-sigma band, the bias curve with its band and - with 'Residual' - the residual's autocorrelation before and after a low-order AR whitening, with the 95 % white-noise band. The first ACF is why the formal sigmas lie; the second whether a simple AR law would have explained the colour. It opens its own figure and draws only numbers the Calibration's methods return.</p>
+<pre class="codeinput">fig = NonGravForces.app.plotCalibration(cal, obs.t, <span class="string">'Residual'</span>, res.diagnostics.fit.residual);
+fprintf(<span class="string">'figure "%s" with %d axes\n'</span>, fig.Name, numel(findobj(fig, <span class="string">'Type'</span>, <span class="string">'axes'</span>)));
+</pre>
+<pre class="codeoutput">figure "calibration" with 9 axes
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial09Calibration_03.png" alt=""> <h2 id="8">Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B</h2>
+<p>Now the same on real data: the first 30 minutes (1800 records at 1 Hz) of GRACE-C's ACT1B of 2020-01-01, from <tt>data/samples/multiday</tt>. Thirty, not the ten of Tutorial 1: the mask cuts every firing with a margin of half the CRN window (70.35 s) on each side, and the filter edges cost another 70 s at each end, so on ten minutes the two firings and the edges would leave less than half of the samples, and <tt>app.fitCalibration</tt> would refuse the fit (its minimum-data gate, 'MinWeightFraction', default 0.5, raises <tt>timeSeriesPreparation:observability:insufficientData</tt>). The observation must be a <tt>timeSeriesPreparation.Arc</tt> with three columns in m/s2; its product name ("ACT1B") selects the CRN preset. The reference comes from a Model evaluated along the GNV1B orbit (rotated into the GCRS with the EOP; <tt>'Orbit'</tt> is a struct with .epoch, .r and .v) with the SCA1B attitude (BODY -&gt; GCRS). THR1B, the thruster firings, is read with <tt>gracefoReading.readL1b</tt> into an Arc whose <tt>on_time_...</tt> columns (ms) the mask stage reads: every firing, widened by the preset's margin, is cut before the fit.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+[ep, r, v] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+orb = struct(<span class="string">'epoch'</span>, ep, <span class="string">'r'</span>, r, <span class="string">'v'</span>, v);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+[epC, aMeas] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
+names = {<span class="string">'lin_accl_x'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'lin_accl_z'</span>};
+units = struct(<span class="string">'lin_accl_x'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_z'</span>, <span class="string">'m/s2'</span>);
+aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
+    <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_2020-01-01_C_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), aMeas.', aux);
+[tt, ot, at] = gracefoReading.readL1b(f(<span class="string">'samples'</span>, <span class="string">'THR1B_2020-01-01_C_04.txt'</span>), <span class="string">"TimeFormat"</span>, <span class="string">"gpsns"</span>);
+thr = timeSeriesPreparation.Arc(tt, ot, at);
+on = startsWith(thr.names, <span class="string">"on_time_"</span>);
+fired = any(thr.obs(:, on) &gt; 0, 2);
+inArc = thr.t &gt;= acc.t(1) &amp; thr.t &lt;= acc.t(end);
+fprintf(<span class="string">'ACT1B: %d epochs; GNV1B: %d epochs; SCA1B: %d quaternions\n'</span>, numel(acc.t), numel(ep.sec), size(q, 2));
+fprintf(<span class="string">'THR1B: %d records over the day, %d with a firing, %d of those inside the ACT1B excerpt\n'</span>, <span class="keyword">...</span>
+    numel(thr.t), nnz(fired), nnz(fired &amp; inArc));
+</pre>
+<pre class="codeoutput">ACT1B: 1800 epochs; GNV1B: 1800 epochs; SCA1B: 1800 quaternions
+THR1B: 471 records over the day, 471 with a firing, 3 of those inside the ACT1B excerpt
+</pre>
+<h2 id="9">Step 9 - Calibrate the real day against the standard Model</h2>
+<p>The a priori is the standard preset as shipped, so it needs its observed density scale (Tutorial 1, Step 6). <tt>app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr)</tt> evaluates the Model per effect at the orbit epochs over the arc plus half a CRN window, interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S_yy is held at one (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis is regressed on the filtered drag, radiation and thermal series, and the coefficients say which a-priori effect would need correcting - or "unresolved" when the effects are collinear. "resolved" says only that the regression is identifiable, not that its coefficients mean anything: on half an hour the cross-track drag is a few nm/s^2 and a coefficient of several units on it (y below) is a fit to noise. Read the attribution over days (Tutorial 10).</p>
+<p>Two things in the output are expected on a 30 min arc. checkAlignment WARNS that the model leads or lags ACT1B by ~12 s and shifts nothing (a diagnostic, not a correction). And S_zz comes out near 0.8, not the ~1.09 of the month baseline (Tutorial 14). Half an hour carries little radial signal, and the transient wall temperatures start from their steady state at the arc's first epoch, with time constants of 20-30 min (HANDOVER O-56): the first half hour of any arc holds the start-up of the radial thermal recoil, the likely reason for most of the difference (inferred, not measured). Calibrate days, not minutes.</p>
+<pre class="codeinput">cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+    <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+resR = NonGravForces.app.calibrate(acc, M, <span class="string">'Orbit'</span>, orb, <span class="string">'Attitude'</span>, att, <span class="string">'Thrusters'</span>, thr, <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 50});
+calR = resR.calibration;
+fprintf(<span class="string">'samples with zero weight after the stages (filter edges, firings, QC): %d of %d\n'</span>, <span class="keyword">...</span>
+    nnz(resR.arc.weights == 0), numel(resR.arc.weights));
+fprintf(<span class="string">'S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (bootstrap), S_yy held at %.1f\n'</span>, calR.scale(1, 1), <span class="keyword">...</span>
+    calR.uncertainty.sigmaScaleBootstrap(1, 1), calR.scale(3, 3), calR.uncertainty.sigmaScaleBootstrap(3, 3), calR.scale(2, 2));
+fprintf(<span class="string">'bias at the first epoch [%.3e %.3e %.3e] m/s^2\n'</span>, calR.biasAt(acc.t(1)));
+fprintf(<span class="string">'residual RMS [%.3e %.3e %.3e] m/s^2\n'</span>, calR.uncertainty.residualRms);
+A = resR.attribution;
+fprintf(<span class="string">'attribution per axis: %s\n'</span>, strjoin(A.verdict, <span class="string">' / '</span>));
+disp(array2table(A.relativeCorrection, <span class="string">'RowNames'</span>, cellstr(A.effects), <span class="string">'VariableNames'</span>, {<span class="string">'x'</span>, <span class="string">'y'</span>, <span class="string">'z'</span>}))
+pred = resR.diagnostics.fit.prediction;
+tm = double(acc.t - acc.t(1)) / 1e9;
+figure
+ax = [<span class="string">"x (along track)"</span> <span class="string">"y (cross track)"</span> <span class="string">"z (radial)"</span>];
+<span class="keyword">for</span> j = 1:3
+    subplot(3, 1, j)
+    plot(tm, 1e9 * acc.obs(:, j), tm, 1e9 * pred.obs(:, j)), grid <span class="string">on</span>
+    ylabel(<span class="string">'nm/s^2'</span>), title(ax(j))
+<span class="keyword">end</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00 GPS'</span>)
+legend([<span class="string">"ACT1B"</span> <span class="string">"b + S H a (fitted)"</span>], <span class="string">'Location'</span>, <span class="string">'southoutside'</span>)
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
+lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted. 
+samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
+S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
+bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
+residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
+attribution per axis: resolved / resolved / resolved
+                     x           y            z    
+                 _________    ________    _________
+
+    drag           -1.4072     -7.3781       6.2684
+    radiation    -0.062551    0.091673    0.0096387
+    thermal         2.0772    -0.47286    -0.061208
+
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial09Calibration_04.png" alt=""> <h2 id="10">Step 10 - A declared noise law</h2>
+<p>The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an <tt>lsqvce.Noise</tt> object (lsqvce &gt;= 7.0; the struct of lsqvce 6 is refused): <tt>lsqvce.Noise.arma(ar, sigma)</tt> is a known whitening filter with AR coefficients [1 a1 ... ap], <tt>lsqvce.Noise.white(sigma)</tt> white noise, <tt>lsqvce.Noise.psd(f, S)</tt> a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (<tt>diagnostics.rawReference</tt>), which gives the same calibration as the Model itself would and skips a second Model evaluation.</p>
+<pre class="codeinput">law = lsqvce.Noise.arma([1 -0.5], 1);
+resN = NonGravForces.app.calibrate(acc, resR.diagnostics.rawReference, <span class="string">'Thrusters'</span>, thr, <span class="keyword">...</span>
+    <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0, <span class="string">'Noise'</span>, law});
+calN = resN.calibration;
+fprintf(<span class="string">'noise %s: S_xx %.4f (formal sigma %.2e), S_zz %.4f (formal sigma %.2e)\n'</span>, calN.uncertainty.noise, <span class="keyword">...</span>
+    calN.scale(1, 1), calN.uncertainty.sigmaScaleFormal(1, 1), calN.scale(3, 3), calN.uncertainty.sigmaScaleFormal(3, 3));
+fprintf(<span class="string">'white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n'</span>, calR.scale(1, 1), calR.scale(3, 3));
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
+lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted. 
+noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 9 - Calibrating the accelerometer: bias and scale
+% An electrostatic accelerometer does not report the non-gravitational acceleration a; it reports
+% y = b(t) + S a, with a bias b(t) of order 1e-7 m/s^2 that drifts and a scale S near one, and
+% Level-1B (ACT1B) has passed the reading through the CRN low-pass filter. Calibrating means
+% estimating b(t) and S against an a-priori model of a. This tutorial does it twice: first on a
+% SYNTHETIC pair whose bias and scale are known because they were planted, so that every number
+% the estimator returns can be checked against the truth; then on the real GRACE-C excerpt of
+% 2020-01-01, against the standard Model, with the thruster firings of THR1B masked.
+%
+% *What you will learn*
+%
+% * what |app.syntheticPair| plants and how it passes the truth through the real Level-1B
+%   (CRN) chain;
+% * how |app.calibrate| composes the instrument stages (|timeSeriesPreparation.run|) and the
+%   estimator (|app.fitCalibration| over |lsqvce.fit|);
+% * why the bootstrap sigma, not the formal one, is the uncertainty to quote, and what the
+%   inflation and the errors-in-variables (EIV) bound say;
+% * how to use an |app.Calibration|: scale, bias curve, |apply|, |invert|, |save|/|load|,
+%   |summaryTable|, and its figure |app.plotCalibration|;
+% * how to calibrate real ACT1B against a Model along GNV1B with SCA1B attitude, with THR1B
+%   firings masked, and how to declare a noise law with |lsqvce.Noise|.
+%
+% *Requirements:* none - the real data are the committed excerpts in |data/|; the synthetic pair
+% is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time:
+% one to two minutes.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - A planted truth: app.syntheticPair
+% |app.syntheticPair| builds, on the 10 Hz raw grid of the instrument, an orbital-band model
+% acceleration (an along-track drag-like signal, a small cross-track and a radial part), forms
+% the RAW reading |S model + b(t) + noise + spikes|, and passes it through the real Level-1B CRN
+% filter (|timeSeriesPreparation.crnKernel("ACC")|), sampled at the whole seconds as ACT1B is.
+% It returns three things:
+%
+% * |obs| - the 1 Hz observation, a |timeSeriesPreparation.Arc| (epochs |obs.t| in int64 GPS
+%   nanoseconds since 2000-01-01 12:00, values |obs.obs| K x 3 in m/s^2, body frame), NaN where
+%   the 140.7 s filter window met an edge or the planted gap;
+% * |ref| - the model on the 10 Hz grid, the reference the estimator filters exactly as the
+%   observation was filtered;
+% * |truth| - every planted number: the scale matrix, the bias at the start and its drift per
+%   day, the noise, the spikes, the gap.
+%
+% Everything random comes from |'Seed'|, so the same seed gives the same arcs bit for bit.
+[obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', 7);
+fprintf('observation: %d epochs at 1 Hz (%d with a NaN), product %s\n', numel(obs.t), ...
+    nnz(any(isnan(obs.obs), 2)), obs.product);
+fprintf('reference:   %d epochs at 10 Hz\n', numel(ref.t));
+fprintf('planted scale diag  [%.4f %.4f %.4f]\n', diag(truth.scale));
+fprintf('planted bias at t0  [%.3e %.3e %.3e] m/s^2, drift [%.2e %.2e %.2e] m/s^2/day\n', ...
+    truth.bias0, truth.biasDrift_per_day);
+fprintf('planted spikes %d, gap %s\n', height(truth.spikes), mat2str(~isempty(truth.gap)));
+hObs = double(obs.t - obs.t(1)) / 3600e9;
+hRef = double(ref.t - obs.t(1)) / 3600e9;
+figure
+for j = 1:3
+    subplot(3, 1, j)
+    plot(hRef(1:10:end), 1e9 * ref.obs(1:10:end, j), hObs, 1e9 * obs.obs(:, j))
+    ylabel('nm/s^2'), grid on
+    title("axis " + j)
+end
+xlabel('hours since the first observation epoch')
+legend(["model (reference)" "observation y = b + S a, CRN-filtered"], 'Location', 'southoutside')
+
+%% Step 2 - Calibrate the synthetic pair
+% |app.calibrate(acc, ref)| takes the observation Arc and a reference - here the 10 Hz model Arc
+% of Step 1, later a |NonGravForces.Model|. It runs |timeSeriesPreparation.run| (mask, the CRN
+% filter of the reference, alignment, quality control; what QC removes becomes a zero weight) and
+% then |app.fitCalibration|, which solves, per axis,
+%
+% $$y_i = H b_i + \sum_j S_{ij} (H a_j) + e_i$$
+%
+% with H the CRN filter applied to every deterministic column. 'Fit' passes options to the
+% estimator: the bias basis is |"linear"| by default; 'FixCrossTrack' false estimates S_yy too
+% (by default it is held at one, because the real cross-track signal is too small to calibrate a
+% scale against); 'NBoot' sets the number of bootstrap replicates and 'Seed' their seed.
+res = NonGravForces.app.calibrate(obs, ref, 'Fit', {'FixCrossTrack', false, 'NBoot', 50, 'Seed', 2});
+cal = res.calibration;
+fprintf('stages run: %s\n', strjoin(res.diagnostics.stages, ', '));
+fprintf('rows fitted per axis: %s of %d\n', mat2str(sum(res.diagnostics.fit.rows, 1)), numel(obs.t));
+fprintf('%-5s %10s %10s %12s %10s\n', 'axis', 'truth', 'estimate', 'boot sigma', 'error/sig');
+for i = 1:3
+    sb = cal.uncertainty.sigmaScaleBootstrap(i, i);
+    fprintf('S_%d%d  %10.5f %10.5f %12.2e %10.2f\n', i, i, truth.scale(i, i), cal.scale(i, i), sb, ...
+        abs(cal.scale(i, i) - truth.scale(i, i)) / sb);
+end
+
+%% Step 3 - Bootstrap against formal sigma, inflation and the EIV bound
+% The least-squares solve gives FORMAL sigmas, which assume white noise. A CRN-filtered residual is
+% anything but white - it is band-limited at 0.035 Hz - so the formal sigmas are far too small.
+% With 'NBoot' > 0 the estimator therefore refits moving-block bootstrap replicates of the
+% residual, and the covariance the Calibration carries is the BOOTSTRAP one;
+% |uncertainty.inflation| is the ratio bootstrap / formal. The second check is the
+% errors-in-variables bound: the model a is itself uncertain, which attenuates a regression scale
+% towards zero by a factor lambda. |uncertainty.eiv.lambda| is a lower bound on that factor
+% (computed with the residual variance as an upper bound on the model error), and
+% |eiv.scaleBiasBound| = 1 - lambda the worst-case relative bias of the scale. It is a bound,
+% not a correction. The gates report the observability checks the fit passed.
+u = cal.uncertainty;
+fprintf('%-5s %12s %12s %10s %12s %12s\n', 'axis', 'formal', 'bootstrap', 'inflation', 'EIV lambda', 'resid RMS');
+for i = 1:3
+    fprintf('%-5d %12.2e %12.2e %10.1f %12.6f %12.3e\n', i, u.sigmaScaleFormal(i, i), ...
+        u.sigmaScaleBootstrap(i, i), u.inflation(i, i), u.eiv.lambda(i), u.residualRms(i));
+end
+fprintf('noise model %s, %d replicates; gates: %s (condition numbers %s)\n', u.noise, u.nBoot, ...
+    strjoin(cal.gates.verdict, ' / '), mat2str(cal.gates.cond, 3));
+
+%% Step 4 - The Calibration object: scale and bias curve
+% |res.calibration| is an |app.Calibration|. It holds the OBSERVATION direction y = b(t) + S a
+% (|cal.convention|), the 3x3 |scale| with its 9x9 covariance |covScale|, and the bias as a CURVE:
+% |bias.basis| names the basis, |bias.coef| (3xP) its coefficients, and |biasAt(t)| evaluates it at
+% int64 GPS-ns epochs. For the linear basis the coefficients are the value at |bias.t0| and the
+% slope per day, which can be put beside the planted bias directly. |summaryTable| lists every
+% parameter with its sigma.
+fprintf('convention %s, bias basis %s, %d coefficients per axis\n', cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
+b0 = cal.biasAt(obs.t(1));
+bTrue0 = truth.bias(:, 1);
+fprintf('bias at the first epoch: estimate [%.4e %.4e %.4e], planted [%.4e %.4e %.4e] m/s^2\n', b0, bTrue0);
+disp(cal.summaryTable())
+
+%% Step 5 - apply and invert
+% |cal.apply(arc)| inverts the observation equation epoch by epoch, a = S \ (y - b(t)), and returns
+% a new Arc of calibrated accelerations. For the synthetic pair the right answer is known: the
+% CRN-filtered model (|timeSeriesPreparation.crnApply| of the reference at the observation
+% epochs); what is left is the planted noise and spikes. |cal.invert()| returns the same
+% calibration in the CORRECTION direction a = b'(t) + S' y (the one GRACE TN-02 uses), with the
+% covariance propagated to first order; applying either gives the same accelerations. A number
+% quoted without its direction is the commonest way two calibrations disagree.
+aCal = cal.apply(obs);
+K = timeSeriesPreparation.crnKernel("ACC");
+Href = timeSeriesPreparation.crnApply(ref, K, 'OutputEpochs', obs.t);
+d = aCal.obs - Href.obs;
+ok = all(isfinite(d), 2);
+fprintf('calibrated minus filtered model, RMS over %d epochs: [%.3e %.3e %.3e] m/s^2\n', nnz(ok), ...
+    sqrt(mean(d(ok, :) .^ 2, 1)));
+calInv = cal.invert();
+aInv = calInv.apply(obs);
+fprintf('inverted calibration: convention %s, S''_xx = %.6f (1/S_xx = %.6f)\n', calInv.convention, ...
+    calInv.scale(1, 1), 1 / cal.scale(1, 1));
+fprintf('apply(invert) vs apply, largest difference: %.3e m/s^2\n', max(abs(aInv.obs(ok, :) - aCal.obs(ok, :)), [], 'all'));
+figure
+plot(hObs, 1e9 * d(:, 1), hObs, 1e9 * d(:, 3)), grid on
+xlabel('hours'), ylabel('nm/s^2'), legend(["x" "z"])
+title('calibrated observation minus the filtered model')
+
+%% Step 6 - save and load
+% A Calibration is saved as a versioned MAT file (|schemaVersion|), so a file written today is
+% read by a later release - with a warning if it was written by a newer schema. Write only to
+% |tempdir| in a tutorial.
+file = fullfile(tempdir, 'ngfTutorial09_calibration.mat');
+cal.save(file);
+cal2 = NonGravForces.app.Calibration.load(file);
+[~, fileName, fileExt] = fileparts(file);
+fprintf('saved to <tempdir>/%s%s and loaded: scale identical %d, bias identical %d\n', fileName, fileExt, ...
+    isequal(cal2.scale, cal.scale), isequal(cal2.bias.coef, cal.bias.coef));
+delete(file);
+
+%% Step 7 - The calibration figure
+% |app.plotCalibration(cal, t)| draws, per axis, the scale with its 1-sigma band, the bias curve
+% with its band and - with 'Residual' - the residual's autocorrelation before and after a
+% low-order AR whitening, with the 95 % white-noise band. The first ACF is why the formal sigmas
+% lie; the second whether a simple AR law would have explained the colour. It opens its own
+% figure and draws only numbers the Calibration's methods return.
+fig = NonGravForces.app.plotCalibration(cal, obs.t, 'Residual', res.diagnostics.fit.residual);
+fprintf('figure "%s" with %d axes\n', fig.Name, numel(findobj(fig, 'Type', 'axes')));
+
+%% Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B
+% Now the same on real data: the first 30 minutes (1800 records at 1 Hz) of GRACE-C's ACT1B of
+% 2020-01-01, from |data/samples/multiday|. Thirty, not the ten of Tutorial 1: the mask cuts every
+% firing with a margin of half the CRN window (70.35 s) on each side, and the filter edges cost
+% another 70 s at each end, so on ten minutes the two firings and the edges would leave less than
+% half of the samples, and |app.fitCalibration| would refuse the fit (its minimum-data gate,
+% 'MinWeightFraction', default 0.5, raises |timeSeriesPreparation:observability:insufficientData|). The observation must be a |timeSeriesPreparation.Arc| with three columns in m/s2;
+% its product name ("ACT1B") selects the CRN preset. The reference comes from a Model evaluated
+% along the GNV1B orbit (rotated into the GCRS with the EOP; |'Orbit'| is a struct with .epoch,
+% .r and .v) with the SCA1B attitude (BODY -> GCRS). THR1B, the thruster firings, is read with
+% |gracefoReading.readL1b| into an Arc whose |on_time_...| columns (ms) the mask stage reads: every
+% firing, widened by the preset's margin, is cut before the fit.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+[ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'multiday', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+orb = struct('epoch', ep, 'r', r, 'v', v);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'multiday', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+[epC, aMeas] = NonGravForces.io.readACC1B(f('samples', 'multiday', 'ACT1B_2020-01-01_C_04.txt'));
+names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
+aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
+    "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), aMeas.', aux);
+[tt, ot, at] = gracefoReading.readL1b(f('samples', 'THR1B_2020-01-01_C_04.txt'), "TimeFormat", "gpsns");
+thr = timeSeriesPreparation.Arc(tt, ot, at);
+on = startsWith(thr.names, "on_time_");
+fired = any(thr.obs(:, on) > 0, 2);
+inArc = thr.t >= acc.t(1) & thr.t <= acc.t(end);
+fprintf('ACT1B: %d epochs; GNV1B: %d epochs; SCA1B: %d quaternions\n', numel(acc.t), numel(ep.sec), size(q, 2));
+fprintf('THR1B: %d records over the day, %d with a firing, %d of those inside the ACT1B excerpt\n', ...
+    numel(thr.t), nnz(fired), nnz(fired & inArc));
+
+%% Step 9 - Calibrate the real day against the standard Model
+% The a priori is the standard preset as shipped, so it needs its observed density scale
+% (Tutorial 1, Step 6). |app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr)|
+% evaluates the Model per effect at the orbit epochs over the arc plus half a CRN window,
+% interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S_yy is held at one
+% (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis
+% is regressed on the filtered drag, radiation and thermal series, and the coefficients say
+% which a-priori effect would need correcting - or "unresolved" when the effects are collinear.
+% "resolved" says only that the regression is identifiable, not that its coefficients mean
+% anything: on half an hour the cross-track drag is a few nm/s^2 and a coefficient of several
+% units on it (y below) is a fit to noise. Read the attribution over days (Tutorial 10).
+%
+% Two things in the output are expected on a 30 min arc. checkAlignment WARNS that the model
+% leads or lags ACT1B by ~12 s and shifts nothing (a diagnostic, not a correction). And S_zz
+% comes out near 0.8, not the ~1.09 of the month baseline (Tutorial 14). Half an hour carries
+% little radial signal, and the transient wall temperatures start from their steady state at the
+% arc's first epoch, with time constants of 20-30 min (HANDOVER O-56): the first half hour of any
+% arc holds the start-up of the radial thermal recoil, the likely reason for most of the
+% difference (inferred, not measured). Calibrate days, not minutes.
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+    'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+resR = NonGravForces.app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr, 'Fit', {'NBoot', 50});
+calR = resR.calibration;
+fprintf('samples with zero weight after the stages (filter edges, firings, QC): %d of %d\n', ...
+    nnz(resR.arc.weights == 0), numel(resR.arc.weights));
+fprintf('S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (bootstrap), S_yy held at %.1f\n', calR.scale(1, 1), ...
+    calR.uncertainty.sigmaScaleBootstrap(1, 1), calR.scale(3, 3), calR.uncertainty.sigmaScaleBootstrap(3, 3), calR.scale(2, 2));
+fprintf('bias at the first epoch [%.3e %.3e %.3e] m/s^2\n', calR.biasAt(acc.t(1)));
+fprintf('residual RMS [%.3e %.3e %.3e] m/s^2\n', calR.uncertainty.residualRms);
+A = resR.attribution;
+fprintf('attribution per axis: %s\n', strjoin(A.verdict, ' / '));
+disp(array2table(A.relativeCorrection, 'RowNames', cellstr(A.effects), 'VariableNames', {'x', 'y', 'z'}))
+pred = resR.diagnostics.fit.prediction;
+tm = double(acc.t - acc.t(1)) / 1e9;
+figure
+ax = ["x (along track)" "y (cross track)" "z (radial)"];
+for j = 1:3
+    subplot(3, 1, j)
+    plot(tm, 1e9 * acc.obs(:, j), tm, 1e9 * pred.obs(:, j)), grid on
+    ylabel('nm/s^2'), title(ax(j))
+end
+xlabel('seconds since 2020-01-01 00:00 GPS')
+legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
+
+%% Step 10 - A declared noise law
+% The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be
+% declared for every axis with an |lsqvce.Noise| object (lsqvce >= 7.0; the struct of lsqvce 6 is
+% refused): |lsqvce.Noise.arma(ar, sigma)| is a known whitening filter with AR coefficients
+% [1 a1 ... ap], |lsqvce.Noise.white(sigma)| white noise, |lsqvce.Noise.psd(f, S)| a measured
+% spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that
+% law. The reference is handed back as the Arc the previous call fitted
+% (|diagnostics.rawReference|), which gives the same calibration as the Model itself would and
+% skips a second Model evaluation.
+law = lsqvce.Noise.arma([1 -0.5], 1);
+resN = NonGravForces.app.calibrate(acc, resR.diagnostics.rawReference, 'Thrusters', thr, ...
+    'Fit', {'NBoot', 0, 'Noise', law});
+calN = resN.calibration;
+fprintf('noise %s: S_xx %.4f (formal sigma %.2e), S_zz %.4f (formal sigma %.2e)\n', calN.uncertainty.noise, ...
+    calN.scale(1, 1), calN.uncertainty.sigmaScaleFormal(1, 1), calN.scale(3, 3), calN.uncertainty.sigmaScaleFormal(3, 3));
+fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), calR.scale(3, 3));
+
+##### SOURCE END #####
+-->
+</body>
+</html>

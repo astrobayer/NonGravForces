@@ -1,0 +1,448 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 11 - Density from the accelerometer</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial11DensityInversion.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 11 - Density from the accelerometer</h1>
+<!--introduction-->
+<p>An accelerometer on a low satellite measures, after calibration, the sum of drag, radiation pressure and thermal recoil. Subtract the modelled radiation and recoil, and what is left is the drag - and the drag is proportional to the thermosphere's density. <tt>app.densityInversion</tt> turns a calibrated acceleration into a density along the orbit. It is a DIVISION, not a search: the gas force is exactly linear in every species density (Tutorial 6, Step 10), so one evaluation of the model at its own density gives the whole sensitivity. This tutorial shows what the unit does and what it reports, proves it on a planted case, applies it to the committed ten minutes of ACT1B, and compares the result with the model density with and without the observed Swarm scale.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>the inversion s = <a href="a_meas">- a_rad - a_thermal, u</a> / <tt>a_drag</tt>, rho = s rho_model, with u the direction of the modelled drag, and the outputs of <tt>app.densityInversion</tt>;</li>
+<li>why the inverted density does not depend on the a priori density of the model;</li>
+<li>the quality flag <tt>residualPerp_m_s2</tt>: what the density cannot explain;</li>
+<li>what a real accelerometer arc needs first (bias, scale), and why a ten-minute arc cannot fix the level of the density, only its shape;</li>
+<li>how NRLMSISE-00 and the Swarm-scaled density compare on 2020-01-01.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file is committed in <tt>data/</tt>. Run time: about twenty seconds.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Two models: NRLMSISE-00 with and without the observed scale</a>
+</li>
+<li>
+<a href="#2">Step 2 - The call, on a case whose answer is known</a>
+</li>
+<li>
+<a href="#3">Step 3 - The answer does not depend on the a priori density</a>
+</li>
+<li>
+<a href="#4">Step 4 - What the quality flag sees</a>
+</li>
+<li>
+<a href="#5">Step 5 - The real measurement: ACT1B, with a bias that must come from somewhere</a>
+</li>
+<li>
+<a href="#6">Step 6 - The bias choice sets the level</a>
+</li>
+<li>
+<a href="#7">Step 7 - Along the arc: three densities</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Two models: NRLMSISE-00 with and without the observed scale</h2>
+<p>The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the same preset with <tt>drag.densityScale = "none"</tt>: plain NRLMSISE-00. <tt>info.rho</tt> (kg/m^3) is the density each model flew through, <tt>info.densityScale</tt> the factor applied (1 for "none").</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+Ms = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+Mu = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>).set(<span class="string">"drag.densityScale"</span>, <span class="string">"none"</span>), <span class="keyword">...</span>
+    <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw);
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+rr = r(:, idx); vv = vel(:, idx); qq = att.at(e);
+t = (ep.sec(idx) - ep.sec(1))';
+[aS, iS] = Ms.accel(e, rr, vv, qq);
+[aU, iU] = Mu.accel(e, rr, vv, qq);
+fprintf(<span class="string">'NRLMSISE-00 density, mean          %.4e kg/m^3\n'</span>, mean(iU.rho));
+fprintf(<span class="string">'Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n'</span>, mean(iS.rho), mean(iS.densityScale));
+fprintf(<span class="string">'modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n'</span>, mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
+fprintf(<span class="string">'radiation + thermal, mean |a|      %.3e m/s^2\n'</span>, mean(vecnorm(iS.radiation + iS.thermal)));
+</pre>
+<pre class="codeoutput">NRLMSISE-00 density, mean          3.9890e-14 kg/m^3
+Swarm-scaled density, mean         1.6611e-14 kg/m^3 (scale 0.415)
+modelled drag, mean |a_drag|       2.833e-09 (scaled) / 6.805e-09 (unscaled) m/s^2
+radiation + thermal, mean |a|      2.851e-08 m/s^2
+</pre>
+<h2 id="2">Step 2 - The call, on a case whose answer is known</h2>
+<p>
+<tt>T = app.densityInversion(model, epoch, r, v, q, aMeasured)</tt>: <tt>epoch</tt> a referenceSystem epoch struct of K epochs, <tt>r</tt> and <tt>v</tt> GCRS (m, m/s, 3 x K), <tt>q</tt> the BODY -&gt; GCRS quaternions (or [] for the model's attitude provider), <tt>aMeasured</tt> the CALIBRATED acceleration (3 x K, m/s^2, body frame unless <tt>'Frame', "gcrs"</tt>). It evaluates the model once per chunk and returns a timetable:</p>
+<div>
+<ul>
+<li>
+<tt>rho_kg_m3</tt> the inverted density, <tt>rho_model_kg_m3</tt> the model's own (with its scale), <tt>scale</tt> their ratio;</li>
+<li>
+<tt>dragProjected_m_s2</tt> the measurement minus radiation and recoil, projected on the modelled drag direction u, and <tt>dragModel_m_s2</tt> the modelled drag magnitude;</li>
+<li>
+<tt>residualPerp_m_s2</tt> the norm of what is left ACROSS u - the quality flag;</li>
+<li>
+<tt>usable</tt>: false where the modelled drag is below <tt>'MinDrag'</tt> (default 1e-12 m/s^2); rho is NaN there and the scale is never clipped, so a negative value stays visible.</li>
+</ul>
+</div>
+<p>The only data whose truth is known are the model's own: a "measurement" whose gas part is scaled by 0.7 must return a scale of 0.7 and nothing across u.</p>
+<pre class="codeinput">planted = 0.7;
+aPl = iS.radiation + iS.thermal + planted * iS.drag;
+[T, ti] = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl);
+disp(head(T, 3))
+fprintf(<span class="string">'%d of %d epochs usable, %d chunk(s)\n'</span>, ti.usable, ti.K, ti.chunks);
+fprintf(<span class="string">'recovered scale: max |s - %.1f| = %.1e; max residual across u %.1e m/s^2\n'</span>, planted, <span class="keyword">...</span>
+    max(abs(T.scale - planted)), max(T.residualPerp_m_s2));
+</pre>
+<pre class="codeoutput">            Time            rho_kg_m3     rho_model_kg_m3    scale    dragProjected_m_s2    dragModel_m_s2    residualPerp_m_s2    usable
+    ____________________    __________    _______________    _____    __________________    ______________    _________________    ______
+
+    01-Jan-2020 00:00:00    2.0458e-14      2.9225e-14        0.7         3.4458e-09          4.9225e-09         6.9023e-25        true  
+    01-Jan-2020 00:00:01    2.0444e-14      2.9206e-14        0.7         3.4437e-09          4.9196e-09         8.3402e-25        true  
+    01-Jan-2020 00:00:02    2.0431e-14      2.9187e-14        0.7         3.4416e-09          4.9166e-09         8.7278e-25        true  
+
+600 of 600 epochs usable, 1 chunk(s)
+recovered scale: max |s - 0.7| = 8.9e-16; max residual across u 3.6e-24 m/s^2
+</pre>
+<h2 id="3">Step 3 - The answer does not depend on the a priori density</h2>
+<p>Because the drag is linear in the density, a model with a different density predicts a drag proportionally different along the SAME direction, so the ratio s changes by exactly the inverse factor and rho = s rho_model does not change at all. The same planted measurement, inverted with plain NRLMSISE-00 instead of the Swarm-scaled model, gives the same density - only its <tt>scale</tt> column differs, by the observed factor.</p>
+<pre class="codeinput">Tu = NonGravForces.app.densityInversion(Mu, e, rr, vv, qq, aPl);
+fprintf(<span class="string">'inverted rho, scaled vs unscaled a priori: max relative difference %.1e\n'</span>, <span class="keyword">...</span>
+    max(abs(Tu.rho_kg_m3 - T.rho_kg_m3) ./ T.rho_kg_m3));
+fprintf(<span class="string">'scale column: %.4f (scaled a priori) vs %.4f (unscaled a priori), ratio %.4f\n'</span>, <span class="keyword">...</span>
+    mean(T.scale), mean(Tu.scale), mean(Tu.scale ./ T.scale));
+</pre>
+<pre class="codeoutput">inverted rho, scaled vs unscaled a priori: max relative difference 9.5e-16
+scale column: 0.7000 (scaled a priori) vs 0.2908 (unscaled a priori), ratio 0.4154
+</pre>
+<h2 id="4">Step 4 - What the quality flag sees</h2>
+<p>Only the component of the measurement along u carries density. An error ACROSS u - here a 5 nm/s^2 cross-track offset, the size of a radiation-model error - barely moves rho (u has a small cross-track component) but shows in <tt>residualPerp_m_s2</tt>. An error ALONG the drag - a 1 nm/s^2 along-track offset, e.g. an uncalibrated bias - goes straight into rho, and nothing can flag it: that is the warning in the unit's help, made numerical.</p>
+<pre class="codeinput">dCross = repmat([0; 5e-9; 0], 1, K);
+dAlong = repmat([1e-9; 0; 0], 1, K);
+Tc = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl + dCross);
+Ta = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl + dAlong);
+fprintf(<span class="string">'5 nm/s^2 cross-track: rho moves %.2f %% (mean), residualPerp %.2e m/s^2 (mean)\n'</span>, <span class="keyword">...</span>
+    100 * mean(Tc.rho_kg_m3 ./ T.rho_kg_m3 - 1), mean(Tc.residualPerp_m_s2));
+fprintf(<span class="string">'1 nm/s^2 along-track: rho moves %.2f %% (mean), residualPerp %.2e m/s^2 (mean)\n'</span>, <span class="keyword">...</span>
+    100 * mean(Ta.rho_kg_m3 ./ T.rho_kg_m3 - 1), mean(Ta.residualPerp_m_s2));
+</pre>
+<pre class="codeoutput">5 nm/s^2 cross-track: rho moves -15.14 % (mean), residualPerp 4.99e-09 m/s^2 (mean)
+1 nm/s^2 along-track: rho moves 51.22 % (mean), residualPerp 6.32e-11 m/s^2 (mean)
+</pre>
+<h2 id="5">Step 5 - The real measurement: ACT1B, with a bias that must come from somewhere</h2>
+<p>ACT1B carries an instrument bias of micro-m/s^2 (Tutorial 8), a thousand times the drag. It must be removed before inverting, and over ten minutes it cannot be ESTIMATED independently of the density: a constant along-track bias and a constant density offset are the same signal (Step 4). Here the bias of each axis is therefore CHOSEN, as the mean of ACT1B minus the Swarm-scaled model; the scale is taken as 1 (the month baseline of 0.19.0 found S_xx 0.999 for GRACE-C, CLAUDE.md section 5). With that choice the arc mean of the inverted density is the Swarm-scaled density BY CONSTRUCTION, and the information the measurement adds is the SHAPE along the arc. (ACT1B is CRN-filtered and the model inside the inversion is not; Tutorial 8, Step 5 prints how small that difference is over this arc.) A proper bias comes from a calibration over many days, where a bias per day and the density's orbital variation separate: Tutorial 9.</p>
+<pre class="codeinput">[epa, act] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
+[tf, loc] = ismember(ep.sec(idx), epa.sec);
+k = find(tf);
+eK = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
+am = act(:, loc(tf));
+biasS = mean(am - aS(:, k), 2);
+aCal = am - biasS;
+Tr = NonGravForces.app.densityInversion(Ms, eK, rr(:, k), vv(:, k), qq(:, k), aCal);
+fprintf(<span class="string">'ACT1B epochs matched: %d; bias removed [%.4e %.4e %.4e] m/s^2\n'</span>, numel(k), biasS);
+fprintf(<span class="string">'inverted density: mean %.4e kg/m^3, scale %.3f +- %.3f (mean +- std over the arc)\n'</span>, <span class="keyword">...</span>
+    mean(Tr.rho_kg_m3, <span class="string">'omitnan'</span>), mean(Tr.scale, <span class="string">'omitnan'</span>), std(Tr.scale, <span class="string">'omitnan'</span>));
+fprintf(<span class="string">'quality flag: residualPerp RMS %.2e m/s^2 against a projected drag of %.2e m/s^2\n'</span>, <span class="keyword">...</span>
+    sqrt(mean(Tr.residualPerp_m_s2 .^ 2)), mean(abs(Tr.dragProjected_m_s2)));
+</pre>
+<pre class="codeoutput">ACT1B epochs matched: 600; bias removed [-3.0453e-07 -1.1279e-05 -1.6053e-07] m/s^2
+inverted density: mean 1.6609e-14 kg/m^3, scale 1.001 +- 0.201 (mean +- std over the arc)
+quality flag: residualPerp RMS 2.37e-09 m/s^2 against a projected drag of 2.83e-09 m/s^2
+</pre>
+<h2 id="6">Step 6 - The bias choice sets the level</h2>
+<p>The same arc with the bias chosen against PLAIN NRLMSISE-00 instead: the shape is the same, the level follows the model the bias was taken from. This is the circularity of Step 5 made visible - and the reason the observed density scale of the standard preset is formed from Swarm's independent orbit-derived densities, not from GRACE-FO's accelerometer over an arc this short.</p>
+<pre class="codeinput">biasU = mean(am - aU(:, k), 2);
+TrU = NonGravForces.app.densityInversion(Ms, eK, rr(:, k), vv(:, k), qq(:, k), am - biasU);
+fprintf(<span class="string">'bias against plain NRLMSISE-00: [%.4e %.4e %.4e] m/s^2\n'</span>, biasU);
+fprintf(<span class="string">'inverted density, mean: %.4e kg/m^3 (bias vs Swarm-scaled) and %.4e kg/m^3 (bias vs NRLMSISE-00)\n'</span>, <span class="keyword">...</span>
+    mean(Tr.rho_kg_m3, <span class="string">'omitnan'</span>), mean(TrU.rho_kg_m3, <span class="string">'omitnan'</span>));
+fprintf(<span class="string">'NRLMSISE-00 %.4e, Swarm-scaled %.4e kg/m^3\n'</span>, mean(iU.rho(k)), mean(iS.rho(k)));
+fprintf(<span class="string">'one nm/s^2 of along-track bias is %.1f %% of the density here\n'</span>, 100 * 1e-9 / mean(Tr.dragModel_m_s2));
+</pre>
+<pre class="codeoutput">bias against plain NRLMSISE-00: [-3.0849e-07 -1.1279e-05 -1.6043e-07] m/s^2
+inverted density, mean: 1.6609e-14 kg/m^3 (bias vs Swarm-scaled) and 3.9868e-14 kg/m^3 (bias vs NRLMSISE-00)
+NRLMSISE-00 3.9890e-14, Swarm-scaled 1.6611e-14 kg/m^3
+one nm/s^2 of along-track bias is 35.3 % of the density here
+</pre>
+<h2 id="7">Step 7 - Along the arc: three densities</h2>
+<p>The inverted density beside the two model densities. The figure also marks the two thruster firings of this excerpt (THR1B; Tutorial 8): their impulses, smeared over +-70 s by the CRN filter, enter the measurement and therefore the density, mostly through the cross-track and radial axes and so through <tt>residualPerp_m_s2</tt>.</p>
+<pre class="codeinput">[~, thr] = NonGravForces.io.readTHR1B(f(<span class="string">'samples'</span>, <span class="string">'THR1B_2020-01-01_C_04.txt'</span>));
+tFire = reshape(thr.epoch.sec(any(thr.fired, 1)), 1, []) - ep.sec(1);
+tFire = tFire(tFire &gt;= 0 &amp; tFire &lt;= t(end));
+tk = t(k);
+figure
+subplot(2, 1, 1)
+plot(tk, Tr.rho_kg_m3, tk, iS.rho(k), tk, iU.rho(k)), grid <span class="string">on</span>, hold <span class="string">on</span>
+xline(tFire, <span class="string">'r:'</span>)
+ylabel(<span class="string">'kg/m^3'</span>), title(<span class="string">'density along the arc, 2020-01-01, GRACE-C'</span>)
+legend(<span class="string">"inverted from ACT1B (bias vs Swarm-scaled)"</span>, <span class="string">"NRLMSISE-00 x Swarm scale"</span>, <span class="string">"NRLMSISE-00"</span>, <span class="string">'Location'</span>, <span class="string">'best'</span>)
+subplot(2, 1, 2)
+plot(tk, 1e9 * Tr.residualPerp_m_s2, tk, 1e9 * Tr.dragModel_m_s2), grid <span class="string">on</span>, hold <span class="string">on</span>
+xline(tFire, <span class="string">'r:'</span>)
+ylabel(<span class="string">'nm/s^2'</span>), legend(<span class="string">"residual across the drag (quality flag)"</span>, <span class="string">"modelled drag magnitude"</span>)
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial11DensityInversion_01.png" alt=""> <p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 11 - Density from the accelerometer
+% An accelerometer on a low satellite measures, after calibration, the sum of drag, radiation
+% pressure and thermal recoil. Subtract the modelled radiation and recoil, and what is left is the
+% drag - and the drag is proportional to the thermosphere's density. |app.densityInversion| turns a
+% calibrated acceleration into a density along the orbit. It is a DIVISION, not a search: the gas
+% force is exactly linear in every species density (Tutorial 6, Step 10), so one evaluation of the
+% model at its own density gives the whole sensitivity. This tutorial shows what the unit does and
+% what it reports, proves it on a planted case, applies it to the committed ten minutes of ACT1B,
+% and compares the result with the model density with and without the observed Swarm scale.
+%
+% *What you will learn*
+%
+% * the inversion s = <a_meas - a_rad - a_thermal, u> / |a_drag|, rho = s rho_model, with u the
+%   direction of the modelled drag, and the outputs of |app.densityInversion|;
+% * why the inverted density does not depend on the a priori density of the model;
+% * the quality flag |residualPerp_m_s2|: what the density cannot explain;
+% * what a real accelerometer arc needs first (bias, scale), and why a ten-minute arc cannot fix
+%   the level of the density, only its shape;
+% * how NRLMSISE-00 and the Swarm-scaled density compare on 2020-01-01.
+%
+% *Requirements:* none - every file is committed in |data/|. Run time: about twenty seconds.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Two models: NRLMSISE-00 with and without the observed scale
+% The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density
+% over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the
+% same preset with |drag.densityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
+% density each model flew through, |info.densityScale| the factor applied (1 for "none").
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO("C");
+Ms = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+Mu = NonGravForces.Model(macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+    'Attitude', att, 'Eop', eop, 'SpaceWeather', sw);
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+rr = r(:, idx); vv = vel(:, idx); qq = att.at(e);
+t = (ep.sec(idx) - ep.sec(1))';
+[aS, iS] = Ms.accel(e, rr, vv, qq);
+[aU, iU] = Mu.accel(e, rr, vv, qq);
+fprintf('NRLMSISE-00 density, mean          %.4e kg/m^3\n', mean(iU.rho));
+fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityScale));
+fprintf('modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n', mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
+fprintf('radiation + thermal, mean |a|      %.3e m/s^2\n', mean(vecnorm(iS.radiation + iS.thermal)));
+
+%% Step 2 - The call, on a case whose answer is known
+% |T = app.densityInversion(model, epoch, r, v, q, aMeasured)|: |epoch| a referenceSystem epoch
+% struct of K epochs, |r| and |v| GCRS (m, m/s, 3 x K), |q| the BODY -> GCRS quaternions (or [] for
+% the model's attitude provider), |aMeasured| the CALIBRATED acceleration (3 x K, m/s^2, body frame
+% unless |'Frame', "gcrs"|). It evaluates the model once per chunk and returns a timetable:
+%
+% * |rho_kg_m3| the inverted density, |rho_model_kg_m3| the model's own (with its scale), |scale|
+%   their ratio;
+% * |dragProjected_m_s2| the measurement minus radiation and recoil, projected on the modelled drag
+%   direction u, and |dragModel_m_s2| the modelled drag magnitude;
+% * |residualPerp_m_s2| the norm of what is left ACROSS u - the quality flag;
+% * |usable|: false where the modelled drag is below |'MinDrag'| (default 1e-12 m/s^2); rho is NaN
+%   there and the scale is never clipped, so a negative value stays visible.
+%
+% The only data whose truth is known are the model's own: a "measurement" whose gas part is
+% scaled by 0.7 must return a scale of 0.7 and nothing across u.
+planted = 0.7;
+aPl = iS.radiation + iS.thermal + planted * iS.drag;
+[T, ti] = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl);
+disp(head(T, 3))
+fprintf('%d of %d epochs usable, %d chunk(s)\n', ti.usable, ti.K, ti.chunks);
+fprintf('recovered scale: max |s - %.1f| = %.1e; max residual across u %.1e m/s^2\n', planted, ...
+    max(abs(T.scale - planted)), max(T.residualPerp_m_s2));
+
+%% Step 3 - The answer does not depend on the a priori density
+% Because the drag is linear in the density, a model with a different density predicts a drag
+% proportionally different along the SAME direction, so the ratio s changes by exactly the inverse
+% factor and rho = s rho_model does not change at all. The same planted measurement, inverted with
+% plain NRLMSISE-00 instead of the Swarm-scaled model, gives the same density - only its |scale|
+% column differs, by the observed factor.
+Tu = NonGravForces.app.densityInversion(Mu, e, rr, vv, qq, aPl);
+fprintf('inverted rho, scaled vs unscaled a priori: max relative difference %.1e\n', ...
+    max(abs(Tu.rho_kg_m3 - T.rho_kg_m3) ./ T.rho_kg_m3));
+fprintf('scale column: %.4f (scaled a priori) vs %.4f (unscaled a priori), ratio %.4f\n', ...
+    mean(T.scale), mean(Tu.scale), mean(Tu.scale ./ T.scale));
+
+%% Step 4 - What the quality flag sees
+% Only the component of the measurement along u carries density. An error ACROSS u - here a
+% 5 nm/s^2 cross-track offset, the size of a radiation-model error - barely moves rho (u has a small
+% cross-track component) but shows in |residualPerp_m_s2|. An error ALONG the drag - a 1 nm/s^2
+% along-track offset, e.g. an uncalibrated bias - goes straight into rho, and nothing can flag it:
+% that is the warning in the unit's help, made numerical.
+dCross = repmat([0; 5e-9; 0], 1, K);
+dAlong = repmat([1e-9; 0; 0], 1, K);
+Tc = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl + dCross);
+Ta = NonGravForces.app.densityInversion(Ms, e, rr, vv, qq, aPl + dAlong);
+fprintf('5 nm/s^2 cross-track: rho moves %.2f %% (mean), residualPerp %.2e m/s^2 (mean)\n', ...
+    100 * mean(Tc.rho_kg_m3 ./ T.rho_kg_m3 - 1), mean(Tc.residualPerp_m_s2));
+fprintf('1 nm/s^2 along-track: rho moves %.2f %% (mean), residualPerp %.2e m/s^2 (mean)\n', ...
+    100 * mean(Ta.rho_kg_m3 ./ T.rho_kg_m3 - 1), mean(Ta.residualPerp_m_s2));
+
+%% Step 5 - The real measurement: ACT1B, with a bias that must come from somewhere
+% ACT1B carries an instrument bias of micro-m/s^2 (Tutorial 8), a thousand times the drag. It must
+% be removed before inverting, and over ten minutes it cannot be ESTIMATED independently of the
+% density: a constant along-track bias and a constant density offset are the same signal (Step 4).
+% Here the bias of each axis is therefore CHOSEN, as the mean of ACT1B minus the Swarm-scaled
+% model; the scale is taken as 1 (the month baseline of 0.19.0 found S_xx 0.999 for GRACE-C,
+% CLAUDE.md section 5). With that choice the arc mean of the inverted density is the Swarm-scaled
+% density BY CONSTRUCTION, and the information the measurement adds is the SHAPE along the arc.
+% (ACT1B is CRN-filtered and the model inside the inversion is not; Tutorial 8, Step 5 prints how
+% small that difference is over this arc.) A proper bias comes from a calibration over many days,
+% where a bias per day and the density's orbital variation separate: Tutorial 9.
+[epa, act] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
+[tf, loc] = ismember(ep.sec(idx), epa.sec);
+k = find(tf);
+eK = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
+am = act(:, loc(tf));
+biasS = mean(am - aS(:, k), 2);
+aCal = am - biasS;
+Tr = NonGravForces.app.densityInversion(Ms, eK, rr(:, k), vv(:, k), qq(:, k), aCal);
+fprintf('ACT1B epochs matched: %d; bias removed [%.4e %.4e %.4e] m/s^2\n', numel(k), biasS);
+fprintf('inverted density: mean %.4e kg/m^3, scale %.3f +- %.3f (mean +- std over the arc)\n', ...
+    mean(Tr.rho_kg_m3, 'omitnan'), mean(Tr.scale, 'omitnan'), std(Tr.scale, 'omitnan'));
+fprintf('quality flag: residualPerp RMS %.2e m/s^2 against a projected drag of %.2e m/s^2\n', ...
+    sqrt(mean(Tr.residualPerp_m_s2 .^ 2)), mean(abs(Tr.dragProjected_m_s2)));
+
+%% Step 6 - The bias choice sets the level
+% The same arc with the bias chosen against PLAIN NRLMSISE-00 instead: the shape is the same, the
+% level follows the model the bias was taken from. This is the circularity of Step 5 made visible -
+% and the reason the observed density scale of the standard preset is formed from Swarm's
+% independent orbit-derived densities, not from GRACE-FO's accelerometer over an arc this short.
+biasU = mean(am - aU(:, k), 2);
+TrU = NonGravForces.app.densityInversion(Ms, eK, rr(:, k), vv(:, k), qq(:, k), am - biasU);
+fprintf('bias against plain NRLMSISE-00: [%.4e %.4e %.4e] m/s^2\n', biasU);
+fprintf('inverted density, mean: %.4e kg/m^3 (bias vs Swarm-scaled) and %.4e kg/m^3 (bias vs NRLMSISE-00)\n', ...
+    mean(Tr.rho_kg_m3, 'omitnan'), mean(TrU.rho_kg_m3, 'omitnan'));
+fprintf('NRLMSISE-00 %.4e, Swarm-scaled %.4e kg/m^3\n', mean(iU.rho(k)), mean(iS.rho(k)));
+fprintf('one nm/s^2 of along-track bias is %.1f %% of the density here\n', 100 * 1e-9 / mean(Tr.dragModel_m_s2));
+
+%% Step 7 - Along the arc: three densities
+% The inverted density beside the two model densities. The figure also marks the two thruster
+% firings of this excerpt (THR1B; Tutorial 8): their impulses, smeared over +-70 s by the CRN
+% filter, enter the measurement and therefore the density, mostly through the cross-track and
+% radial axes and so through |residualPerp_m_s2|.
+[~, thr] = NonGravForces.io.readTHR1B(f('samples', 'THR1B_2020-01-01_C_04.txt'));
+tFire = reshape(thr.epoch.sec(any(thr.fired, 1)), 1, []) - ep.sec(1);
+tFire = tFire(tFire >= 0 & tFire <= t(end));
+tk = t(k);
+figure
+subplot(2, 1, 1)
+plot(tk, Tr.rho_kg_m3, tk, iS.rho(k), tk, iU.rho(k)), grid on, hold on
+xline(tFire, 'r:')
+ylabel('kg/m^3'), title('density along the arc, 2020-01-01, GRACE-C')
+legend("inverted from ACT1B (bias vs Swarm-scaled)", "NRLMSISE-00 x Swarm scale", "NRLMSISE-00", 'Location', 'best')
+subplot(2, 1, 2)
+plot(tk, 1e9 * Tr.residualPerp_m_s2, tk, 1e9 * Tr.dragModel_m_s2), grid on, hold on
+xline(tFire, 'r:')
+ylabel('nm/s^2'), legend("residual across the drag (quality flag)", "modelled drag magnitude")
+xlabel('seconds since 2020-01-01 00:00:00 GPS')
+
+##### SOURCE END #####
+-->
+</body>
+</html>

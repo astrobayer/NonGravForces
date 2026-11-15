@@ -1,0 +1,489 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 10 - Several days, one scale; does the scale vary?</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial10MultiDay.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 10 - Several days, one scale; does the scale vary?</h1>
+<!--introduction-->
+<p>One arc pins a bias well and a scale poorly: the scale is set by the spread of the modelled signal, and a day of drag carries only so much of it. An accelerometer's scale is a property of the instrument, so the natural estimate is ONE scale over many days, with a bias of its own for each day. This tutorial calibrates a campaign that way - on the three committed 30-minute days of GRACE-C and on a synthetic campaign whose truth is known - and then asks the questions that come after: which bias model the data support (blocked cross-validation), whether the scale differs from one orbital revolution to the next and what drives it, and whether a time-varying scale is significant.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>how an Arc ARRAY turns <tt>app.calibrate</tt> and <tt>app.fitCalibration</tt> into a campaign: one common scale, per-day biases, a bootstrap over days;</li>
+<li>what 'ScaleMode' "perArc" gives instead, and why the common scale is the better estimate;</li>
+<li>how <tt>app.compareCalibrations</tt> ranks candidate bias models by blocked cross-validation, and why AIC/BIC are reported but marked unreliable;</li>
+<li>how <tt>app.perRevolution</tt> fits one scale per revolution and <tt>app.attributeRevolutions</tt> regresses them on drivers, drawn by <tt>app.plotAttribution</tt>;</li>
+<li>how a time-varying scale ('ScaleBasis') is fitted and tested with <tt>Calibration.drift</tt>.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - the real days are the committed excerpts in <tt>data/samples/multiday</tt>; the rest is generated by <tt>app.syntheticPair</tt>. Run time: two to three minutes.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Three real days as an Arc array</a>
+</li>
+<li>
+<a href="#2">Step 2 - One common scale, a bias per day</a>
+</li>
+<li>
+<a href="#3">Step 3 - The day bootstrap, on a synthetic campaign of ten days</a>
+</li>
+<li>
+<a href="#4">Step 4 - Which bias model? Blocked cross-validation</a>
+</li>
+<li>
+<a href="#5">Step 5 - One scale per revolution</a>
+</li>
+<li>
+<a href="#6">Step 6 - Attribute the per-revolution scales to drivers</a>
+</li>
+<li>
+<a href="#7">Step 7 - A time-varying scale and its drift test</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Three real days as an Arc array</h2>
+<p>
+<tt>data/samples/multiday</tt> holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one <tt>timeSeriesPreparation.Arc</tt> (three columns in m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and <tt>calibrate</tt> evaluate at any epoch of the three.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+names = {<span class="string">'lin_accl_x'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'lin_accl_z'</span>};
+units = struct(<span class="string">'lin_accl_x'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_z'</span>, <span class="string">'m/s2'</span>);
+accs = timeSeriesPreparation.Arc.empty;
+orbs = struct(<span class="string">'epoch'</span>, {}, <span class="string">'r'</span>, {}, <span class="string">'v'</span>, {});
+dayS = []; secS = []; qS = [];
+<span class="keyword">for</span> d = 1:3
+    day = sprintf(<span class="string">'2020-01-%02d'</span>, d);
+    [ep, r, v] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">"GNV1B_"</span> + day + <span class="string">"_C_04.txt"</span>), <span class="string">'Eop'</span>, eop);
+    orbs(d) = struct(<span class="string">'epoch'</span>, ep, <span class="string">'r'</span>, r, <span class="string">'v'</span>, v);
+    [e, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">"SCA1B_"</span> + day + <span class="string">"_C_04.txt"</span>));
+    dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; <span class="comment">%#ok&lt;AGROW&gt;</span>
+    [epC, a] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">"ACT1B_"</span> + day + <span class="string">"_C_04.txt"</span>));
+    aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
+        <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_"</span> + day + <span class="string">"_C_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), a.', aux);
+    fprintf(<span class="string">'%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n'</span>, day, numel(accs(d).t), numel(ep.sec), size(q, 2));
+<span class="keyword">end</span>
+att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], <span class="string">"GPS"</span>), qS);
+</pre>
+<pre class="codeoutput">2020-01-01: ACT1B 1800 epochs, GNV1B 1800, SCA1B 1800
+2020-01-02: ACT1B 1800 epochs, GNV1B 1800, SCA1B 1800
+2020-01-03: ACT1B 1800 epochs, GNV1B 1800, SCA1B 1800
+</pre>
+<h2 id="2">Step 2 - One common scale, a bias per day</h2>
+<p>With an Arc array <tt>app.calibrate</tt> runs the instrument stages day by day (a day the stages refuse keeps its error and the campaign continues), builds each day's reference from the Model along that day's orbit, and fits the days JOINTLY: per axis one lsqvce system in which the scale is a COMMON parameter and each day's bias a local block, eliminated before the solve. The result carries one Calibration per day in <tt>res.calibration</tt> (a cell; every element holds the same scale and its own bias), <tt>res.used</tt> and <tt>res.summary</tt>. The a priori is the standard preset with its observed density scale (Swarm covers all three days). The bootstrap is over DAYS, which is meaningless for three of them, so it is switched off here ('NBoot' 0) and the scale sigma is the formal one; Step 3 shows the day bootstrap where there are days enough.</p>
+<pre class="codeinput">cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+    <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+res = NonGravForces.app.calibrate(accs, M, <span class="string">'Orbit'</span>, orbs, <span class="string">'Attitude'</span>, att, <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0});
+disp(res.summary(:, {<span class="string">'day'</span>, <span class="string">'status'</span>}))
+c1 = res.calibration{1};
+fprintf(<span class="string">'common scale: S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (formal), S_yy held at %.1f\n'</span>, c1.scale(1, 1), <span class="keyword">...</span>
+    c1.uncertainty.sigmaScaleFormal(1, 1), c1.scale(3, 3), c1.uncertainty.sigmaScaleFormal(3, 3), c1.scale(2, 2));
+fprintf(<span class="string">'%-12s %14s %14s %14s %14s\n'</span>, <span class="string">'day'</span>, <span class="string">'b_x [m/s^2]'</span>, <span class="string">'b_z [m/s^2]'</span>, <span class="string">'rms x'</span>, <span class="string">'rms z'</span>);
+<span class="keyword">for</span> k = find(res.used)
+    j = nnz(res.used(1:k));
+    rr = res.fit.residual{j}.obs;
+    rmsAx = sqrt(mean(rr(all(isfinite(rr(:, [1 3])), 2), [1 3]) .^ 2, 1));
+    fprintf(<span class="string">'2020-01-%02d   %14.4e %14.4e %14.3e %14.3e\n'</span>, k, res.calibration{k}.bias.coef(1, 1), <span class="keyword">...</span>
+        res.calibration{k}.bias.coef(3, 1), rmsAx);
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.25 s), lin_accl_y (-11.74 s),
+lin_accl_z (-11.03 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-2.383 s), lin_accl_y (2.909 s), lin_accl_z
+(4.467 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_y (24.38 s), lin_accl_z (19.13 s): lag above
+the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-60 s): lag above 30 s or at the search
+edge; check the time systems, nothing was shifted. 
+        day         status
+    ____________    ______
+
+    "2020-01-01"     "ok" 
+    "2020-01-02"     "ok" 
+    "2020-01-03"     "ok" 
+
+common scale: S_xx 0.8457 +- 0.0039, S_zz 0.8763 +- 0.0041 (formal), S_yy held at 1.0
+day             b_x [m/s^2]    b_z [m/s^2]          rms x          rms z
+2020-01-01      -3.0700e-07    -1.6108e-07      9.093e-10      1.032e-09
+2020-01-02      -3.0512e-07    -1.6058e-07      9.771e-10      5.918e-10
+2020-01-03      -2.9740e-07    -1.6856e-07      1.242e-09      1.465e-09
+</pre>
+<h2 id="3">Step 3 - The day bootstrap, on a synthetic campaign of ten days</h2>
+<p>Ten consecutive synthetic "days" (0.1 day of data each, one per calendar day) share one planted scale and carry each its own constant bias. <tt>app.fitCalibration</tt> with a 1x10 Arc array solves the common scale and ten biases; 'NBoot' &gt; 0 now draws DAYS with replacement - days are independent where the samples of one day are not - and refits each replicate from the stored per-day normal equations, so a replicate costs almost nothing. 'ScaleMode' "perArc" instead fits the ten days independently: ten scales, each from a tenth of the data. Their scatter shows what the common fit buys.</p>
+<pre class="codeinput">obs = timeSeriesPreparation.Arc.empty; ref = obs; b0 = zeros(3, 10);
+<span class="keyword">for</span> k = 1:10
+    st = int64(7305 * 86400 - 43200 + 18 + (k - 1) * 86400) * int64(1e9);
+    b0(:, k) = [2e-7; -1e-7; 5e-8] + 1e-8 * k * [1; -2; 3];
+    [obs(k), ref(k), tr] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.1, <span class="string">'Start'</span>, st, <span class="string">'Seed'</span>, k, <span class="string">'Bias'</span>, b0(:, k), <span class="keyword">...</span>
+        <span class="string">'BiasDrift'</span>, zeros(3, 1), <span class="string">'Spikes'</span>, 0);
+<span class="keyword">end</span>
+[calC, infoC] = NonGravForces.app.fitCalibration(obs, ref, <span class="string">'BiasBasis'</span>, <span class="string">"constant"</span>, <span class="string">'NBoot'</span>, 50, <span class="string">'Seed'</span>, 1);
+fprintf(<span class="string">'mode %s over %d days, bootstrap over %s\n'</span>, infoC.mode, calC(1).uncertainty.nArcs, calC(1).uncertainty.bootstrap);
+fprintf(<span class="string">'common  S_xx %.5f +- %.5f (truth %.5f), S_zz %.5f +- %.5f (truth %.5f)\n'</span>, calC(1).scale(1, 1), <span class="keyword">...</span>
+    calC(1).uncertainty.sigmaScaleBootstrap(1, 1), tr.scale(1, 1), calC(1).scale(3, 3), <span class="keyword">...</span>
+    calC(1).uncertainty.sigmaScaleBootstrap(3, 3), tr.scale(3, 3));
+bx = arrayfun(@(c) c.bias.coef(1, 1), calC);
+fprintf(<span class="string">'per-day x bias, estimate minus planted: largest %.2e m/s^2\n'</span>, max(abs(bx - b0(1, :))));
+calP = NonGravForces.app.fitCalibration(obs, ref, <span class="string">'BiasBasis'</span>, <span class="string">"constant"</span>, <span class="string">'ScaleMode'</span>, <span class="string">"perArc"</span>, <span class="string">'NBoot'</span>, 0);
+sxx = arrayfun(@(c) c.scale(1, 1), calP);
+fprintf(<span class="string">'perArc  S_xx over the ten days: mean %.5f, spread (std) %.5f, range %.5f .. %.5f\n'</span>, mean(sxx), std(sxx), min(sxx), max(sxx));
+figure
+plot(1:10, sxx, <span class="string">'o'</span>, [1 10], calC(1).scale(1, 1) * [1 1], <span class="string">'-'</span>, [1 10], tr.scale(1, 1) * [1 1], <span class="string">'--'</span>), grid <span class="string">on</span>
+xlabel(<span class="string">'day'</span>), ylabel(<span class="string">'S_{xx}'</span>), legend([<span class="string">"perArc"</span> <span class="string">"common"</span> <span class="string">"planted"</span>], <span class="string">'Location'</span>, <span class="string">'best'</span>)
+title(<span class="string">'one scale per day against one scale for all days'</span>)
+</pre>
+<pre class="codeoutput">mode common over 10 days, bootstrap over days
+common  S_xx 0.96008 +- 0.00008 (truth 0.96000), S_zz 0.95002 +- 0.00006 (truth 0.95000)
+per-day x bias, estimate minus planted: largest 2.01e-11 m/s^2
+perArc  S_xx over the ten days: mean 0.96008, spread (std) 0.00023, range 0.95981 .. 0.96046
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_01.png" alt=""> <h2 id="4">Step 4 - Which bias model? Blocked cross-validation</h2>
+<p>A richer bias model always fits better, so the residual cannot choose between models. <tt>app.compareCalibrations(obs, ref, specs)</tt> cuts the arc into contiguous blocks ('Folds', default 5), fits each candidate on the rest with a buffer of at least the CRN span on either side, and predicts the held-out block: the mean squared prediction error per axis (<tt>cvMse</tt>) ranks the candidates, and <tt>T.Properties.UserData.best</tt> names the winner per axis. AIC and BIC are listed too, flagged IC_unreliable: they count correlated filtered samples as independent and favour the most flexible model. The synthetic default bias drifts linearly on x and z and is constant on y.</p>
+<pre class="codeinput">[o1, r1] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.25, <span class="string">'Seed'</span>, 11);
+specs = {{<span class="string">'BiasBasis'</span>, <span class="string">"constant"</span>}, {<span class="string">'BiasBasis'</span>, <span class="string">"linear"</span>}, {<span class="string">'BiasBasis'</span>, <span class="string">"pspline"</span>, <span class="string">'BiasKnotSpacing_s'</span>, 5400}};
+T = NonGravForces.app.compareCalibrations(o1, r1, specs, <span class="string">'Names'</span>, [<span class="string">"const"</span> <span class="string">"linear"</span> <span class="string">"spline"</span>]);
+disp(T(:, {<span class="string">'name'</span>, <span class="string">'cvMse'</span>, <span class="string">'rank'</span>, <span class="string">'nParams'</span>}))
+fprintf(<span class="string">'best by CV per axis: %s (planted: linear / constant / linear)\n'</span>, strjoin(T.Properties.UserData.best, <span class="string">' / '</span>));
+[~, ka] = min(T.aic);
+fprintf(<span class="string">'lowest AIC per axis: %s\n'</span>, strjoin(T.name(ka)', <span class="string">' / '</span>));
+</pre>
+<pre class="codeoutput">Warning: Matrix is close to singular or badly scaled. Results may be inaccurate.
+RCOND =  2.169276e-16. 
+      name                      cvMse                        rank          nParams  
+    ________    ______________________________________    ___________    ___________
+
+    "const"     2.8945e-20     9.532e-19    1.9213e-20    2    1    2    2    1    2
+    "linear"    1.6588e-20    1.1383e-18    1.6295e-20    1    2    1    3    2    3
+    "spline"    9.3927e-17    5.9282e-14    8.3563e-16    3    3    3    8    7    8
+
+best by CV per axis: linear / const / linear (planted: linear / constant / linear)
+lowest AIC per axis: spline / spline / spline
+</pre>
+<h2 id="5">Step 5 - One scale per revolution</h2>
+<p>
+<tt>app.perRevolution(obs, ref)</tt> cuts the arc into windows of one orbital period ('Period_s', default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows is gated and reported as NaN with its reason (<tt>T.gate</tt>), never as a number. The synthetic pair here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution S_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.</p>
+<pre class="codeinput">D = zeros(3); D(1, 1) = 0.02;
+[o2, r2] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 2, <span class="string">'ScaleDrift'</span>, D, <span class="string">'Seed'</span>, 4);
+Trev = NonGravForces.app.perRevolution(o2, r2, <span class="string">'NBoot'</span>, 0);
+pass = Trev.gate(:, 1) == <span class="string">"pass"</span>;
+fprintf(<span class="string">'%d windows, %d pass on x; first passing S_xx %.4f, last %.4f\n'</span>, height(Trev), nnz(pass), <span class="keyword">...</span>
+    Trev.scale(find(pass, 1), 1), Trev.scale(find(pass, 1, <span class="string">'last'</span>), 1));
+fprintf(<span class="string">'gate reasons: %s\n'</span>, strjoin(unique(Trev.gate(:, 1))', <span class="string">', '</span>));
+</pre>
+<pre class="codeoutput">31 windows, 30 pass on x; first passing S_xx 0.9611, last 0.9988
+gate reasons: pass, window
+</pre>
+<h2 id="6">Step 6 - Attribute the per-revolution scales to drivers</h2>
+<p>
+<tt>app.attributeRevolutions(T)</tt> regresses the per-revolution scales on what could move them, each driver belonging to a FAMILY: time (the sensor), the solar flux and Ap ("density", with 'SpaceWeather'), beta' and the eclipse fraction ("geometry", with 'Orbit'), effect amplitudes, and any caller's drivers. The verdict names the family of the drivers that are significant at 3 bootstrap sigma, "mixed" for several, "unresolved" for none or for collinear drivers. Without 'Orbit' or 'SpaceWeather' only time is offered, which is the right question for a drift. It needs at least 20 revolutions for its automatic block length. <tt>app.plotAttribution</tt> opens its own figure: the per-revolution scales against time and the strongest drivers, with the verdict in the title.</p>
+<pre class="codeinput">[A, ainfo] = NonGravForces.app.attributeRevolutions(Trev, <span class="string">'NBoot'</span>, 200);
+disp(A)
+fprintf(<span class="string">'drivers offered: %s\n'</span>, strjoin(string(ainfo.drivers.Properties.VariableNames), <span class="string">', '</span>));
+figA = NonGravForces.app.plotAttribution(Trev, A, ainfo);
+fprintf(<span class="string">'figure "%s"\n'</span>, figA.Name);
+</pre>
+<pre class="codeoutput">    parameter      verdict               reason             significant       r2       nRows
+    _________    ____________    _______________________    ___________    ________    _____
+
+     "S_xx"      "sensor"        ""                           "time"         0.9989     30  
+     "S_zz"      "unresolved"    "no significant driver"      ""           0.031002     30  
+
+drivers offered: time
+figure "attribution"
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_02.png" alt=""> <h2 id="7">Step 7 - A time-varying scale and its drift test</h2>
+<p>Instead of windows, the scale can be one curve: with 'ScaleBasis' "linear" (or "hat", "pspline" with 'ScaleKnotSpacing_s') every estimated entry becomes S_ij(t) on that basis, and the Calibration carries the curve (<tt>scaleCurve</tt>), its pointwise sigma (<tt>scaleSigmaAt</tt>) and a Wald test of constancy (<tt>drift</tt>, <tt>isDriftSignificant</tt>). The test needs the BOOTSTRAP covariance: on the formal white-noise one it warns, because that covariance is an order of magnitude too small for a filtered residual. Here half a day with a planted drift of 0.01 per day on S_xx and none on S_zz.</p>
+<pre class="codeinput">D = zeros(3); D(1, 1) = 0.01;
+[o3, r3, tr3] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 0.5, <span class="string">'Seed'</span>, 4, <span class="string">'ScaleDrift'</span>, D);
+calV = NonGravForces.app.fitCalibration(o3, r3, <span class="string">'ScaleBasis'</span>, <span class="string">"linear"</span>, <span class="string">'NBoot'</span>, 20, <span class="string">'Seed'</span>, 1);
+g = calV.scaleCurve.coef(1, 2); sg = sqrt(calV.scaleCurve.cov{1}(2, 2));
+fprintf(<span class="string">'S_xx slope %.4f +- %.4f per day (planted %.4f)\n'</span>, g, sg, tr3.scaleDrift_per_day(1, 1));
+dr = calV.drift();
+fprintf(<span class="string">'drift test: p(S_xx) = %.3g, p(S_zz) = %.3g, significant at 5 %%: S_xx %d, S_zz %d\n'</span>, <span class="keyword">...</span>
+    dr.pValue(1, 1), dr.pValue(3, 3), dr.significant(1, 1), dr.significant(3, 3));
+figV = NonGravForces.app.plotCalibration(calV, o3.t);
+fprintf(<span class="string">'figure "%s": the S_xx panel shows the curve and its band\n'</span>, figV.Name);
+</pre>
+<pre class="codeoutput">S_xx slope 0.0113 +- 0.0013 per day (planted 0.0100)
+drift test: p(S_xx) = 3.76e-17, p(S_zz) = 0.545, significant at 5 %: S_xx 1, S_zz 0
+figure "calibration": the S_xx panel shows the curve and its band
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial10MultiDay_03.png" alt=""> <p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 10 - Several days, one scale; does the scale vary?
+% One arc pins a bias well and a scale poorly: the scale is set by the spread of the modelled signal,
+% and a day of drag carries only so much of it. An accelerometer's scale is a property of the
+% instrument, so the natural estimate is ONE scale over many days, with a bias of its own for each
+% day. This tutorial calibrates a campaign that way - on the three committed 30-minute days of
+% GRACE-C and on a synthetic campaign whose truth is known - and then asks the questions that come
+% after: which bias model the data support (blocked cross-validation), whether the scale differs
+% from one orbital revolution to the next and what drives it, and whether a time-varying scale is
+% significant.
+%
+% *What you will learn*
+%
+% * how an Arc ARRAY turns |app.calibrate| and |app.fitCalibration| into a campaign: one common
+%   scale, per-day biases, a bootstrap over days;
+% * what 'ScaleMode' "perArc" gives instead, and why the common scale is the better estimate;
+% * how |app.compareCalibrations| ranks candidate bias models by blocked cross-validation, and why
+%   AIC/BIC are reported but marked unreliable;
+% * how |app.perRevolution| fits one scale per revolution and |app.attributeRevolutions| regresses
+%   them on drivers, drawn by |app.plotAttribution|;
+% * how a time-varying scale ('ScaleBasis') is fitted and tested with |Calibration.drift|.
+%
+% *Requirements:* none - the real days are the committed excerpts in |data/samples/multiday|; the
+% rest is generated by |app.syntheticPair|. Run time: two to three minutes.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Three real days as an Arc array
+% |data/samples/multiday| holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02
+% and -03 (GRACE-C). Each day's ACT1B becomes one |timeSeriesPreparation.Arc| (three columns in
+% m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits
+% go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions
+% into ONE attitude provider, which the Model and |calibrate| evaluate at any epoch of the three.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
+accs = timeSeriesPreparation.Arc.empty;
+orbs = struct('epoch', {}, 'r', {}, 'v', {});
+dayS = []; secS = []; qS = [];
+for d = 1:3
+    day = sprintf('2020-01-%02d', d);
+    [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'multiday', "GNV1B_" + day + "_C_04.txt"), 'Eop', eop);
+    orbs(d) = struct('epoch', ep, 'r', r, 'v', v);
+    [e, q] = NonGravForces.io.readSCA1B(f('samples', 'multiday', "SCA1B_" + day + "_C_04.txt"));
+    dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>
+    [epC, a] = NonGravForces.io.readACC1B(f('samples', 'multiday', "ACT1B_" + day + "_C_04.txt"));
+    aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
+        "variableUnits", units, "fileName", "ACT1B_" + day + "_C_04.txt", "product", "ACT1B");
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+    fprintf('%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n', day, numel(accs(d).t), numel(ep.sec), size(q, 2));
+end
+att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], "GPS"), qS);
+
+%% Step 2 - One common scale, a bias per day
+% With an Arc array |app.calibrate| runs the instrument stages day by day (a day the stages refuse
+% keeps its error and the campaign continues), builds each day's reference from the Model along
+% that day's orbit, and fits the days JOINTLY: per axis one lsqvce system in which the scale is a
+% COMMON parameter and each day's bias a local block, eliminated before the solve. The result
+% carries one Calibration per day in |res.calibration| (a cell; every element holds the same
+% scale and its own bias), |res.used| and |res.summary|. The a priori is the standard preset with
+% its observed density scale (Swarm covers all three days). The bootstrap is over DAYS, which is
+% meaningless for three of them, so it is switched off here ('NBoot' 0) and the scale sigma is the
+% formal one; Step 3 shows the day bootstrap where there are days enough.
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+    'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+res = NonGravForces.app.calibrate(accs, M, 'Orbit', orbs, 'Attitude', att, 'Fit', {'NBoot', 0});
+disp(res.summary(:, {'day', 'status'}))
+c1 = res.calibration{1};
+fprintf('common scale: S_xx %.4f +- %.4f, S_zz %.4f +- %.4f (formal), S_yy held at %.1f\n', c1.scale(1, 1), ...
+    c1.uncertainty.sigmaScaleFormal(1, 1), c1.scale(3, 3), c1.uncertainty.sigmaScaleFormal(3, 3), c1.scale(2, 2));
+fprintf('%-12s %14s %14s %14s %14s\n', 'day', 'b_x [m/s^2]', 'b_z [m/s^2]', 'rms x', 'rms z');
+for k = find(res.used)
+    j = nnz(res.used(1:k));
+    rr = res.fit.residual{j}.obs;
+    rmsAx = sqrt(mean(rr(all(isfinite(rr(:, [1 3])), 2), [1 3]) .^ 2, 1));
+    fprintf('2020-01-%02d   %14.4e %14.4e %14.3e %14.3e\n', k, res.calibration{k}.bias.coef(1, 1), ...
+        res.calibration{k}.bias.coef(3, 1), rmsAx);
+end
+
+%% Step 3 - The day bootstrap, on a synthetic campaign of ten days
+% Ten consecutive synthetic "days" (0.1 day of data each, one per calendar day) share one planted
+% scale and carry each its own constant bias. |app.fitCalibration| with a 1x10 Arc array solves
+% the common scale and ten biases; 'NBoot' > 0 now draws DAYS with replacement - days are
+% independent where the samples of one day are not - and refits each replicate from the stored
+% per-day normal equations, so a replicate costs almost nothing. 'ScaleMode' "perArc" instead fits
+% the ten days independently: ten scales, each from a tenth of the data. Their scatter shows what
+% the common fit buys.
+obs = timeSeriesPreparation.Arc.empty; ref = obs; b0 = zeros(3, 10);
+for k = 1:10
+    st = int64(7305 * 86400 - 43200 + 18 + (k - 1) * 86400) * int64(1e9);
+    b0(:, k) = [2e-7; -1e-7; 5e-8] + 1e-8 * k * [1; -2; 3];
+    [obs(k), ref(k), tr] = NonGravForces.app.syntheticPair('Days', 0.1, 'Start', st, 'Seed', k, 'Bias', b0(:, k), ...
+        'BiasDrift', zeros(3, 1), 'Spikes', 0);
+end
+[calC, infoC] = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'NBoot', 50, 'Seed', 1);
+fprintf('mode %s over %d days, bootstrap over %s\n', infoC.mode, calC(1).uncertainty.nArcs, calC(1).uncertainty.bootstrap);
+fprintf('common  S_xx %.5f +- %.5f (truth %.5f), S_zz %.5f +- %.5f (truth %.5f)\n', calC(1).scale(1, 1), ...
+    calC(1).uncertainty.sigmaScaleBootstrap(1, 1), tr.scale(1, 1), calC(1).scale(3, 3), ...
+    calC(1).uncertainty.sigmaScaleBootstrap(3, 3), tr.scale(3, 3));
+bx = arrayfun(@(c) c.bias.coef(1, 1), calC);
+fprintf('per-day x bias, estimate minus planted: largest %.2e m/s^2\n', max(abs(bx - b0(1, :))));
+calP = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'ScaleMode', "perArc", 'NBoot', 0);
+sxx = arrayfun(@(c) c.scale(1, 1), calP);
+fprintf('perArc  S_xx over the ten days: mean %.5f, spread (std) %.5f, range %.5f .. %.5f\n', mean(sxx), std(sxx), min(sxx), max(sxx));
+figure
+plot(1:10, sxx, 'o', [1 10], calC(1).scale(1, 1) * [1 1], '-', [1 10], tr.scale(1, 1) * [1 1], 'REPLACE_WITH_DASH_DASH'), grid on
+xlabel('day'), ylabel('S_{xx}'), legend(["perArc" "common" "planted"], 'Location', 'best')
+title('one scale per day against one scale for all days')
+
+%% Step 4 - Which bias model? Blocked cross-validation
+% A richer bias model always fits better, so the residual cannot choose between models.
+% |app.compareCalibrations(obs, ref, specs)| cuts the arc into contiguous blocks ('Folds', default
+% 5), fits each candidate on the rest with a buffer of at least the CRN span on either side, and
+% predicts the held-out block: the mean squared prediction error per axis (|cvMse|) ranks the
+% candidates, and |T.Properties.UserData.best| names the winner per axis. AIC and BIC are listed
+% too, flagged IC_unreliable: they count correlated filtered samples as independent and favour the
+% most flexible model. The synthetic default bias drifts linearly on x and z and is constant on y.
+[o1, r1] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', 11);
+specs = {{'BiasBasis', "constant"}, {'BiasBasis', "linear"}, {'BiasBasis', "pspline", 'BiasKnotSpacing_s', 5400}};
+T = NonGravForces.app.compareCalibrations(o1, r1, specs, 'Names', ["const" "linear" "spline"]);
+disp(T(:, {'name', 'cvMse', 'rank', 'nParams'}))
+fprintf('best by CV per axis: %s (planted: linear / constant / linear)\n', strjoin(T.Properties.UserData.best, ' / '));
+[~, ka] = min(T.aic);
+fprintf('lowest AIC per axis: %s\n', strjoin(T.name(ka)', ' / '));
+
+%% Step 5 - One scale per revolution
+% |app.perRevolution(obs, ref)| cuts the arc into windows of one orbital period ('Period_s',
+% default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows
+% is gated and reported as NaN with its reason (|T.gate|), never as a number. The synthetic pair
+% here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution
+% S_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.
+D = zeros(3); D(1, 1) = 0.02;
+[o2, r2] = NonGravForces.app.syntheticPair('Days', 2, 'ScaleDrift', D, 'Seed', 4);
+Trev = NonGravForces.app.perRevolution(o2, r2, 'NBoot', 0);
+pass = Trev.gate(:, 1) == "pass";
+fprintf('%d windows, %d pass on x; first passing S_xx %.4f, last %.4f\n', height(Trev), nnz(pass), ...
+    Trev.scale(find(pass, 1), 1), Trev.scale(find(pass, 1, 'last'), 1));
+fprintf('gate reasons: %s\n', strjoin(unique(Trev.gate(:, 1))', ', '));
+
+%% Step 6 - Attribute the per-revolution scales to drivers
+% |app.attributeRevolutions(T)| regresses the per-revolution scales on what could move them, each
+% driver belonging to a FAMILY: time (the sensor), the solar flux and Ap ("density", with
+% 'SpaceWeather'), beta' and the eclipse fraction ("geometry", with 'Orbit'), effect amplitudes,
+% and any caller's drivers. The verdict names the family of the drivers that are significant at 3
+% bootstrap sigma, "mixed" for several, "unresolved" for none or for collinear drivers. Without
+% 'Orbit' or 'SpaceWeather' only time is offered, which is the right question for a drift. It
+% needs at least 20 revolutions for its automatic block length. |app.plotAttribution| opens its
+% own figure: the per-revolution scales against time and the strongest drivers, with the verdict
+% in the title.
+[A, ainfo] = NonGravForces.app.attributeRevolutions(Trev, 'NBoot', 200);
+disp(A)
+fprintf('drivers offered: %s\n', strjoin(string(ainfo.drivers.Properties.VariableNames), ', '));
+figA = NonGravForces.app.plotAttribution(Trev, A, ainfo);
+fprintf('figure "%s"\n', figA.Name);
+
+%% Step 7 - A time-varying scale and its drift test
+% Instead of windows, the scale can be one curve: with 'ScaleBasis' "linear" (or "hat",
+% "pspline" with 'ScaleKnotSpacing_s') every estimated entry becomes S_ij(t) on that basis, and the
+% Calibration carries the curve (|scaleCurve|), its pointwise sigma (|scaleSigmaAt|) and a Wald
+% test of constancy (|drift|, |isDriftSignificant|). The test needs the BOOTSTRAP covariance: on
+% the formal white-noise one it warns, because that covariance is an order of magnitude too
+% small for a filtered residual. Here half a day with a planted drift of 0.01 per day on S_xx and
+% none on S_zz.
+D = zeros(3); D(1, 1) = 0.01;
+[o3, r3, tr3] = NonGravForces.app.syntheticPair('Days', 0.5, 'Seed', 4, 'ScaleDrift', D);
+calV = NonGravForces.app.fitCalibration(o3, r3, 'ScaleBasis', "linear", 'NBoot', 20, 'Seed', 1);
+g = calV.scaleCurve.coef(1, 2); sg = sqrt(calV.scaleCurve.cov{1}(2, 2));
+fprintf('S_xx slope %.4f +- %.4f per day (planted %.4f)\n', g, sg, tr3.scaleDrift_per_day(1, 1));
+dr = calV.drift();
+fprintf('drift test: p(S_xx) = %.3g, p(S_zz) = %.3g, significant at 5 %%: S_xx %d, S_zz %d\n', ...
+    dr.pValue(1, 1), dr.pValue(3, 3), dr.significant(1, 1), dr.significant(3, 3));
+figV = NonGravForces.app.plotCalibration(calV, o3.t);
+fprintf('figure "%s": the S_xx panel shows the curve and its band\n', figV.Name);
+
+##### SOURCE END #####
+-->
+</body>
+</html>

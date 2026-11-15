@@ -1,0 +1,535 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 8 - From true dynamics to what the accelerometer reads</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial08Accelerometer.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 8 - From true dynamics to what the accelerometer reads</h1>
+<!--introduction-->
+<p>
+<tt>Model.accel</tt> returns the TRUE non-gravitational acceleration at the centre of mass. An accelerometer does not read that. Its proof mass sits a fraction of a millimetre away from the centre of mass of a rotating spacecraft, it has a bias and a scale of its own, and the Level-1B product ACT1B is the 10 Hz instrument stream passed through a low-pass filter (the CRN filter of the GRACE L1B processing) and sampled at 1 Hz. <tt>sensor.Electrostatic</tt> is the adapter between the two (principle P8: sensors are adapters). This tutorial builds it step by step, puts the model through it, compares the result with ACT1B on the committed ten minutes of GRACE-C, and looks at what the thruster firings in THR1B do to the measurement.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>the sensor equation y = bias + S R (a + omegaDot x dr + omega x (omega x dr)) and how <tt>sensor.Electrostatic</tt> takes bias, the 3x3 scale S and the proof-mass offset dr;</li>
+<li>the sign convention of omega, and how to get it from the attitude;</li>
+<li>the CRN filter (<tt>timeSeriesPreparation.crnKernel("ACC")</tt>): 10 Hz grid, edge samples, DC gain;</li>
+<li>how to put a 1 Hz model through the filter and sample it like ACT1B (<tt>'OutputRate', 1</tt>);</li>
+<li>what THR1B says about thruster firings and how they show in ACT1B;</li>
+<li>why a bias and a scale must be estimated - which Tutorial 9 does properly.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file is committed in <tt>data/</tt>; timeSeriesPreparation provides the CRN kernel. Run time: about twenty seconds.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - The true dynamics: the model along ten minutes</a>
+</li>
+<li>
+<a href="#2">Step 2 - The sensor equation: bias, scale, frame</a>
+</li>
+<li>
+<a href="#3">Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset</a>
+</li>
+<li>
+<a href="#4">Step 4 - The CRN filter</a>
+</li>
+<li>
+<a href="#5">Step 5 - The model through the sensor, sampled like ACT1B</a>
+</li>
+<li>
+<a href="#6">Step 6 - The model against ACT1B: one bias and one scale per axis</a>
+</li>
+<li>
+<a href="#7">Step 7 - Thruster firings: THR1B</a>
+</li>
+<li>
+<a href="#8">Step 8 - The sensor's partials: why a bias and a scale are estimated</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - The true dynamics: the model along ten minutes</h2>
+<p>As in Tutorial 1: the standard preset with the observed density scale, evaluated at the 600 GNV1B epochs (1 Hz). <tt>a</tt> is the non-gravitational acceleration at the centre of mass, body frame (the science reference frame, SRF), m/s^2. ACT1B and THR1B are read beside it; THR1B is the WHOLE day, ACT1B the first ten minutes.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
+cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
+swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+[epa, act] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
+M = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+a = M.accel(e, r(:, idx), vel(:, idx));
+t1 = (ep.sec(idx) - ep.sec(1))';                       <span class="comment">% 1xK, seconds since the first epoch</span>
+fprintf(<span class="string">'model: %d epochs over %.0f s, |a| RMS %.3e m/s^2\n'</span>, K, t1(end), sqrt(mean(vecnorm(a) .^ 2)));
+fprintf(<span class="string">'ACT1B: %d records; mean per axis [%.3e %.3e %.3e] m/s^2 (the instrument bias dominates)\n'</span>, <span class="keyword">...</span>
+    numel(epa.sec), mean(act, 2));
+</pre>
+<pre class="codeoutput">model: 600 epochs over 599 s, |a| RMS 2.712e-08 m/s^2
+ACT1B: 600 records; mean per axis [-3.158e-07 -1.126e-05 -1.689e-07] m/s^2 (the instrument bias dominates)
+</pre>
+<h2 id="2">Step 2 - The sensor equation: bias, scale, frame</h2>
+<p>
+<tt>sensor.Electrostatic(bias, S, dr, kernel)</tt> models</p>
+<pre class="language-matlab">y = bias + S R <span class="string">a_sensed</span>,   a_sensed = a + omegaDot x <span class="string">dr</span> <span class="string">+</span> <span class="string">omega</span> <span class="string">x</span> <span class="string">(omega x dr)</span>
+</pre>
+<p>with <tt>bias</tt> (3x1, m/s^2, accelerometer frame), <tt>S</tt> (3x3, dimensionless; off-diagonal entries are axis couplings, not a rotation), <tt>dr</tt> (3x1, m, the proof-mass offset from the centre of mass in the body frame) and R the body-to-accelerometer rotation (<tt>'Rotation'</tt>, default identity: for GRACE-FO ACT1B is given in the SRF). <tt>kernel</tt> [] means no filter; then any sample rate is accepted (<tt>'SampleRate'</tt> 1 here). <tt>observe(dyn)</tt> takes a struct <tt>dyn</tt> with <tt>a</tt>, <tt>omega</tt> and <tt>omegaDot</tt> (3 x K each, body frame) and returns <tt>y.value</tt> (3 x K) and a validity <tt>y.mask</tt>. With dr = 0 and no rotation the reading is exactly bias + S a.</p>
+<pre class="codeinput">b = [1e-6; -3e-6; 2e-7]; Sc = diag([1.05 0.96 1.01]);
+s0 = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), [], <span class="string">'SampleRate'</span>, 1);
+dyn1 = struct(<span class="string">'a'</span>, a, <span class="string">'omega'</span>, zeros(3, K), <span class="string">'omegaDot'</span>, zeros(3, K));
+y0 = s0.observe(dyn1);
+fprintf(<span class="string">'%s sensor, %d parameters, frame "%s", filter "%s"\n'</span>, s0.name, s0.numParameters(), y0.frame, y0.info.kernel);
+fprintf(<span class="string">'max |y - (bias + S a)| = %.1e m/s^2\n'</span>, max(abs(y0.value - (b + Sc * a)), [], <span class="string">'all'</span>));
+</pre>
+<pre class="codeoutput">electrostatic sensor, 15 parameters, frame "accelerometer", filter "none"
+max |y - (bias + S a)| = 0.0e+00 m/s^2
+</pre>
+<h2 id="3">Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset</h2>
+<p>The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -&gt; INERTIAL, skew(omega) = R' Rdot (the <tt>Electrostatic</tt> help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as <tt>tests/tNgfSensor.m</tt> does. <tt>referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")</tt> returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -&gt; accelerometer vector, <tt>macro.proofMassOffset</tt> (JPL D-56935 Table 4).</p>
+<pre class="codeinput">qk = att.at(e);
+R = referenceSystem.rotationFromQuaternion(qk);       <span class="comment">% 3x3xK, body -&gt; GCRS</span>
+Rdot = zeros(3, 3, K);
+Rdot(:, :, 2:K-1) = (R(:, :, 3:K) - R(:, :, 1:K-2)) / 2;
+Rdot(:, :, 1) = Rdot(:, :, 2); Rdot(:, :, K) = Rdot(:, :, K-1);
+Mw = pagemtimes(pagetranspose(R), Rdot);
+Om = (Mw - pagetranspose(Mw)) / 2;
+w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
+wd = zeros(3, K);
+wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
+wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, <span class="string">'Resolution'</span>, <span class="string">"reference"</span>);
+fprintf(<span class="string">'mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n'</span>, mean(w, 2), 2 * pi / (94 * 60));
+fprintf(<span class="string">'max |omega + referenceSystem''s| / max |omega| = %.1e\n'</span>, max(abs(w + wRef), [], <span class="string">'all'</span>) / max(abs(w), [], <span class="string">'all'</span>));
+dr = macro.proofMassOffset;
+sC = NonGravForces.sensor.Electrostatic(zeros(3, 1), eye(3), dr, [], <span class="string">'SampleRate'</span>, 1);
+yC = sC.observe(struct(<span class="string">'a'</span>, zeros(3, K), <span class="string">'omega'</span>, w, <span class="string">'omegaDot'</span>, wd));
+fprintf(<span class="string">'proof-mass offset [%.2f %.2f %.2f] mm -&gt; coupling RMS [%.2e %.2e %.2e] m/s^2\n'</span>, <span class="keyword">...</span>
+    1e3 * dr, sqrt(mean(yC.value(:, 2:end-1) .^ 2, 2)));
+</pre>
+<pre class="codeoutput">mean omega [-7.062e-07 1.105e-03 -9.257e-07] rad/s (once per revolution of ~94 min: 1.114e-03 rad/s)
+max |omega + referenceSystem's| / max |omega| = 0.0e+00
+proof-mass offset [-0.08 0.00 -0.15] mm -&gt; coupling RMS [9.87e-11 2.98e-11 1.83e-10] m/s^2
+</pre>
+<h2 id="4">Step 4 - The CRN filter</h2>
+<p>ACT1B is not a sample of the acceleration; it is the 10 Hz instrument stream convolved with the CRN low-pass of the GRACE L1B ATBD (Wu et al. 2006, App. B). Its one authority is <tt>timeSeriesPreparation.crnKernel("ACC")</tt>: 1407 symmetric taps on the 10 Hz grid (140.7 s), a pass band to about 35 mHz, normalised to unit gain at f0 = 0.37 mHz with its DC gain of 1 + 1.1e-7 KEPT (never renormalise it: every calibrated scale would move by it). The response is evaluated here from the taps directly. Because the taps span 140.7 s, (1407 - 1)/2 = 703 samples - 70.3 s - at each end of an arc are invalid.</p>
+<pre class="codeinput">kc = timeSeriesPreparation.crnKernel(<span class="string">"ACC"</span>);
+fprintf(<span class="string">'CRN "%s": %d taps at %g Hz, bandwidth %.3f Hz, f0 %.2e Hz, DC gain 1 + %.3e\n'</span>, <span class="keyword">...</span>
+    kc.preset, numel(kc.F), kc.fs, kc.B, kc.f0, kc.dcGain - 1);
+fr = logspace(-4, log10(0.2), 200);
+H = abs(exp(-2i * pi * fr(:) * (kc.lags(:)' / kc.fs)) * kc.F(:));
+figure
+semilogx(fr, 20 * log10(H)), grid <span class="string">on</span>
+xlabel(<span class="string">'frequency (Hz)'</span>), ylabel(<span class="string">'gain (dB)'</span>), title(<span class="string">'CRN filter of ACT1B (timeSeriesPreparation.crnKernel("ACC"))'</span>)
+xline(kc.B, <span class="string">':'</span>, <span class="string">'B'</span>), ylim([-120 5])
+</pre>
+<pre class="codeoutput">CRN "ACC": 1407 taps at 10 Hz, bandwidth 0.035 Hz, f0 3.70e-04 Hz, DC gain 1 + 1.115e-07
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial08Accelerometer_01.png" alt=""> <h2 id="5">Step 5 - The model through the sensor, sampled like ACT1B</h2>
+<p>The CRN default needs 10 Hz dynamics, and <tt>observe</tt> checks that from <tt>dyn.epoch</tt> (here seconds, 1 x N): a 1 Hz arc convolved with 0.1 s taps would be a filter of ten times the span. The model is therefore interpolated from its 1 Hz epochs onto the 10 Hz grid by pchip, as <tt>app.calibrate</tt> does (its help measures the interpolation error after the filter at 9e-13 m/s^2), and so are omega and omegaDot. <tt>'OutputRate', 1</tt> then SAMPLES every tenth filtered value - L1B forms ACT1B the same way; it never averages. dr is left at zero for the comparison with ACT1B; Step 3 showed its size.</p>
+<pre class="codeinput">t10 = (0:10 * t1(end)) / 10;                            <span class="comment">% 10 Hz grid over the same span</span>
+a10 = interp1(t1, a', t10, <span class="string">'pchip'</span>)';
+w10 = interp1(t1, w', t10, <span class="string">'pchip'</span>)';
+wd10 = interp1(t1, wd', t10, <span class="string">'pchip'</span>)';
+sF = NonGravForces.sensor.Electrostatic(zeros(3, 1), eye(3), zeros(3, 1), <span class="string">"crn"</span>, <span class="string">'OutputRate'</span>, 1);
+dyn10 = struct(<span class="string">'a'</span>, a10, <span class="string">'omega'</span>, w10, <span class="string">'omegaDot'</span>, wd10, <span class="string">'epoch'</span>, t10);
+yF = sF.observe(dyn10);
+ok = yF.mask(1, :);
+tY = round(yF.epoch);
+fprintf(<span class="string">'%d samples at 10 Hz -&gt; %d at 1 Hz, %d valid (%.1f s lost at each end)\n'</span>, numel(t10), numel(tY), nnz(ok), (numel(kc.F) - 1) / 2 / kc.fs);
+[~, iM] = ismember(tY, t1);
+dF = yF.value(:, ok) - a(:, iM(ok));
+fprintf(<span class="string">'filtered minus unfiltered model, RMS per axis [%.2e %.2e %.2e] m/s^2\n'</span>, sqrt(mean(dF .^ 2, 2)));
+</pre>
+<pre class="codeoutput">5991 samples at 10 Hz -&gt; 600 at 1 Hz, 458 valid (70.3 s lost at each end)
+filtered minus unfiltered model, RMS per axis [1.05e-12 1.65e-12 7.55e-13] m/s^2
+</pre>
+<h2 id="6">Step 6 - The model against ACT1B: one bias and one scale per axis</h2>
+<p>ACT1B is matched to the filtered model by epoch. Its bias is unknown and large (Step 1), and its scale is not exactly 1, so per axis the simplest calibration is fitted by least squares: ACT1B = b + s y_model on the valid samples. Over ten minutes this is only illustrative - the along-track signal hardly varies, so its scale is poorly determined - but the cross-track and radial shapes already agree. The proper estimate (one scale over many days, one bias per day, uncertainties by bootstrap) is <tt>app.calibrate</tt>, Tutorial 9; the month baseline of 0.19.0 found S_xx 0.999 and S_zz 1.092 for GRACE-C (CLAUDE.md section 5).</p>
+<pre class="codeinput">tA = round(epa.sec - ep.sec(1))';
+[inA, iA] = ismember(tY, tA);
+use = ok &amp; inA;
+yA = act(:, iA(use)); yM = yF.value(:, use); tU = tY(use);
+axn = [<span class="string">"x (along track)"</span> <span class="string">"y (cross track)"</span> <span class="string">"z (radial)"</span>];
+fit = zeros(2, 3); res = zeros(size(yA));
+<span class="keyword">for</span> j = 1:3
+    X = [ones(nnz(use), 1), yM(j, :)'];
+    fit(:, j) = X \ yA(j, :)';
+    res(j, :) = yA(j, :) - (X * fit(:, j))';
+    fprintf(<span class="string">'%-16s bias %10.3e m/s^2, scale %7.3f, residual RMS %.2f nm/s^2\n'</span>, axn(j), fit(1, j), fit(2, j), <span class="keyword">...</span>
+        1e9 * sqrt(mean(res(j, :) .^ 2)));
+<span class="keyword">end</span>
+</pre>
+<pre class="codeoutput">x (along track)  bias -3.069e-07 m/s^2, scale   0.804, residual RMS 0.35 nm/s^2
+y (cross track)  bias -1.126e-05 m/s^2, scale   0.128, residual RMS 1.77 nm/s^2
+z (radial)       bias -1.620e-07 m/s^2, scale   0.833, residual RMS 0.45 nm/s^2
+</pre>
+<h2 id="7">Step 7 - Thruster firings: THR1B</h2>
+<p>The attitude is held by cold-gas thrusters. <tt>io.readTHR1B</tt> returns an event table (one row per record with a firing; timeSeriesPreparation's <tt>qc.eventTable</tt> schema) and, in its second output, every record: <tt>epoch</tt>, the thruster names, <tt>onTime_s</tt> (thrusters x records, seconds) and <tt>fired</tt>. A firing is a short impulse that the accelerometer sees, and through the CRN filter it is smeared over +-70 s. The test <tt>tNgfModel/modelAct1bReference</tt> therefore cuts the window [t_fire - 0.5 - 70.3, t_fire + on-time + 7 + 70.3] s around every firing; the same is done here, and the fit of Step 6 is repeated on what is left.</p>
+<pre class="codeinput">[thrEvents, thr] = NonGravForces.io.readTHR1B(f(<span class="string">'samples'</span>, <span class="string">'THR1B_2020-01-01_C_04.txt'</span>));
+kf = any(thr.fired, 1);
+tFire = reshape(thr.epoch.sec(kf), 1, []) - ep.sec(1);
+onT = max(thr.onTime_s(:, kf), [], 1);
+inArc = tFire &gt;= 0 &amp; tFire &lt;= t1(end);
+fprintf(<span class="string">'THR1B: %d records, %d with a firing over the day (%d thrusters); total on-time %.1f s\n'</span>, <span class="keyword">...</span>
+    thr.numRecords, height(thrEvents), numel(thr.thruster), sum(thr.onTime_s(:)));
+fprintf(<span class="string">'firings inside the ACT1B excerpt at t = %s s, on-time %s s\n'</span>, mat2str(tFire(inArc), 5), mat2str(onT(inArc), 3));
+halfCrn = (numel(kc.F) - 1) / 2 / kc.fs;
+cut = any(tU(:) &gt;= tFire - 0.5 - halfCrn &amp; tU(:) &lt;= tFire + onT + 7 + halfCrn, 2)';
+fprintf(<span class="string">'%d of %d compared samples lie within a firing window\n'</span>, nnz(cut), numel(tU));
+<span class="keyword">if</span> nnz(~cut) &gt; 30
+    <span class="keyword">for</span> j = 1:3
+        X = [ones(nnz(~cut), 1), yM(j, ~cut)'];
+        c2 = X \ yA(j, ~cut)';
+        r2 = yA(j, ~cut) - (X * c2)';
+        fprintf(<span class="string">'%-16s without the firing windows: residual RMS %.2f nm/s^2 (all samples %.2f)\n'</span>, axn(j), <span class="keyword">...</span>
+            1e9 * sqrt(mean(r2 .^ 2)), 1e9 * sqrt(mean(res(j, :) .^ 2)));
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+figure
+<span class="keyword">for</span> j = 2:3
+    subplot(2, 1, j - 1)
+    plot(tU, 1e9 * res(j, :)), grid <span class="string">on</span>, hold <span class="string">on</span>
+    xline(tFire(inArc), <span class="string">'r:'</span>)
+    ylabel(<span class="string">'nm/s^2'</span>), title(axn(j) + <span class="string">": ACT1B minus fitted model (red: thruster firings)"</span>)
+<span class="keyword">end</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
+</pre>
+<pre class="codeoutput">THR1B: 471 records, 471 with a firing over the day (14 thrusters); total on-time 47.8 s
+firings inside the ACT1B excerpt at t = [250.09 565.09] s, on-time [0.05 0.05] s
+182 of 458 compared samples lie within a firing window
+x (along track)  without the firing windows: residual RMS 0.29 nm/s^2 (all samples 0.35)
+y (cross track)  without the firing windows: residual RMS 0.37 nm/s^2 (all samples 1.77)
+z (radial)       without the firing windows: residual RMS 0.32 nm/s^2 (all samples 0.45)
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial08Accelerometer_02.png" alt=""> <h2 id="8">Step 8 - The sensor's partials: why a bias and a scale are estimated</h2>
+<p>The reading is linear in the bias and in S (and in dr for a fixed S: the coupling term is S times C dr, a product), so <tt>[J, names] = s.partials(dyn)</tt> - (3M) x 15 for theta = [bias; S(:); dr], axis fastest, through the same filter and sampling - is the design matrix of a calibration. With dr = 0, as here, J theta reproduces the reading exactly. That is the structure <tt>app.fitCalibration</tt> exploits (with a bias that may vary in time, many days and a day bootstrap). Step 6 showed what is at stake: a bias of the order of micro-m/s^2 against a signal of tens of nano-m/s^2, and scales a few per cent from 1. Next: Tutorial 9.</p>
+<pre class="codeinput">th = [b; Sc(:); zeros(3, 1)];
+sP = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), <span class="string">"crn"</span>, <span class="string">'OutputRate'</span>, 1);
+[Jp, pn] = sP.partials(dyn10);
+yP = sP.observe(dyn10);
+yJ = reshape(Jp * th, 3, []);
+fprintf(<span class="string">'partials: %d x %d, columns %s ... %s\n'</span>, size(Jp, 1), size(Jp, 2), pn(1), pn(end));
+fprintf(<span class="string">'max |J theta - y| on valid samples = %.1e m/s^2 (signal %.1e)\n'</span>, <span class="keyword">...</span>
+    max(abs(yJ(:, yP.mask(1, :)) - yP.value(:, yP.mask(1, :))), [], <span class="string">'all'</span>), max(abs(yP.value(:, yP.mask(1, :))), [], <span class="string">'all'</span>));
+</pre>
+<pre class="codeoutput">partials: 1800 x 15, columns bias_x ... dr_z
+max |J theta - y| on valid samples = 1.1e-20 m/s^2 (signal 3.0e-06)
+</pre>
+<p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 8 - From true dynamics to what the accelerometer reads
+% |Model.accel| returns the TRUE non-gravitational acceleration at the centre of mass. An
+% accelerometer does not read that. Its proof mass sits a fraction of a millimetre away from the
+% centre of mass of a rotating spacecraft, it has a bias and a scale of its own, and the Level-1B
+% product ACT1B is the 10 Hz instrument stream passed through a low-pass filter (the CRN filter of
+% the GRACE L1B processing) and sampled at 1 Hz. |sensor.Electrostatic| is the adapter between the
+% two (principle P8: sensors are adapters). This tutorial builds it step by step, puts the model
+% through it, compares the result with ACT1B on the committed ten minutes of GRACE-C, and looks at
+% what the thruster firings in THR1B do to the measurement.
+%
+% *What you will learn*
+%
+% * the sensor equation y = bias + S R (a + omegaDot x dr + omega x (omega x dr)) and how
+%   |sensor.Electrostatic| takes bias, the 3x3 scale S and the proof-mass offset dr;
+% * the sign convention of omega, and how to get it from the attitude;
+% * the CRN filter (|timeSeriesPreparation.crnKernel("ACC")|): 10 Hz grid, edge samples, DC gain;
+% * how to put a 1 Hz model through the filter and sample it like ACT1B (|'OutputRate', 1|);
+% * what THR1B says about thruster firings and how they show in ACT1B;
+% * why a bias and a scale must be estimated - which Tutorial 9 does properly.
+%
+% *Requirements:* none - every file is committed in |data/|; timeSeriesPreparation provides the CRN
+% kernel. Run time: about twenty seconds.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - The true dynamics: the model along ten minutes
+% As in Tutorial 1: the standard preset with the observed density scale, evaluated at the 600
+% GNV1B epochs (1 Hz). |a| is the non-gravitational acceleration at the centre of mass, body frame
+% (the science reference frame, SRF), m/s^2. ACT1B and THR1B are read beside it; THR1B is the
+% WHOLE day, ACT1B the first ten minutes.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
+cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
+swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
+S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+[ep, r, vel] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+[epa, act] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+macro = NonGravForces.geom.graceFO("C");
+M = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+    'SpaceWeather', sw, 'DensityScale', S);
+K = 600; idx = 1:K;
+e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+a = M.accel(e, r(:, idx), vel(:, idx));
+t1 = (ep.sec(idx) - ep.sec(1))';                       % 1xK, seconds since the first epoch
+fprintf('model: %d epochs over %.0f s, |a| RMS %.3e m/s^2\n', K, t1(end), sqrt(mean(vecnorm(a) .^ 2)));
+fprintf('ACT1B: %d records; mean per axis [%.3e %.3e %.3e] m/s^2 (the instrument bias dominates)\n', ...
+    numel(epa.sec), mean(act, 2));
+
+%% Step 2 - The sensor equation: bias, scale, frame
+% |sensor.Electrostatic(bias, S, dr, kernel)| models
+%
+%   y = bias + S R a_sensed,   a_sensed = a + omegaDot x dr + omega x (omega x dr)
+%
+% with |bias| (3x1, m/s^2, accelerometer frame), |S| (3x3, dimensionless; off-diagonal entries are
+% axis couplings, not a rotation), |dr| (3x1, m, the proof-mass offset from the centre of mass in
+% the body frame) and R the body-to-accelerometer rotation (|'Rotation'|, default identity: for
+% GRACE-FO ACT1B is given in the SRF). |kernel| [] means no filter; then any sample rate is
+% accepted (|'SampleRate'| 1 here). |observe(dyn)| takes a struct |dyn| with |a|, |omega| and
+% |omegaDot| (3 x K each, body frame) and returns |y.value| (3 x K) and a validity |y.mask|. With
+% dr = 0 and no rotation the reading is exactly bias + S a.
+b = [1e-6; -3e-6; 2e-7]; Sc = diag([1.05 0.96 1.01]);
+s0 = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), [], 'SampleRate', 1);
+dyn1 = struct('a', a, 'omega', zeros(3, K), 'omegaDot', zeros(3, K));
+y0 = s0.observe(dyn1);
+fprintf('%s sensor, %d parameters, frame "%s", filter "%s"\n', s0.name, s0.numParameters(), y0.frame, y0.info.kernel);
+fprintf('max |y - (bias + S a)| = %.1e m/s^2\n', max(abs(y0.value - (b + Sc * a)), [], 'all'));
+
+%% Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset
+% The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off
+% the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of
+% omega is part of the sensor's contract: for R mapping BODY -> INERTIAL, skew(omega) = R' Rdot
+% (the |Electrostatic| help explains why only that sign makes the equation kinematics). It is
+% formed here from the SCA1B attitude at the model epochs by central differences, with the
+% symmetric part of R' Rdot - the differencing error - projected out, as |tests/tNgfSensor.m|
+% does. |referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")|
+% returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The
+% offset is the handbook's centre of gravity -> accelerometer vector, |macro.proofMassOffset|
+% (JPL D-56935 Table 4).
+qk = att.at(e);
+R = referenceSystem.rotationFromQuaternion(qk);       % 3x3xK, body -> GCRS
+Rdot = zeros(3, 3, K);
+Rdot(:, :, 2:K-1) = (R(:, :, 3:K) - R(:, :, 1:K-2)) / 2;
+Rdot(:, :, 1) = Rdot(:, :, 2); Rdot(:, :, K) = Rdot(:, :, K-1);
+Mw = pagemtimes(pagetranspose(R), Rdot);
+Om = (Mw - pagetranspose(Mw)) / 2;
+w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
+wd = zeros(3, K);
+wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
+wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference");
+fprintf('mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n', mean(w, 2), 2 * pi / (94 * 60));
+fprintf('max |omega + referenceSystem''s| / max |omega| = %.1e\n', max(abs(w + wRef), [], 'all') / max(abs(w), [], 'all'));
+dr = macro.proofMassOffset;
+sC = NonGravForces.sensor.Electrostatic(zeros(3, 1), eye(3), dr, [], 'SampleRate', 1);
+yC = sC.observe(struct('a', zeros(3, K), 'omega', w, 'omegaDot', wd));
+fprintf('proof-mass offset [%.2f %.2f %.2f] mm -> coupling RMS [%.2e %.2e %.2e] m/s^2\n', ...
+    1e3 * dr, sqrt(mean(yC.value(:, 2:end-1) .^ 2, 2)));
+
+%% Step 4 - The CRN filter
+% ACT1B is not a sample of the acceleration; it is the 10 Hz instrument stream convolved with the
+% CRN low-pass of the GRACE L1B ATBD (Wu et al. 2006, App. B). Its one authority is
+% |timeSeriesPreparation.crnKernel("ACC")|: 1407 symmetric taps on the 10 Hz grid (140.7 s), a
+% pass band to about 35 mHz, normalised to unit gain at f0 = 0.37 mHz with its DC gain of
+% 1 + 1.1e-7 KEPT (never renormalise it: every calibrated scale would move by it). The response is
+% evaluated here from the taps directly. Because the taps span 140.7 s, (1407 - 1)/2 = 703
+% samples - 70.3 s - at each end of an arc are invalid.
+kc = timeSeriesPreparation.crnKernel("ACC");
+fprintf('CRN "%s": %d taps at %g Hz, bandwidth %.3f Hz, f0 %.2e Hz, DC gain 1 + %.3e\n', ...
+    kc.preset, numel(kc.F), kc.fs, kc.B, kc.f0, kc.dcGain - 1);
+fr = logspace(-4, log10(0.2), 200);
+H = abs(exp(-2i * pi * fr(:) * (kc.lags(:)' / kc.fs)) * kc.F(:));
+figure
+semilogx(fr, 20 * log10(H)), grid on
+xlabel('frequency (Hz)'), ylabel('gain (dB)'), title('CRN filter of ACT1B (timeSeriesPreparation.crnKernel("ACC"))')
+xline(kc.B, ':', 'B'), ylim([-120 5])
+
+%% Step 5 - The model through the sensor, sampled like ACT1B
+% The CRN default needs 10 Hz dynamics, and |observe| checks that from |dyn.epoch| (here seconds,
+% 1 x N): a 1 Hz arc convolved with 0.1 s taps would be a filter of ten times the span. The model
+% is therefore interpolated from its 1 Hz epochs onto the 10 Hz grid by pchip, as |app.calibrate|
+% does (its help measures the interpolation error after the filter at 9e-13 m/s^2), and so are
+% omega and omegaDot. |'OutputRate', 1| then SAMPLES every tenth filtered value - L1B forms ACT1B
+% the same way; it never averages. dr is left at zero for the comparison with ACT1B; Step 3 showed
+% its size.
+t10 = (0:10 * t1(end)) / 10;                            % 10 Hz grid over the same span
+a10 = interp1(t1, a', t10, 'pchip')';
+w10 = interp1(t1, w', t10, 'pchip')';
+wd10 = interp1(t1, wd', t10, 'pchip')';
+sF = NonGravForces.sensor.Electrostatic(zeros(3, 1), eye(3), zeros(3, 1), "crn", 'OutputRate', 1);
+dyn10 = struct('a', a10, 'omega', w10, 'omegaDot', wd10, 'epoch', t10);
+yF = sF.observe(dyn10);
+ok = yF.mask(1, :);
+tY = round(yF.epoch);
+fprintf('%d samples at 10 Hz -> %d at 1 Hz, %d valid (%.1f s lost at each end)\n', numel(t10), numel(tY), nnz(ok), (numel(kc.F) - 1) / 2 / kc.fs);
+[~, iM] = ismember(tY, t1);
+dF = yF.value(:, ok) - a(:, iM(ok));
+fprintf('filtered minus unfiltered model, RMS per axis [%.2e %.2e %.2e] m/s^2\n', sqrt(mean(dF .^ 2, 2)));
+
+%% Step 6 - The model against ACT1B: one bias and one scale per axis
+% ACT1B is matched to the filtered model by epoch. Its bias is unknown and large (Step 1), and its
+% scale is not exactly 1, so per axis the simplest calibration is fitted by least squares:
+% ACT1B = b + s y_model on the valid samples. Over ten minutes this is only illustrative - the
+% along-track signal hardly varies, so its scale is poorly determined - but the cross-track and
+% radial shapes already agree. The proper estimate (one scale over many days, one bias per day,
+% uncertainties by bootstrap) is |app.calibrate|, Tutorial 9; the month baseline of 0.19.0 found
+% S_xx 0.999 and S_zz 1.092 for GRACE-C (CLAUDE.md section 5).
+tA = round(epa.sec - ep.sec(1))';
+[inA, iA] = ismember(tY, tA);
+use = ok & inA;
+yA = act(:, iA(use)); yM = yF.value(:, use); tU = tY(use);
+axn = ["x (along track)" "y (cross track)" "z (radial)"];
+fit = zeros(2, 3); res = zeros(size(yA));
+for j = 1:3
+    X = [ones(nnz(use), 1), yM(j, :)'];
+    fit(:, j) = X \ yA(j, :)';
+    res(j, :) = yA(j, :) - (X * fit(:, j))';
+    fprintf('%-16s bias %10.3e m/s^2, scale %7.3f, residual RMS %.2f nm/s^2\n', axn(j), fit(1, j), fit(2, j), ...
+        1e9 * sqrt(mean(res(j, :) .^ 2)));
+end
+
+%% Step 7 - Thruster firings: THR1B
+% The attitude is held by cold-gas thrusters. |io.readTHR1B| returns an event table (one row per
+% record with a firing; timeSeriesPreparation's |qc.eventTable| schema) and, in its second output,
+% every record: |epoch|, the thruster names, |onTime_s| (thrusters x records, seconds) and
+% |fired|. A firing is a short impulse that the accelerometer sees, and through the CRN filter it
+% is smeared over +-70 s. The test |tNgfModel/modelAct1bReference| therefore cuts the window
+% [t_fire - 0.5 - 70.3, t_fire + on-time + 7 + 70.3] s around every firing; the same is done here,
+% and the fit of Step 6 is repeated on what is left.
+[thrEvents, thr] = NonGravForces.io.readTHR1B(f('samples', 'THR1B_2020-01-01_C_04.txt'));
+kf = any(thr.fired, 1);
+tFire = reshape(thr.epoch.sec(kf), 1, []) - ep.sec(1);
+onT = max(thr.onTime_s(:, kf), [], 1);
+inArc = tFire >= 0 & tFire <= t1(end);
+fprintf('THR1B: %d records, %d with a firing over the day (%d thrusters); total on-time %.1f s\n', ...
+    thr.numRecords, height(thrEvents), numel(thr.thruster), sum(thr.onTime_s(:)));
+fprintf('firings inside the ACT1B excerpt at t = %s s, on-time %s s\n', mat2str(tFire(inArc), 5), mat2str(onT(inArc), 3));
+halfCrn = (numel(kc.F) - 1) / 2 / kc.fs;
+cut = any(tU(:) >= tFire - 0.5 - halfCrn & tU(:) <= tFire + onT + 7 + halfCrn, 2)';
+fprintf('%d of %d compared samples lie within a firing window\n', nnz(cut), numel(tU));
+if nnz(~cut) > 30
+    for j = 1:3
+        X = [ones(nnz(~cut), 1), yM(j, ~cut)'];
+        c2 = X \ yA(j, ~cut)';
+        r2 = yA(j, ~cut) - (X * c2)';
+        fprintf('%-16s without the firing windows: residual RMS %.2f nm/s^2 (all samples %.2f)\n', axn(j), ...
+            1e9 * sqrt(mean(r2 .^ 2)), 1e9 * sqrt(mean(res(j, :) .^ 2)));
+    end
+end
+figure
+for j = 2:3
+    subplot(2, 1, j - 1)
+    plot(tU, 1e9 * res(j, :)), grid on, hold on
+    xline(tFire(inArc), 'r:')
+    ylabel('nm/s^2'), title(axn(j) + ": ACT1B minus fitted model (red: thruster firings)")
+end
+xlabel('seconds since 2020-01-01 00:00:00 GPS')
+
+%% Step 8 - The sensor's partials: why a bias and a scale are estimated
+% The reading is linear in the bias and in S (and in dr for a fixed S: the coupling term is
+% S times C dr, a product), so |[J, names] = s.partials(dyn)| - (3M) x 15 for
+% theta = [bias; S(:); dr], axis fastest, through the same filter and sampling - is the design
+% matrix of a calibration. With dr = 0, as here, J theta reproduces the reading exactly. That is
+% the structure |app.fitCalibration| exploits (with a bias that may vary in time, many days and a
+% day bootstrap). Step 6 showed what is at stake: a bias of the order of micro-m/s^2 against a
+% signal of tens of nano-m/s^2, and scales a few per cent from 1. Next: Tutorial 9.
+th = [b; Sc(:); zeros(3, 1)];
+sP = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), "crn", 'OutputRate', 1);
+[Jp, pn] = sP.partials(dyn10);
+yP = sP.observe(dyn10);
+yJ = reshape(Jp * th, 3, []);
+fprintf('partials: %d x %d, columns %s ... %s\n', size(Jp, 1), size(Jp, 2), pn(1), pn(end));
+fprintf('max |J theta - y| on valid samples = %.1e m/s^2 (signal %.1e)\n', ...
+    max(abs(yJ(:, yP.mask(1, :)) - yP.value(:, yP.mask(1, :))), [], 'all'), max(abs(yP.value(:, yP.mask(1, :))), [], 'all'));
+
+##### SOURCE END #####
+-->
+</body>
+</html>

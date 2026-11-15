@@ -1,0 +1,519 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+<html>
+<head>
+<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!--
+This HTML was auto-generated from MATLAB code.
+To make changes, update the MATLAB code and republish this document.
+      -->
+<title>Tutorial 4 - Sunlight, shadow and Earth radiation</title>
+<meta name="generator" content="MATLAB 26.1">
+<link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
+<meta name="DC.date" content="2026-11-15">
+<meta name="DC.source" content="ngfTutorial04Radiation.m">
+<style type="text/css">
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
+
+html { min-height:100%; margin-bottom:1px; }
+html body { height:100%; margin:0px; font-family:Arial, Helvetica, sans-serif; font-size:10px; color:#000; line-height:140%; background:#fff none; overflow-y:scroll; }
+html body td { vertical-align:top; text-align:left; }
+
+h1 { padding:0px; margin:0px 0px 25px; font-family:Arial, Helvetica, sans-serif; font-size:1.5em; color:#d55000; line-height:100%; font-weight:normal; }
+h2 { padding:0px; margin:0px 0px 8px; font-family:Arial, Helvetica, sans-serif; font-size:1.2em; color:#000; font-weight:bold; line-height:140%; border-bottom:1px solid #d6d4d4; display:block; }
+h3 { padding:0px; margin:0px 0px 5px; font-family:Arial, Helvetica, sans-serif; font-size:1.1em; color:#000; font-weight:bold; line-height:140%; }
+
+a { color:#005fce; text-decoration:none; }
+a:hover { color:#005fce; text-decoration:underline; }
+a:visited { color:#004aa0; text-decoration:none; }
+
+p { padding:0px; margin:0px 0px 20px; }
+img { padding:0px; margin:0px 0px 20px; border:none; }
+p img, pre img, tt img, li img, h1 img, h2 img { margin-bottom:0px; }
+
+ul { padding:0px; margin:0px 0px 20px 23px; list-style:square; }
+ul li { padding:0px; margin:0px 0px 7px 0px; }
+ul li ul { padding:5px 0px 0px; margin:0px 0px 7px 23px; }
+ul li ol li { list-style:decimal; }
+ol { padding:0px; margin:0px 0px 20px 0px; list-style:decimal; }
+ol li { padding:0px; margin:0px 0px 7px 23px; list-style-type:decimal; }
+ol li ol { padding:5px 0px 0px; margin:0px 0px 7px 0px; }
+ol li ol li { list-style-type:lower-alpha; }
+ol li ul { padding-top:7px; }
+ol li ul li { list-style:square; }
+
+.content { font-size:1.2em; line-height:140%; padding: 20px; }
+
+pre, code { font-size:12px; }
+tt { font-size: 1.2em; }
+pre { margin:0px 0px 20px; }
+pre.codeinput { padding:10px; border:1px solid #d3d3d3; background:#f7f7f7; }
+pre.codeoutput { padding:10px 11px; margin:0px 0px 20px; color:#4c4c4c; }
+pre.error { color:red; }
+
+@media print { pre.codeinput, pre.codeoutput { word-wrap:break-word; width:100%; } }
+
+span.keyword { color:#0000FF }
+span.comment { color:#228B22 }
+span.string { color:#A020F0 }
+span.untermstring { color:#B20000 }
+span.syscmd { color:#B28C00 }
+span.typesection { color:#A0522D }
+
+.footer { width:auto; padding:10px 0px; margin:25px 0px 0px; border-top:1px dotted #878787; font-size:0.8em; line-height:140%; font-style:italic; color:#878787; text-align:left; float:none; }
+.footer p { margin:0px; }
+.footer a { color:#878787; }
+.footer a:hover { color:#878787; text-decoration:underline; }
+.footer a:visited { color:#878787; }
+
+table th { padding:7px 5px; text-align:left; vertical-align:middle; border: 1px solid #d6d4d4; font-weight:bold; }
+table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px solid #d6d4d4; }
+
+
+
+
+
+  </style>
+</head>
+<body>
+<div class="content">
+<h1>Tutorial 4 - Sunlight, shadow and Earth radiation</h1>
+<!--introduction-->
+<p>Radiation pressure is the second largest non-gravitational force on GRACE-FO, and the one with the sharpest features: it switches off within seconds when the satellite enters the Earth's shadow. This tutorial follows the first 30 minutes of GRACE-C's orbit on 2020-01-01, which contain one shadow ENTRY, and builds what the radiation force is made of: the positions of the Sun and Moon, the shadow function of three Earth-shadow models across the penumbra, the source list (the Sun plus hundreds of Earth tiles that reflect sunlight and emit infrared), the Earth's albedo from Knocke's model and from the CERES measurements, and - because GRACE-FO measures it too - the Earth's magnetic field from IGRF-14.</p>
+<p>
+<b>What you will learn</b>
+</p>
+<div>
+<ul>
+<li>where the Sun and Moon come from (<tt>referenceSystem.geocentricBodyState</tt>) and what the beta angle of the orbit is;</li>
+<li>how <tt>env.eclipseFactor</tt> models the shadow (cylindrical, conical, SOLAARS-CF) and the lunar factor, and how wide the penumbra is on a real shadow entry;</li>
+<li>what <tt>env.radiationSources</tt> returns: one Sun source and an albedo and an infrared source per Earth tile, all in the body frame;</li>
+<li>how <tt>env.earthRadiance</tt> tiles the visible cap, and how CERES (<tt>io.importCERES</tt>) replaces Knocke's zonal model with measured monthly fluxes;</li>
+<li>how <tt>env.magneticField</tt> evaluates IGRF-14 (<tt>io.igrfCoefficients</tt>) and compares with MAG1B.</li>
+</ul>
+</div>
+<p>
+<b>Requirements:</b> none - every file this tutorial reads is committed in <tt>data/</tt>, the CERES excerpt and the IGRF-14 coefficients included. Run time: well under a minute.</p>
+<p>Requirements: none</p>
+<p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
+<!--/introduction-->
+<h2>Contents</h2>
+<div>
+<ul>
+<li>
+<a href="#1">Step 1 - Thirty minutes of orbit with a shadow entry</a>
+</li>
+<li>
+<a href="#2">Step 2 - The Sun and the Moon</a>
+</li>
+<li>
+<a href="#3">Step 3 - The shadow function across the penumbra</a>
+</li>
+<li>
+<a href="#4">Step 4 - The Moon's shadow</a>
+</li>
+<li>
+<a href="#5">Step 5 - The source list: Sun, albedo and infrared in the body frame</a>
+</li>
+<li>
+<a href="#6">Step 6 - The Earth's cap, tile by tile (Knocke)</a>
+</li>
+<li>
+<a href="#7">Step 7 - Measured Earth radiation: CERES EBAF</a>
+</li>
+<li>
+<a href="#8">Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B</a>
+</li>
+</ul>
+</div>
+<h2 id="1">Step 1 - Thirty minutes of orbit with a shadow entry</h2>
+<p>The multiday excerpts hold the first 30 minutes (1800 epochs at 1 s) of GNV1B and SCA1B of 2020-01-01; the ten-minute excerpt of Tutorials 1-3 ends before the satellite reaches the shadow. The orbit is read into the GCRS (m, m/s) and the attitude into an <tt>AttitudeProvider</tt> (BODY -&gt; GCRS), as in Tutorial 2.</p>
+<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
+eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
+md = f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>);
+[ep, r, v] = NonGravForces.io.readGNV1B(fullfile(md, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Eop'</span>, eop);
+[eq, q] = NonGravForces.io.readSCA1B(fullfile(md, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+t = double(ep.sec(:)' - ep.sec(1));
+fprintf(<span class="string">'%d epochs from %s GPS, %.0f s\n'</span>, numel(t), string(datetime(ep.day(1) + ep.sec(1) / 86400, <span class="string">'ConvertFrom'</span>, <span class="string">'modifiedjuliandate'</span>)), t(end));
+</pre>
+<pre class="codeoutput">1800 epochs from 01-Jan-2020 GPS, 1799 s
+</pre>
+<h2 id="2">Step 2 - The Sun and the Moon</h2>
+<p>
+<tt>referenceSystem.geocentricBodyState("sun", epoch)</tt> returns the Earth -&gt; Sun position and velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset uses it and only the precise preset reads DE440. The ecliptic normal, needed by SOLAARS-CF, is r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane - decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above about 70 deg it stays in sunlight.</p>
+<pre class="codeinput">[rs, vs] = referenceSystem.geocentricBodyState(<span class="string">"sun"</span>, ep);
+rm = referenceSystem.geocentricBodyState(<span class="string">"moon"</span>, ep);
+en = cross(rs, vs, 1); en = en ./ vecnorm(en);
+h = cross(r, v, 1); h = h ./ vecnorm(h);
+beta = asind(dot(h, rs ./ vecnorm(rs)));
+c = NonGravForces.const();
+fprintf(<span class="string">'Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n'</span>, mean(vecnorm(rs)) / c.au, mean(vecnorm(rm)) / 1e3, min(beta), max(beta));
+</pre>
+<pre class="codeoutput">Sun at 0.98329 au, Moon at 403869 km; beta angle -53.14 .. -53.12 deg
+</pre>
+<h2 id="3">Step 3 - The shadow function across the penumbra</h2>
+<p>
+<tt>env.eclipseFactor(r, r_sun)</tt> returns nu in [0, 1], the fraction of the solar disc seen from the satellite. Three Earth-shadow models:</p>
+<div>
+<ul>
+<li>"cylindrical": 0 or 1, the shadow of a cylinder - no penumbra at all;</li>
+<li>"conical" (the standard preset): two discs, the Sun's and the Earth's, overlapping (Montenbruck &amp; Gill 2000, 3.4.2) - a geometric penumbra of a few seconds;</li>
+<li>"solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow wider and its edge softer. It needs the ecliptic normal.</li>
+</ul>
+</div>
+<p>Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within about 1 s, the conical model's entry about 4 s late (CLAUDE.md, PR #129).</p>
+<pre class="codeinput">models = [<span class="string">"cylindrical"</span> <span class="string">"conical"</span> <span class="string">"solaarsCF"</span>];
+nu = zeros(numel(models), numel(t));
+<span class="keyword">for</span> k = 1:numel(models)
+    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, <span class="string">'Model'</span>, models(k), <span class="string">'EclipticNormal'</span>, en);
+<span class="keyword">end</span>
+fprintf(<span class="string">'%-12s %12s %12s %10s\n'</span>, <span class="string">'model'</span>, <span class="string">'nu &lt; 0.99'</span>, <span class="string">'nu &lt; 0.01'</span>, <span class="string">'penumbra'</span>);
+<span class="keyword">for</span> k = 1:numel(models)
+    k1 = find(nu(k, :) &lt; 0.99, 1); k0 = find(nu(k, :) &lt; 0.01, 1);
+    <span class="keyword">if</span> isempty(k1) || isempty(k0)
+        fprintf(<span class="string">'%-12s   no shadow entry in this arc\n'</span>, models(k));
+    <span class="keyword">else</span>
+        fprintf(<span class="string">'%-12s %10.0f s %10.0f s %8.0f s\n'</span>, models(k), t(k1), t(k0), t(k0) - t(k1));
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+kE = find(nu(2, :) &lt; 1, 1);
+<span class="keyword">if</span> isempty(kE), win = 1:numel(t); <span class="keyword">else</span>, win = max(1, kE - 40):min(numel(t), kE + 40); <span class="keyword">end</span>
+figure
+plot(t(win), nu(:, win)), grid <span class="string">on</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'\nu'</span>), ylim([-0.05 1.05])
+legend(models, <span class="string">'Location'</span>, <span class="string">'southwest'</span>), title(<span class="string">'Shadow entry of GRACE-C: three models'</span>)
+</pre>
+<pre class="codeoutput">model           nu &lt; 0.99    nu &lt; 0.01   penumbra
+cylindrical         750 s        750 s        0 s
+conical             742 s        758 s       16 s
+solaarsCF           713 s        768 s       55 s
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_01.png" alt=""> <h2 id="4">Step 4 - The Moon's shadow</h2>
+<p>With <tt>'Moon'</tt> the factor also includes a lunar eclipse (always geometric-conical) and multiplies the Earth's and the Moon's factors; <tt>info.moon</tt> is the lunar factor alone. Lunar eclipses of a LEO satellite are rare and short - the option exists (<tt>srp.lunarEclipse</tt>), the presets leave it off. On this arc:</p>
+<pre class="codeinput">[nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, <span class="string">'Moon'</span>, rm);
+fprintf(<span class="string">'lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n'</span>, <span class="keyword">...</span>
+    min(infoL.moon), max(abs(nuL - nu(2, :))));
+</pre>
+<pre class="codeoutput">lunar factor along the arc: min 1.000000; with the Moon the conical nu changes by at most 0.0e+00
+</pre>
+<h2 id="5">Step 5 - The source list: Sun, albedo and infrared in the body frame</h2>
+<p>
+<tt>env.radiationSources(epoch, r, q, options)</tt> is the one place where solar and Earth radiation become SOURCES (principle P3): the kernel later computes the force on each panel from every source without knowing which effect it is. For K epochs it returns M = 1 + 2 x tiles sources: the Sun (with its shadow factor), one visible-band (albedo) source per Earth tile and one infrared source per tile. <tt>src.dir</tt> (3 x M x K) are unit directions FROM the satellite TO the source in the BODY frame; <tt>src.P</tt> (M x K) the radiation pressures in Pa - an irradiance divided by the speed of light, so c P is in W/m^2. Unlit or invisible tiles carry 0. Every 10th epoch is enough here.</p>
+<pre class="codeinput">idx = 1:10:numel(t);
+e10 = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
+q10 = att.at(e10);
+opt = NonGravForces.Options(<span class="string">"standard"</span>);
+[src, info] = NonGravForces.env.radiationSources(e10, r(:, idx), q10, opt);
+cl = info.speedOfLight_m_s; Mt = (src.M - 1) / 2;
+Esun = cl * src.P(1, :); Ealb = cl * sum(src.P(2:1 + Mt, :), 1); Eir = cl * sum(src.P(2 + Mt:end, :), 1);
+fprintf(<span class="string">'options: srp.eclipse %s, erp.backend %s, erp.grid %s; M = %d sources (%d vis, %d ir), %d epochs\n'</span>, <span class="keyword">...</span>
+    info.eclipseModel, info.erpBackend, mat2str(info.grid), src.M, nnz(src.band == <span class="string">"vis"</span>), nnz(src.band == <span class="string">"ir"</span>), src.K);
+fprintf(<span class="string">'sunlit: Sun %.1f W/m^2; summed over the tiles: albedo up to %.1f W/m^2, infrared %.1f .. %.1f W/m^2\n'</span>, <span class="keyword">...</span>
+    max(Esun), max(Ealb), min(Eir), max(Eir));
+figure
+plot(t(idx), Esun, t(idx), Ealb, t(idx), Eir), grid <span class="string">on</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'W/m^2 (c P summed over the sources)'</span>)
+legend(<span class="string">"Sun"</span>, <span class="string">"Earth albedo"</span>, <span class="string">"Earth infrared"</span>, <span class="string">'Location'</span>, <span class="string">'east'</span>), title(<span class="string">'Radiation reaching GRACE-C'</span>)
+</pre>
+<pre class="codeoutput">options: srp.eclipse conical, erp.backend knocke, erp.grid [12 24]; M = 577 sources (289 vis, 288 ir), 180 epochs
+sunlit: Sun 1407.7 W/m^2; summed over the tiles: albedo up to 74.4 W/m^2, infrared 241.2 .. 342.3 W/m^2
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_02.png" alt=""> <h2 id="6">Step 6 - The Earth's cap, tile by tile (Knocke)</h2>
+<p>
+<tt>env.earthRadiance("knocke", epoch, grid, r)</tt> tiles the cap of the Earth visible from the satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal azimuth (<tt>erp.grid</tt> = [rings sectors]). Rings are needed because the sub-satellite tiles dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile count misses the flux by half at 490 km. Each tile carries Knocke, Ries &amp; Tapley's (1988) zonal albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the cap area exactly.</p>
+<pre class="codeinput">e1 = referenceSystem.daySecondToEpoch([double(ep.day(1)) double(ep.sec(1))], string(ep.scale));
+fprintf(<span class="string">'%-8s %6s %16s %16s\n'</span>, <span class="string">'grid'</span>, <span class="string">'tiles'</span>, <span class="string">'sum of areas'</span>, <span class="string">'cap area (km^2)'</span>);
+<span class="keyword">for</span> g = {[6 12], [12 24], [24 48]}
+    tl = NonGravForces.env.earthRadiance(<span class="string">"knocke"</span>, e1, g{1}, r(:, 1));
+    capArea = 2 * pi * tl.radius_m^2 * (1 - cos(tl.capAngle_rad));
+    fprintf(<span class="string">'%-8s %6d %16.6e %16.6e\n'</span>, mat2str(g{1}), tl.M, sum(tl.area_m2) / 1e6, capArea / 1e6);
+<span class="keyword">end</span>
+tK = NonGravForces.env.earthRadiance(<span class="string">"knocke"</span>, e1, [12 24], r(:, 1));
+fprintf(<span class="string">'Knocke [12 24]: area-weighted albedo %.3f, emissivity %.3f over the cap (half angle %.1f deg)\n'</span>, <span class="keyword">...</span>
+    sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tK.emissivity .* tK.area_m2) / sum(tK.area_m2), rad2deg(tK.capAngle_rad));
+</pre>
+<pre class="codeoutput">grid      tiles     sum of areas  cap area (km^2)
+[6 12]       72     1.882988e+07     1.882988e+07
+[12 24]     288     1.882988e+07     1.882988e+07
+[24 48]    1152     1.882988e+07     1.882988e+07
+Knocke [12 24]: area-weighted albedo 0.416, emissivity 0.639 over the cap (half angle 22.1 deg)
+</pre>
+<h2 id="7">Step 7 - Measured Earth radiation: CERES EBAF</h2>
+<p>NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in W/m^2. <tt>io.importCERES</tt> reads the three files (December 2019 and January 2020 are committed). With erp.backend = "ceres" (the precise preset) the same cap tiles take the measured albedo rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed frame, so the ceres backend needs the ITRS -&gt; GCRS rotation as well.</p>
+<pre class="codeinput">cer = NonGravForces.io.importCERES(string(f(<span class="string">'ceres'</span>, [<span class="string">"rsut"</span> <span class="string">"rlut"</span> <span class="string">"rsdt"</span>] + <span class="string">"_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc"</span>)));
+w = sind(cer.lat_deg(:) + 0.5) - sind(cer.lat_deg(:) - 0.5);          <span class="comment">% area weight of a 1-degree row</span>
+gm = @(x) sum(double(x) .* w, <span class="string">'all'</span>) / (360 * sum(w));
+fprintf(<span class="string">'%s %s, %d months; January 2020 global means: SW up %.1f, LW up %.1f, SW down %.1f W/m^2 (albedo %.3f)\n'</span>, <span class="keyword">...</span>
+    cer.product, cer.version, numel(cer.mjd), gm(cer.rsut(:, :, 2)), gm(cer.rlut(:, :, 2)), gm(cer.rsdt(:, :, 2)), <span class="keyword">...</span>
+    gm(cer.rsut(:, :, 2)) / gm(cer.rsdt(:, :, 2)));
+R10 = referenceSystem.rotationItrsToGcrs(e10, <span class="string">'Eop'</span>, eop);
+tC = NonGravForces.env.earthRadiance(<span class="string">"ceres"</span>, e1, [12 24], r(:, 1), <span class="string">'Ceres'</span>, cer, <span class="string">'RotationItrsToGcrs'</span>, R10(:, :, 1));
+fprintf(<span class="string">'the cap at the first epoch: area-weighted albedo Knocke %.3f, CERES %.3f\n'</span>, <span class="keyword">...</span>
+    sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tC.albedo .* tC.area_m2) / sum(tC.area_m2));
+optC = NonGravForces.Options(<span class="string">"standard"</span>, <span class="string">"erp.backend"</span>, <span class="string">"ceres"</span>);
+srcC = NonGravForces.env.radiationSources(e10, r(:, idx), q10, optC, <span class="string">'Ceres'</span>, cer, <span class="string">'RotationItrsToGcrs'</span>, R10);
+EalbC = cl * sum(srcC.P(2:1 + Mt, :), 1); EirC = cl * sum(srcC.P(2 + Mt:end, :), 1);
+fprintf(<span class="string">'along the arc, CERES / Knocke: albedo irradiance %.3f, infrared %.3f (sums over the arc)\n'</span>, sum(EalbC) / sum(Ealb), sum(EirC) / sum(Eir));
+figure
+subplot(2, 1, 1)
+imagesc(cer.lon_deg, cer.lat_deg, double(cer.rsut(:, :, 2)) ./ double(cer.rsdt(:, :, 2))), set(gca, <span class="string">'YDir'</span>, <span class="string">'normal'</span>)
+caxis([0 1]), colorbar, ylabel(<span class="string">'latitude (deg)'</span>), title(<span class="string">'CERES EBAF albedo, January 2020'</span>)
+subplot(2, 1, 2)
+plot(t(idx), Ealb, t(idx), EalbC, t(idx), Eir, t(idx), EirC), grid <span class="string">on</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'W/m^2'</span>)
+legend(<span class="string">"albedo, Knocke"</span>, <span class="string">"albedo, CERES"</span>, <span class="string">"infrared, Knocke"</span>, <span class="string">"infrared, CERES"</span>, <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>)
+</pre>
+<pre class="codeoutput">CERES-EBAF-4-2-1 4.2.1, 2 months; January 2020 global means: SW up 105.4, LW up 237.8, SW down 351.6 W/m^2 (albedo 0.300)
+the cap at the first epoch: area-weighted albedo Knocke 0.416, CERES 0.464
+along the arc, CERES / Knocke: albedo irradiance 1.031, infrared 0.993 (sums over the arc)
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_03.png" alt=""> <h2 id="8">Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B</h2>
+<p>Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field turns the satellite (Tutorial 2, Step 5). <tt>io.igrfCoefficients(file, 'Epoch', year)</tt> reads the IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); <tt>env.magneticField</tt> synthesises the main field at Earth-fixed positions in TESLA and, with <tt>'Rotation'</tt>, rotates it into any frame - here ITRS -&gt; GCRS -&gt; body, to compare with the magnetometer in the SRF. The magnetometer is raw and the model is the main field only (no crust above degree 13, no ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly. MAG1B samples in pairs every second; each is matched to the GNV1B second it rounds to.</p>
+<pre class="codeinput">cf = NonGravForces.io.igrfCoefficients(f(<span class="string">'igrf'</span>, <span class="string">'igrf14coeffs.txt'</span>), <span class="string">'Epoch'</span>, 2020.0);
+[eG, rI] = NonGravForces.io.readGNV1B(f(<span class="string">'samples'</span>, <span class="string">'GNV1B_2020-01-01_C_04.txt'</span>), <span class="string">'Frame'</span>, <span class="string">"ITRS"</span>);
+[~, qG] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
+[eM, fld] = NonGravForces.io.readMAG1B(f(<span class="string">'samples'</span>, <span class="string">'MAG1B_2020-01-01_C_04.txt'</span>));
+[tf, loc] = ismember(round(eM.sec(:)'), eG.sec(:)');
+k = loc(tf);
+eK = referenceSystem.daySecondToEpoch([double(eG.day(k)) double(eG.sec(k))], string(eG.scale));
+Rig = referenceSystem.rotationItrsToGcrs(eK, <span class="string">'Eop'</span>, eop);                 <span class="comment">% ITRS -&gt; GCRS</span>
+Rbg = referenceSystem.rotationFromQuaternion(qG(:, k));                   <span class="comment">% BODY -&gt; GCRS</span>
+[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), <span class="string">'Rotation'</span>, pagemtimes(Rbg, <span class="string">'transpose'</span>, Rig, <span class="string">'none'</span>));
+B1 = NonGravForces.env.magneticField(cf, rI(:, k), <span class="string">'MaxDegree'</span>, 1);
+ratio = fld.magnitude_T(tf) ./ infoB.intensity_T;
+fprintf(<span class="string">'IGRF-%d at %.1f, degree %d: |B| %.2f .. %.2f microtesla; MAG1B / IGRF intensity %.4f .. %.4f\n'</span>, <span class="keyword">...</span>
+    14, cf.year, infoB.maxDegree, 1e6 * min(infoB.intensity_T), 1e6 * max(infoB.intensity_T), min(ratio), max(ratio));
+fprintf(<span class="string">'the dipole alone differs from degree 13 by up to %.1f %% of the intensity\n'</span>, 100 * max(vecnorm(B1 - infoB.itrs_T) ./ infoB.intensity_T));
+tm = double(eM.sec(tf)' - eM.sec(1));
+figure
+plot(tm, 1e6 * fld.B_srf_T(:, tf), <span class="string">'.'</span>, tm, 1e6 * Bb, <span class="string">'-'</span>), grid <span class="string">on</span>
+xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'\muT'</span>)
+legend(<span class="string">"MAG1B x"</span>, <span class="string">"MAG1B y"</span>, <span class="string">"MAG1B z"</span>, <span class="string">"IGRF x"</span>, <span class="string">"IGRF y"</span>, <span class="string">"IGRF z"</span>, <span class="string">'Location'</span>, <span class="string">'eastoutside'</span>)
+title(<span class="string">'Magnetic field in the body frame: magnetometer and IGRF-14'</span>)
+</pre>
+<pre class="codeoutput">IGRF-14 at 2020.0, degree 13: |B| 33.66 .. 36.88 microtesla; MAG1B / IGRF intensity 0.9961 .. 0.9985
+the dipole alone differs from degree 13 by up to 33.7 % of the intensity
+</pre>
+<img vspace="5" hspace="5" src="ngfTutorial04Radiation_04.png" alt=""> <p class="footer">
+<br>
+<a href="https://www.mathworks.com/products/matlab/">Published with MATLAB&reg; R2026a</a>
+<br>
+</p>
+</div>
+<!--
+##### SOURCE BEGIN #####
+%% Tutorial 4 - Sunlight, shadow and Earth radiation
+% Radiation pressure is the second largest non-gravitational force on GRACE-FO, and the one with
+% the sharpest features: it switches off within seconds when the satellite enters the Earth's
+% shadow. This tutorial follows the first 30 minutes of GRACE-C's orbit on 2020-01-01, which
+% contain one shadow ENTRY, and builds what the radiation force is made of: the positions of the
+% Sun and Moon, the shadow function of three Earth-shadow models across the penumbra, the source
+% list (the Sun plus hundreds of Earth tiles that reflect sunlight and emit infrared), the Earth's
+% albedo from Knocke's model and from the CERES measurements, and - because GRACE-FO measures it
+% too - the Earth's magnetic field from IGRF-14.
+%
+% *What you will learn*
+%
+% * where the Sun and Moon come from (|referenceSystem.geocentricBodyState|) and what the beta
+%   angle of the orbit is;
+% * how |env.eclipseFactor| models the shadow (cylindrical, conical, SOLAARS-CF) and the lunar
+%   factor, and how wide the penumbra is on a real shadow entry;
+% * what |env.radiationSources| returns: one Sun source and an albedo and an infrared source
+%   per Earth tile, all in the body frame;
+% * how |env.earthRadiance| tiles the visible cap, and how CERES (|io.importCERES|) replaces
+%   Knocke's zonal model with measured monthly fluxes;
+% * how |env.magneticField| evaluates IGRF-14 (|io.igrfCoefficients|) and compares with MAG1B.
+%
+% *Requirements:* none - every file this tutorial reads is committed in |data/|, the CERES
+% excerpt and the IGRF-14 coefficients included. Run time: well under a minute.
+%
+% Requirements: none
+%
+% NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
+
+%% Step 1 - Thirty minutes of orbit with a shadow entry
+% The multiday excerpts hold the first 30 minutes (1800 epochs at 1 s) of GNV1B and SCA1B of
+% 2020-01-01; the ten-minute excerpt of Tutorials 1-3 ends before the satellite reaches the
+% shadow. The orbit is read into the GCRS (m, m/s) and the attitude into an
+% |AttitudeProvider| (BODY -> GCRS), as in Tutorial 2.
+root = fileparts(which('setupNonGravForces'));
+f = @(varargin) fullfile(root, 'data', varargin{:});
+eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
+md = f('samples', 'multiday');
+[ep, r, v] = NonGravForces.io.readGNV1B(fullfile(md, 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[eq, q] = NonGravForces.io.readSCA1B(fullfile(md, 'SCA1B_2020-01-01_C_04.txt'));
+att = NonGravForces.geom.AttitudeProvider(eq, q);
+t = double(ep.sec(:)' - ep.sec(1));
+fprintf('%d epochs from %s GPS, %.0f s\n', numel(t), string(datetime(ep.day(1) + ep.sec(1) / 86400, 'ConvertFrom', 'modifiedjuliandate')), t(end));
+
+%% Step 2 - The Sun and the Moon
+% |referenceSystem.geocentricBodyState("sun", epoch)| returns the Earth -> Sun position and
+% velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by
+% 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset
+% uses it and only the precise preset reads DE440. The ecliptic normal, needed by SOLAARS-CF, is
+% r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane -
+% decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above
+% about 70 deg it stays in sunlight.
+[rs, vs] = referenceSystem.geocentricBodyState("sun", ep);
+rm = referenceSystem.geocentricBodyState("moon", ep);
+en = cross(rs, vs, 1); en = en ./ vecnorm(en);
+h = cross(r, v, 1); h = h ./ vecnorm(h);
+beta = asind(dot(h, rs ./ vecnorm(rs)));
+c = NonGravForces.const();
+fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(vecnorm(rs)) / c.au, mean(vecnorm(rm)) / 1e3, min(beta), max(beta));
+
+%% Step 3 - The shadow function across the penumbra
+% |env.eclipseFactor(r, r_sun)| returns nu in [0, 1], the fraction of the solar disc seen from the
+% satellite. Three Earth-shadow models:
+%
+% * "cylindrical": 0 or 1, the shadow of a cylinder - no penumbra at all;
+% * "conical" (the standard preset): two discs, the Sun's and the Earth's, overlapping
+%   (Montenbruck & Gill 2000, 3.4.2) - a geometric penumbra of a few seconds;
+% * "solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the
+%   Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow
+%   wider and its edge softer. It needs the ecliptic normal.
+%
+% Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
+% the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within
+% about 1 s, the conical model's entry about 4 s late (CLAUDE.md, PR #129).
+models = ["cylindrical" "conical" "solaarsCF"];
+nu = zeros(numel(models), numel(t));
+for k = 1:numel(models)
+    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, 'Model', models(k), 'EclipticNormal', en);
+end
+fprintf('%-12s %12s %12s %10s\n', 'model', 'nu < 0.99', 'nu < 0.01', 'penumbra');
+for k = 1:numel(models)
+    k1 = find(nu(k, :) < 0.99, 1); k0 = find(nu(k, :) < 0.01, 1);
+    if isempty(k1) || isempty(k0)
+        fprintf('%-12s   no shadow entry in this arc\n', models(k));
+    else
+        fprintf('%-12s %10.0f s %10.0f s %8.0f s\n', models(k), t(k1), t(k0), t(k0) - t(k1));
+    end
+end
+kE = find(nu(2, :) < 1, 1);
+if isempty(kE), win = 1:numel(t); else, win = max(1, kE - 40):min(numel(t), kE + 40); end
+figure
+plot(t(win), nu(:, win)), grid on
+xlabel('seconds since 2020-01-01 00:00:00 GPS'), ylabel('\nu'), ylim([-0.05 1.05])
+legend(models, 'Location', 'southwest'), title('Shadow entry of GRACE-C: three models')
+
+%% Step 4 - The Moon's shadow
+% With |'Moon'| the factor also includes a lunar eclipse (always geometric-conical) and multiplies
+% the Earth's and the Moon's factors; |info.moon| is the lunar factor alone. Lunar eclipses of a
+% LEO satellite are rare and short - the option exists (|srp.lunarEclipse|), the presets leave it
+% off. On this arc:
+[nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, 'Moon', rm);
+fprintf('lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n', ...
+    min(infoL.moon), max(abs(nuL - nu(2, :))));
+
+%% Step 5 - The source list: Sun, albedo and infrared in the body frame
+% |env.radiationSources(epoch, r, q, options)| is the one place where solar and Earth radiation
+% become SOURCES (principle P3): the kernel later computes the force on each panel from every
+% source without knowing which effect it is. For K epochs it returns M = 1 + 2 x tiles sources:
+% the Sun (with its shadow factor), one visible-band (albedo) source per Earth tile and one
+% infrared source per tile. |src.dir| (3 x M x K) are unit directions FROM the satellite TO the
+% source in the BODY frame; |src.P| (M x K) the radiation pressures in Pa - an irradiance divided
+% by the speed of light, so c P is in W/m^2. Unlit or invisible tiles carry 0. Every 10th epoch
+% is enough here.
+idx = 1:10:numel(t);
+e10 = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
+q10 = att.at(e10);
+opt = NonGravForces.Options("standard");
+[src, info] = NonGravForces.env.radiationSources(e10, r(:, idx), q10, opt);
+cl = info.speedOfLight_m_s; Mt = (src.M - 1) / 2;
+Esun = cl * src.P(1, :); Ealb = cl * sum(src.P(2:1 + Mt, :), 1); Eir = cl * sum(src.P(2 + Mt:end, :), 1);
+fprintf('options: srp.eclipse %s, erp.backend %s, erp.grid %s; M = %d sources (%d vis, %d ir), %d epochs\n', ...
+    info.eclipseModel, info.erpBackend, mat2str(info.grid), src.M, nnz(src.band == "vis"), nnz(src.band == "ir"), src.K);
+fprintf('sunlit: Sun %.1f W/m^2; summed over the tiles: albedo up to %.1f W/m^2, infrared %.1f .. %.1f W/m^2\n', ...
+    max(Esun), max(Ealb), min(Eir), max(Eir));
+figure
+plot(t(idx), Esun, t(idx), Ealb, t(idx), Eir), grid on
+xlabel('seconds since 2020-01-01 00:00:00 GPS'), ylabel('W/m^2 (c P summed over the sources)')
+legend("Sun", "Earth albedo", "Earth infrared", 'Location', 'east'), title('Radiation reaching GRACE-C')
+
+%% Step 6 - The Earth's cap, tile by tile (Knocke)
+% |env.earthRadiance("knocke", epoch, grid, r)| tiles the cap of the Earth visible from the
+% satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal
+% azimuth (|erp.grid| = [rings sectors]). Rings are needed because the sub-satellite tiles
+% dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile
+% count misses the flux by half at 490 km. Each tile carries Knocke, Ries & Tapley's (1988) zonal
+% albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the
+% cap area exactly.
+e1 = referenceSystem.daySecondToEpoch([double(ep.day(1)) double(ep.sec(1))], string(ep.scale));
+fprintf('%-8s %6s %16s %16s\n', 'grid', 'tiles', 'sum of areas', 'cap area (km^2)');
+for g = {[6 12], [12 24], [24 48]}
+    tl = NonGravForces.env.earthRadiance("knocke", e1, g{1}, r(:, 1));
+    capArea = 2 * pi * tl.radius_m^2 * (1 - cos(tl.capAngle_rad));
+    fprintf('%-8s %6d %16.6e %16.6e\n', mat2str(g{1}), tl.M, sum(tl.area_m2) / 1e6, capArea / 1e6);
+end
+tK = NonGravForces.env.earthRadiance("knocke", e1, [12 24], r(:, 1));
+fprintf('Knocke [12 24]: area-weighted albedo %.3f, emissivity %.3f over the cap (half angle %.1f deg)\n', ...
+    sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tK.emissivity .* tK.area_m2) / sum(tK.area_m2), rad2deg(tK.capAngle_rad));
+
+%% Step 7 - Measured Earth radiation: CERES EBAF
+% NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the
+% emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in
+% W/m^2. |io.importCERES| reads the three files (December 2019 and January 2020 are committed).
+% With erp.backend = "ceres" (the precise preset) the same cap tiles take the measured albedo
+% rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in
+% space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed
+% frame, so the ceres backend needs the ITRS -> GCRS rotation as well.
+cer = NonGravForces.io.importCERES(string(f('ceres', ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc")));
+w = sind(cer.lat_deg(:) + 0.5) - sind(cer.lat_deg(:) - 0.5);          % area weight of a 1-degree row
+gm = @(x) sum(double(x) .* w, 'all') / (360 * sum(w));
+fprintf('%s %s, %d months; January 2020 global means: SW up %.1f, LW up %.1f, SW down %.1f W/m^2 (albedo %.3f)\n', ...
+    cer.product, cer.version, numel(cer.mjd), gm(cer.rsut(:, :, 2)), gm(cer.rlut(:, :, 2)), gm(cer.rsdt(:, :, 2)), ...
+    gm(cer.rsut(:, :, 2)) / gm(cer.rsdt(:, :, 2)));
+R10 = referenceSystem.rotationItrsToGcrs(e10, 'Eop', eop);
+tC = NonGravForces.env.earthRadiance("ceres", e1, [12 24], r(:, 1), 'Ceres', cer, 'RotationItrsToGcrs', R10(:, :, 1));
+fprintf('the cap at the first epoch: area-weighted albedo Knocke %.3f, CERES %.3f\n', ...
+    sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tC.albedo .* tC.area_m2) / sum(tC.area_m2));
+optC = NonGravForces.Options("standard", "erp.backend", "ceres");
+srcC = NonGravForces.env.radiationSources(e10, r(:, idx), q10, optC, 'Ceres', cer, 'RotationItrsToGcrs', R10);
+EalbC = cl * sum(srcC.P(2:1 + Mt, :), 1); EirC = cl * sum(srcC.P(2 + Mt:end, :), 1);
+fprintf('along the arc, CERES / Knocke: albedo irradiance %.3f, infrared %.3f (sums over the arc)\n', sum(EalbC) / sum(Ealb), sum(EirC) / sum(Eir));
+figure
+subplot(2, 1, 1)
+imagesc(cer.lon_deg, cer.lat_deg, double(cer.rsut(:, :, 2)) ./ double(cer.rsdt(:, :, 2))), set(gca, 'YDir', 'normal')
+caxis([0 1]), colorbar, ylabel('latitude (deg)'), title('CERES EBAF albedo, January 2020')
+subplot(2, 1, 2)
+plot(t(idx), Ealb, t(idx), EalbC, t(idx), Eir, t(idx), EirC), grid on
+xlabel('seconds since 2020-01-01 00:00:00 GPS'), ylabel('W/m^2')
+legend("albedo, Knocke", "albedo, CERES", "infrared, Knocke", "infrared, CERES", 'Location', 'eastoutside')
+
+%% Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B
+% Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field
+% turns the satellite (Tutorial 2, Step 5). |io.igrfCoefficients(file, 'Epoch', year)| reads the
+% IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); |env.magneticField|
+% synthesises the main field at Earth-fixed positions in TESLA and, with |'Rotation'|, rotates it
+% into any frame - here ITRS -> GCRS -> body, to compare with the magnetometer in the SRF. The
+% magnetometer is raw and the model is the main field only (no crust above degree 13, no
+% ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly.
+% MAG1B samples in pairs every second; each is matched to the GNV1B second it rounds to.
+cf = NonGravForces.io.igrfCoefficients(f('igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
+[eG, rI] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Frame', "ITRS");
+[~, qG] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+[eM, fld] = NonGravForces.io.readMAG1B(f('samples', 'MAG1B_2020-01-01_C_04.txt'));
+[tf, loc] = ismember(round(eM.sec(:)'), eG.sec(:)');
+k = loc(tf);
+eK = referenceSystem.daySecondToEpoch([double(eG.day(k)) double(eG.sec(k))], string(eG.scale));
+Rig = referenceSystem.rotationItrsToGcrs(eK, 'Eop', eop);                 % ITRS -> GCRS
+Rbg = referenceSystem.rotationFromQuaternion(qG(:, k));                   % BODY -> GCRS
+[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), 'Rotation', pagemtimes(Rbg, 'transpose', Rig, 'none'));
+B1 = NonGravForces.env.magneticField(cf, rI(:, k), 'MaxDegree', 1);
+ratio = fld.magnitude_T(tf) ./ infoB.intensity_T;
+fprintf('IGRF-%d at %.1f, degree %d: |B| %.2f .. %.2f microtesla; MAG1B / IGRF intensity %.4f .. %.4f\n', ...
+    14, cf.year, infoB.maxDegree, 1e6 * min(infoB.intensity_T), 1e6 * max(infoB.intensity_T), min(ratio), max(ratio));
+fprintf('the dipole alone differs from degree 13 by up to %.1f %% of the intensity\n', 100 * max(vecnorm(B1 - infoB.itrs_T) ./ infoB.intensity_T));
+tm = double(eM.sec(tf)' - eM.sec(1));
+figure
+plot(tm, 1e6 * fld.B_srf_T(:, tf), '.', tm, 1e6 * Bb, '-'), grid on
+xlabel('seconds since 2020-01-01 00:00:00 GPS'), ylabel('\muT')
+legend("MAG1B x", "MAG1B y", "MAG1B z", "IGRF x", "IGRF y", "IGRF z", 'Location', 'eastoutside')
+title('Magnetic field in the body frame: magnetometer and IGRF-14')
+
+##### SOURCE END #####
+-->
+</body>
+</html>
