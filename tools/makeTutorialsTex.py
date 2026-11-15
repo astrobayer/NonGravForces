@@ -150,8 +150,14 @@ def prose_tex(lines):
 
 
 def clean_output(txt):
+    # A warning in evalc's capture is framed as [\b ... ]\b (MATLAB's markup for orange text); drop
+    # the frame, then the warning's own backtrace lines ("> In ..."), then every other control
+    # character but tab and newline -- pdflatex stops at one (U+0008 did, theory job on 8455c85).
+    txt = txt.replace('[\b', '').replace(']\b', '')
+    txt = re.sub(r'(?m)^\s*>?\s*In <a href.*\n?', '', txt)
+    txt = re.sub(r'[\x00-\x08\x0b-\x1f\x7f]', '', txt)
     txt = re.sub(r'</?strong>', '', txt)
-    txt = re.sub(r'<a href="[^"]*">([^<]*)</a>', r'\1', txt)
+    txt = re.sub(r'<a href="[^"]*"[^>]*>([^<]*)</a>', r'\1', txt)
     txt = ''.join(ASCII.get(ch, ch) if ord(ch) > 127 else ch for ch in txt)
     txt = ''.join(ch if ord(ch) < 128 else '?' for ch in txt)
     lines = txt.replace('\r', '').split('\n')
