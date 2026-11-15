@@ -181,6 +181,17 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-12..15, PR #144 (review of 0.20.1 and the first-time tutorials, owner: "review correctness, robustness and
+  validity, sync the documentation, tutorials as in lgdToolbox"):** four review lanes (HANDOVER: findings R1-R9, O-56..O-63;
+  every documentation mismatch fixed except `tests/last_run.txt`, which CI's log refreshes). Fourteen tutorials
+  `tutorials/ngfTutorial01..14` (13 offline, 14 needs the data pool), recorded cell by cell on the runner
+  (`release-checks` what `tutorials`, `tools/runTutorials.m`; `tools/publishTutorials.m` for the Help browser), built
+  into the user guide by `tools/makeTutorialsTex.py`, which refuses a record whose code differs from the script; audit
+  check 15 refuses a stale or missing record or page, and one holding a home path (`tools/hostNeutral.m` writes
+  placeholders). The recording runs found: 09's real day on 600 s fell below fitCalibration's minimum-data gate (two
+  firings and the CRN edges, 0.468 < 0.5; now the 30 min excerpt), publish snapped no invisible figure, publish's base
+  workspace let tutorial 12 overwrite the loop variable, evalc's warning markup (U+0008) stopped pdflatex, and the
+  records held the runner's user paths. Predicted gate 534 (520 + 13 tutorialRuns + 1); ◐ until CI reads it.
 - **2026-11-09, release 0.20.1 (a PATCH):** #140 (DensityMonths "all" no longer refuses itself at the TOLEOS gap; the toolbox
   installer's date pickers showed "all (refused by the catalogue)" on the release channel) and #141 (O-55: the HWM14 oracle reads
   referenceSystem's pinned EOP copy; referenceSystem >= 3.0). Release measurements on the CI runner: **baseline PASSED
