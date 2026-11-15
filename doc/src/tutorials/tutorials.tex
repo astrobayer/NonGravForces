@@ -2396,7 +2396,7 @@ An electrostatic accelerometer does not report the non-gravitational acceleratio
 
 \textbf{Requirements:} none - the real data are the committed excerpts in \texttt{data/}; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:42 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 07:22 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - A planted truth: app.syntheticPair}
 
@@ -2570,13 +2570,14 @@ A Calibration is saved as a versioned MAT file (\texttt{schemaVersion}), so a fi
 file = fullfile(tempdir, 'ngfTutorial09_calibration.mat');
 cal.save(file);
 cal2 = NonGravForces.app.Calibration.load(file);
-fprintf('saved to %s and loaded: scale identical %d, bias identical %d\n', file, ...
+[~, fileName, fileExt] = fileparts(file);
+fprintf('saved to <tempdir>/%s%s and loaded: scale identical %d, bias identical %d\n', fileName, fileExt, ...
     isequal(cal2.scale, cal.scale), isequal(cal2.bias.coef, cal.bias.coef));
 delete(file);
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-saved to C:\Users\Matthias Weigelt\AppData\Local\Temp\ngfTutorial09_calibration.mat and loaded: scale identical 1, bias identical 1
+saved to <tempdir>/ngfTutorial09_calibration.mat and loaded: scale identical 1, bias identical 1
 \end{lstlisting}
 
 \subsection*{Step 7 - The calibration figure}
@@ -2630,7 +2631,9 @@ THR1B: 471 records over the day, 471 with a firing, 3 of those inside the ACT1B 
 
 \subsection*{Step 9 - Calibrate the real day against the standard Model}
 
-The a priori is the standard preset as shipped, so it needs its observed density scale (Tutorial 1, Step 6). \texttt{app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr)} evaluates the Model per effect at the orbit epochs over the arc plus half a CRN window, interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S\_yy is held at one (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis is regressed on the filtered drag, radiation and thermal series, and the coefficients say which a-priori effect would need correcting - or ``unresolved'' when the effects are collinear, which on half an hour of data they will usually be.
+The a priori is the standard preset as shipped, so it needs its observed density scale (Tutorial 1, Step 6). \texttt{app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr)} evaluates the Model per effect at the orbit epochs over the arc plus half a CRN window, interpolates it onto the 10 Hz raw grid (pchip), and fits as in Step 2. S\_yy is held at one (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis is regressed on the filtered drag, radiation and thermal series, and the coefficients say which a-priori effect would need correcting - or ``unresolved'' when the effects are collinear. ``resolved'' says only that the regression is identifiable, not that its coefficients mean anything: on half an hour the cross-track drag is a few nm/s\textsuperscript{2} and a coefficient of several units on it (y below) is a fit to noise. Read the attribution over days (Tutorial 10).
+
+Two things in the output are expected on a 30 min arc. checkAlignment WARNS that the model leads or lags ACT1B by \textasciitilde{}12 s and shifts nothing (a diagnostic, not a correction). And S\_zz comes out near 0.8, not the \textasciitilde{}1.09 of the month baseline (Tutorial 14). Half an hour carries little radial signal, and the transient wall temperatures start from their steady state at the arc's first epoch, with time constants of 20-30 min (HANDOVER O-56): the first half hour of any arc holds the start-up of the radial thermal recoil, the likely reason for most of the difference (inferred, not measured). Calibrate days, not minutes.
 
 \begin{lstlisting}[style=tutcode]
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
@@ -2663,8 +2666,7 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
-1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
 S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
@@ -2695,8 +2697,7 @@ fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), 
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
-1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
 noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
 white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
 \end{lstlisting}
