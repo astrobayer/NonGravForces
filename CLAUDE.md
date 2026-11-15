@@ -191,7 +191,9 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   placeholders). The recording runs found: 09's real day on 600 s fell below fitCalibration's minimum-data gate (two
   firings and the CRN edges, 0.468 < 0.5; now the 30 min excerpt), publish snapped no invisible figure, publish's base
   workspace let tutorial 12 overwrite the loop variable, evalc's warning markup (U+0008) stopped pdflatex, and the
-  records held the runner's user paths. Predicted gate 534 (520 + 13 tutorialRuns + 1); ◐ until CI reads it.
+  records held the runner's user paths. Predicted 534 with the speed tag, 478 without it (PR #146's gate 464 + 13
+  tutorialRuns + 1). ☑ CI on 2bbc715 (run of 2026-11-15, `ciGate('ExcludeSlow', true)`): 478/478, GATE TRUE, predicted
+  478; audit and theory green. `tests/last_run.txt` and README's 516 stay until a full (extended) run records 534.
 - **2026-11-09, release 0.20.1 (a PATCH):** #140 (DensityMonths "all" no longer refuses itself at the TOLEOS gap; the toolbox
   installer's date pickers showed "all (refused by the catalogue)" on the release channel) and #141 (O-55: the HWM14 oracle reads
   referenceSystem's pinned EOP copy; referenceSystem >= 3.0). Release measurements on the CI runner: **baseline PASSED
