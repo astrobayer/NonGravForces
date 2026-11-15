@@ -2,13 +2,13 @@ function files = publishTutorials(names)
 %PUBLISHTUTORIALS Run and publish the first-time tutorials into doc/html/tutorials for the Help browser.
 %
 %   files = publishTutorials
-%   files = publishTutorials(["ngfTutorial01FirstSteps" "ngfTutorial06ForceModel"])
+%   files = publishTutorials(["ngfTutorial01FirstSteps" "ngfTutorial07ForceModel"])
 %
 %   Publishing RUNS each tutorial, so a published page is proof that it executed on this MATLAB
 %   release; a broken tutorial fails here instead of in front of a user. The pages go to
 %   doc/html/tutorials/<name>.html with their figures beside them; doc/html/Tutorials.html (written
 %   by tools/buildDocs.py) links them, and doc/html/helptoc.xml lists them under "Tutorials".
-%   .github/workflows/tutorials.yml runs it on the CI runner together with tools/runTutorials.m and
+%   .github/workflows/release-checks.yml (what: tutorials) runs it on the CI runner together with tools/runTutorials.m and
 %   commits both outputs.
 %
 %   Lives in tools/: a documentation instrument, not part of the scientific surface, not gated.
@@ -38,14 +38,39 @@ if isempty(names)
 end
 out = fullfile(root, 'doc', 'html', 'tutorials');
 if ~isfolder(out), mkdir(out); end
-set(groot, 'DefaultFigureVisible', 'off');
-restore = onCleanup(@() set(groot, 'DefaultFigureVisible', 'remove'));
+% publish snaps VISIBLE figures only, so they stay visible here (runTutorials exports invisible ones).
+% publish evaluates in the BASE workspace: the caller's base variables are saved before each
+% tutorial and put back after it, everything the tutorial left there is cleared, so no tutorial
+% sees or changes another's variables or the caller's (a script calling this in a loop keeps its
+% loop variable even when a tutorial assigns the same name).
 files = strings(1, numel(names));
 for k = 1:numel(names)
     close all force
-    files(k) = string(publish(fullfile(src, names(k) + ".m"), 'format', 'html', 'outputDir', out, ...
-        'catchError', false, 'imageFormat', 'png'));
+    saved = localSaveBase();
+    try
+        files(k) = string(publish(fullfile(src, names(k) + ".m"), 'format', 'html', 'outputDir', out, ...
+            'catchError', false, 'imageFormat', 'png'));
+    catch err
+        localRestoreBase(saved);
+        rethrow(err);
+    end
+    localRestoreBase(saved);
     close all force
 end
-clear restore
+end
+
+function saved = localSaveBase()
+%LOCALSAVEBASE The base workspace's variables, by name.
+saved = struct();
+for name = string(evalin('base', 'who'))'
+    saved.(name) = evalin('base', name);
+end
+end
+
+function localRestoreBase(saved)
+%LOCALRESTOREBASE Clear the base workspace and put the saved variables back.
+evalin('base', 'clearvars');
+for name = string(fieldnames(saved))'
+    assignin('base', name, saved.(name));
+end
 end

@@ -166,8 +166,12 @@ fig = NonGravForces.app.plotCalibration(cal, obs.t, 'Residual', res.diagnostics.
 fprintf('figure "%s" with %d axes\n', fig.Name, numel(findobj(fig, 'Type', 'axes')));
 
 %% Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B
-% Now the same on real data: the first ten minutes (600 records at 1 Hz) of GRACE-C's ACT1B of
-% 2020-01-01. The observation must be a |timeSeriesPreparation.Arc| with three columns in m/s2;
+% Now the same on real data: the first 30 minutes (1800 records at 1 Hz) of GRACE-C's ACT1B of
+% 2020-01-01, from |data/samples/multiday|. Thirty, not the ten of Tutorial 1: the mask cuts every
+% firing with a margin of half the CRN window (70.35 s) on each side, and the filter edges cost
+% another 70 s at each end, so on ten minutes the two firings and the edges would leave less than
+% half of the samples, and |app.fitCalibration| would refuse the fit (its minimum-data gate,
+% 'MinWeightFraction', default 0.5, raises |timeSeriesPreparation:observability:insufficientData|). The observation must be a |timeSeriesPreparation.Arc| with three columns in m/s2;
 % its product name ("ACT1B") selects the CRN preset. The reference comes from a Model evaluated
 % along the GNV1B orbit (rotated into the GCRS with the EOP; |'Orbit'| is a struct with .epoch,
 % .r and .v) with the SCA1B attitude (BODY -> GCRS). THR1B, the thruster firings, is read with
@@ -177,11 +181,11 @@ root = fileparts(which('setupNonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
-[ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+[ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'multiday', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 orb = struct('epoch', ep, 'r', r, 'v', v);
-[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
+[eq, q] = NonGravForces.io.readSCA1B(f('samples', 'multiday', 'SCA1B_2020-01-01_C_04.txt'));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
-[epC, aMeas] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
+[epC, aMeas] = NonGravForces.io.readACC1B(f('samples', 'multiday', 'ACT1B_2020-01-01_C_04.txt'));
 names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
 units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
 aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
@@ -204,7 +208,7 @@ fprintf('THR1B: %d records over the day, %d with a firing, %d of those inside th
 % (the default). With a Model reference there is also an ATTRIBUTION: the residual of each axis
 % is regressed on the filtered drag, radiation and thermal series, and the coefficients say
 % which a-priori effect would need correcting - or "unresolved" when the effects are collinear,
-% which on ten minutes of data they will usually be.
+% which on half an hour of data they will usually be.
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));

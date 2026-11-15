@@ -13,7 +13,7 @@ need no new run.
                                              is not what this script writes (auditPackage.py check 15)
   python3 tools/makeTutorialsTex.py --allow-missing
                                              write it from the records there are (a draft build while the
-                                             records are made on the runner, .github/workflows/tutorials.yml)
+                                             records are made on the runner, .github/workflows/release-checks.yml, what: tutorials)
 
 Ported 2026-11-12 by Claude (Anthropic) for Matthias Weigelt from lgdToolbox's docsrc/make_tutorials_tex.py
 (its R-055); standard library only, like every tool the audit job runs.

@@ -21,7 +21,7 @@ function report = runTutorials(names, options)
 %
 %   Lives in tools/: a documentation instrument, not part of the scientific surface, not gated
 %   (the gate RUNS the tutorials through tests/tNgfTutorials.m; this tool records them).
-%   .github/workflows/tutorials.yml runs it on the CI runner and commits the record.
+%   .github/workflows/release-checks.yml (what: tutorials) runs it on the CI runner and commits the record.
 %
 % INPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
