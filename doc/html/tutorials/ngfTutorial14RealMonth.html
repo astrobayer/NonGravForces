@@ -140,9 +140,9 @@ fprintf(<span class="string">'pool %s\nEOP %s\nspace weather %s\n'</span>, pool,
 days = <span class="string">"2020-01-"</span> + compose(<span class="string">"%02d"</span>, 22:26);
 fprintf(<span class="string">'days: %s\n'</span>, strjoin(days, <span class="string">', '</span>));
 </pre>
-<pre class="codeoutput">pool C:\Users\Matthias Weigelt\Documents\DATAPOOL
-EOP C:\Users\Matthias Weigelt\Documents\DATAPOOL\EOP\finals2000A.all
-space weather C:\Users\Matthias Weigelt\Documents\DATAPOOL\SpaceWeather\SW-All.csv
+<pre class="codeoutput">pool <pool>
+EOP <pool>\EOP\finals2000A.all
+space weather <pool>\SpaceWeather\SW-All.csv
 days: 2020-01-22, 2020-01-23, 2020-01-24, 2020-01-25, 2020-01-26
 </pre>
 <h2 id="2">Step 2 - The auxiliary data and the density scale</h2>
@@ -235,7 +235,7 @@ Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (256 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (248 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
 lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
@@ -249,7 +249,7 @@ Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
 (5.57 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (218 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (216 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
@@ -358,7 +358,7 @@ ref = jsondecode(fileread(fullfile(root, <span class="string">'tools'</span>, <s
     <span class="keyword">end</span>
 <span class="keyword">end</span>
 </pre>
-<pre class="codeoutput">frozen baseline: C:\actions-runner\_work\NonGravForces\NonGravForces\NonGravForces\tools\baseline_reference.json
+<pre class="codeoutput">frozen baseline: <toolbox>\tools\baseline_reference.json
 GRACE-C over 31 days of 2020-01: S_xx 0.9991 +- 0.0026, S_zz 1.0924 +- 0.0026, residual RMS [2.24 0.71 2.03] nm/s^2
 GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, residual RMS [2.20 0.81 2.27] nm/s^2
 </pre>

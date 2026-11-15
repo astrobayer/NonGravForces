@@ -131,7 +131,7 @@ fprintf(<span class="string">'rhs evaluator %s: up to date %d\n'</span>, rep.fil
 fprintf(<span class="string">'gjToolbox native stepping kernel available: %d\n'</span>, gjToolbox.nativeStepper(<span class="string">"available"</span>));
 assert(rep.upToDate, <span class="string">'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")'</span>);
 </pre>
-<pre class="codeoutput">rhs evaluator C:\actions-runner\_work\NonGravForces\NonGravForces\NonGravForces\+NonGravForces\+app\private\rhsGateway.mexw64: up to date 1
+<pre class="codeoutput">rhs evaluator <toolbox>\+NonGravForces\+app\private\rhsGateway.mexw64: up to date 1
 gjToolbox native stepping kernel available: 1
 </pre>
 <h2 id="2">Step 2 - The data and the run epoch</h2>
@@ -231,7 +231,7 @@ fprintf(<span class="string">'one state: native %.3f ms, MATLAB %.3f ms (ratio %
 srcN.release(); srcM.release();
 </pre>
 <pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.473 ms, MATLAB 22.454 ms (ratio 0.021, this host)
+one state: native 0.468 ms, MATLAB 27.583 ms (ratio 0.017, this host)
 </pre>
 <h2 id="6">Step 6 - Propagate five minutes with both bindings</h2>
 <p>
@@ -260,8 +260,8 @@ a multistep method silently loses its order across one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
 that knows where its own discontinuities are should declare them as breakpoints;
 a multistep method silently loses its order across one it did not know about. 
-vectorized: 61 nodes, 163 force evaluations, 4.46 s
-native:     61 nodes, 163 force evaluations, 0.20 s
+vectorized: 61 nodes, 163 force evaluations, 4.54 s
+native:     61 nodes, 163 force evaluations, 0.19 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
 </pre>
