@@ -61,6 +61,7 @@ enum { NGF_SCALE_MISSING = 0, NGF_SCALE_BRACKET = 1, NGF_SCALE_DAY = 2 };
 #define NGF_DOMAIN        20   /* t outside the tables, or a state the models do not serve */
 #define NGF_ALLOC         21
 #define NGF_MODEL_FAIL    22   /* a density or wind model refused (its gateway checks failed) */
+#define NGF_BAD_SHAPE     23   /* a gradient asked for a parameter count the context was not built with */
 
 typedef struct ngfRhsContext ngfRhsContext;
 
@@ -116,6 +117,8 @@ typedef struct {
     const char *msis21Dir, *hwm14Dir;
     /* the widest n-by-m block the entry accepts */
     int maxColumns;
+    /* P17 S4: the declared parameters, in order (0 cdScale, 1 crScale); nParams 0..2 */
+    int nParams; int paramKind[2];
 } ngfRhsSetup;
 
 int  ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **ctx);
@@ -137,6 +140,17 @@ int ngfRhsAccel(ngfRhsContext *ctx, double t, const double *R, const double *V, 
  */
 #define NGF_RHS_DIAG 37
 int ngfRhsDiagnose(ngfRhsContext *ctx, double t, const double *r, const double *v, double *diag);
+
+/*
+ * P17 S4. Gr (da/dr), Gv (da/dv) 3 x 3 and Gp 3 x p (p = setup.nParams: cdScale, crScale in their
+ * declared order) of the acceleration at one GCRS state: Gr and Gv by DynamicsSource.stateJacobian's
+ * central differences, Gp exact (the acceleration is linear in both scales).
+ */
+int ngfRhsGradient(ngfRhsContext *ctx, double t, const double *r, const double *v, double *Gr, double *Gv,
+                   double *Gp, int p);
+
+/* The published gradient (a gj_native_gradient *, odeSuite D-238), valid until ngfRhsDestroy. */
+void *ngfRhsGradientEntry(ngfRhsContext *ctx);
 
 /* The published entry (a gj_native_entry *), valid until ngfRhsDestroy. */
 void *ngfRhsEntry(ngfRhsContext *ctx);

@@ -11,6 +11,7 @@
 #include "nrlmsise-00.h"
 #include "gj_native.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +42,7 @@ struct ngfRhsContext {
     double *fN, *fP, *fT, *ring, *beam, *tPanel, *Fk, *baseA;
     const gj_native_entry *base;
     gj_native_entry entry;
+    gj_native_gradient gradientEntry;   /* P17 S4: Gr, Gv and Gp of this context (ngfRhsGradient) */
     char msis21Dir[1024], hwm14Dir[1024];
     int msis21Ready, hwm14Ready;
     char lastError[256];
@@ -861,6 +863,10 @@ static int ngfTiles(ngfRhsContext *c, const double *r, const double *Ritrs, doub
 /* ========================================================================= one state */
 typedef struct {
     double aD[3], aR[3], aT[3], rho, species[NGF_SPECIES], Tgas, vB[3], lla[3], nu, mass, Rb[9], fScale;
+    /* P17 S4: the drag and radiation sums BEFORE cdScale and crScale (body, N), assembled from the
+       same per-panel forces: the acceleration is linear in both scales, so these are its partials */
+    int wantUnscaled;
+    double FdU[3], FrU[3];
 } ngfParts;
 
 static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double *v, double *aG, ngfParts *pt)
@@ -1096,11 +1102,19 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         src.m = M; src.dir = c->srcDir; src.pres = c->srcP; src.band = c->band;
         status = ngfDrag(c, rho, sp, Tg, vB, S->shadow == NGF_SHADOW_LUT, c->Fk);
         if (status != NGF_OK) { return ngfFail(c, status, "the gas-surface model refused its inputs"); }
+        if (pt != NULL && pt->wantUnscaled) {
+            status = ngfAssemble(&c->macro, c->Fk, S->rcm, pt->FdU, tau);
+            if (status != NGF_OK) { return ngfFail(c, status, "assemble (drag, unscaled)"); }
+        }
         for (i = 0; i < 3 * N; i++) { c->Fk[i] = S->cdScale * c->Fk[i]; }
         status = ngfAssemble(&c->macro, c->Fk, S->rcm, FdSum, tau);
         if (status != NGF_OK) { return ngfFail(c, status, "assemble (drag)"); }
         status = ngfRadiationPanelForce(&c->macro, &c->con, &src, c->fRad, c->Fk, NULL);
         if (status != NGF_OK) { return ngfFail(c, status, "the radiation kernel refused its inputs"); }
+        if (pt != NULL && pt->wantUnscaled) {
+            status = ngfAssemble(&c->macro, c->Fk, S->rcm, pt->FrU, tau);
+            if (status != NGF_OK) { return ngfFail(c, status, "assemble (radiation, unscaled)"); }
+        }
         for (i = 0; i < 3 * N; i++) { c->Fk[i] = S->crScale * c->Fk[i]; }
         status = ngfAssemble(&c->macro, c->Fk, S->rcm, FrSum, tau);
         if (status != NGF_OK) { return ngfFail(c, status, "assemble (radiation)"); }
@@ -1130,6 +1144,9 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
 }
 
 /* ========================================================================= public API */
+static int ngfEntryGradient(double t, const double *r, const double *v, double *Gr, double *Gv, double *Gp,
+                            int p, void *user);
+
 static int ngfEntryAccel(double t, const double *R, const double *V, double *A, int n, int m, void *user)
 {
     ngfRhsContext *c = (ngfRhsContext *)user;
@@ -1266,6 +1283,11 @@ int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
     c->entry.m_max = S->maxColumns;
     c->entry.accel = ngfEntryAccel;
     c->entry.user = c;
+    c->gradientEntry.abi_version = GJ_NATIVE_GRADIENT_ABI_VERSION;
+    c->gradientEntry.n = 3;
+    c->gradientEntry.p = S->nParams;
+    c->gradientEntry.gradient = ngfEntryGradient;
+    c->gradientEntry.user = c;
     *out = c;
     return NGF_OK;
 }
@@ -1333,6 +1355,69 @@ int ngfRhsDiagnose(ngfRhsContext *c, double t, const double *r, const double *v,
     for (i = 0; i < 9; i++) { diag[27 + i] = p.Rb[i]; }
     diag[36] = p.fScale;
     return NGF_OK;
+}
+
+/* P17 S4. Gr and Gv by the central differences DynamicsSource.stateJacobian takes in MATLAB (the
+ * step eps^(1/3) max(|x|, 1), one coordinate at a time, (a(x + h) - a(x - h)) / 2h), on THIS context's
+ * acceleration (the base entry included, as the MATLAB source differentiates its whole accel); Gp the
+ * partials in cdScale and crScale, the declared order: the acceleration is linear in both, so each is
+ * its unscaled part, Rb (F_unscaled / mass). 3 x 3, 3 x 3, 3 x p, column-major. */
+int ngfRhsGradient(ngfRhsContext *c, double t, const double *r, const double *v, double *Gr, double *Gv,
+                   double *Gp, int p)
+{
+    double step = pow(DBL_EPSILON, 1.0 / 3.0), x[3], ap[3], am[3], aG[3], base, h;
+    int which, i, j, status;
+    ngfParts parts;
+    if (c == NULL || r == NULL || v == NULL || Gr == NULL || Gv == NULL || (p > 0 && Gp == NULL)) {
+        return NGF_NULL_ARGUMENT;
+    }
+    if (p != c->s.nParams) {
+        return ngfFail(c, NGF_BAD_SHAPE, "the gradient was asked for a parameter count the context was not built with");
+    }
+    for (which = 0; which < 2; which++) {
+        const double *y = (which == 0) ? r : v;
+        double *G = (which == 0) ? Gr : Gv;
+        base = sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
+        h = step * ((base > 1.0) ? base : 1.0);
+        for (i = 0; i < 3; i++) {
+            for (j = 0; j < 3; j++) { x[j] = y[j]; }
+            x[i] = y[i] + h;
+            status = (which == 0) ? ngfRhsAccel(c, t, x, v, ap, 1) : ngfRhsAccel(c, t, r, x, ap, 1);
+            if (status != NGF_OK) { return status; }
+            x[i] = y[i] - h;
+            status = (which == 0) ? ngfRhsAccel(c, t, x, v, am, 1) : ngfRhsAccel(c, t, r, x, am, 1);
+            if (status != NGF_OK) { return status; }
+            for (j = 0; j < 3; j++) { G[3 * i + j] = (ap[j] - am[j]) / (2.0 * h); }
+        }
+    }
+    if (p > 0) {
+        memset(&parts, 0, sizeof(parts));
+        parts.wantUnscaled = 1;
+        status = ngfEvalOne(c, t, r, v, aG, &parts);
+        if (status != NGF_OK) { return status; }
+        for (j = 0; j < p; j++) {
+            const double *F = (c->s.paramKind[j] == 0) ? parts.FdU : parts.FrU;
+            double aB[3];
+            for (i = 0; i < 3; i++) { aB[i] = F[i] / parts.mass; }
+            mul33(parts.Rb, aB, Gp + 3 * j);
+        }
+    }
+    return NGF_OK;
+}
+
+static int ngfEntryGradient(double t, const double *r, const double *v, double *Gr, double *Gv, double *Gp,
+                            int p, void *user)
+{
+    int status = ngfRhsGradient((ngfRhsContext *)user, t, r, v, Gr, Gv, Gp, p);
+    if (status == NGF_OK) {
+        return GJ_NATIVE_OK;
+    }
+    return (status == NGF_DOMAIN) ? GJ_NATIVE_EDOMAIN : GJ_NATIVE_EFAIL;
+}
+
+void *ngfRhsGradientEntry(ngfRhsContext *c)
+{
+    return (c == NULL) ? NULL : (void *)&c->gradientEntry;
 }
 
 void *ngfRhsEntry(ngfRhsContext *c)

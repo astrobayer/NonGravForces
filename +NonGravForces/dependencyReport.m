@@ -83,10 +83,12 @@ spec = { ...
 % exactly one unit, app.DynamicsSource, which subclasses gjToolbox.DynamicsSource and therefore
 % cannot even load without it, and by the buildMex target "rhs", which compiles against its
 % csrc/gj_native.h. ciGate requires it anyway, because a gate that skips those is not a gate.
+% 0.4 since P17 S4 (2026-11-18): the rhs MEX publishes odeSuite's gj_native_gradient (D-238), and
+% app.DynamicsSource reads gjToolbox.DynamicsSource.NativeGradientAbiVersion, both new in 0.4.0.
 % versionInfo("string") returns a SENTENCE -- "Gauss-Jackson Toolbox 0.1.0 (2026-09-06)" -- and this
 % column had been printing it as a version since 2026-09-08. Nothing noticed until the minimum became
 % comparable on 2026-09-17 and the sentence could not be ranked. .Version is the version.
-  "gjToolbox",       false, "0.1", "gjToolboxSetup",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
+  "gjToolbox",       false, "0.4", "gjToolboxSetup",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
 % MICE is NAIF's compiled MATLAB toolkit and is NOT a repository anyone can check out: it ships as
 % platform-specific MEX and sites manage it centrally, which is why referenceSystem DETECTS it and
 % never adds it to the path. It is listed here because since 2026-09-16 the suite evaluates

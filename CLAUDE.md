@@ -66,7 +66,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
 | `gracefoReading` ≥ 1.1 (1.3.0; raised from 1.0.1 on 2026-10-26 for `readGroopsInstrument` on real GROOPS output, O-19) | L1B ASCII reading, quality flags, GROOPS instrument export/import. The 1.0.1 PATCH minimum of O-12/O-25 was the one exception to VERSIONING.md's MAJOR.MINOR rule; 1.1 contains that fix and ends the exception |
 | `timeSeriesPreparation` ≥ 1.5 (1.5.0; raised from 1.4 on 2026-10-20 for the ACH1B preset, its X-19) | The L1B CRN kernel (`crnKernel`), and after N-01 the `qc` stage. **Optional for the toolbox, required by `ciGate`**: `sensor.Electrostatic` filters with `crnKernel("ACC")` by DEFAULT (N-04, owner ruling 2026-10-14) and raises `Electrostatic:depMissing` without it. Its version is the `% Version` line of its `Contents.m` |
 | `lsqvce` ≥ **7.0** (since 2026-11-03: `app.fitCalibration` declares a `lsqvce.TaskDefinition`, O-53 closed; 6.35 before, for `R.contributions` / `solveContributions`) | The one least-squares estimator (CONCEPT Q2). **Optional for the toolbox, required by `ciGate`**: `app.fitCalibration` declares kind A (one system, one day, one arc per contiguous run) per axis its day bootstrap solves the fit's per-day contributions and its single-arc bootstrap refits kind B. Version from `lsqvce.util.toolboxVersion` |
-| `gjToolbox` (odeSuite) ≥ 0.1 (0.1.0) | Gauss-Jackson integration. **Optional for the toolbox, required by `ciGate`**: `app.DynamicsSource` subclasses `gjToolbox.DynamicsSource` (so it cannot even load without it) and the `buildMex` target `rhs` compiles against `csrc/gj_native.h` (ABI 1). `Model.rhs` is gone — O-4 closed by removal, 2026-09-16 |
+| `gjToolbox` (odeSuite) ≥ 0.4 (0.4.0; raised from 0.1 on 2026-11-18 for the native gradient of P17 S4, `gj_native_gradient`, odeSuite D-238) | Gauss-Jackson integration. **Optional for the toolbox, required by `ciGate`**: `app.DynamicsSource` subclasses `gjToolbox.DynamicsSource` (so it cannot even load without it) and the `buildMex` target `rhs` compiles against `csrc/gj_native.h` (ABI 1). `Model.rhs` is gone — O-4 closed by removal, 2026-09-16 |
 
 ### Key design decisions
 
@@ -181,6 +181,17 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-18, PR (P17 S4, the native gradient; orbitIntegration's P17, owner: "speed up NonGravForces as well"):**
+  `mex/ngfRhs.c` gains `ngfRhsGradient`: Gr and Gv by the central differences `DynamicsSource.stateJacobian` takes
+  in MATLAB, on the native acceleration (one scheme, two languages); Gp for `cdScale`/`crScale` exact (the unscaled
+  drag and radiation sums: the acceleration is linear in both). The context publishes it as odeSuite's
+  `gj_native_gradient` (D-238); `rhsGateway` gains `gradient`, `gradientEntry`, `gradientAbi` and takes the
+  declared parameters (`params`). `app.DynamicsSource` publishes `NativeGradient` on the native path,
+  `declaresNativeGradient` true there, and `gradient` takes Gr, Gv from the C (Gp stays `Model.partials`).
+  The spec's "port kernel.partials' closed forms" was wrong: kernel.partials has no state derivatives (its own help:
+  d/dr and d/dv are numerical). gjToolbox minimum 0.1 -> 0.4. New test
+  `tNgfIntegration/DynamicsSourceNativeGradientPrecision`. Written without MATLAB (C syntax-checked with gcc against
+  odeSuite #90's gj_native.h), no version bump; predicted gate 479 (CI's 478 + 1).
 - **2026-11-12..15, PR #144 (review of 0.20.1 and the first-time tutorials, owner: "review correctness, robustness and
   validity, sync the documentation, tutorials as in lgdToolbox"):** four review lanes (HANDOVER: findings R1-R9, O-56..O-63;
   every documentation mismatch fixed except `tests/last_run.txt`, which CI's log refreshes). Fourteen tutorials

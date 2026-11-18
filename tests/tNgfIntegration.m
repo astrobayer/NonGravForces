@@ -360,6 +360,57 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== vectorization
+    methods (Test, TestTags = {'precision'})
+        function DynamicsSourceNativeGradientPrecision(tc)
+            % P17 S4: the native gradient. Gr and Gv of the C evaluator (gj_native_gradient, reached as an
+            % integrator reaches it, through gjToolbox.nativeStepper) against the central differences
+            % stateJacobian takes in MATLAB of the SAME native acceleration (one scheme, two languages:
+            % the only difference is the step's |x|, a BLAS norm against a sum of squares); Gp against
+            % Model.partials (analytic) at the native path's parity with Model.accel.
+            [src, M] = tc.sourceFor("standardSteady", 'Parameters', ["cdScale" "crScale"]);
+            tc.verifyTrue(src.declaresNativeGradient());
+            gjToolbox.DynamicsSource.checkNativeGradient(src.NativeGradient, 3);
+            tc.verifyEqual(src.NativeGradient.Parameters, 2);
+            k = 181; t = double(tc.ep.sec(k) - tc.ep.sec(1)); r = tc.r(:, k); v = tc.v(:, k);
+            [GrC, GvC, GpC] = gjToolbox.nativeStepper("gradient", src.NativeGradient, t, r, v);
+            G = cell(1, 2);
+            for which = 1:2
+                x = [r v]; x = x(:, which);
+                h = eps^(1/3) * max(norm(x), 1);
+                G{which} = zeros(3);
+                for i = 1:3
+                    d = zeros(3, 1); d(i) = h;
+                    if which == 1
+                        G{which}(:, i) = (src.accel(t, r + d, v) - src.accel(t, r - d, v)) / (2 * h);
+                    else
+                        G{which}(:, i) = (src.accel(t, r, v + d) - src.accel(t, r, v - d)) / (2 * h);
+                    end
+                end
+            end
+            tc.verifyBoundAndRecord("native Gr vs MATLAB central differences", norm(GrC - G{1}) / norm(G{1}), 1e-9, "rel", ...
+                "one difference scheme on the same native acceleration; the step differs by the norm's rounding");
+            tc.verifyBoundAndRecord("native Gv vs MATLAB central differences", norm(GvC - G{2}) / norm(G{2}), 1e-9, "rel", ...
+                "as Gr");
+            [~, ~, GpM] = src.gradient(t, r, v);                   % Model.partials, analytic
+            tc.verifyBoundAndRecord("native Gp vs Model.partials", norm(GpC - GpM) / norm(GpM), 1e-12, "rel", ...
+                "the unscaled drag and radiation sums: the native path's parity with Model.accel");
+            [GrS, GvS] = src.gradient(t, r, v);                    % the native path of gradient() itself
+            tc.verifyEqual(GrS, GrC); tc.verifyEqual(GvS, GvC);
+            % without Parameters the gradient has no Gp columns; Native false publishes none
+            src.release();
+            srcN = tc.preparedFor(M);
+            tc.verifyEqual(srcN.NativeGradient.Parameters, 0);
+            [~, ~, Gp0] = gjToolbox.nativeStepper("gradient", srcN.NativeGradient, t, r, v);
+            tc.verifySize(Gp0, [3 0]);
+            srcN.release();
+            srcM = NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, 'TableStep_s', 60, 'Native', false);
+            tc.verifyFalse(srcM.declaresNativeGradient());
+            srcM = srcM.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+            tc.verifyEmpty(srcM.NativeGradient);
+            srcM.release();
+        end
+    end
+
     methods (Test, TestTags = {'vectorization'})
         function DynamicsSourceVectorization(tc)
             % An n-by-m block equals m single-column calls, BITWISE: the evaluator loops over columns and
