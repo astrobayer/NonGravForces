@@ -43,6 +43,10 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
 %   TimeRange   1x2   double|datetime   -      Forwarded to readL1b. Default [].
+%   CacheDir    1x1   string            -      Folder of gracefoReading's content-hashed
+%                                              parse cache, forwarded to readL1b (created if
+%                                              absent; a hit returns the parse's own bits).
+%                                              Default "" (no cache).
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -95,9 +99,11 @@ function [epoch, field, aux] = readMAG1B(files, options)
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
+    options.CacheDir (1,1) string = ""
 end
 unit = "readMAG1B";
-loadOpt = struct('TimeRange', options.TimeRange, 'QualityBitMask', []);
+loadOpt = struct('TimeRange', options.TimeRange, 'QualityBitMask', [], ...
+    'CacheDir', options.CacheDir);
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "MAG1B", loadOpt);
 if isfield(raw, 'time_ref')
     tr = unique(string(raw.time_ref));

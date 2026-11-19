@@ -35,6 +35,10 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %   ----            ----  ----              -----  -----------
 %   TimeRange       1x2   double|datetime   -      Forwarded to readL1b: decimal MJD or GPS datetime. Default [].
 %   QualityBitMask  1xQ   double            -      qualflg bits removing a record; forwarded. Default [].
+%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%                                                  parse cache, forwarded to readL1b
+%                                                  (created if absent; a hit returns the
+%                                                  parse's own bits). Default "" (no cache).
 %
 % OUTPUT ARGUMENTS
 %   Name       Size  Type    Units  Description
@@ -78,6 +82,7 @@ arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
     options.QualityBitMask (1,:) double = []
+    options.CacheDir (1,1) string = ""
 end
 unit = "readIMU1B";
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "IMU1B", options);

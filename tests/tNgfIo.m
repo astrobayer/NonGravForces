@@ -869,6 +869,38 @@ classdef tNgfIo < NgfTestCase
             tc.verifyEqual([a1 a2], a); tc.verifyEqual([e1.sec; e2.sec], ep.sec);
             tc.verifyEqual([x1.qualflgBits; x2.qualflgBits], aux.qualflgBits);
         end
+        function readACC1BCacheDirMetamorphic(tc)
+            % CacheDir (orbitIntegration P17: a whole L1B day parsed per run was 31 s of a 2 h
+            % integration's 60 s) changes nothing but where the parse comes from: for every L1B
+            % reader the cold call (writes the cache) and the warm call (loads it) equal the
+            % uncached read bitwise, and the warm call is served by the cache. Exact by
+            % construction (the .mat holds the parse's doubles); no tolerance.
+            cdir = fullfile(tc.tmp, 'l1bcache');
+            % {reader call, number of outputs}; every output before the last (aux, which records
+            % the options in its provenance) is compared.
+            calls = { ...
+                @(varargin) NonGravForces.io.readACC1B(tc.f.act, varargin{:}), 3; ...
+                @(varargin) NonGravForces.io.readSCA1B(tc.f.sca, varargin{:}), 3; ...
+                @(varargin) NonGravForces.io.readGNV1B(tc.f.gnv, 'Eop', tc.eop, varargin{:}), 4; ...
+                @(varargin) NonGravForces.io.readMAG1B(tc.f.mag, varargin{:}), 3; ...
+                @(varargin) NonGravForces.io.readMAS1B(tc.f.mas, varargin{:}), 3; ...
+                @(varargin) NonGravForces.io.readTHR1B(tc.f.thr, varargin{:}), 2};
+            for k = 1:size(calls, 1)
+                fn = calls{k, 1}; ref = cell(1, calls{k, 2}); cold = ref; warm = ref;
+                [ref{:}] = fn();
+                before = numel(dir(fullfile(cdir, '*.mat')));
+                [cold{:}] = fn('CacheDir', cdir);
+                tc.verifyEqual(numel(dir(fullfile(cdir, '*.mat'))), before + 1, ...
+                    sprintf('call %d: the cold call writes one cache entry', k));
+                [warm{:}] = fn('CacheDir', cdir);
+                tc.verifyEqual(numel(dir(fullfile(cdir, '*.mat'))), before + 1, ...
+                    sprintf('call %d: the warm call is served by the entry and writes none', k));
+                for j = 1:numel(ref) - 1
+                    tc.verifyTrue(isequaln(cold{j}, ref{j}), sprintf('call %d output %d, cold', k, j));
+                    tc.verifyTrue(isequaln(warm{j}, ref{j}), sprintf('call %d output %d, warm', k, j));
+                end
+            end
+        end
         function readSCA1BMetamorphic(tc)
             % Inverting the output once more reproduces the (normalised) file quaternion at the eps level
             % (two normalisations; measured 3.3e-16). Bound 1e-14.

@@ -643,6 +643,7 @@ files & 1xF & string & - & One or more ACC1B/ACT1B/ACH1B files of ONE satellite,
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to gracefoReading.readL1b: decimal MJD, or datetime on the GPS scale. Default [] (whole files). \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) whose records are removed; forwarded. Default [] (nothing removed). \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -715,6 +716,7 @@ files & 1xF & string & - & One or more SCA1B files of ONE satellite, chronologic
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b: decimal MJD or GPS datetime. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits removing a record; forwarded. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -791,6 +793,7 @@ Eop & 1x1 & struct\textbar{}\allowbreak{}string & - & EOP series from referenceS
 Frame & 1x1 & string & - & "GCRS" (default) or "ITRS". \\
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b. Default []. \\
 QualityBitMask & 1xQ & double & - & Forwarded to readL1b. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -865,6 +868,7 @@ files & 1xF & string & - & One or more THR1B files of ONE satellite; .gz accepte
 \bottomrule
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -937,6 +941,7 @@ files & 1xF & string & - & One or more MAS1B files of ONE satellite; .gz accepte
 \bottomrule
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1011,6 +1016,7 @@ files & 1xF & string & - & One or more MAG1B files of ONE satellite; .gz accepte
 \bottomrule
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1518,6 +1524,7 @@ files & 1xF & string & - & One or more IMU1B files of ONE satellite, chronologic
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Forwarded to readL1b: decimal MJD or GPS datetime. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits removing a record; forwarded. Default []. \\
+CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}

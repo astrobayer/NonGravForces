@@ -43,6 +43,10 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   Frame           1x1   string            -      "GCRS" (default) or "ITRS".
 %   TimeRange       1x2   double|datetime   -      Forwarded to readL1b. Default [].
 %   QualityBitMask  1xQ   double            -      Forwarded to readL1b. Default [].
+%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%                                                  parse cache, forwarded to readL1b
+%                                                  (created if absent; a hit returns the
+%                                                  parse's own bits). Default "" (no cache).
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -100,6 +104,7 @@ arguments
     options.Frame (1,1) string {mustBeMember(options.Frame, ["GCRS","ITRS"])} = "GCRS"
     options.TimeRange = []
     options.QualityBitMask (1,:) double = []
+    options.CacheDir (1,1) string = ""
 end
 unit = "readGNV1B";
 % Eop is validated BEFORE reading so a wrong call fails in milliseconds.

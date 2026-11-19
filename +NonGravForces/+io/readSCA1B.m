@@ -31,6 +31,10 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %                                                  MJD or GPS datetime. Default [].
 %   QualityBitMask  1xQ   double            -      qualflg bits removing a record;
 %                                                  forwarded. Default [].
+%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%                                                  parse cache, forwarded to readL1b
+%                                                  (created if absent; a hit returns the
+%                                                  parse's own bits). Default "" (no cache).
 %
 % OUTPUT ARGUMENTS
 %   Name          Size  Type    Units  Description
@@ -83,6 +87,7 @@ arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
     options.QualityBitMask (1,:) double = []
+    options.CacheDir (1,1) string = ""
 end
 unit = "readSCA1B";
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "SCA1B", options);

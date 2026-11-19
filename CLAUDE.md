@@ -181,6 +181,15 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-19, PR (the L1B readers forward `CacheDir`; orbitIntegration's P17, owner: "remove the set-up cost without changing a single number"):** every `io` reader over `l1bLoad` (readACC1B, readSCA1B, readGNV1B, readIMU1B,
+  readMAG1B, readMAS1B, readTHR1B) takes `CacheDir` and forwards it to `gracefoReading.readL1bMulti`, whose
+  content-hashed parse cache is the owner's mechanism (gracefoReading O-7 chose it over a faster parser). Measured
+  on the owner's host: a GNV1B day 7.8 s parsed, 0.18 s from the cache, bitwise equal. A 2 h orbitIntegration run
+  spent 31 of its 60 s parsing whole L1B days (its M48). Default `""`: nothing changes for a caller who does not
+  ask. New test `tNgfIo/readACC1BCacheDirMetamorphic` (six readers, cold and warm equal the uncached read bitwise;
+  fault-injected: with the option dropped in `l1bLoad` it fails). `tNgfIo` 97/97 locally (MATLAB R2026a, Tier A).
+  No version bump. Predicted gate **480** (479 + 1). PR #147 (P17 S4): **☑ CI 44436631903, 479/479, GATE TRUE**,
+  reconciled with its prediction 479.
 - **2026-11-18, PR (P17 S4, the native gradient; orbitIntegration's P17, owner: "speed up NonGravForces as well"):**
   `mex/ngfRhs.c` gains `ngfRhsGradient`: Gr and Gv by the central differences `DynamicsSource.stateJacobian` takes
   in MATLAB, on the native acceleration (one scheme, two languages); Gp for `cdScale`/`crScale` exact (the unscaled
