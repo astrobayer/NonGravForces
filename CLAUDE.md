@@ -190,6 +190,8 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   fault-injected: with the option dropped in `l1bLoad` it fails). `tNgfIo` 97/97 locally (MATLAB R2026a, Tier A).
   No version bump. Predicted gate **480** (479 + 1). PR #147 (P17 S4): **☑ CI 44436631903, 479/479, GATE TRUE**,
   reconciled with its prediction 479.
+  **☑ CI 44512873949, 480/480, GATE TRUE**, reconciled with the prediction 480; merged as `62a18f4` (PR #148,
+  2026-11-19). Consumed by orbitIntegration 0.6.0 (its D-60: the pool's cache).
 - **2026-11-18, PR (P17 S4, the native gradient; orbitIntegration's P17, owner: "speed up NonGravForces as well"):**
   `mex/ngfRhs.c` gains `ngfRhsGradient`: Gr and Gv by the central differences `DynamicsSource.stateJacobian` takes
   in MATLAB, on the native acceleration (one scheme, two languages); Gp for `cdScale`/`crScale` exact (the unscaled
