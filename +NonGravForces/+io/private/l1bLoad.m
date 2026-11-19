@@ -49,7 +49,8 @@ function [epoch, obs, raw, common] = l1bLoad(unit, files, expectedProducts, opti
 %
 % KEYWORDS private loader L1B
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); split removed 2026-09-08 by Claude Opus 5 (O-12 discharged).
-fwd = {'TimeRange', options.TimeRange, 'QualityBitMask', options.QualityBitMask};
+fwd = {'TimeRange', options.TimeRange, 'QualityBitMask', options.QualityBitMask, ...
+    'CacheDir', options.CacheDir};
 [time, obs, raw] = gracefoReading.readL1bMulti(files, fwd{:});
 products = unique(string(raw.products));
 bad = products(~ismember(products, expectedProducts));

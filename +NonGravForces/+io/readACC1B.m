@@ -38,6 +38,10 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %                                                  rightmost) whose records are
 %                                                  removed; forwarded. Default
 %                                                  [] (nothing removed).
+%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%                                                  parse cache, forwarded to readL1b
+%                                                  (created if absent; a hit returns the
+%                                                  parse's own bits). Default "" (no cache).
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units   Description
@@ -81,6 +85,7 @@ arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
     options.QualityBitMask (1,:) double = []
+    options.CacheDir (1,1) string = ""
 end
 unit = "readACC1B";
 [epoch, obs, raw, aux] = l1bLoad(unit, files, ["ACC1B","ACT1B","ACH1B"], options);
