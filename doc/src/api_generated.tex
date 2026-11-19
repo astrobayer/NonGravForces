@@ -4206,7 +4206,11 @@ tableStep_s, thermalOrbit, tables (the prepared tables: .nT, .nb, .breakpoints, 
 prepare(context)   Bind to one run: tables, the native entry, the breakpoints, the ParameterSpec
 accel(t, R, V)     3xm accelerations in GCRS, from the entry (native) or from Model.accel
 hasGradient()      true only when Parameters were declared
-gradient(t, r, v)  Gr, Gv by central differences of this source; Gp analytic from Model.partials
+gradient(t, r, v)  Gr, Gv by central differences of this source (on the native path the C
+                   evaluator's, rhsGateway 'gradient', the same scheme); Gp analytic from Model.partials
+declaresNativeGradient()  true on the native path: prepare publishes NativeGradient (P17 S4),
+                   odeSuite's gj_native_gradient of the context (Gr, Gv as above, Gp exact:
+                   the acceleration is linear in cdScale and crScale)
 release()          Free the native context (called under onCleanup by gjToolbox.Dynamics)
 \end{lstlisting}
 

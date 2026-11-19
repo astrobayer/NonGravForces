@@ -11,6 +11,9 @@
  *   rhsGateway('destroy', handle)
  *   abi  = rhsGateway('abi')                           GJ_NATIVE_ABI_VERSION this was built against
  *   n    = rhsGateway('live')                          contexts alive in this process
+ *   [Gr, Gv, Gp] = rhsGateway('gradient', handle, t, r, v)   P17 S4: 3 x 3, 3 x 3, 3 x p (ngfRhsGradient)
+ *   g    = rhsGateway('gradientEntry', handle)         uint64 address of the context's gj_native_gradient
+ *   abi  = rhsGateway('gradientAbi')                   GJ_NATIVE_GRADIENT_ABI_VERSION this was built against
  *
  * HANDLES ARE ADDRESSES AND ARE CHECKED AGAINST A REGISTRY before use, so a stale or
  * invented handle is refused by name instead of dereferenced. While any context is alive
@@ -188,6 +191,22 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         text(st, "msis21Dir", msis21, sizeof msis21); S.msis21Dir = msis21;
         text(st, "hwm14Dir", hwm14, sizeof hwm14); S.hwm14Dir = hwm14;
         S.maxColumns = (int)scalar(st, "maxColumns");
+        {
+            /* P17 S4: the declared parameters, 0 cdScale and 1 crScale, in order (optional, none by default) */
+            const mxArray *pf = field(st, "params", 0);
+            mwSize q, np = (pf == NULL) ? 0 : mxGetNumberOfElements(pf);
+            if (np > 2 || (np > 0 && (!mxIsDouble(pf) || mxIsComplex(pf)))) {
+                mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params must be at most two real codes (0 cdScale, 1 crScale)");
+            }
+            S.nParams = (int)np;
+            for (q = 0; q < np; q++) {
+                double code = mxGetPr(pf)[q];
+                if (code != 0.0 && code != 1.0) {
+                    mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params(%d) is %g, not 0 (cdScale) or 1 (crScale)", (int)q + 1, code);
+                }
+                S.paramKind[q] = (int)code;
+            }
+        }
         for (slot = 0; slot < NGF_LIVE_MAX && live[slot] != NULL; slot++) {
         }
         if (slot == NGF_LIVE_MAX) {
@@ -234,6 +253,45 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         ngfRhsSetBase(c, (void *)(uintptr_t)addr);
         return;
     }
+    if (strcmp(cmd, "gradientEntry") == 0) {
+        /* P17 S4: the uint64 address of the context's gj_native_gradient (odeSuite D-238) */
+        if (nrhs != 2) {
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradientEntry takes the handle");
+        }
+        plhs[0] = mxCreateNumericMatrix(1, 1, mxUINT64_CLASS, mxREAL);
+        *(uint64_T *)mxGetData(plhs[0]) = (uint64_T)(uintptr_t)ngfRhsGradientEntry(handleArg(prhs[1]));
+        return;
+    }
+    if (strcmp(cmd, "gradientAbi") == 0) {
+        plhs[0] = mxCreateDoubleScalar((double)GJ_NATIVE_GRADIENT_ABI_VERSION);
+        return;
+    }
+    if (strcmp(cmd, "gradient") == 0) {
+        /* P17 S4: [Gr, Gv, Gp] = rhsGateway('gradient', handle, t, r, v) */
+        ngfRhsContext *c;
+        double t;
+        int status, p;
+        if (nrhs != 5) {
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradient takes the handle, t, r and v");
+        }
+        c = handleArg(prhs[1]);
+        if (!mxIsDouble(prhs[2]) || mxGetNumberOfElements(prhs[2]) != 1 || !mxIsDouble(prhs[3]) ||
+            !mxIsDouble(prhs[4]) || mxGetNumberOfElements(prhs[3]) != 3 || mxGetNumberOfElements(prhs[4]) != 3) {
+            mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and r, v 3 x 1 double vectors");
+        }
+        t = mxGetScalar(prhs[2]);
+        p = ((const gj_native_gradient *)ngfRhsGradientEntry(c))->p;
+        plhs[0] = mxCreateDoubleMatrix(3, 3, mxREAL);
+        plhs[1] = mxCreateDoubleMatrix(3, 3, mxREAL);
+        plhs[2] = mxCreateDoubleMatrix(3, (mwSize)p, mxREAL);
+        status = ngfRhsGradient(c, t, mxGetPr(prhs[3]), mxGetPr(prhs[4]), mxGetPr(plhs[0]), mxGetPr(plhs[1]),
+                                (p > 0) ? mxGetPr(plhs[2]) : NULL, p);
+        if (status != NGF_OK) {
+            mexErrMsgIdAndTxt((status == NGF_DOMAIN) ? GW_ID "dataRange" : GW_ID "numericModel",
+                "the native gradient at t = %.6f s refused (status %d): %s", t, status, ngfRhsLastError(c));
+        }
+        return;
+    }
     if (strcmp(cmd, "accel") == 0 || strcmp(cmd, "diagnose") == 0) {
         ngfRhsContext *c;
         double t;
@@ -265,5 +323,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         return;
     }
-    mexErrMsgIdAndTxt(GW_ID "inputCommand", "unknown command %s -> create, accel, diagnose, base, destroy, abi, live", cmd);
+    mexErrMsgIdAndTxt(GW_ID "inputCommand", "unknown command %s -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live", cmd);
 }

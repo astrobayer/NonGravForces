@@ -3,7 +3,7 @@
 % DO NOT EDIT: auditPackage.py compares this file by content and refuses a stale one.
 % Regenerate with: python tools/buildDocs.py
 
-\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 520 test methods in 25 classes, 526 recorded bounds, toolbox version 0.20.1. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
+\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 521 test methods in 25 classes, 529 recorded bounds, toolbox version 0.20.1. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
 
 \subsection{\texttt{tNgfApp}}
 \noindent Tests of the application layer (LP-7): app.forceBudget, app.densityInversion.
@@ -929,6 +929,12 @@
 \item native density vs Model's: measured 0.0000e+00, bound 1e-13 rel --- \emph{the same backend called with the same drivers}
 \item native relative velocity vs Model's: measured 0.0000e+00, bound 1e-12 --- \emph{the co-rotation from the same rotation tables}
 \item native shadow factor vs Model's: measured 0.0000e+00, bound 1e-12 --- \emph{the same eclipse model}
+\end{itemize}
+\item[DynamicsSourceNativeGradientPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- S4: the native gradient. Gr and Gv of the C evaluator (gj\_native\_gradient, reached as an integrator reaches it, through gjToolbox.nativeStepper) against the central differences stateJacobian takes in MATLAB of the SAME native acceleration (one scheme, two languages: the only difference is the step's \textbar{}x\textbar{}, a BLAS norm against a sum of squares); Gp against Model.partials (analytic) at the native path's parity with Model.accel.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item native Gr vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{one difference scheme on the same native acceleration; the step differs by the norm's rounding}
+\item native Gv vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{as Gr}
+\item native Gp vs Model.partials: measured ---, bound 1e-12 rel --- \emph{the unscaled drag and radiation sums: the native path's parity with Model.accel}
 \end{itemize}
 \item[DynamicsSourceVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- An n-by-m block equals m single-column calls, BITWISE: the evaluator loops over columns and carries nothing between them, which is what makes the integrator's ensembles trustworthy.
 \item[DynamicsSourceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}

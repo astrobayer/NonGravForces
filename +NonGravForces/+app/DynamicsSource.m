@@ -101,7 +101,11 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   prepare(context)   Bind to one run: tables, the native entry, the breakpoints, the ParameterSpec
 %   accel(t, R, V)     3xm accelerations in GCRS, from the entry (native) or from Model.accel
 %   hasGradient()      true only when Parameters were declared
-%   gradient(t, r, v)  Gr, Gv by central differences of this source; Gp analytic from Model.partials
+%   gradient(t, r, v)  Gr, Gv by central differences of this source (on the native path the C
+%                      evaluator's, rhsGateway 'gradient', the same scheme); Gp analytic from Model.partials
+%   declaresNativeGradient()  true on the native path: prepare publishes NativeGradient (P17 S4),
+%                      odeSuite's gj_native_gradient of the context (Gr, Gv as above, Gp exact:
+%                      the acceleration is linear in cdScale and crScale)
 %   release()          Free the native context (called under onCleanup by gjToolbox.Dynamics)
 %
 % ACCURACY
@@ -313,6 +317,10 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             obj.ParameterSpec = struct('Count', p, 'ActiveFrom', -inf(1, p), 'ActiveTo', inf(1, p), ...
                 'Id', "NonGravForces:" + strjoin([obj.parameters, string(obj.model.options.preset)], ","));
             obj.NativeEntry = t.entry;
+            obj.NativeGradient = [];
+            if obj.native
+                obj.NativeGradient = t.gradientEntry;
+            end
             obj.IsPrepared = true;
         end
 
@@ -343,11 +351,22 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             tf = ~isempty(obj.parameters);
         end
 
+        function tf = declaresNativeGradient(obj)
+            %DECLARESNATIVEGRADIENT The native path publishes its gradient at prepare (P17 S4, odeSuite D-238).
+            tf = obj.native;
+        end
+
         function [Gr, Gv, Gp] = gradient(obj, t, r, v)
             %GRADIENT Central differences of THIS source for Gr and Gv; Model's analytic parameter partials for Gp.
+            %   On the native path Gr and Gv come from the C evaluator's own central differences
+            %   (rhsGateway 'gradient', the same scheme as stateJacobian, P17 S4); Gp stays Model.partials.
             obj.requirePrepared();
-            Gr = obj.stateJacobian(t, r, v, 1);
-            Gv = obj.stateJacobian(t, r, v, 2);
+            if obj.native
+                [Gr, Gv] = rhsGateway('gradient', obj.tables.handle, t, r(:), v(:));
+            else
+                Gr = obj.stateJacobian(t, r, v, 1);
+                Gv = obj.stateJacobian(t, r, v, 2);
+            end
             p = numel(obj.parameters);
             Gp = zeros(3, p);
             if p > 0
@@ -372,6 +391,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             end
             obj.tables = struct('prepared', false);
             obj.NativeEntry = [];
+            obj.NativeGradient = [];
             if ~isempty(obj.gravity)
                 obj.gravity = obj.gravity.release();
             end
@@ -491,6 +511,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             t.maxColumns = maxCols;
             t.handle = [];
             t.entry = [];
+            t.gradientEntry = [];
             if obj.native
                 t = obj.createNative(t);
             end
@@ -721,10 +742,17 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             s.msis21Dir = char(string(envDir) + filesep);
             s.hwm14Dir = char(envDir);
             s.maxColumns = t.maxColumns;
+            s.params = double(obj.parameters == "crScale");    % P17 S4: 0 cdScale, 1 crScale, in order
             [handle, entryPtr] = rhsGateway('create', s);
             t.handle = handle;
             t.entry = struct('AbiVersion', rhsGateway('abi'), 'EntryPtr', entryPtr, 'StateSize', 3, 'MaxColumns', t.maxColumns);
             gjToolbox.DynamicsSource.checkNativeEntry(t.entry, 3);
+            % P17 S4: the context's gradient (Gr, Gv by stateJacobian's central differences, Gp exact),
+            % published for an integrator's native variational stepping (odeSuite D-238)
+            t.gradientEntry = struct('AbiVersion', rhsGateway('gradientAbi'), ...
+                'GradientPtr', rhsGateway('gradientEntry', handle), 'StateSize', 3, ...
+                'Parameters', numel(obj.parameters));
+            gjToolbox.DynamicsSource.checkNativeGradient(t.gradientEntry, 3);
             if ~isempty(obj.gravity) && ~isempty(obj.gravity.NativeEntry)
                 rhsGateway('base', handle, obj.gravity.NativeEntry.EntryPtr);
             elseif ~isempty(obj.gravity)
