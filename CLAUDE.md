@@ -181,6 +181,12 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-22, PR (the other local workflows on the shared workflow, ci-admin CI_GUIDE B.3):** `drag-month`, `density-fit`,
+  `fetch-data` and `release-checks` call `matlab-local.yml@v1.5.0` as manual (`dispatch-only`) runs; a pull request no longer
+  starts `drag-month`, `density-fit` or `fetch-data`. `fetch-data` runs on the label `pool-writer`, and its cut step
+  (`tools/cutFixtures.py`) runs from the same MATLAB session through `system`; the commit jobs stay on GitHub's machine, since
+  the local job holds no writing token. Inputs reach MATLAB by `setenv` in the command. The working copies are no longer removed
+  by the job (the shared workflow has no such step; B.4.1's cleanup hook does it). No toolbox code, no version bump.
 - **2026-11-22, PR (CI on the organisation's shared workflow, ci-admin CI_GUIDE stage 2):** `ci.yml`'s `matlab` job
   calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0`; pool report, Code Analyzer and `ciGate` are one
   MATLAB session, the five siblings and the upload are the shared workflow's, `NONGRAVFORCES_CI=1` set by the command. The

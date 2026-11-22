@@ -23,9 +23,10 @@
 # (baseline_reference.json, benchmark_reference.csv) between BEGIN/END markers, and the commit is made
 # from that log in the pull request that needs it.
 #
-# Dependencies as ci.yml checks them out (REFERENCE_READ_TOKEN, persist-credentials false, ref main
-# where ci.yml gives it): referenceSystem, gracefoReading, odeSuite (the benchmark times the native
-# entry), timeSeriesPreparation and lsqvce (app.calibrate).
+# Since 2026-11-22 the job is a manual call of the organisation's shared local workflow (ci-admin
+# CI_GUIDE B.3), which checks the dependencies out as ci.yml's siblings (REFERENCE_READ_TOKEN,
+# persist-credentials false, ref main where ci.yml gives it): referenceSystem, gracefoReading,
+# odeSuite (the benchmark times the native entry), timeSeriesPreparation and lsqvce (app.calibrate).
 name: Release checks
 
 on:
@@ -41,175 +42,134 @@ on:
         description: "tutorials only: the tutorials to record, space-separated (e.g. ngfTutorial01FirstSteps); empty = all"
         default: ""
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.what }}-${{ github.event.inputs.preset }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   measure:
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 360
-    env:
-      READING_DATA_POOL: ${{ vars.READING_DATA_POOL }}
-      RELEASE_WHAT: ${{ github.event.inputs.what }}
-      RELEASE_PRESET: ${{ github.event.inputs.preset }}
-      TUTORIAL_NAMES: ${{ github.event.inputs.names }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with: { path: NonGravForces, persist-credentials: false }
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/referenceSystem
-          path: referenceSystem
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/gracefoReading
-          path: gracefoReading
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/odeSuite
-          ref: main
-          path: odeSuite
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/timeSeriesPreparation
-          ref: main
-          path: timeSeriesPreparation
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/lsqvce
-          ref: main             # lsqvce >= 7.0: app.fitCalibration declares a lsqvce.TaskDefinition (O-53)
-          path: lsqvce
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: astrobayer/ci-actions/matlab-probe@v1.2.0
-        timeout-minutes: 2
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            ws = pwd;
-            % The dependency setups call savepath; the machine keeps the path it had (O-43, as ciGate does).
-            pd = which("pathdef"); before = ""; if ~isempty(pd), before = fileread(pd); end
-            for s = ["referenceSystem/setupReferenceSystem.m" "gracefoReading/setupGraceFOReading.m" "odeSuite/gjToolboxSetup.m" ...
-                    "timeSeriesPreparation/setupTimeSeriesPreparation.m" "lsqvce/lsqvce_setup.m"]
-                run(fullfile(ws, s));
-            end
-            if strlength(before) > 0 && ~isequal(fileread(pd), char(before))
-                fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
-            end
-            cd(fullfile(ws, "NonGravForces"));
-            setupNonGravForces('Verbose', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
-            what = string(getenv("RELEASE_WHAT"));
-            switch what
-                case "baseline-freeze"
-                    rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
-                    R = regressionBaseline('Mode', "freeze");
-                    out = fullfile(pwd, "tools", "baseline_reference.json");
-                case "baseline-compare"
-                    rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
-                    R = regressionBaseline();
-                    disp(R.compare);
-                    assert(R.pass, "releaseChecks:baseline", "the regression baseline did not pass");
-                    out = "";
-                case "benchmark"
-                    if ~gjToolbox.nativeStepper("available")
-                        back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
-                    end
-                    for target = ["msis" "rhs" "kernel"]
-                        rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
-                    end
-                    T = benchmark();
-                    disp(T);
-                    out = fullfile(pwd, "tools", "benchmark_reference.csv");
-                case "alignment"
-                    preset = string(getenv("RELEASE_PRESET")); if strlength(preset) == 0, preset = "standard"; end
-                    targets = "msis";
-                    if preset == "precise"   % msis21 and the DE440 kernel, which this run otherwise does not fetch
-                        setupNonGravForces('Verbose', false, 'FetchData', "never", 'FetchKernels', "ifMissing", 'FetchGroops', "never", 'FetchPool', "never");
-                        targets = ["msis" "msis21"];
-                    end
-                    for target = targets
-                        rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
-                    end
-                    days = [];
-                    % every third day up to 01-15: precise's exact flow shadow and 24x48 CERES tiles cost several times
-                    % standard, and the committed CERES excerpt holds monthly means centred 2019-12-16 and 2020-01-16, so
-                    % earthRadiance refuses any epoch after 2020-01-16 (run 41187772070 stopped there on 2020-01-16)
-                    if preset == "precise", days = 1:3:15; end
-                    alignmentMonth('Preset', preset, 'Days', days);
-                    out = fullfile(pwd, "tools", "alignment_month.csv");
-                case "transcript"
-                    rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
-                    userGuideTranscript();   % prints the user guide's Steps 1-8 on the committed excerpt
-                    out = "";
-                case "daydiag"
-                    rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
-                    dayDiagnosis();   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
-                    out = "";
-                case "tutorials"
-                    if ~gjToolbox.nativeStepper("available")
-                        back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
-                    end
-                    for target = ["msis" "rhs" "kernel"]
-                        rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
-                    end
-                    names = strip(string(getenv("TUTORIAL_NAMES")));
-                    if strlength(names) == 0
-                        d = dir(fullfile(pwd, "tutorials", "ngfTutorial*.m")); names = sort(string(erase({d.name}, ".m")));
-                    else
-                        names = split(names, " ")';
-                    end
-                    % One tutorial at a time: a tutorial that errors is reported with its cell and message and the
-                    % others are still recorded (and committed), so one run finds every broken tutorial.
-                    failed = strings(1, 0);
-                    for n = names
-                        try
-                            report = runTutorials(n);
-                            publishTutorials(n);
-                            fprintf("RECORDED %s: %d cells in %.1f s\n", n, report.cells, report.seconds);
-                        catch err
-                            failed(end + 1) = n; %#ok<AGROW>
-                            fprintf("FAILED %s: %s\n%s\n", n, err.identifier, err.message);
-                            for st = err.stack(1:min(4, end))'
-                                fprintf("   at %s line %d\n", st.name, st.line);
-                            end
+    # The shared local workflow (CI_GUIDE B.3): the gate admits the owner's manual run only.
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      dispatch-only: true
+      timeout-minutes: 360
+      path: NonGravForces
+      # The artefact only for "tutorials" (the record the job "commit-tutorials" commits); the name
+      # also names the local job's concurrency group, so two different measurements queue.
+      artifact-name: ${{ inputs.what == 'tutorials' && 'tutorial-record' || format('release-{0}-{1}', inputs.what, inputs.preset) }}
+      artifacts: ${{ inputs.what == 'tutorials' && 'NonGravForces/doc/*/tutorials' || '' }}
+      siblings: >-
+        [{"repository": "astrobayer/referenceSystem", "ref": "", "path": "referenceSystem"},
+         {"repository": "astrobayer/gracefoReading", "ref": "", "path": "gracefoReading"},
+         {"repository": "astrobayer/odeSuite", "ref": "main", "path": "odeSuite"},
+         {"repository": "astrobayer/timeSeriesPreparation", "ref": "main", "path": "timeSeriesPreparation"},
+         {"repository": "astrobayer/lsqvce", "ref": "main", "path": "lsqvce"}]
+      command: |
+        setenv('RELEASE_WHAT', '${{ inputs.what }}');
+        setenv('RELEASE_PRESET', '${{ inputs.preset }}');
+        setenv('TUTORIAL_NAMES', '${{ inputs.names }}');
+        ws = pwd;
+        % The dependency setups call savepath; the machine keeps the path it had (O-43, as ciGate does).
+        pd = which("pathdef"); before = ""; if ~isempty(pd), before = fileread(pd); end
+        for s = ["referenceSystem/setupReferenceSystem.m" "gracefoReading/setupGraceFOReading.m" "odeSuite/gjToolboxSetup.m" ...
+                "timeSeriesPreparation/setupTimeSeriesPreparation.m" "lsqvce/lsqvce_setup.m"]
+            run(fullfile(ws, s));
+        end
+        if strlength(before) > 0 && ~isequal(fileread(pd), char(before))
+            fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
+        end
+        cd(fullfile(ws, "NonGravForces"));
+        setupNonGravForces('Verbose', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
+        what = string(getenv("RELEASE_WHAT"));
+        switch what
+            case "baseline-freeze"
+                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                R = regressionBaseline('Mode', "freeze");
+                out = fullfile(pwd, "tools", "baseline_reference.json");
+            case "baseline-compare"
+                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                R = regressionBaseline();
+                disp(R.compare);
+                assert(R.pass, "releaseChecks:baseline", "the regression baseline did not pass");
+                out = "";
+            case "benchmark"
+                if ~gjToolbox.nativeStepper("available")
+                    back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
+                end
+                for target = ["msis" "rhs" "kernel"]
+                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                end
+                T = benchmark();
+                disp(T);
+                out = fullfile(pwd, "tools", "benchmark_reference.csv");
+            case "alignment"
+                preset = string(getenv("RELEASE_PRESET")); if strlength(preset) == 0, preset = "standard"; end
+                targets = "msis";
+                if preset == "precise"   % msis21 and the DE440 kernel, which this run otherwise does not fetch
+                    setupNonGravForces('Verbose', false, 'FetchData', "never", 'FetchKernels', "ifMissing", 'FetchGroops', "never", 'FetchPool', "never");
+                    targets = ["msis" "msis21"];
+                end
+                for target = targets
+                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                end
+                days = [];
+                % every third day up to 01-15: precise's exact flow shadow and 24x48 CERES tiles cost several times
+                % standard, and the committed CERES excerpt holds monthly means centred 2019-12-16 and 2020-01-16, so
+                % earthRadiance refuses any epoch after 2020-01-16 (run 41187772070 stopped there on 2020-01-16)
+                if preset == "precise", days = 1:3:15; end
+                alignmentMonth('Preset', preset, 'Days', days);
+                out = fullfile(pwd, "tools", "alignment_month.csv");
+            case "transcript"
+                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                userGuideTranscript();   % prints the user guide's Steps 1-8 on the committed excerpt
+                out = "";
+            case "daydiag"
+                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                dayDiagnosis();   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
+                out = "";
+            case "tutorials"
+                if ~gjToolbox.nativeStepper("available")
+                    back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
+                end
+                for target = ["msis" "rhs" "kernel"]
+                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                end
+                names = strip(string(getenv("TUTORIAL_NAMES")));
+                if strlength(names) == 0
+                    d = dir(fullfile(pwd, "tutorials", "ngfTutorial*.m")); names = sort(string(erase({d.name}, ".m")));
+                else
+                    names = split(names, " ")';
+                end
+                % One tutorial at a time: a tutorial that errors is reported with its cell and message and the
+                % others are still recorded (and committed), so one run finds every broken tutorial.
+                failed = strings(1, 0);
+                for n = names
+                    try
+                        report = runTutorials(n);
+                        publishTutorials(n);
+                        fprintf("RECORDED %s: %d cells in %.1f s\n", n, report.cells, report.seconds);
+                    catch err
+                        failed(end + 1) = n; %#ok<AGROW>
+                        fprintf("FAILED %s: %s\n%s\n", n, err.identifier, err.message);
+                        for st = err.stack(1:min(4, end))'
+                            fprintf("   at %s line %d\n", st.name, st.line);
                         end
                     end
-                    if ~isempty(failed), fprintf("TUTORIALS FAILED: %s\n", strjoin(failed, " ")); end
-                    out = "";
-                case "heatcapacity"
-                    rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
-                    heatCapacityFit();
-                    out = fullfile(pwd, "tools", "heat_capacity_fit.csv");
-                otherwise
-                    error("releaseChecks:what", "unknown input what = %s -> baseline-freeze, baseline-compare, benchmark, alignment, heatcapacity, daydiag, transcript or tutorials", what);
-            end
-            if strlength(out) > 0
-                fprintf("----- BEGIN %s -----\n%s\n----- END %s -----\n", out, fileread(out), out);
-            end
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: ${{ github.event.inputs.what == 'tutorials' }}
-        with:
-          name: tutorial-record
-          path: |
-            NonGravForces/doc/src/tutorials
-            NonGravForces/doc/html/tutorials
-          retention-days: 7
-      - name: Remove the working copies from this machine
-        if: always()
-        shell: powershell
-        run: Remove-Item -Recurse -Force NonGravForces, referenceSystem, gracefoReading, odeSuite, timeSeriesPreparation, lsqvce -ErrorAction SilentlyContinue
+                end
+                if ~isempty(failed), fprintf("TUTORIALS FAILED: %s\n", strjoin(failed, " ")); end
+                out = "";
+            case "heatcapacity"
+                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                heatCapacityFit();
+                out = fullfile(pwd, "tools", "heat_capacity_fit.csv");
+            otherwise
+                error("releaseChecks:what", "unknown input what = %s -> baseline-freeze, baseline-compare, benchmark, alignment, heatcapacity, daydiag, transcript or tutorials", what);
+        end
+        if strlength(out) > 0
+            fprintf("----- BEGIN %s -----\n%s\n----- END %s -----\n", out, fileread(out), out);
+        end
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
 
   commit-tutorials:
     needs: [measure]
