@@ -181,6 +181,11 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-09, release 0.20.1)
 
+- **2026-11-22, PR (CI on the organisation's shared workflow, ci-admin CI_GUIDE stage 2):** `ci.yml`'s `matlab` job
+  calls `astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0`; pool report, Code Analyzer and `ciGate` are one
+  MATLAB session, the five siblings and the upload are the shared workflow's, `NONGRAVFORCES_CI=1` set by the command. The
+  required check `matlab` becomes `local / MATLAB local`. No toolbox code, no version bump; the other self-hosted workflows
+  (`fetch-data`, `drag-month`, `density-fit`, `release-checks`) move before stage 3.
 - **2026-11-19, PR (the L1B readers forward `CacheDir`; orbitIntegration's P17, owner: "remove the set-up cost without changing a single number"):** every `io` reader over `l1bLoad` (readACC1B, readSCA1B, readGNV1B, readIMU1B,
   readMAG1B, readMAS1B, readTHR1B) takes `CacheDir` and forwards it to `gracefoReading.readL1bMulti`, whose
   content-hashed parse cache is the owner's mechanism (gracefoReading O-7 chose it over a faster parser). Measured

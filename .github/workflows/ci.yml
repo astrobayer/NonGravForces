@@ -45,9 +45,9 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   audit:
@@ -144,169 +144,52 @@ jobs:
           name: userGuide
           path: doc/src/NonGravForces_UserGuide.pdf
 
-  matlab:
+  # THE MATLAB GATE on the local runner, through the organisation's shared
+  # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
+  # checkouts, upload and the printing of tests/last_run.txt into the job log
+  # live there; the pool report, Code Analyzer and ciGate are one MATLAB
+  # session. Check: "local / MATLAB local". The five siblings are read with
+  # REFERENCE_READ_TOKEN (until stage 7) and checked out beside the
+  # repository, the layout ciGate installs them from. NONGRAVFORCES_CI=1 is
+  # set by the command (a called workflow takes no environment);
+  # READING_DATA_POOL comes from the organisation variable.
+  local:
     needs: [audit]
-    runs-on: [self-hosted, Windows]
-    timeout-minutes: 45
-    env:
-      NONGRAVFORCES_CI: 1
-      # The DATAPOOL root on this runner (organisation variable, owner decision 2026-09-19 in
-      # timeSeriesPreparation's GUIDE): the GRACE-FO Level-1B days live below it under
-      # GRACEFO\L1B\RL04\<yyyy>\<yyyy-mm-dd>\. Read by the N-10 regression month; empty when the
-      # organisation has not granted the variable to this repository -- the next step says which.
-      # NonGravForces.dataPool reads DATAPOOL first and this older name second (DATA_POOL.md,
-      # 2026-11-08). SINCE THEN THE GATE NEEDS IT: every downloaded data file lives in the pool, the
-      # DE440 kernel the precise preset's tests read included (<pool>\SPICE\de440s.bsp, fetched by
-      # ciGate's setup when absent); without a pool those tests refuse, nothing falls back to the
-      # toolbox.
-      READING_DATA_POOL: ${{ vars.READING_DATA_POOL }}
-    steps:
-      # Says whether the pool reached this job and what of 2020-01 it holds. Reporting only: a
-      # missing variable and a pool without the month produce the same skipped data downstream,
-      # and without this line the two could not be told apart (gracefoReading's CI does the same).
-      - name: Report the DATAPOOL this job sees
-        shell: powershell                # the runner carries Windows PowerShell 5.1 only (pwsh fails; sibling repos measured it)
-        run: |
-          if (-not $env:READING_DATA_POOL) { Write-Output "READING_DATA_POOL is not set for this repository"; exit 0 }
-          $m = Join-Path $env:READING_DATA_POOL "GRACEFO\L1B\RL04\2020"
-          Write-Output "READING_DATA_POOL = $($env:READING_DATA_POOL)"
-          if (Test-Path $m) { Write-Output ("2020 days present: " + (@(Get-ChildItem $m -Directory -Filter "2020-01-*").Count)) } else { Write-Output "no $m" }
-          $k = Join-Path $env:READING_DATA_POOL "SPICE\de440s.bsp"
-          if (Test-Path $k) { Write-Output "DE440 kernel present: $k" } else { Write-Output "no $k (ciGate's setup fetches it)" }
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with: { path: NonGravForces }
-      # ciGate checks for ALL FIVE siblings - referenceSystem/setupReferenceSystem.m,
-      # gracefoReading/setupGraceFOReading.m, odeSuite/gjToolboxSetup.m,
-      # timeSeriesPreparation/setupTimeSeriesPreparation.m and lsqvce/lsqvce_setup.m. The
-      # gracefoReading checkout was lost when this file was patched for the
-      # self-hosted runner: the removal block ended mid-step and took the
-      # following one with it. It never showed up as a failure because the
-      # job did not get that far.
-      #
-      # THREE THINGS CHANGED AT ONCE, and each alone would break the job:
-      #   owner   astrobayer, not matweigelt. Transfers redirect for the API
-      #           but not for actions/checkout, which 404s on the old owner.
-      #   token   GITHUB_TOKEN is scoped to THIS repository only. Both
-      #           siblings went private with the move, so a second credential
-      #           is required. REFERENCE_READ_TOKEN is an organisation secret
-      #           scoped to this repository alone.
-      #   creds   persist-credentials: false. actions/checkout otherwise
-      #           writes the token into the workspace .git/config, and this
-      #           runner keeps _work between runs while git clean -ffdx does
-      #           not touch .git/config - the token would sit on the disk of
-      #           a shared machine indefinitely.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/referenceSystem
-          path: referenceSystem
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/gracefoReading
-          path: gracefoReading
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      # odeSuite (gjToolbox) joined the gate with LP-C WP-C9: app.DynamicsSource
-      # SUBCLASSES gjToolbox.DynamicsSource, so without this checkout the class
-      # cannot load, the buildMex target "rhs" has no csrc/gj_native.h to compile
-      # against, and tests/tNgfIntegration.m would not run at all - a green that
-      # means nothing. It is optional for the toolbox and required for the gate.
-      #
-      # ref IS GIVEN ON PURPOSE, and only here, and it was a MEASUREMENT before
-      # it was a preference. Without it actions/checkout first asks the REST API
-      # for the default branch (Metadata:read); with it the action goes straight
-      # to git-over-HTTPS (Contents:read). On 2026-09-16 the two sibling
-      # checkouts above succeeded with this same secret in the same job, seconds
-      # earlier, while odeSuite answered "Not Found" at that API call -- and,
-      # with the API call skipped, 403 on the fetch. Two mechanisms, two
-      # refusals: REFERENCE_READ_TOKEN does not reach this repository at all.
-      # The ref stays because pinning the dependency branch is right anyway.
-      # THIS STEP FAILS UNTIL THE TOKEN'S REPOSITORY SCOPE INCLUDES odeSuite
-      # (HANDOVER O-39). It is deliberately not made continue-on-error: the
-      # matlab job would then run without gjToolbox and report green about a
-      # gate that never loaded app.DynamicsSource.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/odeSuite
-          ref: main
-          path: odeSuite
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      # timeSeriesPreparation and lsqvce joined the gate with O-45 (2026-10-14).
-      # timeSeriesPreparation owns the CRN kernel sensor.Electrostatic filters
-      # with by default (N-04) and, after N-01, the qc stage; lsqvce is the
-      # estimator app.calibrate declares against from N-02 on. Same token, same
-      # persist-credentials and the same ref-on-purpose as odeSuite above: the
-      # ref skips the default-branch API call, so only Contents:read is needed.
-      # Neither is continue-on-error, for odeSuite's reason: a gate that runs
-      # without the dependency would report green about code it never loaded.
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/timeSeriesPreparation
-          ref: main
-          path: timeSeriesPreparation
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: astrobayer/lsqvce
-          ref: main             # lsqvce >= 7.0: app.fitCalibration declares a lsqvce.TaskDefinition (O-53)
-          path: lsqvce
-          token: ${{ secrets.REFERENCE_READ_TOKEN }}
-          persist-credentials: false
-      # The probe and the reasoning behind it live in
-      # astrobayer/ci-actions. Six repositories carried this step
-      # byte-for-byte identically, and a copied step is what let one
-      # editing mistake cost three repositories a checkout each.
-      #
-      # PINNED TO AN IMMUTABLE TAG, not @v1 and not @main: a moving tag
-      # would let a commit in ci-actions change this repository's CI with
-      # nothing in its diff to explain it.
-      #
-      # timeout-minutes sits here and not in the action: GitHub's
-      # composite-action schema rejects the key on a step.
-      - uses: astrobayer/ci-actions/matlab-probe@v1.2.0
-        timeout-minutes: 2
-      # NRLMSISE-00 is not fetched here. It was, for one run, in a bash step --
-      # and this runner has no bash ("bash: command not found", 2026-09-09).
-      # The right answer was not a different shell: setupNonGravForces already
-      # runs first from ciGate, it is the installer a human runs anyway, and it
-      # owns the URL and the pinned commit as a single authority (R1). A YAML
-      # step would have been a second place to change them.
-
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: |
-            cd NonGravForces
-            issues = codeIssues(fullfile(pwd, "+NonGravForces"));
-            if ~isempty(issues.Issues)
-                disp(issues.Issues(:, ["Location" "Severity" "CheckID" "Description"]));
-                error("codeAnalyzer:findings", "%d Code Analyzer finding(s).", height(issues.Issues));
-            end
-            disp("Code Analyzer: clean");
-
-      - uses: matlab-actions/run-command@bfa857648f4895aa98a446fe41c85e0788421ed5 # v3
-        with:
-          command: cd NonGravForces; ciGate('ExcludeSlow', ${{ inputs.extended && 'false' || 'true' }})
-
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always()               # wanted most when the run is red
-        with:
-          name: nonGravForcesRunLog
-          path: NonGravForces/tests/last_run.txt
-
-      # The run log INTO THE JOB LOG as well (2026-11-03): the artifact above lives in blob storage that a
-      # cloud session cannot reach through its proxy, so tests/last_run.txt -- the file README.md's test count
-      # and the theory document's test catalogue are checked against -- went un-updated from 0.16.0 to 0.18.0.
-      # Between the markers the file is verbatim, so it can be committed from the log.
-      - name: Print the run log
-        if: always()
-        shell: powershell
-        run: |
-          $f = "NonGravForces/tests/last_run.txt"
-          if (Test-Path $f) {
-            Write-Output "----- BEGIN tests/last_run.txt -----"
-            Get-Content -Raw $f | Write-Output
-            Write-Output "----- END tests/last_run.txt -----"
-          }
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    with:
+      timeout-minutes: 45
+      path: NonGravForces
+      siblings: >-
+        [{"repository": "astrobayer/referenceSystem", "ref": "", "path": "referenceSystem"},
+         {"repository": "astrobayer/gracefoReading", "ref": "", "path": "gracefoReading"},
+         {"repository": "astrobayer/odeSuite", "ref": "main", "path": "odeSuite"},
+         {"repository": "astrobayer/timeSeriesPreparation", "ref": "main", "path": "timeSeriesPreparation"},
+         {"repository": "astrobayer/lsqvce", "ref": "main", "path": "lsqvce"}]
+      artifact-name: nonGravForcesRunLog
+      artifacts: NonGravForces/tests/last_run.txt
+      log-file: NonGravForces/tests/last_run.txt
+      command: |
+        setenv('NONGRAVFORCES_CI', '1');
+        pool = string(getenv("READING_DATA_POOL"));
+        if strlength(pool) == 0
+            disp("READING_DATA_POOL is not set for this repository");
+        else
+            fprintf('READING_DATA_POOL = %s\n', pool);
+            m = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020");
+            if isfolder(m), fprintf('2020 days present: %d\n', numel(dir(fullfile(m, "2020-01-*"))));
+            else, fprintf('no %s\n', m); end
+            k = fullfile(pool, "SPICE", "de440s.bsp");
+            if isfile(k), fprintf('DE440 kernel present: %s\n', k);
+            else, fprintf('no %s (ciGate''s setup fetches it)\n', k); end
+        end
+        cd NonGravForces
+        issues = codeIssues(fullfile(pwd, "+NonGravForces"));
+        if ~isempty(issues.Issues)
+            disp(issues.Issues(:, ["Location" "Severity" "CheckID" "Description"]));
+            error("codeAnalyzer:findings", "%d Code Analyzer finding(s).", height(issues.Issues));
+        end
+        disp("Code Analyzer: clean");
+        % lsqvce >= 7.0: app.fitCalibration declares a lsqvce.TaskDefinition (O-53)
+        ciGate('ExcludeSlow', ${{ inputs.extended && 'false' || 'true' }})
+    secrets:
+      READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
