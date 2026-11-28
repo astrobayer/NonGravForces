@@ -1,5 +1,5 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 0.21.0  28-Nov-2026
+% Version 0.22.0  28-Nov-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | series |
@@ -18,7 +18,8 @@
 %   fetchCatalog       - Everything setupNonGravForces can fetch: ids, spans, sizes,
 %                        licence classes, and the expansion of a day/month selection
 %   dataPool           - The root of the shared data pool every downloaded data file
-%                        goes to: 'DataPool', else DATAPOOL, else READING_DATA_POOL
+%                        goes to: 'DataPool', else DATAPOOL, else the preference
+%                        astrobayer/dataPool (READING_DATA_POOL warned, 0.22.x only)
 %
 % Layers (see doc)
 %   io      - readers over gracefoReading, space weather, mass, CERES, IGRF

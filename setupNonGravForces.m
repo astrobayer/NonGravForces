@@ -1,18 +1,46 @@
 function info = setupNonGravForces(options)
-%SETUPNONGRAVFORCES Put the NonGravForces toolbox on the path, fetch what it does not ship, report the dependencies.
+%SETUPNONGRAVFORCES Install NonGravForces: path (saved), MEX build, model sources, test and bulk data into the data pool.
 %
 %   setupNonGravForces
-%   info = setupNonGravForces('Verbose', false, 'FetchData', "never")
+%   setupNonGravForces('DataPool', "E:\DATAPOOL")          % names the pool once, for every toolbox
+%   info = setupNonGravForces('Verbose', false, 'FetchData', "never", 'Build', "never", 'Save', false)
 %
-%   Adds the toolbox root, tests/, tools/, demos/ and tutorials/ to the MATLAB path (no savepath),
-%   registers the documentation for the Help browser, and reports which of the
-%   ecosystem dependencies are reachable. It never adds a dependency to the path
-%   itself: each dependency ships its own setup function and owns its own path.
+%   THE WHOLE INSTALLATION, EVERYTHING ON BY DEFAULT (docs/DATA_POOL.md section 5, the convention
+%   approved 2026-11-28 when the toolbox installer was deprecated). With no arguments it:
+%     1. adds the toolbox root, tests/, tools/, demos/ and tutorials/ to the MATLAB path and SAVES
+%        the path ('Save', default true; a failed savepath warns setupNonGravForces:savepathFailed
+%        and the session's path stays as it is);
+%     2. registers the documentation and BUILDS the MEX gateways (NonGravForces.buildMex; 'Build'
+%        "auto" builds every target that is missing or stale and whose sources are on disk);
+%     3. fetches every model source it compiles (NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020; 'Models');
+%     4. downloads the test and reference data and 5. the bulk data, every product it owns at the
+%        extent NonGravForces.fetchCatalog declares as its default (the reference days 2008-01-01
+%        and 2020-01-01..03 and the months they fall in), into the DATA POOL;
+%     6. prints what it did and what it skipped.
+%   Before the first download it PRINTS THE SIZE the selection can download (the catalogue's
+%   count x download_MB of every id whose setting is not "never"; files already in the pool are
+%   not fetched again, so this is an upper bound). Without a pool it WARNS
+%   setupNonGravForces:noDataPool and skips every data step; nothing is written into the toolbox.
+%   It never adds a dependency to the path itself: each dependency ships its own setup.
+%
+%   THE POOL: 'DataPool', else the DATAPOOL environment variable, else the MATLAB preference
+%   astrobayer/dataPool, else (for one release, with a warning) READING_DATA_POOL
+%   (NonGravForces.dataPool owns the order). A 'DataPool' given here is WRITTEN into that
+%   preference (unless 'Save' is false), so every astrobayer toolbox finds it in later sessions.
+%
+%   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). This function fetches only the products
+%   NonGravForces owns, and a product of a dependency through that dependency's own function:
+%   finals2000A through referenceSystem.downloadEop (into <pool>/EOP) and de440s.bsp through
+%   referenceSystem.downloadKernels (into <pool>/SPICE). GRACE-FO Level-1B belongs to
+%   gracefoReading, which has no fetch function yet (gracefoReading.fetchL1b is planned): until it
+%   has, the Level-1B days are fetched here, from GFZ's ISDC, into the product's own folder
+%   <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>. docs/DATA_POOL.md section 6 lists every product
+%   with its folder, fetcher, host, size and licence; the catalogue is the authority for them.
 %
 %   IT IS THE ONE PLACE IN THE TOOLBOX THAT TOUCHES THE NETWORK. What it fetches,
 %   and why it is fetched rather than shipped:
 %
-%     model sources ('FetchMsis', narrowed by 'Models')
+%     model sources ('FetchMsis', narrowed by 'Models'), into the toolbox's mex/
 %       NRLMSISE-00 C       git clone at a pinned commit into mex/nrlmsise00 (no
 %                           redistribution grant, O-34)
 %       NRLMSIS 2.1 Fortran NRL's tarball, pinned by SHA-256, unpacked into
@@ -31,7 +59,7 @@ function info = setupNonGravForces(options)
 %     data ('FetchData'), the DE440 ephemeris ('FetchKernels'), the GROOPS Earth-radiation
 %     grids ('FetchGroops') -- ALL INTO THE DATA POOL, never into the toolbox (owner, 2026-11-08:
 %     "All data go always to the data pool. Only model code or libraries go to the toolbox.")
-%       finals2000A.all     IERS Earth orientation, into <DataPool>/EOP
+%       finals2000A.all     IERS Earth orientation, through referenceSystem.downloadEop, into <DataPool>/EOP
 %       SW-All.csv          CelesTrak space weather, into <DataPool>/SpaceWeather
 %       igrf14coeffs.txt    IAGA V-MOD IGRF-14 coefficients, into <DataPool>/IGRF (the copy the tests
 %                           read is the one COMMITTED in data/igrf, which stays; a commit is not a download)
@@ -44,9 +72,8 @@ function info = setupNonGravForces(options)
 %                           publishes, into <DataPool>/CERES/EBAF (the committed two-month excerpt
 %                           stays in data/ceres)
 %       de440s.bsp          through referenceSystem.downloadKernels, into <DataPool>/SPICE
-%       GROOPS grids        into <DataPool>/EarthRadiationPressure
-%     WITHOUT A POOL each of these is REPORTED "skipped: DATAPOOL is not set" and nothing is
-%     written: no fetch falls back to the toolbox folder.
+%       GROOPS grids        into <DataPool>/EarthRadiationPressure (the two SYN1deg climatologies
+%                           are 1.25 GB each)
 %     observations for the reference days ('FetchPool', into DATAPOOL; PR #107)
 %       Dst                 Kyoto WDC FINAL hourly Dst, the month of each 'PoolDays' day and the
 %                           month before it, into <DataPool>/SpaceWeather/Dst
@@ -74,9 +101,12 @@ function info = setupNonGravForces(options)
 %                           each month, members only, from ISDC's daily archives into
 %                           <DataPool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd> (tools/dragScaleMonth.m)
 %       Swarm densities     as above, for each month
-%       SW-All, finals2000A CelesTrak's complete space-weather file and IERS finals2000A.all into
-%                           <DataPool>/SpaceWeather and <DataPool>/EOP; refetched when the file in the
-%                           pool ends before the last month (a stale copy is replaced, not trusted)
+%       SW-All, finals2000A CelesTrak's complete space-weather file and finals2000A.all (through
+%                           referenceSystem.downloadEop) into <DataPool>/SpaceWeather and <DataPool>/EOP;
+%                           refetched when the file in the pool ends before the last month (a stale
+%                           copy is replaced, not trusted)
+%   ONE RECORD PER SOURCE: a file two selections name (the Swarm month of a reference day that is
+%   also a 'PoolMonths' month) is listed and fetched once, under the first.
 %
 %   PRESENCE IS DECIDED BY THE EXACT FILE, AND A DOWNLOAD BY ITS CONTENT. Until
 %   2026-09-15 a glob decided presence, so the committed seven-month excerpts
@@ -92,8 +122,8 @@ function info = setupNonGravForces(options)
 %
 %   A build step never fetches: NonGravForces.buildMex refuses when a source is
 %   missing and names this function, because a build that reaches the network
-%   without being asked is a build nobody can audit. Every network action prints
-%   one line whatever 'Verbose' says.
+%   without being asked is a build nobody can audit. This function builds AFTER it
+%   fetched the sources. Every network action prints one line whatever 'Verbose' says.
 %
 % INPUT ARGUMENTS
 %   Name      Size  Type     Units  Description
@@ -104,6 +134,14 @@ function info = setupNonGravForces(options)
 %   Name       Size  Type     Units  Description
 %   ----       ----  ----     -----  -----------
 %   Verbose    1x1   logical  -      Print the dependency and fetch table (default true).
+%   Save       1x1   logical  -      true (default): savepath after the path is set, and write a given
+%                                    'DataPool' into the preference astrobayer/dataPool. false writes
+%                                    nothing that outlives the session: neither pathdef.m nor the
+%                                    preference (the tests and ciGate pass false).
+%   Build      1x1   string   -      "auto" (default) builds every MEX target that is not built or is
+%                                    stale and whose sources are on disk; "always" rebuilds them all
+%                                    (NonGravForces.buildMex); "never" only checks. A failed build is
+%                                    REPORTED (info.build), never raised: the targets that built work.
 %   FetchMsis  1x1   string   -      "ifMissing" (default) fetches the model sources only when absent;
 %                                    "never" leaves the network alone; "force" fetches again.
 %   Models     1xN   string   -      The atmosphere and wind models whose third-party sources are
@@ -127,43 +165,41 @@ function info = setupNonGravForces(options)
 %                                    (setupNonGravForces:modelsItems).
 %   FetchData  1x1   string   -      The same three settings for the data files.
 %   FetchGroops 1x1 string    -      The same three settings for the GROOPS Earth-radiation data,
-%                                    DEFAULT "never": the two CERES SYN1deg climatologies are
-%                                    1.25 GB EACH, so they are never pulled unasked. They are not
-%                                    committed either (O-41); they live in DATAPOOL.
+%                                    default "ifMissing" (2026-11-28; "never" until then): the two CERES
+%                                    SYN1deg climatologies are 1.25 GB EACH, which the size printed
+%                                    first says. They are not committed (O-41); they live in DATAPOOL.
 %   DataPool   1x1   string   -      Root of the shared data pool, laid out by product (SPICE, EOP,
 %                                    SpaceWeather, IGRF, CERES/EBAF, EarthRadiationPressure, GRACEFO,
 %                                    ITSG, Swarm, TOLEOS). Default "": NonGravForces.dataPool resolves
-%                                    it, the DATAPOOL environment variable first, then the older
-%                                    READING_DATA_POOL. It is NOT guessed: a download into a directory
-%                                    nobody named is not a service (R5), and without a pool every data
-%                                    fetch is skipped and reported, none falls back to the toolbox.
+%                                    it (DATAPOOL, then the preference astrobayer/dataPool, then for
+%                                    one release READING_DATA_POOL with a warning). It is NOT guessed:
+%                                    without a pool every data fetch is skipped with a warning, none
+%                                    falls back to the toolbox.
 %   FetchPool  1x1   string   -      The same three settings for the observations of the reference
-%                                    days (Dst, F30, TU Graz products, Swarm densities), into DataPool (default
-%                                    "ifMissing"; nothing happens without a DataPool). ciGate passes
-%                                    "never": the gate reads committed excerpts, not the network.
+%                                    days and months (Dst, F30, TU Graz products, Swarm and TOLEOS
+%                                    densities, Level-1B months), into DataPool (default "ifMissing").
+%                                    ciGate passes "never": the gate reads committed excerpts.
 %   PoolDays   1xN   string   -      Reference days for FetchPool, "yyyy-mm-dd", ranges "yyyy-mm-dd..yyyy-mm-dd"
 %                                    or "all" (TU Graz's operational spans; NonGravForces.fetchCatalog
-%                                    expands every selection), default the fixture days "2008-01-01"
-%                                    "2020-01-01" "2020-01-02" "2020-01-03". An EMPTY list
+%                                    expands every selection), default the catalogue's reference days
+%                                    "2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03". An EMPTY list
 %                                    (strings(1, 0)) fetches no reference-day observation at all, F30
-%                                    included: an installer that asks only for months must not get
-%                                    the fixture days on top (2026-11-06).
+%                                    included.
 %   SwarmMonths 1xS  string   -      Months of Swarm A/B/C densities alone for FetchPool, "yyyy-mm" from
-%                                    2014-01 (the first month of the HAPI header; "2013-12" was written
-%                                    here until 2026-11-06 and fetched nothing), ranges "yyyy-mm..yyyy-mm"
-%                                    or "all" (default none): the base of tools/densityDriverFit.m.
+%                                    2014-01, ranges "yyyy-mm..yyyy-mm" or "all"; default the catalogue's
+%                                    "2020-01" (the month of the reference days; 2008-01 precedes Swarm).
 %                                    About 40 MB per month for the three satellites.
 %   DensityMonths 1xD string -       Months of TU Delft's CHAMP, GRACE and GRACE-FO accelerometer
-%                                    densities (ESA TOLEOS) for FetchPool, "yyyy-mm", ranges or "all"
-%                                    (default none); each month fetches the missions flying in it. No
-%                                    mission flew 2017-11..2018-04: "all" and a range across that gap
-%                                    skip its months (info.plan lists those kept), a single gap month or
-%                                    a range inside the gap is refused (NonGravForces.fetchCatalog;
-%                                    "all" refused itself at 2017-11 until 2026-11-09).
-%   PoolMonths 1xM   string   -      Whole months for FetchPool, "yyyy-mm" from 2018-06, ranges or "all" (default none):
-%                                    GRACE-C/D Level-1B, Swarm densities and the complete space-weather
-%                                    and EOP files a month run (tools/dragScaleMonth.m) needs. A day
-%                                    archive is about 150 MB, a month about 4.5 GB.
+%                                    densities (ESA TOLEOS) for FetchPool, "yyyy-mm", ranges or "all";
+%                                    default the catalogue's "2008-01" "2020-01"; each month fetches the
+%                                    missions flying in it. No mission flew 2017-11..2018-04: "all" and a
+%                                    range across that gap skip its months (info.plan lists those kept),
+%                                    a single gap month or a range inside the gap is refused.
+%   PoolMonths 1xM   string   -      Whole months for FetchPool, "yyyy-mm" from 2018-06, ranges or "all";
+%                                    default the catalogue's "2020-01": GRACE-C/D Level-1B, Swarm densities
+%                                    and the complete space-weather and EOP files a month run
+%                                    (tools/dragScaleMonth.m) needs. A day archive is about 150 MB, a
+%                                    month about 4.5 GB. strings(1, 0) fetches no month.
 %   FetchKernels 1x1 string   -      The same three settings for the DE440 ephemeris. It is SEPARATE
 %                                    from FetchData on purpose: ciGate passes FetchData "never" so
 %                                    that the gate does not test the network for OBSERVATIONS, which
@@ -174,18 +210,28 @@ function info = setupNonGravForces(options)
 %                                    default empty = all. A listed id follows its Fetch setting; an
 %                                    id left out is treated as "never" and reported "missing (not
 %                                    selected by Items)" when absent. A listed id whose setting is
-%                                    "never" is REFUSED (setupNonGravForces:itemsNever): selecting a
-%                                    GROOPS grid needs FetchGroops "ifMissing" too. Every record in
-%                                    .sources and .data.items carries its id, which is how an
-%                                    installer maps a file back to the source it chose.
+%                                    "never" is REFUSED (setupNonGravForces:itemsNever). Every record
+%                                    in .sources and .data.items carries its id.
+%   Downloader 1x1   function_handle -  Every file download of this call except the git clone of
+%                                    NRLMSISE-00: Downloader(file, url) writes url's content to file or
+%                                    raises. Default: an https/ftp fetch with a 60 s timeout and one
+%                                    retry, and for the products of referenceSystem the owner's own
+%                                    function (the url is then "referenceSystem.downloadEop(finals2000A)"
+%                                    or "referenceSystem.downloadKernels(de440s.bsp)"). The tests inject
+%                                    one that never reaches the network. Every reply is still checked
+%                                    by its content here, whoever fetched it.
 %
 % OUTPUT ARGUMENTS
 %   Name      Size  Type     Units  Description
 %   ----      ----  ----     -----  -----------
 %   info      1x1   struct   -      .root (char), .version (char), .dataPool (string: the resolved
 %                                   pool root, "" when none is named),
+%                                   .saved (logical: savepath succeeded in this call),
+%                                   .download_MB (double: the upper bound printed before the fetches),
 %                                   .dependencies (struct array: name, required, present, version, setup),
-%                                   .mex (1xT NonGravForces.buildMex('Check') report, one element per target),
+%                                   .build (struct array: target, action "built"|"current"|"skipped"|
+%                                   "failed"|"not built", message),
+%                                   .mex (1xT NonGravForces.buildMex('Check') report after the build),
 %                                   .msis (.dir, .action "present"|"fetched"|"skipped"|"failed", .url, .commit, .message),
 %                                   .sources (struct array: name, action, dir, source, message, id),
 %                                   .models (string: the 'Models' selection), .modelsLeftOut (string:
@@ -196,38 +242,56 @@ function info = setupNonGravForces(options)
 %                                   .plan (its expanded selection: PoolDays, PoolMonths, ...)
 %
 % ERRORS
-%   None raised for absent dependencies or failed fetches: absence is REPORTED (rule R4/R5).
+%   None raised for absent dependencies or failed fetches and builds: absence is REPORTED (rule R4/R5).
 %   NonGravForces:fetchCatalog:*   A selection the catalogue refuses (syntax, range, span, unknown
 %                                  Items id), raised before any network action.
 %   setupNonGravForces:itemsNever  'Items' selects an id whose Fetch setting is "never".
 %   setupNonGravForces:modelsItems 'Items' selects a model source that 'Models' leaves out.
 %
+% WARNINGS
+%   setupNonGravForces:noDataPool       no pool is named: every data step is skipped.
+%   setupNonGravForces:savepathFailed   savepath could not write pathdef.m; the path holds for this
+%                                       session only.
+%   NonGravForces:dataPool:deprecatedFallback  the pool came from READING_DATA_POOL.
+%
+% ACCURACY
+%   Not applicable: an installer. The size printed first is the catalogue's per-item download size
+%   times the item count (sizes marked "estimate" there are good to a factor of two).
+%
+% REFERENCES
+%   docs/DATA_POOL.md (the data-pool convention, 2026-11-28); THIRD-PARTY-NOTICES.md; HANDOVER
+%   Part I (2026-11-28).
+%
 % EXAMPLE
-%   info = setupNonGravForces('FetchData', "never");
+%   info = setupNonGravForces('FetchData', "never", 'FetchPool', "never", 'FetchGroops', "never");
 %   [info.sources.name; info.sources.action]
 %   % one source over a span, nothing else touched:
 %   info = setupNonGravForces('Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31", 'DataPool', "E:\DATAPOOL");
 %   % the standard preset's density model only, no academic-licence model fetched:
 %   info = setupNonGravForces('Models', "nrlmsise00", 'FetchData', "never"); info.modelsLeftOut
 %
-% See also NonGravForces.dependencyReport, NonGravForces.buildMex, runNgfTests.
+% See also NonGravForces.dataPool, NonGravForces.fetchCatalog, NonGravForces.dependencyReport,
+% NonGravForces.buildMex, runNgfTests.
 %
-% KEYWORDS setup path dependencies fetch
-% Created 2026-08-27 by Claude Fable 5 (Anthropic) for Matthias Weigelt; content-checked fetches and NRLMSIS 2.1 2026-09-15 by Claude Opus 5 (Anthropic); FetchPool 2026-10-26 by Claude Opus 5.5 (Anthropic); Items, ranges and "all" through NonGravForces.fetchCatalog 2026-11-06 by Claude Opus 5.5 (Anthropic); every data fetch into the data pool (NonGravForces.dataPool) 2026-11-08 by Claude Opus 5.5 (Anthropic); 'Models' 2026-11-28 by Claude Opus 5.5 (Anthropic).
+% KEYWORDS setup install path savepath build dependencies fetch data pool
+% Created 2026-08-27 by Claude Fable 5 (Anthropic) for Matthias Weigelt; content-checked fetches and NRLMSIS 2.1 2026-09-15 by Claude Opus 5 (Anthropic); FetchPool 2026-10-26 by Claude Opus 5.5 (Anthropic); Items, ranges and "all" through NonGravForces.fetchCatalog 2026-11-06 by Claude Opus 5.5 (Anthropic); every data fetch into the data pool (NonGravForces.dataPool) 2026-11-08 by Claude Opus 5.5 (Anthropic); 'Models' 2026-11-28 by Claude Opus 5.5 (Anthropic); the whole installation by default (Save, Build, the catalogue's default extent, owners' fetches, Downloader) 2026-11-28 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Verbose (1,1) logical = true
+    options.Save (1,1) logical = true
+    options.Build (1,1) string {mustBeMember(options.Build, ["auto","always","never"])} = "auto"
     options.FetchMsis (1,1) string {mustBeMember(options.FetchMsis, ["ifMissing","never","force"])} = "ifMissing"
     options.Models (1,:) string {mustBeMember(options.Models, ["nrlmsise00","nrlmsis21","hwm14","dtm2020"])} = ["nrlmsise00","nrlmsis21","hwm14","dtm2020"]
     options.FetchData (1,1) string {mustBeMember(options.FetchData, ["ifMissing","never","force"])} = "ifMissing"
     options.FetchKernels (1,1) string {mustBeMember(options.FetchKernels, ["ifMissing","never","force"])} = "ifMissing"
-    options.FetchGroops (1,1) string {mustBeMember(options.FetchGroops, ["ifMissing","never","force"])} = "never"
+    options.FetchGroops (1,1) string {mustBeMember(options.FetchGroops, ["ifMissing","never","force"])} = "ifMissing"
     options.DataPool (1,1) string = ""
     options.FetchPool (1,1) string {mustBeMember(options.FetchPool, ["ifMissing","never","force"])} = "ifMissing"
-    options.PoolDays (1,:) string = ["2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"]
-    options.PoolMonths (1,:) string = strings(1, 0)
-    options.SwarmMonths (1,:) string = strings(1, 0)
-    options.DensityMonths (1,:) string = strings(1, 0)
+    options.PoolDays (1,:) string = localDefault("PoolDays")
+    options.PoolMonths (1,:) string = localDefault("PoolMonths")
+    options.SwarmMonths (1,:) string = localDefault("SwarmMonths")
+    options.DensityMonths (1,:) string = localDefault("DensityMonths")
     options.Items (1,:) string = strings(1, 0)
+    options.Downloader (1,1) function_handle = @localDownload
 end
 % THE PINS AND URLS LIVE HERE AND NOWHERE ELSE (rule R1). Moving a pin is an act with a run behind it.
 % NRLMSISE-00: bc9a2fe is "gtd7: fix output at 32.5 km" (Argon densities and a memory corruption fixed
@@ -261,11 +325,16 @@ DTM2020_FILES = struct( ...
     'url',  {DTM2020_BASE + "src/libswamif/dtm2020_F107_Kp-subr_MCM.f90", DTM2020_BASE + "data/DTM_2020_F107_Kp.dat", DTM2020_BASE + "LICENSE"}, ...
     'sha256', {"1b109af61c85b90177d028e89fa0a6ba1c7208fb6e0f50fb1a793062a1e2f208", "c08f7ca61a3521a736a857850bd6cacd169f9302c356dc8523608b1a1d941588", ...
                "b45cc69494a849efd7232d3e2de85480c8ac6e389c974244a9b882aeab4e5085"});
-EOP_URL = "https://datacenter.iers.org/data/9/finals2000A.all";
+% EOP IS referenceSystem's PRODUCT (DATA_POOL.md section 4): no URL here. The finals2000A download from
+% datacenter.iers.org that lived on this line until 2026-11-28 was a second download of another
+% toolbox's product; referenceSystem.downloadEop owns where finals2000A comes from.
+EOP_SOURCE = "referenceSystem.downloadEop(finals2000A)";
 SW_URL = "https://celestrak.org/SpaceData/SW-All.csv";
 % IGRF-14, IAGA V-MOD. Verified 2026-09-09: byte-identical to the SHA-256 data/igrf/README.md records.
 IGRF_URL = "https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt";
 % GRACE-FO Level-1B is anonymously available at GFZ's ISDC (owner, 2026-09-09): one archive per day.
+% It is gracefoReading's product (DATA_POOL.md section 3); gracefoReading has no fetch function yet
+% (gracefoReading.fetchL1b is planned, 2026-11-28), so this fetch stays here, into the product's folder.
 L1B_BASE = "https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04";
 L1B_DAY = "2020-01-01";
 L1B_MEMBERS = ["GNV1B_2020-01-01_C_04.txt", "SCA1B_2020-01-01_C_04.txt", "MAG1B_2020-01-01_C_04.txt"];
@@ -278,7 +347,7 @@ CERES_FILES = ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_20000
 CERES_SHA256 = ["6869b2207d86ec6581a6518f63b65f41fc209dda4ea5e64afbf6f3b6d47ea592", ...
                 "1e611d51416d512a945ee4a61983f5c88a991f08a6aee6d6d7662ea76bd9ab5a", ...
                 "3e4cd4ad8f1c283369cd2dd385ac3f655c4e10c9ed2a6b954b829097a61125e8"];
-% DE440: the planetary ephemeris the precise preset names. THE URL IS NOT HERE -- 
+% DE440: the planetary ephemeris the precise preset names. THE URL IS NOT HERE --
 % referenceSystem.downloadKernels calls itself "the SINGLE AUTHORITY for where these files come
 % from" and it is, so this toolbox asks that catalogue to fetch and pins only WHAT ARRIVES.
 % de440s.bsp is the short issue (1849-2150), ample for anything GRACE-era, 32 726 016 bytes.
@@ -323,6 +392,7 @@ SWARM_SATS = ["A" "B" "C"];
 % this function fetches by; it is read from there below (2026-11-06).
 DE440_FILE = "de440s.bsp";
 DE440_SHA256 = "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2";
+dl = options.Downloader;
 root = fileparts(mfilename('fullpath'));
 addpath(root, fullfile(root,'tests'), fullfile(root,'tools'), fullfile(root,'demos'), fullfile(root,'tutorials'));
 % THE SELECTION IS EXPANDED AND CHECKED BEFORE ANY NETWORK ACTION, by the unit that owns the ids, the
@@ -331,11 +401,24 @@ addpath(root, fullfile(root,'tests'), fullfile(root,'tools'), fullfile(root,'dem
 [catalog, plan] = NonGravForces.fetchCatalog('PoolDays', options.PoolDays, 'PoolMonths', options.PoolMonths, ...
     'SwarmMonths', options.SwarmMonths, 'DensityMonths', options.DensityMonths, 'Items', options.Items);
 modes = localModes(catalog, options);
-% THE POOL ROOT: 'DataPool', else DATAPOOL, else READING_DATA_POOL (NonGravForces.dataPool owns the
-% order). "" when none is named: every data step then reports itself skipped and writes nothing.
-pool = NonGravForces.dataPool(options.DataPool, 'Required', false);
+% THE POOL ROOT: 'DataPool', else DATAPOOL, else the preference astrobayer/dataPool, else (one release)
+% READING_DATA_POOL; NonGravForces.dataPool owns the order and, with 'Remember', writes a given root into
+% the preference. "" when none is named: every data step then reports itself skipped and writes nothing.
+pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', options.Save);
 modeOf = @(id) modes(id);
 TOLEOS = plan.toleos;
+% THE SIZE FIRST (DATA_POOL.md section 5): what this selection can download, before anything is fetched.
+fetching = arrayfun(@(k) modes(catalog.id(k)) ~= "never", (1:height(catalog))');
+if strlength(pool) == 0
+    fetching = fetching & catalog.destination ~= "pool";
+end
+info.download_MB = sum(catalog.count(fetching) .* catalog.download_MB(fetching));
+fprintf('setupNonGravForces: this selection downloads up to %.0f MB (%.2f GB) of %d source(s); files already present are not fetched again\n', ...
+    info.download_MB, info.download_MB / 1024, nnz(fetching & catalog.count > 0));
+if strlength(pool) == 0
+    warning('setupNonGravForces:noDataPool', '%s', "no data pool is named: every data download is skipped and nothing " + ...
+        "is written into the toolbox -> set the DATAPOOL environment variable or pass 'DataPool' once (any astrobayer setup)");
+end
 % Help-browser registration: info.xml at the root is picked up by doc.
 try
     builddocsearchdb(fullfile(root,'doc','html'));
@@ -344,13 +427,23 @@ catch
 end
 info.root    = root;
 info.version = NonGravForces.toolboxVersion('string');
+info.saved = false;
+if options.Save
+    % savepath returns 1 instead of raising when pathdef.m is not writable (a shared installation).
+    if savepath() == 0
+        info.saved = true;
+    else
+        warning('setupNonGravForces:savepathFailed', '%s', "savepath could not write pathdef.m: the path holds for this " + ...
+            "session only -> run MATLAB with write access to pathdef.m, or call setupNonGravForces in startup.m");
+    end
+end
 info.dependencies = NonGravForces.dependencyReport('Verbose', options.Verbose);
 info.msis = localFetchMsis(root, MSIS_URL, MSIS_COMMIT, modeOf("nrlmsise00"));
 msis21 = localFetchArchive("nrlmsis21", fullfile(root, 'mex', 'nrlmsis21'), "msis_calc.F90", MSIS21_URL, MSIS21_SHA256, ...
     modeOf("nrlmsis21"), "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
-    "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).");
-hwm14 = localFetchFiles("hwm14", fullfile(root, 'mex', 'hwm14'), HWM14_FILES, modeOf("hwm14"));
-dtm2020 = localFetchFiles("dtm2020", fullfile(root, 'mex', 'dtm2020'), DTM2020_FILES, modeOf("dtm2020"));
+    "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).", dl);
+hwm14 = localFetchFiles("hwm14", fullfile(root, 'mex', 'hwm14'), HWM14_FILES, modeOf("hwm14"), dl);
+dtm2020 = localFetchFiles("dtm2020", fullfile(root, 'mex', 'dtm2020'), DTM2020_FILES, modeOf("dtm2020"), dl);
 if dtm2020.action == "fetched"
     dtm2020.message = "The DTM software is property of CNES, licensed for academic, non-commercial purposes only; it may not be modified " + ...
         "or redistributed (mex/dtm2020/LICENSE_MCM_DTM.txt). Mention CNES's DTM in any publication of results based on it.";
@@ -374,23 +467,27 @@ for s = 1:numel(info.sources)
         info.sources(s).message = strtrim(info.sources(s).message + " " + note);
     end
 end
-info.data = localFetchData(pool, EOP_URL, SW_URL, IGRF_URL, L1B_BASE, L1B_DAY, L1B_MEMBERS, modeOf);
+% THE BUILD, AFTER THE SOURCES ARE ON DISK (DATA_POOL.md section 5, step 2).
+info.build = localBuild(options.Build);
+info.data = localFetchData(pool, EOP_SOURCE, SW_URL, IGRF_URL, L1B_BASE, L1B_DAY, L1B_MEMBERS, modeOf, dl);
 info.data.mode = options.FetchData;
-info.data.items = [info.data.items, localFetchCeres(pool, CERES_BASE, CERES_FILES, CERES_SHA256, modeOf("ceres"))];
-info.data.items = [info.data.items, localFetchKernel(pool, DE440_FILE, DE440_SHA256, modeOf("de440"))];
+info.data.items = [info.data.items, localFetchCeres(pool, CERES_BASE, CERES_FILES, CERES_SHA256, modeOf("ceres"), dl)];
+info.data.items = [info.data.items, localFetchKernel(pool, DE440_FILE, DE440_SHA256, modeOf("de440"), dl)];
 info.dataPool = pool;
-info.data.items = [info.data.items, localFetchGroops(pool, GROOPS_BASE, GROOPS_FILES, modeOf)];
+info.data.items = [info.data.items, localFetchGroops(pool, GROOPS_BASE, GROOPS_FILES, modeOf, dl)];
+% ONE RECORD PER SOURCE: a file named by two selections (the Swarm month of a reference day that is also
+% a PoolMonths month and a SwarmMonths month) is fetched and listed once, under the first that names it.
 info.data.items = [info.data.items, localFetchPool(pool, plan.PoolDays, DST_BASE, F30_BASE, F30_FILES, ...
-    ITSG_BASE, ITSG_PRODUCTS, SWARM_HAPI, SWARM_SATS, TOLEOS, plan.swarmFirst, modeOf)];
+    ITSG_BASE, ITSG_PRODUCTS, SWARM_HAPI, SWARM_SATS, TOLEOS, plan.swarmFirst, modeOf, dl)];
 info.data.items = [info.data.items, localFetchPoolMonths(pool, plan.PoolMonths, L1B_BASE, L1B_MONTH_PRODUCTS, ...
-    SWARM_HAPI, SWARM_SATS, EOP_URL, SW_URL, plan.swarmFirst, modeOf)];
+    SWARM_HAPI, SWARM_SATS, EOP_SOURCE, SW_URL, plan.swarmFirst, modeOf, dl, info.data.items)];
 if ~isempty(plan.SwarmMonths) && strlength(pool) > 0
-    info.data.items = [info.data.items, localFetchTargets(localNoItems(), ...
-        localSwarmTargets(pool, datetime(plan.SwarmMonths, 'InputFormat', 'yyyy-MM'), SWARM_HAPI, SWARM_SATS), modeOf)];
+    info.data.items = [info.data.items, localFetchTargets(localNoItems(), localUnlisted( ...
+        localSwarmTargets(pool, datetime(plan.SwarmMonths, 'InputFormat', 'yyyy-MM'), SWARM_HAPI, SWARM_SATS), info.data.items), modeOf, dl)];
 end
 if ~isempty(plan.DensityMonths) && strlength(pool) > 0
-    info.data.items = [info.data.items, localFetchTargets(localNoItems(), ...
-        localToleosTargets(pool, datetime(plan.DensityMonths, 'InputFormat', 'yyyy-MM'), SWARM_HAPI, TOLEOS), modeOf)];
+    info.data.items = [info.data.items, localFetchTargets(localNoItems(), localUnlisted( ...
+        localToleosTargets(pool, datetime(plan.DensityMonths, 'InputFormat', 'yyyy-MM'), SWARM_HAPI, TOLEOS), info.data.items), modeOf, dl)];
 end
 % An item left out by 'Items' says so, instead of naming a Fetch setting the caller did not choose.
 if ~isempty(options.Items)
@@ -402,14 +499,17 @@ if ~isempty(options.Items)
 end
 info.catalog = catalog;
 info.plan = plan;
-info.mex = NonGravForces.buildMex('Check', true);      % 1xT: one element per target
+info.mex = NonGravForces.buildMex('Check', true);      % 1xT: one element per target, after the build
 if options.Verbose
+    fprintf('PATH %s\n', localSavedText(options.Save, info.saved));
     for m = 1:numel(info.mex)
         if info.mex(m).upToDate, state = 'built, current';
         elseif info.mex(m).present, state = 'built, STALE (sources changed): run NonGravForces.buildMex';
         else, state = 'NOT BUILT: run NonGravForces.buildMex (the caller of this gateway refuses until then)';
         end
         [~, gw] = fileparts(info.mex(m).file);
+        b = info.build([info.build.target] == info.mex(m).target);
+        if ~isempty(b) && b(1).action ~= "current", state = [state ' [' char(b(1).action) ']']; end %#ok<AGROW>
         fprintf('MEX  %-14s %s\n', gw, state);
     end
     for s = 1:numel(info.sources)
@@ -424,21 +524,92 @@ if options.Verbose
 end
 end
 
-function d = localFetchData(pool, eopUrl, swUrl, igrfUrl, l1bBase, l1bDay, l1bMembers, modeOf)
+function v = localDefault(name)
+%LOCALDEFAULT The catalogue's default extent for one selection option (NonGravForces.fetchCatalog owns it).
+[~, ~, d] = NonGravForces.fetchCatalog();
+v = d.(name);
+end
+
+function t = localSavedText(save, saved)
+%LOCALSAVEDTEXT The one line the Verbose table gives the path.
+if ~save, t = "on the path for this session ('Save' false: pathdef.m not written)";
+elseif saved, t = "on the path and saved (savepath)";
+else, t = "on the path for this session only: savepath failed (warning setupNonGravForces:savepathFailed)";
+end
+end
+
+function b = localBuild(mode)
+%LOCALBUILD Build the MEX gateways after the sources are fetched; REPORT every outcome, raise none.
+%   "auto": every target that is not current and whose sources are on disk, one at a time, so one
+%   that fails (a missing gfortran, gjToolbox absent for rhs) leaves the others built. "always":
+%   NonGravForces.buildMex() over all targets, which skips and reports a target whose model is absent.
+%   "never": the check alone.
+b = struct('target', {}, 'action', {}, 'message', {});
+check = NonGravForces.buildMex('Check', true);
+for c = check
+    b(end+1) = struct('target', c.target, 'action', "not built", 'message', c.message); %#ok<AGROW>
+    if c.upToDate, b(end).action = "current"; end
+end
+if mode == "never", return, end
+if mode == "always"
+    fprintf('setupNonGravForces: building every MEX target (NonGravForces.buildMex)\n');
+    try
+        rep = NonGravForces.buildMex();
+        for r = rep
+            k = find([b.target] == r.target, 1);
+            if r.built, b(k).action = "built"; else, b(k).action = "skipped"; end
+            b(k).message = r.message;
+        end
+    catch err
+        [b.action] = deal("failed");
+        [b.message] = deal(string(err.identifier) + ": " + string(err.message));
+    end
+    return
+end
+for k = 1:numel(check)
+    c = check(k);
+    if c.upToDate, continue, end
+    if ~c.sourcesPresent
+        b(k).action = "skipped";
+        if strlength(b(k).message) == 0
+            b(k).message = "its sources are not on disk -> run setupNonGravForces with the model fetched";
+        end
+        continue
+    end
+    fprintf('setupNonGravForces: building MEX target %s\n', c.target);
+    try
+        NonGravForces.buildMex('Target', c.target);
+        b(k).action = "built";
+    catch err
+        b(k).action = "failed";
+        b(k).message = string(err.identifier) + ": " + string(err.message);
+        fprintf('setupNonGravForces: building %s failed: %s\n', c.target, b(k).message);
+    end
+end
+end
+
+function t = localUnlisted(t, items)
+%LOCALUNLISTED Drop the targets whose (id, source) a record already lists: one record per source.
+if isempty(t) || isempty(items), return, end
+have = [items.id] + " " + [items.source];
+t = t(~ismember([t.id] + " " + [t.url], have));
+end
+
+function d = localFetchData(pool, eopSource, swUrl, igrfUrl, l1bBase, l1bDay, l1bMembers, modeOf, dl)
 %LOCALFETCHDATA The data files that can be had without an account, each checked by its content, into the pool.
 %   The folders are the pool's products, shared with every toolbox that reads them: EOP and
 %   SpaceWeather are the folders 'PoolMonths' refreshes, and the reference day is the Level-1B day
 %   folder a month run reads. Without a pool every item is reported skipped and nothing is written.
 url = l1bBase + "/" + extractBefore(l1bDay, 5) + "/gracefo_1B_" + l1bDay + "_RL04.ascii.noLRI.tgz";
 if strlength(pool) == 0
-    items = [localNoPool("eop", eopUrl, "eop"), localNoPool("spaceweather", swUrl, "spaceweather"), ...
+    items = [localNoPool("eop", eopSource, "eop"), localNoPool("spaceweather", swUrl, "spaceweather"), ...
         localNoPool("igrf", igrfUrl, "igrf"), localNoPool("l1b", url, "l1b-reference")];
     d = struct('items', items, 'mode', "");
     return
 end
 items = localNoItems();
 % name, folder, exact file, url, content check (a pattern the file's head must match)
-targets = {"eop", fullfile(pool, "EOP"), "finals2000A.all", eopUrl, '^\s*\d{1,2}\s*\d{1,2}\s*\d{1,2}\s+\d{5}\.\d{2}\s+[IP]'; ...
+targets = {"eop", fullfile(pool, "EOP"), "finals2000A.all", eopSource, '^\s*\d{1,2}\s*\d{1,2}\s*\d{1,2}\s+\d{5}\.\d{2}\s+[IP]'; ...
            "spaceweather", fullfile(pool, "SpaceWeather"), "SW-All.csv", swUrl, '^DATE,BSRN,ND,KP1'; ...
            "igrf", fullfile(pool, "IGRF"), "igrf14coeffs.txt", igrfUrl, 'IGRF'};
 for t = 1:size(targets, 1)
@@ -458,7 +629,7 @@ for t = 1:size(targets, 1)
     fprintf('setupNonGravForces: fetching %s from %s\n', targets{t, 1}, targets{t, 4});
     ok = false;
     try
-        localDownload(tmp, targets{t, 4});  % CelesTrak answered 503 once and 200 on the retry
+        dl(tmp, targets{t, 4});  % CelesTrak answered 503 once and 200 on the retry; eop: referenceSystem.downloadEop
         ok = true;
     catch err
         rec.action = "failed: " + string(err.message);
@@ -491,7 +662,7 @@ else
     cleanup = onCleanup(@() localQuietDelete(tmp));
     fprintf('setupNonGravForces: fetching GRACE-FO Level-1B %s (about 147 MB) from %s\n', l1bDay, url);
     try
-        localDownload(tmp, url);
+        dl(tmp, url);
         mkdir(unpack);
         tarFile = gunzip(tmp, unpack);
         localTarMembers(tarFile{1}, l1bMembers, unpack);
@@ -516,7 +687,7 @@ items(end+1) = rec;
 d = struct('items', items, 'mode', "");
 end
 
-function items = localFetchGroops(pool, base, files, modeOf)
+function items = localFetchGroops(pool, base, files, modeOf, dl)
 %LOCALFETCHGROOPS The GROOPS Earth-radiation grids, into a dedicated DATAPOOL subfolder.
 %   THE POOL IS NAMED, NEVER GUESSED. Without DATAPOOL this reports and does nothing: choosing a
 %   directory for 2.5 GB on the user's behalf is not a service (R5), and the owner keeps the pool on
@@ -557,7 +728,7 @@ for k = 1:numel(files)
     cleanup = onCleanup(@() localQuietDelete(tmp));
     fprintf('setupNonGravForces: fetching %s from %s\n', files(k).name, url);
     try
-        localDownload(tmp, url);
+        dl(tmp, url);
         if localGroopsMagic(tmp)
             movefile(tmp, dst, 'f');
             rec.action = "fetched";
@@ -577,7 +748,7 @@ for k = 1:numel(files)
 end
 end
 
-function items = localFetchPool(pool, days, dstBase, f30Base, f30Files, itsgBase, itsgProducts, swarmHapi, swarmSats, toleos, swarmFirst, modeOf)
+function items = localFetchPool(pool, days, dstBase, f30Base, f30Files, itsgBase, itsgProducts, swarmHapi, swarmSats, toleos, swarmFirst, modeOf, dl)
 %LOCALFETCHPOOL Observations of the reference days into DATAPOOL: Dst, F30, TU Graz's products, Swarm and TOLEOS densities.
 %   The pool is named, never guessed (localFetchGroops says why). Every reply is checked by its first
 %   lines before it replaces anything -- for a .gz, those of what it decompresses to -- and a failure
@@ -622,7 +793,7 @@ end
 targets = [targets, localSwarmTargets(pool, unique(first(first >= swarmFirst)), swarmHapi, swarmSats)];
 % TOLEOS: the month of each day, for every mission flying in it
 targets = [targets, localToleosTargets(pool, unique(first), swarmHapi, toleos)];
-items = localFetchTargets(items, targets, modeOf);
+items = localFetchTargets(items, targets, modeOf, dl);
 end
 
 function t = localToleosTargets(pool, months, hapi, toleos)
@@ -658,9 +829,10 @@ for m = months
 end
 end
 
-function items = localFetchTargets(items, targets, modeOf)
+function items = localFetchTargets(items, targets, modeOf, dl)
 %LOCALFETCHTARGETS Fetch each target unless present, keep a reply only when its head matches.
 %   modeOf maps a target's id to its mode; a plain mode string is accepted for a whole list.
+%   dl is the call's Downloader (https, ftp and the owners' functions alike).
 for t = targets
     if isa(modeOf, 'function_handle'), mode = modeOf(t.id); else, mode = modeOf; end
     rec = struct('name', t.name, 'action', "present", 'file', t.dst, 'source', t.url, 'id', t.id);
@@ -681,11 +853,7 @@ for t = targets
     cleanup = onCleanup(@() localQuietDelete(tmp));
     fprintf('setupNonGravForces: fetching %s from %s\n', t.name, t.url);
     try
-        if startsWith(t.url, "ftp://")
-            localFtpGet(tmp, t.url);
-        else
-            localDownload(tmp, t.url);
-        end
+        dl(tmp, t.url);
         if localPoolContent(tmp, t.check, gz)
             movefile(tmp, t.dst, 'f');
             rec.action = "fetched";
@@ -705,13 +873,14 @@ for t = targets
 end
 end
 
-function items = localFetchPoolMonths(pool, months, l1bBase, products, swarmHapi, swarmSats, eopUrl, swUrl, swarmFirst, modeOf)
+function items = localFetchPoolMonths(pool, months, l1bBase, products, swarmHapi, swarmSats, eopSource, swUrl, swarmFirst, modeOf, dl, listed)
 %LOCALFETCHPOOLMONTHS Whole months into DATAPOOL: GRACE-C/D Level-1B members, Swarm, SW-All and finals2000A.
 %   Everything a month run of tools/dragScaleMonth.m reads. The two complete files are judged by
 %   COVERAGE, not existence: one that ends before the last month's last day is refetched, since an
 %   old copy is a file that exists and is wrong. A Level-1B day is present when all its members are;
 %   otherwise its archive (about 150 MB) is fetched, the members are cut out with localTarMembers and
-%   kept only if each starts with an L1B 'header:', and the archive is deleted.
+%   kept only if each starts with an L1B 'header:', and the archive is deleted. A Swarm month a
+%   record of listed (the reference days' records) already names is not listed again.
 items = localNoItems();
 if isempty(months), return, end
 if strlength(pool) == 0
@@ -721,7 +890,7 @@ end
 m = unique(datetime(months, 'InputFormat', 'yyyy-MM'));
 lastDay = dateshift(max(m), 'end', 'month');
 % complete space weather and EOP, refetched when stale
-whole = struct('name', {"pool spaceweather", "pool eop"}, 'url', {swUrl, eopUrl}, ...
+whole = struct('name', {"pool spaceweather", "pool eop"}, 'url', {swUrl, eopSource}, ...
     'dst', {string(fullfile(pool, "SpaceWeather", "SW-All.csv")), string(fullfile(pool, "EOP", "finals2000A.all"))}, ...
     'check', {'^DATE,BSRN,ND,KP1', '^\s*\d{1,2}\s*\d{1,2}\s*\d{1,2}\s+\d{5}\.\d{2}\s+[IP]'}, ...
     'id', {"pool-spaceweather", "pool-eop"});
@@ -732,9 +901,9 @@ for k = 1:numel(whole)
     if mode == "ifMissing" && isfile(whole(k).dst) && ~(localLastDate(whole(k).dst, kinds(k)) >= lastDay)
         use = "force";
     end
-    items = localFetchTargets(items, whole(k), use);
+    items = localFetchTargets(items, whole(k), use, dl);
 end
-items = localFetchTargets(items, localSwarmTargets(pool, m(m >= swarmFirst), swarmHapi, swarmSats), modeOf);
+items = localFetchTargets(items, localUnlisted(localSwarmTargets(pool, m(m >= swarmFirst), swarmHapi, swarmSats), [listed, items]), modeOf, dl);
 mode = modeOf("pool-l1b");
 % GRACE-FO Level-1B, both satellites, every day of every month
 for mm = m
@@ -758,7 +927,7 @@ for mm = m
         cleanup = onCleanup(@() localQuietDelete(tmp));
         fprintf('setupNonGravForces: fetching GRACE-FO Level-1B %s (about 150 MB) from %s\n', ymd, url);
         try
-            localDownload(tmp, url);
+            dl(tmp, url);
             mkdir(unpack);
             tarFile = gunzip(tmp, unpack);
             localTarMembers(tarFile{1}, members, unpack);
@@ -832,8 +1001,8 @@ end
 function modes = localModes(catalog, options)
 %LOCALMODES The mode of every catalogue id: its Fetch setting, or "never" when 'Items' leaves it out.
 %   A SELECTED ID WHOSE SETTING IS "never" IS REFUSED, not skipped (R4): naming a source in 'Items'
-%   and forbidding its fetch in the same call cannot both be meant. FetchGroops defaults to "never",
-%   so selecting a GROOPS grid needs FetchGroops "ifMissing" (or "force") as well.
+%   and forbidding its fetch in the same call cannot both be meant: 'Items' "groops-grid" with
+%   'FetchGroops' "never" is refused.
 %   A MODEL SOURCE 'Models' LEAVES OUT IS "never" whatever FetchMsis says; 'Items' naming one is refused.
 modes = dictionary(string.empty, string.empty);
 for k = 1:height(catalog)
@@ -906,25 +1075,27 @@ if isempty(n) || n < 7 || n > 64, return; end
 tf = startsWith(string(fread(fid, n, '*char')'), "gridded");
 end
 
-function items = localFetchKernel(pool, file, sha256, mode)
+function items = localFetchKernel(pool, file, sha256, mode, dl)
 %LOCALFETCHKERNEL The DE440 planetary ephemeris, fetched through referenceSystem's catalogue.
 %   TWO JOBS, ONE AUTHORITY EACH (R1). referenceSystem.downloadKernels owns where the kernel comes
-%   from -- it says so in its own help and this toolbox does not repeat the URL. What belongs here
-%   is the pin: the SHA-256 of the file this project has actually tested against, so a silently
-%   reissued kernel is a finding and not a mystery.
+%   from -- it says so in its own help and this toolbox does not repeat the URL; the Downloader's
+%   default calls it (localOwnerKernel). What belongs here is the pin: the SHA-256 of the file this
+%   project has actually tested against, so a silently reissued kernel is a finding and not a mystery.
 %
 %   It is fetched and never committed: 32.7 MB of binary that NAIF publishes and keeps current.
 %   It is DATA, so it goes to <pool>/SPICE, the pool's one copy every toolbox shares (2026-11-08;
-%   until then data/kernels in the toolbox). Without a pool it is reported skipped.
+%   until then data/kernels in the toolbox). Without a pool it is reported skipped. The download
+%   lands in a temporary file and replaces nothing until its digest is the pin (2026-11-28; until then
+%   downloadKernels wrote straight into SPICE and a file failing its check had to be deleted there).
+source = "referenceSystem.downloadKernels(" + file + ")";
 if strlength(pool) == 0
-    items = localNoPool("de440", "referenceSystem.downloadKernels(Set=minimal, Span=short)", "de440");
+    items = localNoPool("de440", source, "de440");
     return
 end
 items = localNoItems();
 folder = fullfile(pool, "SPICE");
 dst = fullfile(folder, file);
-rec = struct('name', "de440", 'action', "present", 'file', string(dst), ...
-    'source', "referenceSystem.downloadKernels(Set=minimal, Span=short)", 'id', "de440");
+rec = struct('name', "de440", 'action', "present", 'file', string(dst), 'source', source, 'id', "de440");
 present = isfile(dst);
 if present && mode ~= "force"
     % CONTENT, NOT EXISTENCE. A pin checked only at download time protects the first run on a
@@ -951,58 +1122,32 @@ if mode == "never"
     items(end+1) = rec;
     return
 end
-if strlength(string(which('referenceSystem.downloadKernels'))) == 0
-    % The installer does not require referenceSystem to be on the path yet; say so instead of
-    % failing, because every other fetch here works without it.
-    rec.action = "skipped: referenceSystem is not on the path -> run setupReferenceSystem first";
-    rec.file = "";
-    items(end+1) = rec;
-    return
-end
-if ~isfolder(folder), mkdir(folder); end
-fprintf('setupNonGravForces: fetching %s through referenceSystem.downloadKernels (about 33 MB)\n', file);
+tmp = [tempname '.bsp'];
+cleanup = onCleanup(@() localQuietDelete(tmp));
+fprintf('setupNonGravForces: fetching %s through %s (about 33 MB)\n', file, source);
 try
-    % READ THE MANIFEST BEFORE THE FILE. downloadKernels does not throw on a failed fetch: it warns
-    % and returns a "FAILED | reason" row, and writes nothing. On CI run 38733381139 NAIF closed the
-    % connection, the file was never produced, and hashing it reported "Invalid file identifier" in
-    % place of the network error -- the gate went red for the right reason under the wrong name.
-    manifest = referenceSystem.downloadKernels('Set', "minimal", 'Span', "short", 'Mode', "download", ...
-        'CacheDir', string(folder), 'Overwrite', mode == "force");
-    row = manifest(manifest.File == string(file), :);
-    if ~isempty(row) && startsWith(row.Status(1), "FAILED")
-        error('setupNonGravForces:download', '%s', ...
-            "download: " + strtrim(extractAfter(row.Status(1), "FAILED |")) + ...
-            " -> nothing was written; rerun setupNonGravForces('FetchKernels', ""force"") when NAIF answers");
-    end
-    if ~isfile(dst)
-        error('setupNonGravForces:download', '%s', "download: referenceSystem.downloadKernels reported " + ...
-            "status """ + strjoin(string(row.Status), ", ") + """ but wrote no " + string(file) + " in " + string(folder) + ...
-            " -> fetch it by hand into that folder, or rerun when NAIF answers");
-    end
-    got = localSha256(dst);
+    dl(tmp, source);
+    got = localSha256(tmp);
     if got == sha256
+        if ~isfolder(folder), mkdir(folder); end
+        movefile(tmp, dst, 'f');
         rec.action = "fetched";
     else
-        % DELETE IT. downloadKernels writes straight to the destination, so a file that fails its
-        % check is sitting exactly where every consumer looks; on 2026-09-16 the tests read one and
-        % passed, and the run reported "failed" and GREEN in the same log. An unverified file must
-        % not survive the verification that rejected it.
-        localQuietDelete(dst);
         rec.action = "failed: SHA-256 " + got + " is not the pinned " + sha256 + ...
-            " -> the file was DELETED; NAIF may have reissued the kernel, so verify it by hand before repinning";
+            " -> the download was discarded; NAIF may have reissued the kernel, so verify it by hand before repinning";
         rec.file = "";
     end
 catch err
     rec.action = "failed: " + string(err.message);
     rec.file = "";
 end
-if rec.action ~= "fetched" && rec.action ~= "present"
+if rec.action ~= "fetched"
     fprintf('setupNonGravForces: %s\n', rec.action);
 end
 items(end+1) = rec;
 end
 
-function items = localFetchCeres(pool, base, files, sha256, mode)
+function items = localFetchCeres(pool, base, files, sha256, mode, dl)
 %LOCALFETCHCERES The CERES EBAF files, each kept only if its SHA-256 is ESGF's, into <pool>/CERES/EBAF.
 if strlength(pool) == 0
     items = localNoPool("ceres", base, "ceres");
@@ -1026,7 +1171,7 @@ for k = 1:numel(files)
     cleanup = onCleanup(@() localQuietDelete(tmp));
     fprintf('setupNonGravForces: fetching CERES EBAF %s from %s\n', variable, url);
     try
-        localDownload(tmp, url);
+        dl(tmp, url);
         got = localSha256(tmp);
         if got == sha256(k)
             movefile(tmp, dst, 'f');
@@ -1112,7 +1257,7 @@ if isfile(f)
 end
 end
 
-function rec = localFetchArchive(name, dst, marker, url, sha256, mode, notice)
+function rec = localFetchArchive(name, dst, marker, url, sha256, mode, notice, dl)
 %LOCALFETCHARCHIVE A pinned tarball of model source, unpacked into dst after its digest matched.
 rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', url, 'message', "");
 here = isfile(fullfile(dst, marker));
@@ -1124,7 +1269,7 @@ fprintf('setupNonGravForces: fetching %s from %s\n', name, url);
 tmp = [tempname '.tar.gz'];
 cleanup = onCleanup(@() localQuietDelete(tmp));
 try
-    localDownload(tmp, url);
+    dl(tmp, url);
 catch err
     rec.action = "failed"; rec.message = "download failed: " + string(err.message) + " -> fetch " + url + " by hand and unpack it into " + dst;
     fprintf('setupNonGravForces: %s\n', rec.message);
@@ -1144,7 +1289,7 @@ rec.action = "fetched";
 rec.message = notice;
 end
 
-function rec = localFetchFiles(name, dst, files, mode)
+function rec = localFetchFiles(name, dst, files, mode, dl)
 %LOCALFETCHFILES Model source files fetched one by one into dst, each kept only if its SHA-256 is the pin.
 rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', strjoin([files.url], " "), 'message', "");
 here = all(arrayfun(@(f) isfile(fullfile(dst, f.name)), files));
@@ -1158,7 +1303,7 @@ for f = files
     tmp = [tempname '.part'];
     cleanup = onCleanup(@() localQuietDelete(tmp));
     try
-        localDownload(tmp, f.url);
+        dl(tmp, f.url);
     catch err
         rec.action = "failed"; rec.message = f.name + ": " + string(err.message) + " -> fetch " + f.url + " by hand into " + dst;
         fprintf('setupNonGravForces: %s\n', rec.message);
@@ -1177,14 +1322,77 @@ rec.action = "fetched";
 end
 
 function localDownload(tmp, url)
-%LOCALDOWNLOAD Every fetch of this file: websave with a 60 s timeout, retried once after 5 s.
+%LOCALDOWNLOAD The default Downloader: one url's content into the file tmp, or an error.
+%   https: localHttp; ftp: localFtpGet; and a product of referenceSystem through its OWNER's function
+%   (DATA_POOL.md section 4): "referenceSystem.downloadEop(finals2000A)" and
+%   "referenceSystem.downloadKernels(<file>)". Nothing here checks content: every caller verifies what
+%   arrives (SHA-256 pins, the product's first lines, the GROOPS magic) after this returns.
+url = string(url);
+if startsWith(url, "ftp://")
+    localFtpGet(tmp, url);
+elseif url == "referenceSystem.downloadEop(finals2000A)"
+    localOwnerEop(tmp);
+elseif startsWith(url, "referenceSystem.downloadKernels(")
+    localOwnerKernel(tmp, extractBetween(url, "(", ")"));
+else
+    localHttp(tmp, url);
+end
+end
+
+function localOwnerEop(tmp)
+%LOCALOWNEREOP finals2000A.all through referenceSystem.downloadEop, into a scratch folder, then to tmp.
+%   The owner fetches; this toolbox checks the content and moves it into <pool>/EOP itself, so a reply
+%   that is not finals2000A replaces nothing (the same rule as every other fetch here).
+localRequire("referenceSystem.downloadEop");
+here = tempname;
+mkdir(here);
+gone = onCleanup(@() rmdir(here, 's'));
+file = referenceSystem.downloadEop("finals2000A", 'CacheDir', string(here), 'MaxAge', days(0));
+movefile(file, tmp, 'f');
+clear gone
+end
+
+function localOwnerKernel(tmp, file)
+%LOCALOWNERKERNEL One kernel through referenceSystem.downloadKernels, into a scratch folder, then to tmp.
+%   READ THE MANIFEST BEFORE THE FILE. downloadKernels does not throw on a failed fetch: it warns
+%   and returns a "FAILED | reason" row, and writes nothing. On CI run 38733381139 NAIF closed the
+%   connection, the file was never produced, and hashing it reported "Invalid file identifier" in
+%   place of the network error -- the gate went red for the right reason under the wrong name.
+localRequire("referenceSystem.downloadKernels");
+here = tempname;
+mkdir(here);
+gone = onCleanup(@() rmdir(here, 's'));
+manifest = referenceSystem.downloadKernels('Set', "minimal", 'Span', "short", 'Mode', "download", ...
+    'CacheDir', string(here), 'Overwrite', true);
+row = manifest(manifest.File == string(file), :);
+if ~isempty(row) && startsWith(row.Status(1), "FAILED")
+    error('setupNonGravForces:download', '%s', "download: " + strtrim(extractAfter(row.Status(1), "FAILED |")) + ...
+        " -> nothing was written; rerun setupNonGravForces('FetchKernels', ""force"") when NAIF answers");
+end
+if ~isfile(fullfile(here, file))
+    error('setupNonGravForces:download', '%s', "download: referenceSystem.downloadKernels reported status """ + ...
+        strjoin(string(row.Status), ", ") + """ but wrote no " + string(file) + " -> rerun when NAIF answers");
+end
+movefile(fullfile(here, file), tmp, 'f');
+clear gone
+end
+
+function localRequire(name)
+%LOCALREQUIRE A dependency's function is on the path, or a download error naming its setup.
+if strlength(string(which(name))) == 0
+    error('setupNonGravForces:download', '%s', name + " is not on the path -> run setupReferenceSystem first: " + ...
+        "its products (EOP, SPICE) are fetched by their owner, never by a second download here");
+end
+end
+
+function localHttp(tmp, url)
+%LOCALHTTP One https file: websave with a 60 s timeout, retried once after 5 s.
 %   MATLAB's default weboptions timeout is 5 s, and with it CI run 38786016017 lost NRLMSIS 2.1 to
 %   "timed out after 5.000 seconds" from map.nrl.navy.mil; earlier that day NAIF closed a transfer
 %   mid-file (run 38733381139). 60 s is a slow research server's first byte, not a transfer limit:
 %   the timeout bounds the wait for data, and a 147 MB archive keeps data flowing. One retry covers
 %   a dropped connection or a 503; a server that fails twice is down, and the caller REPORTS it with
-%   both causes. Nothing here checks content: every caller verifies what arrives (SHA-256 pins, the
-%   product's first lines, the GROOPS magic) after this returns, retry or not.
+%   both causes.
 opts = weboptions('Timeout', 60);
 first = "";
 for attempt = 1:2

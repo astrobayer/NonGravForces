@@ -198,6 +198,11 @@ it refuses and names setup. An installer may reach the network; a build step may
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}llp{7.2cm}@{}}\toprule
 Option & Default & What it controls\\\midrule
+\texttt{'Save'} & \texttt{true} & \texttt{savepath} after the path is set, and a given \texttt{'DataPool'}
+ written into the preference \texttt{astrobayer/dataPool}; \texttt{false} writes neither.\\
+\texttt{'Build'} & \texttt{"auto"} & \texttt{NonGravForces.buildMex} for every MEX target that is missing or
+ stale and whose sources are on disk (\texttt{"always"} rebuilds all, \texttt{"never"} only checks). A
+ failed build is reported in \texttt{info.build}, never raised.\\
 \texttt{'FetchMsis'} & \texttt{"ifMissing"} & NRLMSISE-00 and NRLMSIS 2.1 source, cloned at a
  pinned commit from its maintainer. Not redistributed here: it carries no redistribution grant.\\
 \texttt{'Models'} & all four & Which model sources \texttt{'FetchMsis'} may fetch: any of
@@ -206,18 +211,29 @@ Option & Default & What it controls\\\midrule
  \texttt{NonGravForces.fetchCatalog}'s \texttt{licence} and \texttt{licenceText} columns. A model left out
  is never fetched, \texttt{buildMex} skips its gateway and reports why, and a call that needs it
  refuses (\texttt{density:depMissing}, \texttt{wind:depMissing}); \texttt{info.modelsLeftOut} lists them.\\
-\texttt{'FetchData'} & \texttt{"ifMissing"} & IERS Earth-orientation and CelesTrak space-weather
- files, IGRF-14, CERES EBAF, and GRACE-FO Level-1B from the GFZ ISDC archive, into the data pool.\\
-\texttt{'FetchKernels'} & \texttt{"ifMissing"} & The DE440 planetary ephemeris, pinned by SHA-256, into
- \texttt{<pool>/SPICE}.\\
-\texttt{'FetchGroops'} & \texttt{"never"} & The GROOPS CERES grids. Default \emph{never}, because
- two of the files are \SI{1.25}{\giga\byte} \emph{each}.\\
+\texttt{'FetchData'} & \texttt{"ifMissing"} & IERS Earth orientation (through
+ \texttt{referenceSystem.downloadEop}, its owner), CelesTrak space weather, IGRF-14, CERES EBAF, and
+ GRACE-FO Level-1B from the GFZ ISDC archive, into the data pool.\\
+\texttt{'FetchKernels'} & \texttt{"ifMissing"} & The DE440 planetary ephemeris through
+ \texttt{referenceSystem.downloadKernels}, pinned by SHA-256, into \texttt{<pool>/SPICE}.\\
+\texttt{'FetchGroops'} & \texttt{"ifMissing"} & The GROOPS CERES grids; two of the files are
+ \SI{1.25}{\giga\byte} \emph{each} (default \emph{never} until 0.22.0).\\
+\texttt{'FetchPool'} & \texttt{"ifMissing"} & The observations of the reference days and months
+ (\texttt{'PoolDays'}, \texttt{'PoolMonths'}, \texttt{'SwarmMonths'}, \texttt{'DensityMonths'}), whose
+ defaults are \texttt{NonGravForces.fetchCatalog}'s default extent: 2008-01-01 and 2020-01-01..03, and
+ the months 2008-01 and 2020-01 where the product has them.\\
 \texttt{'DataPool'} & \texttt{""} & The data pool, where \emph{every} downloaded data file goes; the
- default is the \texttt{DATAPOOL} environment variable, then the older \texttt{READING\_DATA\_POOL}
- (\texttt{NonGravForces.dataPool}). Without one, every data fetch is skipped and reported.\\
+ default is the \texttt{DATAPOOL} environment variable, then the preference \texttt{astrobayer/dataPool},
+ then (in 0.22.x only, with a warning) the older \texttt{READING\_DATA\_POOL}
+ (\texttt{NonGravForces.dataPool}). Without one, setup warns and every data fetch is skipped.\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\noindent \textbf{Everything is on by default} (the data-pool convention of 28 November 2026,
+\texttt{docs/DATA\_POOL.md}): a bare \texttt{setupNonGravForces} saves the path, builds the MEX, fetches the
+model sources and downloads up to about \SI{7.6}{\giga\byte} into the pool (the figure is printed before
+the first download; most of it is the 31 Level-1B days of January 2020 and the two GROOPS climatologies).
 
 \noindent \textbf{Data go to the pool, never into the toolbox} (owner, 8 November 2026). The pool is
 laid out by product and shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/},
@@ -235,7 +251,8 @@ protects only the first run.
 To install without any network access at all:
 
 \begin{lstlisting}
-setupNonGravForces('FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never")
+setupNonGravForces('FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", ...
+    'FetchGroops', "never", 'FetchPool', "never")
 \end{lstlisting}
 
 \noindent Everything except the \texttt{msis00} and \texttt{msis21} density backends works without

@@ -74,7 +74,7 @@ jobs:
         % single months itself until 2026-11-09, so a span across the gap was refused here only.
         swarm = split(strtrim(string(getenv("SWARM_SPAN"))))'; swarm = swarm(strlength(swarm) > 0);
         dens = split(strtrim(string(getenv("DENSITY_SPAN"))))'; dens = dens(strlength(dens) > 0);
-        info = setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "ifMissing", 'DataPool', pool, 'PoolMonths', months, 'SwarmMonths', swarm, 'DensityMonths', dens);
+        info = setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "ifMissing", 'DataPool', pool, 'PoolMonths', months, 'SwarmMonths', swarm, 'DensityMonths', dens);
         items = info.data.items(startsWith([info.data.items.name], ["dst" "f30" "itsg" "swarm" "toleos" "pool"]));
         fprintf("%-50s %s\n", [[items.name]; [items.action]]);
         % the first TOLEOS file of each dataset, header and three records, so its format is read from the log

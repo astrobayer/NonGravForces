@@ -13,9 +13,9 @@ classdef tNgfFetchCatalog < NgfTestCase
     methods (Test, TestTags = {'contract'})
         function fetchCatalogContract(tc)
             [T, plan] = NonGravForces.fetchCatalog('Today', tc.Today);
-            tc.verifyEqual(width(T), 20);
+            tc.verifyEqual(width(T), 23);
             tc.verifyEqual(string(T.Properties.VariableNames), ["id" "group" "description" "setting" "parameter" ...
-                "destination" "unit" "first" "last" "ongoing" "download_MB" "disk_MB" "sizeBasis" "licence" ...
+                "destination" "folder" "owner" "fetcher" "unit" "first" "last" "ongoing" "download_MB" "disk_MB" "sizeBasis" "licence" ...
                 "licenceText" "notice" "source" "selected" "count" "totalDisk_MB"]);
             tc.verifyEqual(numel(unique(T.id)), height(T), 'ids must be unique');
             tc.verifyClass(T.first, 'datetime');
@@ -55,8 +55,8 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyErrorId(@() f('PoolDays', "2026-11-07"), "NonGravForces:fetchCatalog:inputSpan");
             tc.verifyErrorId(@() f('Items', "nope"), "NonGravForces:fetchCatalog:inputItems");
             % setup refuses a selected id whose setting is "never", before any network action
-            tc.verifyErrorId(@() setupNonGravForces('Verbose', false, 'Items', "groops-grid", ...
-                'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchPool', "never"), ...
+            tc.verifyErrorId(@() localSetup( 'Items', "groops-grid", ...
+                'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchPool', "never", 'FetchGroops', "never"), ...
                 "setupNonGravForces:itemsNever");
             % determinism
             tc.verifyEqual(NonGravForces.fetchCatalog('Today', tc.Today), T);
@@ -180,7 +180,7 @@ classdef tNgfFetchCatalog < NgfTestCase
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
-            info = setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", ...
+            info = localSetup( 'FetchMsis', "never", 'FetchData', "never", ...
                 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never", 'DataPool', pool, ...
                 'PoolDays', strings(1, 0), 'DensityMonths', "all");
             tc.verifyEqual(info.plan.DensityMonths, plan.DensityMonths);
@@ -206,7 +206,7 @@ classdef tNgfFetchCatalog < NgfTestCase
             sel = {'PoolDays', ["2008-01-01" "2020-01-01..2020-01-03"], 'PoolMonths', "2020-01", ...
                 'SwarmMonths', "2019-12", 'DensityMonths', "2008-02"};
             T = NonGravForces.fetchCatalog(sel{:});
-            info = setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", ...
+            info = localSetup( 'FetchMsis', "never", 'FetchData', "never", ...
                 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never", 'DataPool', pool, sel{:});
             recs = [rmfield(info.sources, {'dir', 'message'}), rmfield(info.data.items, {'file'})];
             tc.verifyTrue(all(ismember([recs.id], T.id)), 'every record carries a catalogue id');
@@ -216,17 +216,21 @@ classdef tNgfFetchCatalog < NgfTestCase
             end
             tc.verifyEqual(info.plan.PoolDays, ["2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"]);
             % (3) Items narrows setup to the selection and says so for the rest. The one source
-            % selected is NRLMSISE-00, which the gate has already fetched (ciGate builds from it), so
-            % "ifMissing" finds it present and the network stays untouched; every data item is left
-            % out, and an absent one must say why in the words of Items, not of a Fetch setting.
-            info = setupNonGravForces('Verbose', false, 'DataPool', pool, 'Items', "nrlmsise00", 'PoolDays', "2020-01-01");
-            tc.verifyTrue(ismember(info.sources([info.sources.id] == "nrlmsise00").action, ["present" "skipped"]));
-            actions = [info.data.items.action];
-            tc.verifyTrue(all(startsWith(actions, ["present" "missing (not selected by Items)" "failed"])), strjoin(unique(actions), " | "));
+            % selected is IGRF, absent from the empty pool, so setup asks the Downloader for it -- the
+            % test's, which refuses (no test reaches the network, 2026-11-28; this selected NRLMSISE-00
+            % until then, whose git clone reached the network on a checkout without it). Every other
+            % item is left out, and an absent one must say why in the words of Items.
+            info = localSetup( 'DataPool', pool, 'Items', "igrf", 'PoolDays', "2020-01-01");
+            tc.verifyTrue(all(ismember([info.sources.action], ["present" "skipped"])), 'no model source is fetched');
+            ig = info.data.items([info.data.items.id] == "igrf");
+            tc.verifyTrue(startsWith(ig.action, "failed: ") && contains(ig.action, "a test asked"), ig.action);
+            others = info.data.items([info.data.items.id] ~= "igrf");
+            actions = [others.action];
+            tc.verifyTrue(all(startsWith(actions, ["present" "missing (not selected by Items)"])), strjoin(unique(actions), " | "));
             tc.verifyTrue(any(actions == "missing (not selected by Items)"), 'the empty pool holds nothing, so something is reported missing');
             % (4) an empty PoolDays fetches no reference-day observation, F30 included, as the
             % catalogue counts it (0); the months alone still list their own files
-            info = setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", ...
+            info = localSetup( 'FetchMsis', "never", 'FetchData', "never", 'FetchGroops', "never", ...
                 'FetchKernels', "never", 'FetchPool', "never", 'DataPool', pool, 'PoolDays', strings(1, 0), ...
                 'SwarmMonths', "2020-01");
             ids = [info.data.items.id];
@@ -248,9 +252,9 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyEqual(erase(string(regexp(tok{1}, '"\w+"', 'match')), '"'), ids);
             tc.verifyEqual(erase(string(regexp(tok{2}, '"\w+"', 'match')), '"'), ids);
             % a name outside the four is refused by the validator, before anything is touched
-            tc.verifyError(@() setupNonGravForces('Verbose', false, 'Models', "jb2008"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() localSetup( 'Models', "jb2008"), 'MATLAB:validators:mustBeMember');
             % 'Items' naming a model that 'Models' leaves out cannot both be meant (refused before any fetch)
-            tc.verifyErrorId(@() setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", ...
+            tc.verifyErrorId(@() localSetup( 'FetchMsis', "never", 'FetchData', "never", ...
                 'FetchKernels', "never", 'FetchPool', "never", 'Items', "nrlmsis21", 'Models', "nrlmsise00"), ...
                 "setupNonGravForces:modelsItems");
         end
@@ -265,7 +269,8 @@ classdef tNgfFetchCatalog < NgfTestCase
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
             never = {'Verbose', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
-                'FetchPool', "never", 'DataPool', pool, 'PoolDays', strings(1, 0)};
+                'FetchPool', "never", 'DataPool', pool, 'PoolDays', strings(1, 0), 'Build', "never", 'Save', false, ...
+                'Downloader', @NgfTestCase.noNetwork};
             all4 = ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"];
             info = setupNonGravForces(never{:}, 'FetchMsis', "force", 'Models', strings(1, 0));
             tc.verifyEqual(info.modelsLeftOut, all4);
@@ -287,4 +292,10 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyTrue(contains(out, "SRC  left out by Models: nrlmsis21, dtm2020"), out);
         end
     end
+end
+
+function info = localSetup(varargin)
+%LOCALSETUP setupNonGravForces off the network, the compiler and the user's saved state (NgfTestCase.setupOffline).
+args = NgfTestCase.setupOffline(varargin{:});
+info = setupNonGravForces(args{:});
 end

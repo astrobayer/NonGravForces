@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) by Claude Opus 5.5. Toolbox version 0.21.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) by Claude Opus 5.5. Toolbox version 0.22.0.
 
 ---
 
@@ -179,8 +179,19 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-11-28, release 0.21.0)
+## 5. Current status (2026-11-28, release 0.22.0)
 
+- **2026-11-28, release 0.22.0 (the data-pool convention, `docs/DATA_POOL.md`; the toolbox installer is deprecated):**
+  `setupNonGravForces` with no arguments is the whole installation: savepath (`'Save'`), `buildMex` (`'Build'` "auto"),
+  the model sources, and every product it owns at `fetchCatalog`'s default extent (new third output `defaults`: the four
+  reference days, PoolMonths/SwarmMonths 2020-01, DensityMonths 2008-01 and 2020-01; FetchGroops now "ifMissing"), the size
+  printed first (7587 MB with every default), a warning and a skip without a pool. EOP and de440s through referenceSystem
+  (`downloadEop`, `downloadKernels`); Level-1B still fetched here until `gracefoReading.fetchL1b` exists (O-64). Pool root:
+  argument, `DATAPOOL`, preference `astrobayer/dataPool`, then `READING_DATA_POOL` warned for 0.22.x (O-65). `'Downloader'`
+  injects every download; tests pass `NgfTestCase.setupOffline` (no network, no build, no savepath). fetchCatalog columns
+  `folder`, `owner`, `fetcher`; `tNgfDataPool` 3 -> 7 tests. ☑ local ciGate (owner's host, R2026a, worktree,
+  DATAPOOL=E:DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. The
+  release measurements (baseline compare, benchmark) run on the CI runner before this is ready.
 - **2026-11-28, release 0.21.0 (setupNonGravForces 'Models'; owner, for the toolbox installer: one tick-box per model with its licence):**
   `setupNonGravForces('Models', m)`, `(1,:) string`, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (fetchCatalog's "Model sources"
   ids, compared mechanically by `tNgfFetchCatalog/setupModelsContract`), default all four. A model left out is never fetched whatever

@@ -50,7 +50,7 @@ jobs:
             fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
         end
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
+        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
         rep = NonGravForces.buildMex('Target', "msis");
         assert(rep.upToDate, "densityFit:mex", "MEX target msis did not build");
         R = densityDriverFit('First', string(getenv("FIT_FIRST")), 'Last', string(getenv("FIT_LAST")), 'Missions', split(strtrim(string(getenv("FIT_MISSIONS"))))');
