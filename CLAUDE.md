@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) and 2026-11-09 (release 0.20.1) by Claude Opus 5.5. Toolbox version 0.20.1.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) by Claude Opus 5.5. Toolbox version 0.21.0.
 
 ---
 
@@ -179,8 +179,19 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-11-09, release 0.20.1)
+## 5. Current status (2026-11-28, release 0.21.0)
 
+- **2026-11-28, release 0.21.0 (setupNonGravForces 'Models'; owner, for the toolbox installer: one tick-box per model with its licence):**
+  `setupNonGravForces('Models', m)`, `(1,:) string`, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (fetchCatalog's "Model sources"
+  ids, compared mechanically by `tNgfFetchCatalog/setupModelsContract`), default all four. A model left out is never fetched whatever
+  `FetchMsis` says; its `.sources` record reads "skipped (not selected by Models)" when absent, `info.modelsLeftOut` names it, Verbose
+  prints "SRC  left out by Models: ..."; `'Items'` naming a left-out model is refused (`setupNonGravForces:modelsItems`). `buildMex`
+  Target "all" SKIPS and REPORTS a target whose model source is absent (new report field `.message`; rhs when nrlmsise00, nrlmsis21 or
+  hwm14 is absent) instead of raising at the first one; a named Target still refuses (`buildMex:depMissing`); ciGate stays red on any
+  unbuilt target. The entry points already refused (`density:depMissing`, `wind:depMissing`, `DynamicsSource:depMissing`); their messages
+  now name 'Models'. Three tests (fault-injected: each red with its change removed). ☑ local ciGate (owner's host, R2026a, worktree,
+  DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **483/483, GATE TRUE, predicted 483** (480 + 3). Release measurements on the CI runner:
+  RELEASE_MEASUREMENTS_PENDING
 - **2026-11-22, PR (the other local workflows on the shared workflow, ci-admin CI_GUIDE B.3):** `drag-month`, `density-fit`,
   `fetch-data` and `release-checks` call `matlab-local.yml@v1.5.0` as manual (`dispatch-only`) runs; a pull request no longer
   starts `drag-month`, `density-fit` or `fetch-data`. `fetch-data` runs on the label `pool-writer`, and its cut step

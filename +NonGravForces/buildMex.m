@@ -67,6 +67,16 @@ function report = buildMex(options)
 %             +kernel/private/kernelGateway, where
 %             NonGravForces.kernel.singleEpoch can call it and nothing else can.
 %
+%   A MODEL WHOSE SOURCE IS ABSENT IS SKIPPED, NOT FATAL, under Target "all" (2026-11-28):
+%   setupNonGravForces('Models', ...) lets a user install only the atmosphere and wind models
+%   whose licences they accept, so "all" builds every target whose sources are on disk and
+%   REPORTS each one it skipped (.message names the absent model and how to fetch it; .built
+%   false). The rhs target links nrlmsise00, nrlmsis21 and hwm14 and is skipped when any of the
+%   three is absent. Asking for such a target by name still refuses with depMissing. A skipped
+%   gateway is not built, so a call that needs it refuses with its own named error
+%   (NonGravForces:density:depMissing, NonGravForces:wind:depMissing,
+%   NonGravForces:DynamicsSource:depMissing).
+%
 %   The binaries are platform-specific and are never committed; run this once
 %   per machine and after every change to mex/.
 %
@@ -119,6 +129,9 @@ function report = buildMex(options)
 %                                 .sourcesPresent (logical: every source file
 %                                 exists; false is a REPORT under 'Check' and an
 %                                 error otherwise),
+%                                 .message (string, "" when there is nothing to say;
+%                                 otherwise why the target was skipped or cannot be
+%                                 built: the absent model source and how to fetch it),
 %                                 .sourceDir (string, where the third-party source
 %                                 was looked for; gjToolbox's csrc for rhs; "" for
 %                                 the kernel, which has none, and for an unbuildable rhs).
@@ -134,8 +147,9 @@ function report = buildMex(options)
 %                                        the selected compiler (msis21, hwm14, dtm2020), or it
 %                                        does not run, or its static runtime is missing, or
 %                                        mex -setup C did not select the MinGW-w64 found
-%   NonGravForces:buildMex:depMissing    the NRLMSISE-00, NRLMSIS 2.1, HWM14 or DTM2020 source is absent,
-%                                        or Target "rhs" without gjToolbox or its gj_native.h
+%   NonGravForces:buildMex:depMissing    a named Target's NRLMSISE-00, NRLMSIS 2.1, HWM14 or DTM2020 source
+%                                        is absent (Target "all" skips and reports it instead), or Target
+%                                        "rhs" without gjToolbox or its gj_native.h
 %   NonGravForces:buildMex:dataMissing   a source file of mex/ is missing
 %   NonGravForces:buildMex:numericBuild  gfortran refused a file (its output is in the message)
 %   MATLAB:mex:*                         compiler errors propagate unwrapped
@@ -154,7 +168,7 @@ function report = buildMex(options)
 % See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setupNonGravForces.
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Check (1,1) logical = false
     options.Target (1,1) string {mustBeMember(options.Target, ["all","msis","msis21","hwm14","dtm2020","rhs","kernel"])} = "all"
@@ -191,6 +205,8 @@ targets = struct( ...
                 fullfile(pkgRoot, '+env', 'private'), fullfile(pkgRoot, '+app', 'private'), fullfile(pkgRoot, '+kernel', 'private')}, ...
     'include', {string(msisDir), string(mexDir), string(mexDir), string(mexDir), [string(mexDir), string(msisDir), gjDir], string(mexDir)}, ...
     'sourceDir', {msisDir, msis21Dir, hwm14Dir, dtm2020Dir, gjDir, ""}, ...
+    'models',  {"nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", ["nrlmsise00" "nrlmsis21" "hwm14"], strings(1, 0)}, ...
+    'modelDirs', {msisDir, msis21Dir, hwm14Dir, dtm2020Dir, [msisDir msis21Dir hwm14Dir], strings(1, 0)}, ...
     'fortran', {strings(1, 0), [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90'))], hwm14Fortran, dtm2020Fortran, ...
                 [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90')), hwm14Fortran], strings(1, 0)}, ...
     'fflags',  {"", "-DDBLE", "-DDBLE", "-fdefault-real-8", "-DDBLE", ""}, ...
@@ -217,7 +233,7 @@ end
 cc = [];
 report = repmat(struct('target', "", 'file', "", 'sources', {strings(1, 0)}, 'sourceDigest', "", ...
                        'built', false, 'compiler', "", 'sourcesPresent', false, 'sourceDir', "", ...
-                       'present', false, 'binaryDigest', "", 'upToDate', false), 1, numel(targets));
+                       'present', false, 'binaryDigest', "", 'upToDate', false, 'message', ""), 1, numel(targets));
 for t = 1:numel(targets)
     tg = targets(t);
     if tg.name == "rhs" && strlength(gjDir) == 0
@@ -239,6 +255,7 @@ for t = 1:numel(targets)
         rep.file = string(fullfile(tg.outDir, string(tg.output) + "." + mexext));
         rep.sources = strings(1, 0); rep.sourceDigest = ""; rep.sourcesPresent = false;
         rep.sourceDir = ""; rep.built = false; rep.compiler = "";
+        rep.message = "skipped: gjToolbox's csrc/gj_native.h was not found -> run gjToolboxSetup, or point 'GjToolboxSource' or NGF_GJTOOLBOX at odeSuite's csrc folder";
         report(t) = localState(rep, fullfile(tg.outDir, [tg.output '.digest.txt']));
         continue
     end
@@ -246,7 +263,30 @@ for t = 1:numel(targets)
     missing = allFiles(~isfile(allFiles));
     rep.sourcesPresent = isempty(missing);
     rep.sourceDir = tg.sourceDir;
+    rep.message = "";
+    % Which MODEL sources are absent (a folder setupNonGravForces('Models', ...) left unfetched).
+    absent = tg.models(arrayfun(@(d) any(startsWith(missing, d + filesep)), tg.modelDirs));
+    if ~isempty(absent)
+        hints = arrayfun(@localSourceHint, absent);
+        rep.message = "skipped: the source of " + strjoin(absent, ", ") + " is absent -> run setupNonGravForces " + ...
+            "with 'Models' including " + strjoin(absent, ", ") + " (it fetches at the pin), or point " + ...
+            strjoin(hints, "; ") + " at a copy; until then a call that needs the model refuses";
+        if options.Target == "all" && ~options.Check
+            % Skipped and REPORTED: the user chose the models (setupNonGravForces 'Models'), and the
+            % other targets still build. ciGate, which needs every target, turns the report red.
+            rep.target = tg.name;
+            rep.file = string(fullfile(tg.outDir, string(tg.output) + "." + mexext));
+            rep.sources = allFiles; rep.sourceDigest = ""; rep.built = false; rep.compiler = "";
+            report(t) = localState(rep, fullfile(tg.outDir, [tg.output '.digest.txt']));
+            continue
+        end
+    end
     if ~rep.sourcesPresent && ~options.Check
+        if ~isempty(absent)
+            NonGravForces.fail(unit, "depMissing", ...
+                "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Run setupNonGravForces with 'Models' including %s, which fetches it at its pin; or point %s at an existing copy", ...
+                tg.name, strjoin(absent, ", "), strjoin(missing, ", "), strjoin(absent, ", "), strjoin(arrayfun(@localSourceHint, absent), "; "));
+        end
         % Under 'Check' a missing source is REPORTED: "report its state" is what Check is for,
         % and a machine that has not fetched the models yet must still be able to ask.
         if strlength(tg.sourceDir) > 0 && any(startsWith(missing, tg.sourceDir))
@@ -338,8 +378,8 @@ end
 end
 
 function h = localSourceHint(name)
-%LOCALSOURCEHINT The option and environment variable that relocate a target's third-party source.
-if name == "msis21"
+%LOCALSOURCEHINT The option and environment variable that relocate a target's (or model's) third-party source.
+if name == "msis21" || name == "nrlmsis21"
     h = "NGF_NRLMSIS21 or 'Msis21Source'";
 elseif name == "hwm14"
     h = "NGF_HWM14 or 'Hwm14Source'";
@@ -433,7 +473,8 @@ out = struct('target', rep.target, 'file', rep.file, 'sources', {rep.sources}, .
              'sourceDigest', rep.sourceDigest, 'built', rep.built, 'compiler', rep.compiler, ...
              'sourcesPresent', rep.sourcesPresent, 'sourceDir', rep.sourceDir, ...
              'present', present, 'binaryDigest', binaryDigest, ...
-             'upToDate', present && rep.sourcesPresent && binaryDigest == rep.sourceDigest);
+             'upToDate', present && rep.sourcesPresent && binaryDigest == rep.sourceDigest, ...
+             'message', rep.message);
 end
 
 function h = localDigest(files)

@@ -234,4 +234,57 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyEqual(nnz(ids == "swarm"), 3);
         end
     end
+    % ===================================================================== setupNonGravForces 'Models'
+    methods (Test, TestTags = {'contract'})
+        function setupModelsContract(tc)
+            % THE CHOICES ARE THE CATALOGUE'S MODEL-SOURCE IDS, compared mechanically (R1): the list in
+            % setup's arguments block is read from the file and must equal fetchCatalog's group
+            % "Model sources", in order, and equal the default (all four).
+            T = NonGravForces.fetchCatalog('Today', tc.Today);
+            ids = T.id(T.group == "Model sources")';
+            txt = fileread(which('setupNonGravForces'));
+            tok = regexp(txt, 'options\.Models \(1,:\) string \{mustBeMember\(options\.Models, \[([^\]]*)\]\)\} = \[([^\]]*)\]', 'tokens', 'once');
+            tc.assertNotEmpty(tok, 'the Models line of the arguments block');
+            tc.verifyEqual(erase(string(regexp(tok{1}, '"\w+"', 'match')), '"'), ids);
+            tc.verifyEqual(erase(string(regexp(tok{2}, '"\w+"', 'match')), '"'), ids);
+            % a name outside the four is refused by the validator, before anything is touched
+            tc.verifyError(@() setupNonGravForces('Verbose', false, 'Models', "jb2008"), 'MATLAB:validators:mustBeMember');
+            % 'Items' naming a model that 'Models' leaves out cannot both be meant (refused before any fetch)
+            tc.verifyErrorId(@() setupNonGravForces('Verbose', false, 'FetchMsis', "never", 'FetchData', "never", ...
+                'FetchKernels', "never", 'FetchPool', "never", 'Items', "nrlmsis21", 'Models', "nrlmsise00"), ...
+                "setupNonGravForces:modelsItems");
+        end
+    end
+
+    methods (Test, TestTags = {'robustness'})
+        function setupModelsLeftOutRobustness(tc)
+            % A MODEL LEFT OUT IS NEVER FETCHED, WHATEVER FetchMsis SAYS: FetchMsis "force" with no model
+            % selected must reach no network (a fetch would read "fetched" or "failed"), and the report
+            % names every model left out. Every data setting is "never", the pool a fresh empty folder.
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, 's'));
+            never = {'Verbose', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
+                'FetchPool', "never", 'DataPool', pool, 'PoolDays', strings(1, 0)};
+            all4 = ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"];
+            info = setupNonGravForces(never{:}, 'FetchMsis', "force", 'Models', strings(1, 0));
+            tc.verifyEqual(info.modelsLeftOut, all4);
+            tc.verifySize(info.models, [1 0]);
+            tc.verifyEqual([info.sources.id], all4);
+            act = [info.sources.action];
+            tc.verifyTrue(all(ismember(act, ["present" "skipped (not selected by Models)"])), strjoin(act, " | "));
+            tc.verifyTrue(all(contains([info.sources.message], "not selected by 'Models'")));
+            % one model kept: the other three are left out, and the kept one is untouched by the note
+            info = setupNonGravForces(never{:}, 'FetchMsis', "never", 'Models', "nrlmsise00");
+            tc.verifyEqual(info.models, "nrlmsise00");
+            tc.verifyEqual(info.modelsLeftOut, all4(2:4));
+            tc.verifyFalse(contains(info.sources(1).message, "Models"));
+            tc.verifyNotEqual(info.sources(1).action, "skipped (not selected by Models)");
+            % the default keeps all four, and the Verbose table says which were left out
+            info = setupNonGravForces(never{:}, 'FetchMsis', "never");
+            tc.verifyEqual(info.models, all4); tc.verifySize(info.modelsLeftOut, [1 0]);
+            out = evalc('setupNonGravForces(never{3:end}, ''Verbose'', true, ''FetchMsis'', "never", ''Models'', ["hwm14" "nrlmsise00"])');
+            tc.verifyTrue(contains(out, "SRC  left out by Models: nrlmsis21, dtm2020"), out);
+        end
+    end
 end

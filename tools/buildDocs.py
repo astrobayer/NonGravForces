@@ -1071,6 +1071,8 @@ def render_all():
          "<p>Setup is the only part of the toolbox that touches the network. Third-party model sources and data "
          "(NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020, IGRF, CERES, the DE440 kernel) are not redistributed here: "
          "setup fetches each at a pinned commit or SHA-256 the first time it runs and says so. "
+         "<code>'Models'</code> names the model sources to fetch (default all four; one left out is never "
+         "fetched, <code>buildMex</code> skips its gateway and a call that needs it refuses). "
          "<code>'FetchMsis'</code>, <code>'FetchData'</code> and <code>'FetchKernels'</code> take "
          "<code>\"never\"</code> to leave the network alone. Every downloaded data file goes to the data pool, "
          "never into the toolbox: <code>'DataPool'</code>, else the <code>DATAPOOL</code> environment variable, "
