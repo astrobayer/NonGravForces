@@ -12,7 +12,7 @@ function info = setupNonGravForces(options)
 %   IT IS THE ONE PLACE IN THE TOOLBOX THAT TOUCHES THE NETWORK. What it fetches,
 %   and why it is fetched rather than shipped:
 %
-%     model sources ('FetchMsis')
+%     model sources ('FetchMsis', narrowed by 'Models')
 %       NRLMSISE-00 C       git clone at a pinned commit into mex/nrlmsise00 (no
 %                           redistribution grant, O-34)
 %       NRLMSIS 2.1 Fortran NRL's tarball, pinned by SHA-256, unpacked into
@@ -106,6 +106,25 @@ function info = setupNonGravForces(options)
 %   Verbose    1x1   logical  -      Print the dependency and fetch table (default true).
 %   FetchMsis  1x1   string   -      "ifMissing" (default) fetches the model sources only when absent;
 %                                    "never" leaves the network alone; "force" fetches again.
+%   Models     1xN   string   -      The atmosphere and wind models whose third-party sources are
+%                                    fetched, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (the
+%                                    model-source ids of NonGravForces.fetchCatalog, whose licence and
+%                                    licenceText columns state each one's terms); default all four. A
+%                                    model left out is NOT FETCHED, whatever FetchMsis says (its mode is
+%                                    "never"), a copy already on disk is left as it is, and nothing else
+%                                    breaks: its record in .sources reads "skipped (not selected by
+%                                    Models)" when absent, info.modelsLeftOut names it, Verbose prints
+%                                    it, NonGravForces.buildMex skips its gateway (and the rhs target,
+%                                    which links nrlmsise00, nrlmsis21 and hwm14) with a message, and a
+%                                    call that needs the model refuses with a named error:
+%                                    NonGravForces:density:depMissing (nrlmsise00 = drag.density
+%                                    "msis00", the standard preset's; nrlmsis21 = "msis21", the precise
+%                                    preset's; dtm2020), NonGravForces:wind:depMissing (hwm14), and
+%                                    NonGravForces:DynamicsSource:depMissing for the native path
+%                                    without its rhs gateway. An empty list (strings(1, 0)) fetches no
+%                                    model. Separate from 'Items' (the data catalogue's selection):
+%                                    an 'Items' list naming a model that 'Models' leaves out is refused
+%                                    (setupNonGravForces:modelsItems).
 %   FetchData  1x1   string   -      The same three settings for the data files.
 %   FetchGroops 1x1 string    -      The same three settings for the GROOPS Earth-radiation data,
 %                                    DEFAULT "never": the two CERES SYN1deg climatologies are
@@ -168,7 +187,9 @@ function info = setupNonGravForces(options)
 %                                   .dependencies (struct array: name, required, present, version, setup),
 %                                   .mex (1xT NonGravForces.buildMex('Check') report, one element per target),
 %                                   .msis (.dir, .action "present"|"fetched"|"skipped"|"failed", .url, .commit, .message),
-%                                   .sources (struct array: name, action, dir, source, message),
+%                                   .sources (struct array: name, action, dir, source, message, id),
+%                                   .models (string: the 'Models' selection), .modelsLeftOut (string:
+%                                   the model ids it leaves out, in catalogue order),
 %                                   .data (.items struct array: name, action, file, source, id; .mode
 %                                   (FetchData); the Level-1B item's file lists the members, one per line),
 %                                   .catalog (NonGravForces.fetchCatalog's table for this selection),
@@ -179,20 +200,24 @@ function info = setupNonGravForces(options)
 %   NonGravForces:fetchCatalog:*   A selection the catalogue refuses (syntax, range, span, unknown
 %                                  Items id), raised before any network action.
 %   setupNonGravForces:itemsNever  'Items' selects an id whose Fetch setting is "never".
+%   setupNonGravForces:modelsItems 'Items' selects a model source that 'Models' leaves out.
 %
 % EXAMPLE
 %   info = setupNonGravForces('FetchData', "never");
 %   [info.sources.name; info.sources.action]
 %   % one source over a span, nothing else touched:
 %   info = setupNonGravForces('Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31", 'DataPool', "E:\DATAPOOL");
+%   % the standard preset's density model only, no academic-licence model fetched:
+%   info = setupNonGravForces('Models', "nrlmsise00", 'FetchData', "never"); info.modelsLeftOut
 %
 % See also NonGravForces.dependencyReport, NonGravForces.buildMex, runNgfTests.
 %
 % KEYWORDS setup path dependencies fetch
-% Created 2026-08-27 by Claude Fable 5 (Anthropic) for Matthias Weigelt; content-checked fetches and NRLMSIS 2.1 2026-09-15 by Claude Opus 5 (Anthropic); FetchPool 2026-10-26 by Claude Opus 5.5 (Anthropic); Items, ranges and "all" through NonGravForces.fetchCatalog 2026-11-06 by Claude Opus 5.5 (Anthropic); every data fetch into the data pool (NonGravForces.dataPool) 2026-11-08 by Claude Opus 5.5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic) for Matthias Weigelt; content-checked fetches and NRLMSIS 2.1 2026-09-15 by Claude Opus 5 (Anthropic); FetchPool 2026-10-26 by Claude Opus 5.5 (Anthropic); Items, ranges and "all" through NonGravForces.fetchCatalog 2026-11-06 by Claude Opus 5.5 (Anthropic); every data fetch into the data pool (NonGravForces.dataPool) 2026-11-08 by Claude Opus 5.5 (Anthropic); 'Models' 2026-11-28 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Verbose (1,1) logical = true
     options.FetchMsis (1,1) string {mustBeMember(options.FetchMsis, ["ifMissing","never","force"])} = "ifMissing"
+    options.Models (1,:) string {mustBeMember(options.Models, ["nrlmsise00","nrlmsis21","hwm14","dtm2020"])} = ["nrlmsise00","nrlmsis21","hwm14","dtm2020"]
     options.FetchData (1,1) string {mustBeMember(options.FetchData, ["ifMissing","never","force"])} = "ifMissing"
     options.FetchKernels (1,1) string {mustBeMember(options.FetchKernels, ["ifMissing","never","force"])} = "ifMissing"
     options.FetchGroops (1,1) string {mustBeMember(options.FetchGroops, ["ifMissing","never","force"])} = "never"
@@ -334,6 +359,21 @@ end
 msis00 = struct('name', "nrlmsise00", 'action', info.msis.action, 'dir', info.msis.dir, 'source', MSIS_URL, 'message', info.msis.message, 'id', "nrlmsise00");
 msis21.id = "nrlmsis21"; hwm14.id = "hwm14"; dtm2020.id = "dtm2020";
 info.sources = [msis00, msis21, hwm14, dtm2020];
+% A model 'Models' leaves out says so, instead of naming a FetchMsis setting the caller did not choose.
+modelIds = catalog.id(catalog.group == "Model sources")';
+info.models = unique(options.Models, 'stable');
+info.modelsLeftOut = modelIds(~ismember(modelIds, options.Models));
+for s = 1:numel(info.sources)
+    if ismember(info.sources(s).id, info.modelsLeftOut)
+        if info.sources(s).action == "skipped"
+            info.sources(s).action = "skipped (not selected by Models)";
+            note = "not selected by 'Models': not fetched, NonGravForces.buildMex skips its gateway, and a call that needs the model refuses";
+        else
+            note = "not selected by 'Models': nothing fetched, the copy on disk is left as it is";
+        end
+        info.sources(s).message = strtrim(info.sources(s).message + " " + note);
+    end
+end
 info.data = localFetchData(pool, EOP_URL, SW_URL, IGRF_URL, L1B_BASE, L1B_DAY, L1B_MEMBERS, modeOf);
 info.data.mode = options.FetchData;
 info.data.items = [info.data.items, localFetchCeres(pool, CERES_BASE, CERES_FILES, CERES_SHA256, modeOf("ceres"))];
@@ -374,6 +414,9 @@ if options.Verbose
     end
     for s = 1:numel(info.sources)
         fprintf('SRC  %-14s %s (%s)\n', info.sources(s).name, info.sources(s).action, info.sources(s).dir);
+    end
+    if ~isempty(info.modelsLeftOut)
+        fprintf('SRC  left out by Models: %s\n', strjoin(info.modelsLeftOut, ", "));
     end
     for d = 1:numel(info.data.items)
         fprintf('DATA %-14s %s\n', info.data.items(d).name, info.data.items(d).action);
@@ -791,10 +834,18 @@ function modes = localModes(catalog, options)
 %   A SELECTED ID WHOSE SETTING IS "never" IS REFUSED, not skipped (R4): naming a source in 'Items'
 %   and forbidding its fetch in the same call cannot both be meant. FetchGroops defaults to "never",
 %   so selecting a GROOPS grid needs FetchGroops "ifMissing" (or "force") as well.
+%   A MODEL SOURCE 'Models' LEAVES OUT IS "never" whatever FetchMsis says; 'Items' naming one is refused.
 modes = dictionary(string.empty, string.empty);
 for k = 1:height(catalog)
     setting = options.(catalog.setting(k));
-    if ~isempty(options.Items) && ~catalog.selected(k)
+    leftOut = catalog.group(k) == "Model sources" && ~ismember(catalog.id(k), options.Models);
+    if leftOut && ~isempty(options.Items) && catalog.selected(k)
+        error('setupNonGravForces:modelsItems', '%s', "'Items' selects " + catalog.id(k) + " but 'Models' leaves it out" + ...
+            " -> add it to 'Models', or remove it from 'Items'");
+    end
+    if leftOut
+        setting = "never";
+    elseif ~isempty(options.Items) && ~catalog.selected(k)
         setting = "never";
     elseif ~isempty(options.Items) && setting == "never"
         error('setupNonGravForces:itemsNever', '%s', "'Items' selects " + catalog.id(k) + " but " + ...

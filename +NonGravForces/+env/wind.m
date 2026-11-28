@@ -93,7 +93,7 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %                                      SpaceWeather not of the celestrak family), both sources,
 %                                      a negative or malformed Ap, an ap source with 'Disturbed'
 %                                      false, or an ap input to another model
-%   NonGravForces:wind:depMissing      "hwm14" MEX not built
+%   NonGravForces:wind:depMissing      "hwm14" MEX not built (e.g. hwm14 left out by setupNonGravForces 'Models')
 %   NonGravForces:wind:inputRange      "hwm14" at a position below the ellipsoid (the model does not return there)
 %   NonGravForces:hwm14Gateway:*       the gateway's refusals, unwrapped
 %   NonGravForces:wind:numericNaN      NaN/Inf in r, v or the supplied wind
@@ -196,7 +196,7 @@ elseif ~isempty(options.SpaceWeather) || ~isempty(options.Ap)
 end
 here = fullfile(fileparts(mfilename('fullpath')), 'private');
 if ~isfile(fullfile(here, "hwm14Gateway." + mexext))
-    NonGravForces.fail(unit, "depMissing", "the HWM14 MEX is not built -> run setupNonGravForces (fetches the NRL files) and NonGravForces.buildMex once on this machine");
+    NonGravForces.fail(unit, "depMissing", "the HWM14 MEX is not built -> run setupNonGravForces with 'Models' including hwm14 (fetches the NRL files) and NonGravForces.buildMex once on this machine");
 end
 lla = referenceSystem.cartesianToGeodetic(rItrs', 'Ellipsoid', "WGS84")';   % [lat; lon; h], rad rad m
 if any(lla(3, :) < 0)

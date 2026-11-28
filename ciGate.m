@@ -135,6 +135,7 @@ mexReport = NonGravForces.buildMex();          % O-14: a runner without a compil
 for m = 1:numel(mexReport)                     % one element per target (msis, msis21, hwm14, dtm2020, rhs, kernel)
     fprintf("ciGate: MEX %s (%s) present=%d, built with %s\n", mexReport(m).file, mexReport(m).target, ...
         mexReport(m).upToDate, mexReport(m).compiler);
+    if strlength(mexReport(m).message) > 0, fprintf("ciGate:   %s\n", mexReport(m).message); end
 end
 % buildMex REPORTS an unbuildable rhs instead of raising, so that a user without gjToolbox still
 % gets the other four. The gate is the place where that report becomes a verdict.

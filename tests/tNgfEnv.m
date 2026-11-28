@@ -1724,4 +1724,31 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("densityDriverScale.at / msis00 on 8640 points, time ratio", q, 1, "-", "first run");
         end
     end
+    % ===================================================================== buildMex, a model left out
+    methods (Test, TestTags = {'robustness'})
+        function buildMexModelAbsentRobustness(tc)
+            % setupNonGravForces('Models', ...) can leave a model's source unfetched. buildMex then
+            % REPORTS the target skipped with a message naming the model and 'Models' (Target "all"
+            % builds the rest), and a named Target refuses with depMissing. Simulated by pointing two
+            % model sources at an empty folder; under 'Check' nothing is compiled or written.
+            e = string(tempname);
+            mkdir(e);
+            tc.addTeardown(@() rmdir(e, 's'));
+            r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e);
+            tc.verifyEqual([r.target], ["msis" "msis21" "hwm14" "dtm2020" "rhs" "kernel"]);
+            tc.verifyClass(r(1).message, 'string');
+            tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
+            tc.verifyTrue(startsWith(r(4).message, "skipped:") && contains(r(4).message, "dtm2020") && contains(r(4).message, "'Models'"), r(4).message);
+            tc.verifyTrue(contains(r(2).message, "nrlmsis21"), r(2).message);
+            % rhs links nrlmsise00, nrlmsis21 and hwm14, not dtm2020: it names the one it lacks
+            tc.verifyTrue(contains(r(5).message, "nrlmsis21") && ~contains(r(5).message, "dtm2020"), r(5).message);
+            tc.verifyFalse(r(5).upToDate);
+            % the targets whose sources are on disk say nothing and stay current
+            tc.verifyEqual([r([1 3 6]).message], ["" "" ""]);
+            tc.verifyTrue(all([r([1 3 6]).upToDate]));
+            % a named target refuses before any compiler is looked for
+            tc.verifyErrorId(@() NonGravForces.buildMex('Target', "dtm2020", 'Dtm2020Source', e), 'NonGravForces:buildMex:depMissing');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Target', "rhs", 'Msis21Source', e), 'NonGravForces:buildMex:depMissing');
+        end
+    end
 end
