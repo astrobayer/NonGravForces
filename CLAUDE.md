@@ -190,7 +190,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   argument, `DATAPOOL`, preference `astrobayer/dataPool`, then `READING_DATA_POOL` warned for 0.22.x (O-65). `'Downloader'`
   injects every download; tests pass `NgfTestCase.setupOffline` (no network, no build, no savepath). fetchCatalog columns
   `folder`, `owner`, `fetcher`; `tNgfDataPool` 3 -> 7 tests. ☑ local ciGate (owner's host, R2026a, worktree,
-  DATAPOOL=E:DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. The
+  DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. The
   release measurements (baseline compare, benchmark) run on the CI runner before this is ready.
 - **2026-11-28, release 0.21.0 (setupNonGravForces 'Models'; owner, for the toolbox installer: one tick-box per model with its licence):**
   `setupNonGravForces('Models', m)`, `(1,:) string`, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (fetchCatalog's "Model sources"
