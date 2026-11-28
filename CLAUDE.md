@@ -191,7 +191,9 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   unbuilt target. The entry points already refused (`density:depMissing`, `wind:depMissing`, `DynamicsSource:depMissing`); their messages
   now name 'Models'. Three tests (fault-injected: each red with its change removed). ☑ local ciGate (owner's host, R2026a, worktree,
   DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **483/483, GATE TRUE, predicted 483** (480 + 3). Release measurements on the CI runner:
-  RELEASE_MEASUREMENTS_PENDING
+  **baseline PASSED at 0.21.0** (run 46167324778: every compared number 0 sigma from the 2026-11-04 freeze -- S_xx, S_zz,
+  186 / 168 biases, C and D); benchmark (run 46167321917) standard 21.7 / 4.58 / 0.786 ms at K = 1 / 10 / 100 (0.20.1: 20.7 /
+  4.57 / 0.767; no Model code changed, the runner's spread), fast 14.7 / 1.47 / 0.221, compiled kernel 1.58 ms, native 1.28 ms.
 - **2026-11-22, PR (the other local workflows on the shared workflow, ci-admin CI_GUIDE B.3):** `drag-month`, `density-fit`,
   `fetch-data` and `release-checks` call `matlab-local.yml@v1.5.0` as manual (`dispatch-only`) runs; a pull request no longer
   starts `drag-month`, `density-fit` or `fetch-data`. `fetch-data` runs on the label `pool-writer`, and its cut step
