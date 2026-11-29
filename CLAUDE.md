@@ -190,8 +190,11 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   argument, `DATAPOOL`, preference `astrobayer/dataPool`, then `READING_DATA_POOL` warned for 0.22.x (O-65). `'Downloader'`
   injects every download; tests pass `NgfTestCase.setupOffline` (no network, no build, no savepath). fetchCatalog columns
   `folder`, `owner`, `fetcher`; `tNgfDataPool` 3 -> 7 tests. ☑ local ciGate (owner's host, R2026a, worktree,
-  DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. The
-  release measurements (baseline compare, benchmark) run on the CI runner before this is ready.
+  DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. Release
+  measurements on the CI runner: **baseline PASSED at 0.22.0** (run 46193537211: every compared number 0 sigma from the
+  2026-11-04 freeze -- S_xx, S_zz, 186 / 168 biases, C and D); benchmark (run 46193539593) standard 20.6 / 3.89 / 0.729 ms
+  at K = 1 / 10 / 100 (0.21.0: 21.7 / 4.58 / 0.786; no Model code changed), fast 14.7 / 1.55 / 0.243, compiled kernel
+  1.56 ms, native 1.30 ms.
 - **2026-11-28, release 0.21.0 (setupNonGravForces 'Models'; owner, for the toolbox installer: one tick-box per model with its licence):**
   `setupNonGravForces('Models', m)`, `(1,:) string`, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (fetchCatalog's "Model sources"
   ids, compared mechanically by `tNgfFetchCatalog/setupModelsContract`), default all four. A model left out is never fetched whatever
