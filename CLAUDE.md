@@ -195,6 +195,10 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   PR tier: 698 s), gate 116 s; Code Analyzer clean on the package; auditPackage clean with the two D7 warnings
   (benchmark and baseline measured at 0.22.0: run release-checks before tagging).
   ☑ CI run 46406767329 (A8, after the one-off #155 seeded `C:\DATAPOOL\ModelSources`): **386/386, GATE TRUE**; MATLAB job **5 min 44 s** (suite 160.7 s, 1.94x local), over the 5-minute target; **accepted by the owner** (O-69 closed, 2026-11-30).
+  Release measurements on the CI runner: **baseline PASSED at 1.0.0** (run 46454231175: every compared number 0 sigma
+  from the 2026-11-04 freeze -- S_xx, S_zz, 186 / 168 biases, C and D); benchmark (run 46454239206) standard 28.2 / 3.35 /
+  0.735 ms at K = 1 / 10 / 100 (0.22.0: 20.6 / 3.89 / 0.729; no Model code changed, K = 1 is the runner's spread on one
+  call), fast 15.0 / 1.53 / 0.249, compiled kernel 1.63 ms, native 1.30 ms. Audit clean, 0 warnings.
 
 - **2026-11-28, release 0.22.0 (the data-pool convention, `docs/DATA_POOL.md`; the toolbox installer is deprecated):**
   `setupNonGravForces` with no arguments is the whole installation: savepath (`'Save'`), `buildMex` (`'Build'` "auto"),

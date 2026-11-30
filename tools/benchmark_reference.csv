@@ -1,20 +1,20 @@
 # NonGravForces per-epoch costs. WRITTEN BY tools/benchmark.m -- do not hand-edit.
 # The authority for every "<x> ms per epoch" figure quoted in this repository;
 # auditPackage.py check 13 compares each of them against the perEpoch_ms column.
-# generated 2026-11-29 00:35  toolbox 0.22.0  MATLAB 2026a  median of 3
+# generated 2026-11-30 18:12  toolbox 1.0.0  MATLAB 2026a  median of 3
 path,epochs,seconds,perEpoch_ms
-"Model.accel, fast preset",1,0.014715,14.7145
-"Model.accel, standard preset",1,0.020615,20.6154
-"Model.budget, fast preset",1,0.014462,14.4625
-"app.forceBudget, fast, 1 chunk",1,0.017315,17.3145
-"Model.accel, fast preset",10,0.015496,1.5496
-"Model.accel, standard preset",10,0.038891,3.8891
-"Model.budget, fast preset",10,0.022095,2.2095
-"app.forceBudget, fast, 1 chunk",10,0.017550,1.7550
-"Model.accel, fast preset",100,0.024289,0.2429
-"Model.accel, standard preset",100,0.072889,0.7289
-"Model.budget, fast preset",100,0.024969,0.2497
-"app.forceBudget, fast, 1 chunk",100,0.027049,0.2705
-"kernel.singleEpoch (compiled)",1,0.001563,1.5631
-"app.DynamicsSource.accel (native)",1,0.001296,1.2959
+"Model.accel, fast preset",1,0.014963,14.9627
+"Model.accel, standard preset",1,0.028205,28.2047
+"Model.budget, fast preset",1,0.010583,10.5835
+"app.forceBudget, fast, 1 chunk",1,0.017399,17.3989
+"Model.accel, fast preset",10,0.015333,1.5333
+"Model.accel, standard preset",10,0.033522,3.3522
+"Model.budget, fast preset",10,0.022924,2.2924
+"app.forceBudget, fast, 1 chunk",10,0.017957,1.7957
+"Model.accel, fast preset",100,0.024934,0.2493
+"Model.accel, standard preset",100,0.073486,0.7349
+"Model.budget, fast preset",100,0.022801,0.2280
+"app.forceBudget, fast, 1 chunk",100,0.028608,0.2861
+"kernel.singleEpoch (compiled)",1,0.001626,1.6260
+"app.DynamicsSource.accel (native)",1,0.001303,1.3027
 
