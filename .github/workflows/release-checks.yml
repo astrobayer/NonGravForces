@@ -65,6 +65,7 @@ jobs:
          {"repository": "astrobayer/timeSeriesPreparation", "ref": "main", "path": "timeSeriesPreparation"},
          {"repository": "astrobayer/lsqvce", "ref": "main", "path": "lsqvce"}]
       command: |
+        setenv('DATAPOOL', '${{ vars.DATAPOOL }}');   % the organisation variable (named READING_DATA_POOL until 2026-11-30)
         setenv('RELEASE_WHAT', '${{ inputs.what }}');
         setenv('RELEASE_PRESET', '${{ inputs.preset }}');
         setenv('TUTORIAL_NAMES', '${{ inputs.names }}');
