@@ -28,8 +28,8 @@ function info = setupNonGravForces(options)
 %   relied on.
 %
 %   THE POOL: 'DataPool', else the DATAPOOL environment variable, else the MATLAB preference
-%   astrobayer/dataPool, else (for one more release, with a warning) READING_DATA_POOL
-%   (NonGravForces.dataPool owns the order). A 'DataPool' given here is WRITTEN into that
+%   astrobayer/dataPool (NonGravForces.dataPool owns the order; the old READING_DATA_POOL is no
+%   longer read). A 'DataPool' given here is WRITTEN into that
 %   preference (unless 'Save' is false), so every astrobayer toolbox finds it in later sessions.
 %
 % INPUT ARGUMENTS
@@ -81,7 +81,6 @@ function info = setupNonGravForces(options)
 % WARNINGS
 %   setupNonGravForces:savepathFailed   savepath could not write pathdef.m; the path holds for this
 %                                       session only.
-%   NonGravForces:dataPool:deprecatedFallback  the pool came from READING_DATA_POOL.
 %
 % ACCURACY
 %   Not applicable: an installer. [ok] means every probe of a product is in the pool
@@ -127,8 +126,8 @@ if ~isempty(removed)
 end
 root = fileparts(mfilename('fullpath'));
 addpath(root, fullfile(root,'tests'), fullfile(root,'tools'), fullfile(root,'demos'), fullfile(root,'tutorials'));
-% THE POOL ROOT: 'DataPool', else DATAPOOL, else the preference astrobayer/dataPool, else (one release)
-% READING_DATA_POOL; NonGravForces.dataPool owns the order and, with 'Remember', writes a given root into
+% THE POOL ROOT: 'DataPool', else DATAPOOL, else the preference astrobayer/dataPool;
+% NonGravForces.dataPool owns the order and, with 'Remember', writes a given root into
 % the preference. "" when none is named.
 pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', options.Save);
 % Help-browser registration: info.xml at the root is picked up by doc. The search database is a file

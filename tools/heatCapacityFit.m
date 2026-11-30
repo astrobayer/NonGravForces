@@ -35,7 +35,7 @@ function T = heatCapacityFit(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool, DATAPOOL then READING_DATA_POOL
+%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
 %   Days        1xD   double  -      Days of the month; default 1:3:31 (every third day)
@@ -50,7 +50,7 @@ function T = heatCapacityFit(options)
 %                             rms_x/y/z [m/s^2], scale_x/y/z (median per-day scale), lag_x/y/z (median |lag| s)
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool' and neither DATAPOOL nor READING_DATA_POOL set
+%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:heatCapacityFit:dataMissing  no pool or month folder, or the density-scale inputs
 %
 % EXAMPLE

@@ -29,7 +29,7 @@
 
 %% Step 1 - Resolve the pool
 % |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
-% older READING_DATA_POOL, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
+% preference astrobayer/dataPool, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
 % set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
 % |GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/| for Level-1B days, |EOP/finals2000A.all|,
 % |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.

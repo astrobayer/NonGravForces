@@ -64,7 +64,7 @@ function R = dragScaleMonth(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool, DATAPOOL then READING_DATA_POOL
+%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellite   1x1   string  -      "C" (default) or "D"
 %   Days        1xD   double  -      Days of the month; default [] = every day folder present
@@ -85,7 +85,7 @@ function R = dragScaleMonth(options)
 %                              .noDataDays .seconds
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool' and neither DATAPOOL nor READING_DATA_POOL set
+%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:dragScaleMonth:dataMissing  no pool or no month folder, or space weather / EOP files
 %                                             that do not cover the month (81 days before it included)
 %   gracefoReading:*, referenceSystem:*       propagated, except gracefoReading:readL1b:noData,
