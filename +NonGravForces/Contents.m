@@ -19,7 +19,7 @@
 %                        files, the folder below the pool; [ok]/[missing] per product
 %   dataPool           - The root of the shared data pool where the user places every
 %                        product: 'DataPool', else DATAPOOL, else the preference
-%                        astrobayer/dataPool (READING_DATA_POOL warned)
+%                        astrobayer/dataPool
 %
 % Layers (see doc)
 %   io      - readers over gracefoReading, space weather, mass, CERES, IGRF

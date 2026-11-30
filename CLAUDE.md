@@ -180,6 +180,12 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-11-30, release 1.0.0)
 
+- **2026-11-30, PR (the cleanup after the rollout, toolboxInstaller `docs/rollout/CLEANUP_PROMPTS.md`):** the ci-actions
+  pin was already v1.6.0 with #158's stopgap dropped (#159). `NonGravForces.dataPool` no longer reads `READING_DATA_POOL`
+  (O-65 closed; the warning `deprecatedFallback` gone; `dataPoolContract` asserts the old name alone names no pool);
+  `docs/DATA_POOL.md` sections 1 to 5 are the convention as revised 2026-11-30, word for word; help, tools, tutorials 02
+  and 14 and the generated docs say the same. O-40 superseded (`downloadKernels` removed). No version bump (the release
+  is its own PR). Predicted fast tier 386 (no test added or removed).
 - **2026-11-30, release 1.0.0 (MAJOR; the plan PLAN_USER_DATA_LEAN_CI of 2026-11-29, wave 2: no toolbox fetches data):**
   `setupNonGravForces` keeps Verbose, Save, Build, DataPool and prints `NonGravForces.fetchCatalog`'s report, [ok] or
   [missing] (from / file / then / to) per product, [no pool] and how to set DATAPOOL without one; missing data never fail
@@ -207,8 +213,9 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   the model sources, and every product it owns at `fetchCatalog`'s default extent (new third output `defaults`: the four
   reference days, PoolMonths/SwarmMonths 2020-01, DensityMonths 2008-01 and 2020-01; FetchGroops now "ifMissing"), the size
   printed first (7587 MB with every default), a warning and a skip without a pool. EOP and de440s through referenceSystem
-  (`downloadEop`, `downloadKernels`); Level-1B still fetched here until `gracefoReading.fetchL1b` exists (O-64). Pool root:
-  argument, `DATAPOOL`, preference `astrobayer/dataPool`, then `READING_DATA_POOL` warned for 0.22.x (O-65). `'Downloader'`
+  (then `downloadEop`, `downloadKernels`; since 1.0.0 nothing here downloads, and referenceSystem's one download function
+  is `referenceSystem.downloadData`); Level-1B was still fetched here (O-64, closed by 1.0.0). Pool root: argument,
+  `DATAPOOL`, preference `astrobayer/dataPool`, then `READING_DATA_POOL` warned for 0.22.x and 1.0.0 (O-65, removed 2026-11-30). `'Downloader'`
   injects every download; tests pass `NgfTestCase.setupOffline` (no network, no build, no savepath). fetchCatalog columns
   `folder`, `owner`, `fetcher`; `tNgfDataPool` 3 -> 7 tests. ☑ local ciGate (owner's host, R2026a, worktree,
   DATAPOOL=E:\DATAPOOL, `'ExcludeSlow', true`): **487/487, GATE TRUE, predicted 487** (483 + 4); Code Analyzer clean. Release
@@ -1247,7 +1254,8 @@ Every one of these was an actual defect found in a predecessor or a dependency.
   hand. `ciGate` now runs the dependency's own `buildtool mex` (never a recipe copied here), and the
   rehearsal deletes `gj_stepper` first. **Ask what the runner does NOT have that you do.**
 - **A pin taken from the tool whose work it checks is not a check.** The DE440 digest was first
-  copied out of `referenceSystem.downloadKernels`' own manifest; it matches no file on disk (O-40),
+  copied out of `referenceSystem.downloadKernels`' own manifest (a function since removed; `referenceSystem.downloadData`
+  replaces it); it matches no file on disk (O-40),
   so setup shipped a pin that failed on the very first CI run. Measure the artefact yourself.
 - **Existence is not content, and a check that runs only on download protects only the first run.**
   `localFetchKernel` verified the SHA-256 when it fetched and returned "present" otherwise, so on

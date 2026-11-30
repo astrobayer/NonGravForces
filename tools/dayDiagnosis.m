@@ -36,7 +36,7 @@ function R = dayDiagnosis(options)
 % NAME-VALUE ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   Pool     1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool, DATAPOOL then READING_DATA_POOL
+%   Pool     1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Cases    1xC   string  -      "<sat> <yyyy-mm-dd>"; default ["D 2020-01-22" "D 2020-01-23" "C 2020-01-22"]
 %   Step_s   1x1   double  s      Model grid on the ACT1B epochs; default 10
 %   Preset   1x1   string  -      default "standard"
@@ -45,7 +45,7 @@ function R = dayDiagnosis(options)
 %   R   1xC struct  .case .hours (table, one row per hour) .day (1x1 struct, the day line) .timeRefs
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool' and neither DATAPOOL nor READING_DATA_POOL set
+%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:dayDiagnosis:dataMissing   no pool, or a case's ACT1B/GNV1B/SCA1B missing
 %   gracefoReading:*, referenceSystem:*      propagated
 %

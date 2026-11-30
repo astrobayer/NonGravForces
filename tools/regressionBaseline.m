@@ -54,7 +54,7 @@ function R = regressionBaseline(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool, DATAPOOL then READING_DATA_POOL
+%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
 %   Days        1xD   double  -      Days of the month to use; default [] = every day folder present
@@ -83,7 +83,7 @@ function R = regressionBaseline(options)
 %                              "compare") .pass (logical) .seconds
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool' and neither DATAPOOL nor READING_DATA_POOL set
+%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:regressionBaseline:dataMissing  no pool, no month folder, no reference to compare, or a
 %                                                 used day without THR1B while 'Thrusters' is true
 %   NonGravForces:regressionBaseline:inputRange   an unknown Mode

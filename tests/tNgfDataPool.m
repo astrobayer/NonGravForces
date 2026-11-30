@@ -1,14 +1,15 @@
 classdef tNgfDataPool < NgfTestCase
 %TNGFDATAPOOL Tests of NonGravForces.dataPool and of setupNonGravForces checking the pool (it downloads nothing).
 %   The convention (docs/DATA_POOL.md): the pool root is the explicit argument, else DATAPOOL, else the
-%   preference astrobayer/dataPool, else (one more release, with a warning) READING_DATA_POOL, else a
-%   refusal. Since 1.0.0 no toolbox downloads (the plan of 2026-11-29): setup prints, per product, [ok] or
+%   preference astrobayer/dataPool, else a refusal; the old name READING_DATA_POOL is no longer read
+%   (O-65). Since 1.0.0 no toolbox downloads (the plan of 2026-11-29): setup prints, per product, [ok] or
 %   where to download it and the folder below the pool where it goes, and never fails for missing data.
-%   Each test sets both environment variables itself and restores them on teardown. The resolver's own
+%   Each test sets DATAPOOL and the old READING_DATA_POOL itself and restores both on teardown. The resolver's own
 %   tests name a PRIVATE preference ('Preference'); the setup tests pass 'Save' false and a temporary
 %   'DataPool', so the user's astrobayer/dataPool and pathdef.m are neither read nor written by them.
 % Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the 2026-11-28 convention by Claude Opus 5.5 (Anthropic);
-% the download-free setup (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
+% the download-free setup (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); READING_DATA_POOL no longer
+% read (O-65) 2026-11-30 by Claude Opus 5.5 (Anthropic).
 
     methods (Test, TestTags = {'contract'})
         function dataPoolContract(tc)
@@ -19,17 +20,18 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifySize(p, [1 1]);
             tc.verifyEqual(p, "E:\poolA", 'DATAPOOL comes first after the argument');
             tc.verifyEqual(NonGravForces.dataPool("F:\mine", 'Preference', pref), "F:\mine", 'the explicit argument comes first');
-            % the preference is step 3: after DATAPOOL, before READING_DATA_POOL
+            % the preference is step 3, after DATAPOOL
             tc.verifyEqual(NonGravForces.dataPool("G:\remembered", 'Preference', pref, 'Remember', true), "G:\remembered");
             tc.verifyEqual(NonGravForces.dataPool("", 'Preference', pref), "E:\poolA", 'DATAPOOL comes before the preference');
             tc.environment("", "E:\poolB");
-            tc.verifyEqual(tc.quiet(@() NonGravForces.dataPool("", 'Preference', pref)), "G:\remembered", ...
-                'the preference comes before READING_DATA_POOL');
+            tc.verifyEqual(NonGravForces.dataPool("", 'Preference', pref), "G:\remembered", ...
+                'the preference comes after DATAPOOL');
             [g, n] = tc.splitPreference(pref);
             rmpref(g, n);
-            % READING_DATA_POOL is read for one release, and says so
-            p = tc.verifyWarning(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:deprecatedFallback");
-            tc.verifyEqual(p, "E:\poolB", 'READING_DATA_POOL is the last fallback');
+            % the old name READING_DATA_POOL is not read any more (O-65): set alone, it names no pool
+            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
+            p = tc.verifyWarningFree(@() NonGravForces.dataPool("", 'Required', false, 'Preference', pref));
+            tc.verifyEqual(p, "", 'READING_DATA_POOL is ignored');
             tc.environment("", "");
             tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
             tc.verifyErrorId(@() NonGravForces.dataPool("", 'Option', "Pool", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
@@ -193,7 +195,8 @@ classdef tNgfDataPool < NgfTestCase
             tc.addTeardown(@() rmdir(pool, 's'));
         end
         function environment(tc, datapool, reading)
-            % Set DATAPOOL and READING_DATA_POOL; the first call of a test registers their restoration.
+            % Set DATAPOOL and the old READING_DATA_POOL (which must be ignored); the first call of a test
+            % registers their restoration.
             if isempty(tc.saved)
                 tc.saved = {getenv('DATAPOOL'), getenv('READING_DATA_POOL')};
                 saved = tc.saved;
@@ -212,12 +215,6 @@ classdef tNgfDataPool < NgfTestCase
         end
         function v = sharedPreference(~)
             if ispref('astrobayer', 'dataPool'), v = getpref('astrobayer', 'dataPool'); else, v = []; end
-        end
-        function v = quiet(~, f)
-            % f() with the deprecation warning off (a test that is not about it).
-            st = warning('off', 'NonGravForces:dataPool:deprecatedFallback');
-            back = onCleanup(@() warning(st));
-            v = f();
         end
     end
 

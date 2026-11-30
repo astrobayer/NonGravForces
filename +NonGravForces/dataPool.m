@@ -27,10 +27,9 @@ function pool = dataPool(explicit, options)
 %     2. getenv("DATAPOOL");
 %     3. the MATLAB preference astrobayer/dataPool, which every astrobayer setup writes when it is
 %        given 'DataPool' (here: 'Remember' true with a non-empty explicit);
-%     4. getenv("READING_DATA_POOL"), the older name, READ FOR ONE RELEASE (0.22.x) and with the
-%        warning NonGravForces:dataPool:deprecatedFallback naming DATAPOOL, then removed;
-%     5. otherwise REFUSE. Nothing is ever written into the toolbox folder as a fallback.
-%   NonGravForces never had a preference of its own, so no other old name is read. A value of
+%     4. otherwise REFUSE. Nothing is ever written into the toolbox folder as a fallback.
+%   No old name is read: READING_DATA_POOL, read for one release with a warning, was removed after
+%   1.0.0 (O-65), and NonGravForces never had a preference of its own. A value of
 %   blanks only counts as unset. The folder is not required to exist: setup creates the product
 %   folders it fills, and a reader checks the file it needs.
 %
@@ -64,12 +63,9 @@ function pool = dataPool(explicit, options)
 %   Not applicable: no numerical work.
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset   no explicit root, DATAPOOL, preference or
-%                                          READING_DATA_POOL, and Required true.
+%   NonGravForces:dataPool:dataPoolUnset   no explicit root, DATAPOOL or preference, and Required
+%                                          true.
 %   NonGravForces:dataPool:inputPreference Preference is not "group/name".
-%
-% WARNINGS
-%   NonGravForces:dataPool:deprecatedFallback   the root came from READING_DATA_POOL (step 4).
 %
 % REFERENCES
 %   docs/DATA_POOL.md (the data-pool convention, approved 2026-11-28), sections 1 and 2;
@@ -81,8 +77,8 @@ function pool = dataPool(explicit, options)
 %
 % See also setupNonGravForces, NonGravForces.fetchCatalog.
 %
-% KEYWORDS data pool DATAPOOL preference astrobayer READING_DATA_POOL environment
-% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference astrobayer/dataPool and READING_DATA_POOL as a deprecated fallback 2026-11-28 by Claude Opus 5.5 (Anthropic).
+% KEYWORDS data pool DATAPOOL preference astrobayer environment
+% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference astrobayer/dataPool and READING_DATA_POOL as a deprecated fallback 2026-11-28 by Claude Opus 5.5 (Anthropic); the fallback removed 2026-11-30 by Claude Opus 5.5 (Anthropic).
 arguments
     explicit (1,1) string = ""
     options.Required (1,1) logical = true
@@ -112,13 +108,7 @@ if ispref(group, name)
         if strlength(pool) > 0, return, end
     end
 end
-pool = strtrim(string(getenv('READING_DATA_POOL')));
-if strlength(pool) > 0
-    warning("NonGravForces:dataPool:deprecatedFallback", "%s", "the data pool was named by READING_DATA_POOL (" + pool + ...
-        "), which is read for one more release only -> set DATAPOOL instead (Windows: setx DATAPOOL " + pool + ...
-        "), or pass 'DataPool' to any astrobayer setup once");
-    return
-end
+pool = "";
 if options.Required
     NonGravForces.fail("dataPool", "dataPoolUnset", ...
         "no data pool is named: '%s' is empty, DATAPOOL is not set and the preference %s holds none -> " + ...

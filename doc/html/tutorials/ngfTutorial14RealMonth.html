@@ -124,7 +124,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Resolve the pool</h2>
 <p>
-<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the older READING_DATA_POOL, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;/</tt> for Level-1B days, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
+<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the preference astrobayer/dataPool, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;/</tt> for Level-1B days, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
 <pre class="codeinput">pool = NonGravForces.dataPool();
 root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
 monthDir = fullfile(pool, <span class="string">"GRACEFO"</span>, <span class="string">"L1B"</span>, <span class="string">"RL04"</span>, <span class="string">"2020"</span>);
@@ -401,7 +401,7 @@ GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, r
 
 %% Step 1 - Resolve the pool
 % |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
-% older READING_DATA_POOL, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
+% preference astrobayer/dataPool, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
 % set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
 % |GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/| for Level-1B days, |EOP/finals2000A.all|,
 % |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.

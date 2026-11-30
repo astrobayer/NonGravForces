@@ -281,8 +281,8 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one
 % folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather,
 % GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>, Swarm, TOLEOS, ...). |NonGravForces.dataPool| resolves its
-% root - an explicit argument, else the environment variable DATAPOOL, else READING_DATA_POOL -
-% and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
+% root - an explicit argument, else the environment variable DATAPOOL, else the preference
+% astrobayer/dataPool - and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
 % written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product
 % the toolbox reads: where to download it, which files, the folder below the pool where it goes,
 % and the licence class this repository has recorded. Nothing in the toolbox downloads anything;
@@ -294,7 +294,7 @@ mine = NonGravForces.provenance("tutorial02", 'Files', string(p.files), 'Note', 
 fprintf('my own record: unit %s, note "%s", dependencies %s\n', mine.unit, mine.note, strjoin(string({mine.dependencies.name}), ", "));
 pool = NonGravForces.dataPool("", 'Required', false);
 if pool == ""
-    fprintf('no data pool is named on this machine (DATAPOOL and READING_DATA_POOL are unset)\n');
+    fprintf('no data pool is named on this machine (neither DATAPOOL nor the preference astrobayer/dataPool is set)\n');
 else
     fprintf('the data pool on this machine: %s\n', pool);
 end

@@ -69,7 +69,7 @@ function R = densityDriverFit(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool, DATAPOOL then READING_DATA_POOL
+%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   First, Last 1x1   string  -      "yyyy-mm" span of months; default 2014-01..2026-08
 %   Missions    1xM   string  -      "swarm" (A, B, C; satellites 1-3), "champ", "grace" (GRACE-A),
 %                                    "gracefo" (GRACE-FO 1), numbered on in this order; default "swarm".
@@ -102,7 +102,7 @@ function R = densityDriverFit(options)
 %   between models.
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool' and neither DATAPOOL nor READING_DATA_POOL set
+%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:densityDriverFit:dataMissing  SW-All or the CLS F30 file is not in the pool,
 %                                               or no Swarm pass survived
 %   NonGravForces:readSwarmDensity:*, NonGravForces:density:*, timeSeriesPreparation:*  propagated,
