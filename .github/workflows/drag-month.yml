@@ -29,7 +29,7 @@ permissions:
 jobs:
   month:
     # The shared local workflow (CI_GUIDE B.3): the gate admits the owner's manual run only.
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       dispatch-only: true
       timeout-minutes: 150
@@ -44,9 +44,8 @@ jobs:
       command: |
         setenv('DRAG_MONTH', '${{ inputs.month }}');
         setenv('DRAG_SATELLITE', '${{ inputs.satellite }}');
-        pool = "${{ vars.DATAPOOL }}";   % the organisation variable (named READING_DATA_POOL until 2026-11-30)
+        pool = string(getenv("DATAPOOL"));   % exported by the shared workflow (organisation variable, v1.6.0)
         if strlength(pool) == 0, error("dragMonth:noPool", "the organisation variable DATAPOOL is not shared with this repository"); end
-        setenv('DATAPOOL', pool);
         mon = string(getenv("DRAG_MONTH")); sat = string(getenv("DRAG_SATELLITE"));
         d = dir(fullfile(pool, "GRACEFO", "L1B", "RL04", extractBefore(mon, 5), mon + "-*")); d = d([d.isdir]);
         fprintf('%s days present: %d\n', mon, numel(d));

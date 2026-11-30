@@ -27,7 +27,7 @@ permissions:
 jobs:
   fit:
     # The shared local workflow (CI_GUIDE B.3): the gate admits the owner's manual run only.
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       dispatch-only: true
       timeout-minutes: 240
@@ -37,7 +37,6 @@ jobs:
          {"repository": "astrobayer/gracefoReading", "ref": "", "path": "gracefoReading"},
          {"repository": "astrobayer/timeSeriesPreparation", "ref": "main", "path": "timeSeriesPreparation"}]
       command: |
-        setenv('DATAPOOL', '${{ vars.DATAPOOL }}');   % the organisation variable (named READING_DATA_POOL until 2026-11-30)
         setenv('FIT_FIRST', '${{ inputs.first }}');
         setenv('FIT_LAST', '${{ inputs.last }}');
         setenv('FIT_MISSIONS', '${{ inputs.missions }}');

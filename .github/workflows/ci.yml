@@ -156,11 +156,11 @@ jobs:
   # REFERENCE_READ_TOKEN (until stage 7) and checked out beside the
   # repository, the layout ciGate installs them from. NONGRAVFORCES_CI=1 is
   # set by the command (a called workflow takes no environment);
-  # DATAPOOL comes from the organisation variable of that name, passed in the command (the shared
-  # workflow v1.5.0 still exports only READING_DATA_POOL, the variable's name until 2026-11-30).
+  # DATAPOOL comes from the organisation variable of that name, exported by the shared workflow
+  # since v1.6.0 (READING_DATA_POOL until 2026-11-30).
   local:
     needs: [audit]
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       # The fast tier must finish in 5 min (the plan's D6); 8 is the hard stop. The manual tiers
       # run the slow tests and get the old budget.
@@ -177,10 +177,8 @@ jobs:
       log-file: NonGravForces/tests/last_run.txt
       command: |
         setenv('NONGRAVFORCES_CI', '1');
-        % The pool holds the model sources buildMex compiles (<pool>/ModelSources). The runner names
-        % it by the organisation variable DATAPOOL (READING_DATA_POOL until 2026-11-30), which a called
-        % workflow does not export: it is passed here, the name NonGravForces.dataPool reads first.
-        setenv('DATAPOOL', '${{ vars.DATAPOOL }}');
+        % The pool holds the model sources buildMex compiles (<pool>/ModelSources). The shared workflow
+        % exports it as DATAPOOL (organisation variable, v1.6.0), the name NonGravForces.dataPool reads first.
         fprintf('DATAPOOL = %s\n', getenv('DATAPOOL'));
         cd NonGravForces
         issues = codeIssues(fullfile(pwd, "+NonGravForces"));
