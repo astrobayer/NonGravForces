@@ -111,6 +111,8 @@ classdef tNgfApp < NgfTestCase
             tc.verifyBoundAndRecord("forceBudget share vs rms_norm ratio", ...
                 max(abs(B1.share - B1.rms_norm / B1.rms_norm(end))), 0, "-", "one division, quoted back");
         end
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
         function forceBudgetTransientChunks(tc)
             % Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the
             % last temperatures, so the interval across every boundary was held instead of integrated; since then a later
@@ -135,7 +137,7 @@ classdef tNgfApp < NgfTestCase
     end
 
     % ================================================================ vectorization
-    methods (Test, TestTags = {'vectorization'})
+    methods (Test, TestTags = {'vectorization', 'extended'})
         function forceBudgetVectorization(tc)
             % Two models in one call must give exactly what two calls give, one each: stacking is
             % bookkeeping and may not touch a number.
@@ -339,7 +341,7 @@ classdef tNgfApp < NgfTestCase
                 "the inversion has no cross-epoch term; what is left is Model.accel associating differently at K = 1 than at K = 10");
         end
     end
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function densityInversionRobustness(tc)
             [e, rr, vv, qq, a] = tc.invScene(8, 1);
             % A modelled drag below MinDrag is refused, not divided by: usable false and rho NaN.
@@ -367,7 +369,7 @@ classdef tNgfApp < NgfTestCase
             tc.verifyTrue(all(isfinite(T3.rho_kg_m3)));
         end
     end
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function densityInversionMetamorphic(tc)
             [e, rr, vv, qq, a, ai] = tc.invScene(10, 1);
             T1 = NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a);

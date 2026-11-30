@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 2 - Reading the data: Level-1B, space weather, densities and the data pool</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-11-30">
 <meta name="DC.source" content="ngfTutorial02ReadingData.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -90,7 +90,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 <li>how the star cameras are compared with the gyros (<tt>geom.attitudeQuality</tt>) and how TU Graz's attitude product is read (<tt>AttitudeProvider.fromItsg</tt>);</li>
 <li>the four space-weather families (SW-All, SOLFSMY/DTCFILE, Kyoto Dst, CLS F30);</li>
 <li>how the Swarm and TOLEOS density files are read;</li>
-<li>where full data sets live (the data pool), what can be fetched (<tt>fetchCatalog</tt>), and how every result records where it came from (<tt>provenance</tt>).</li>
+<li>where full data sets live (the data pool), where each product comes from (<tt>fetchCatalog</tt>), and how every result records where it came from (<tt>provenance</tt>).</li>
 </ul>
 </div>
 <p>
@@ -383,7 +383,7 @@ TOLEOS GRACE-C : 2160 records at 10 s, mean height 505.5 km, mean density 4.534e
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial02ReadingData_08.png" alt=""> <h2 id="10">Step 10 - Provenance, the data pool and the fetch catalogue</h2>
 <p>Every reader returns a <tt>provenance</tt> record in its <tt>aux</tt>: the producing unit, the toolbox and dependency versions, a hash of the options, the files read and the time. A result without one cannot be audited. <tt>NonGravForces.provenance</tt> builds such a record for your own results too.</p>
-<p>The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather, GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;, Swarm, TOLEOS, ...). <tt>NonGravForces.dataPool</tt> resolves its root - an explicit argument, else the environment variable DATAPOOL, else READING_DATA_POOL - and refuses when none is set; with <tt>'Required', false</tt> it returns "" instead. Nothing is ever written into the toolbox folder as a fallback. <tt>NonGravForces.fetchCatalog</tt> lists everything <tt>setupNonGravForces</tt> CAN fetch, with spans, sizes and the licence class this repository has recorded, and expands a selection into a plan. It reaches no network and fetches nothing.</p>
+<p>The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather, GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;, Swarm, TOLEOS, ...). <tt>NonGravForces.dataPool</tt> resolves its root - an explicit argument, else the environment variable DATAPOOL, else READING_DATA_POOL - and refuses when none is set; with <tt>'Required', false</tt> it returns "" instead. Nothing is ever written into the toolbox folder as a fallback. <tt>NonGravForces.fetchCatalog</tt> lists every product the toolbox reads: where to download it, which files, the folder below the pool where it goes, and the licence class this repository has recorded. Nothing in the toolbox downloads anything; <tt>setupNonGravForces</tt> prints this catalogue with [ok] or [missing] per product.</p>
 <pre class="codeinput">p = auxG.provenance;
 fprintf(<span class="string">'provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n'</span>, p.unit, <span class="keyword">...</span>
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));
@@ -402,49 +402,39 @@ pool = NonGravForces.dataPool(<span class="string">""</span>, <span class="strin
     fprintf(<span class="string">'dataPool() refuses without a pool: %s\n'</span>, err.identifier);
 <span class="keyword">end</span>
 T = NonGravForces.fetchCatalog();
-disp(T(:, [<span class="string">"id"</span> <span class="string">"group"</span> <span class="string">"destination"</span> <span class="string">"licence"</span> <span class="string">"first"</span> <span class="string">"last"</span> <span class="string">"disk_MB"</span>]))
-[Tp, plan] = NonGravForces.fetchCatalog(<span class="string">'PoolDays'</span>, <span class="string">"2020-01-01..2020-01-03"</span>, <span class="string">'Items'</span>, [<span class="string">"itsg"</span> <span class="string">"dst"</span> <span class="string">"f30"</span> <span class="string">"swarm"</span>]);
-disp(Tp(Tp.selected, [<span class="string">"id"</span> <span class="string">"count"</span> <span class="string">"totalDisk_MB"</span> <span class="string">"licence"</span>]))
-fprintf(<span class="string">'the plan expands to %d days: %s\n'</span>, numel(plan.PoolDays), strjoin(plan.PoolDays, <span class="string">", "</span>));
+disp(T(:, [<span class="string">"id"</span> <span class="string">"group"</span> <span class="string">"folder"</span> <span class="string">"owner"</span> <span class="string">"licence"</span> <span class="string">"first"</span> <span class="string">"last"</span>]))
+fprintf(<span class="string">'the Swarm densities: from %s\n  file %s\n'</span>, T.from(T.id == <span class="string">"swarm"</span>), T.files(T.id == <span class="string">"swarm"</span>));
 fprintf(<span class="string">'constants: S0 = %g W/m^2, au = %.0f m, species %s\n'</span>, c.S0, c.au, strjoin(c.speciesName, <span class="string">" "</span>));
 </pre>
-<pre class="codeoutput">provenance of readGNV1B: unit io.readGNV1B, toolbox 0.20.1, option hash ecab3acb, 1 file(s), created 15-Nov-2026 08:05:29
+<pre class="codeoutput">provenance of readGNV1B: unit io.readGNV1B, toolbox 1.0.0, option hash a130de52, 1 file(s), created 30-Nov-2026 10:54:55
 my own record: unit tutorial02, note "orbit of Step 1", dependencies referenceSystem, gracefoReading, gjToolbox, timeSeriesPreparation, lsqvce, mice
 the data pool on this machine: <pool>
 dataPool() with Required true returns it too
-            id                        group                destination      licence          first               last            disk_MB
-    ___________________    ____________________________    ___________    ____________    ___________    ____________________    _______
+           id                    group                               folder                            owner            licence          first               last        
+    ________________    _______________________    __________________________________________    _________________    ____________    ___________    ____________________
 
-    "nrlmsise00"           "Model sources"                  "toolbox"     "unstated"              NaT                     NaT       0.2 
-    "nrlmsis21"            "Model sources"                  "toolbox"     "academic"              NaT                     NaT       0.8 
-    "hwm14"                "Model sources"                  "toolbox"     "unstated"              NaT                     NaT       0.3 
-    "dtm2020"              "Model sources"                  "toolbox"     "academic"              NaT                     NaT         1 
-    "eop"                  "Reference data"                 "pool"        "unreviewed"            NaT                     NaT       3.8 
-    "spaceweather"         "Reference data"                 "pool"        "unreviewed"            NaT                     NaT       2.9 
-    "igrf"                 "Reference data"                 "pool"        "unreviewed"            NaT                     NaT      0.04 
-    "l1b-reference"        "Reference data"                 "pool"        "unreviewed"            NaT                     NaT        40 
-    "ceres"                "Reference data"                 "pool"        "open"                  NaT                     NaT      21.7 
-    "de440"                "Ephemeris"                      "pool"        "unreviewed"            NaT                     NaT      32.7 
-    "groops-syn1deg"       "Earth-radiation grids"          "pool"        "unreviewed"            NaT                     NaT    1250.9 
-    "groops-grid"          "Earth-radiation grids"          "pool"        "unreviewed"            NaT                     NaT       1.1 
-    "dst"                  "Reference-day observations"     "pool"        "unreviewed"            NaT                     NaT      0.03 
-    "f30"                  "Reference-day observations"     "pool"        "unreviewed"            NaT                     NaT         1 
-    "itsg"                 "Reference-day observations"     "pool"        "unreviewed"    04-Apr-2002    31-Oct-2026 00:00:00      0.48 
-    "swarm"                "Densities"                      "pool"        "open"          01-Jan-2014    31-Oct-2026 00:00:00      13.3 
-    "toleos"               "Densities"                      "pool"        "open"          29-Jul-2000    30-Apr-2026 23:59:50      39.9 
-    "pool-l1b"             "Whole months"                   "pool"        "unreviewed"    01-Jun-2018    31-Oct-2026 00:00:00       299 
-    "pool-spaceweather"    "Whole months"                   "pool"        "unreviewed"            NaT                     NaT       2.9 
-    "pool-eop"             "Whole months"                   "pool"        "unreviewed"            NaT                     NaT       3.8 
+    "nrlmsise00"        "Model sources"            "ModelSources/nrlmsise00/"                    "NonGravForces"      "unstated"              NaT                     NaT
+    "nrlmsis21"         "Model sources"            "ModelSources/nrlmsis21/"                     "NonGravForces"      "academic"              NaT                     NaT
+    "hwm14"             "Model sources"            "ModelSources/hwm14/"                         "NonGravForces"      "unstated"              NaT                     NaT
+    "dtm2020"           "Model sources"            "ModelSources/dtm2020/"                       "NonGravForces"      "academic"              NaT                     NaT
+    "eop"               "Reference data"           "EOP/"                                        "referenceSystem"    "unreviewed"            NaT                     NaT
+    "de440"             "Reference data"           "SPICE/"                                      "referenceSystem"    "unreviewed"            NaT                     NaT
+    "spaceweather"      "Reference data"           "SpaceWeather/"                               "NonGravForces"      "unreviewed"            NaT                     NaT
+    "dst"               "Reference data"           "SpaceWeather/Dst/"                           "NonGravForces"      "unreviewed"            NaT                     NaT
+    "f30"               "Reference data"           "SpaceWeather/F30/"                           "NonGravForces"      "unreviewed"            NaT                     NaT
+    "igrf"              "Reference data"           "IGRF/"                                       "NonGravForces"      "unreviewed"            NaT                     NaT
+    "ceres"             "Reference data"           "CERES/EBAF/"                                 "NonGravForces"      "open"          01-Mar-2000    30-Sep-2025 00:00:00
+    "groops-syn1deg"    "Earth-radiation grids"    "EarthRadiationPressure/"                     "NonGravForces"      "unreviewed"            NaT                     NaT
+    "groops-grid"       "Earth-radiation grids"    "EarthRadiationPressure/"                     "NonGravForces"      "unreviewed"            NaT                     NaT
+    "itsg"              "Observations"             "ITSG/operational/&lt;sat&gt;/&lt;product&gt;/&lt;yyyy&gt;/"    "NonGravForces"      "unreviewed"    04-Apr-2002                     NaT
+    "swarm"             "Observations"             "Swarm/DNSxPOD/&lt;yyyy&gt;/"                       "NonGravForces"      "open"          01-Jan-2014                     NaT
+    "toleos-champ"      "Observations"             "TOLEOS/CH_OPER_DNS_ACC_2_/&lt;yyyy&gt;/"           "NonGravForces"      "open"          29-Jul-2000    04-Sep-2010 23:59:50
+    "toleos-grace"      "Observations"             "TOLEOS/GR_OPER_DNS1ACC_2_/&lt;yyyy&gt;/"           "NonGravForces"      "open"          04-Apr-2002    31-Oct-2017 23:59:50
+    "toleos-gracefo"    "Observations"             "TOLEOS/GF_OPER_DNS1ACC_2_/&lt;yyyy&gt;/"           "NonGravForces"      "open"          29-May-2018                     NaT
+    "l1b"               "Observations"             "GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;/"       "gracefoReading"     "unreviewed"    01-Jun-2018                     NaT
 
-      id       count    totalDisk_MB      licence   
-    _______    _____    ____________    ____________
-
-    "dst"        2          0.06        "unreviewed"
-    "f30"        2             2        "unreviewed"
-    "itsg"      18          8.64        "unreviewed"
-    "swarm"      3          39.9        "open"      
-
-the plan expands to 3 days: 2020-01-01, 2020-01-02, 2020-01-03
+the Swarm densities: from https://vires.services/hapi/data?dataset=SW_OPER_DNS&lt;x&gt;POD_2_&amp;start=&lt;yyyy-mm&gt;-01T00:00:00Z&amp;stop=&lt;next month&gt;-01T00:00:00Z&amp;format=csv&amp;include=header
+  file SW_OPER_DNS&lt;x&gt;POD_2_&lt;yyyy-mm&gt;.csv for &lt;x&gt; = A, B, C (the server's reply, saved under this name)
 constants: S0 = 1361 W/m^2, au = 149597870700 m, species He O N2 O2 Ar H N O_anomalous
 </pre>
 <p class="footer">
@@ -475,7 +465,7 @@ constants: S0 = 1361 W/m^2, au = 149597870700 m, species He O N2 O2 Ar H N O_ano
 %   Graz's attitude product is read (|AttitudeProvider.fromItsg|);
 % * the four space-weather families (SW-All, SOLFSMY/DTCFILE, Kyoto Dst, CLS F30);
 % * how the Swarm and TOLEOS density files are read;
-% * where full data sets live (the data pool), what can be fetched (|fetchCatalog|), and how
+% * where full data sets live (the data pool), where each product comes from (|fetchCatalog|), and how
 %   every result records where it came from (|provenance|).
 %
 % *Requirements:* none - every file this tutorial reads is committed in |data/|. Nothing is
@@ -740,9 +730,10 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>, Swarm, TOLEOS, ...). |NonGravForces.dataPool| resolves its
 % root - an explicit argument, else the environment variable DATAPOOL, else READING_DATA_POOL -
 % and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
-% written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists everything
-% |setupNonGravForces| CAN fetch, with spans, sizes and the licence class this repository has
-% recorded, and expands a selection into a plan. It reaches no network and fetches nothing.
+% written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product
+% the toolbox reads: where to download it, which files, the folder below the pool where it goes,
+% and the licence class this repository has recorded. Nothing in the toolbox downloads anything;
+% |setupNonGravForces| prints this catalogue with [ok] or [missing] per product.
 p = auxG.provenance;
 fprintf('provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n', p.unit, ...
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));
@@ -761,10 +752,8 @@ catch err
     fprintf('dataPool() refuses without a pool: %s\n', err.identifier);
 end
 T = NonGravForces.fetchCatalog();
-disp(T(:, ["id" "group" "destination" "licence" "first" "last" "disk_MB"]))
-[Tp, plan] = NonGravForces.fetchCatalog('PoolDays', "2020-01-01..2020-01-03", 'Items', ["itsg" "dst" "f30" "swarm"]);
-disp(Tp(Tp.selected, ["id" "count" "totalDisk_MB" "licence"]))
-fprintf('the plan expands to %d days: %s\n', numel(plan.PoolDays), strjoin(plan.PoolDays, ", "));
+disp(T(:, ["id" "group" "folder" "owner" "licence" "first" "last"]))
+fprintf('the Swarm densities: from %s\n  file %s\n', T.from(T.id == "swarm"), T.files(T.id == "swarm"));
 fprintf('constants: S0 = %g W/m^2, au = %.0f m, species %s\n', c.S0, c.au, strjoin(c.speciesName, " "));
 
 ##### SOURCE END #####

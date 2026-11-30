@@ -105,15 +105,11 @@ classdef NgfTestCase < matlab.unittest.TestCase
             % runs unscaled and steady instead of carrying the data and the history.
             o = NonGravForces.Options("standard", "drag.densityScale", "none", "thermal.model", "steadyState", varargin{:});
         end
-        function noNetwork(file, url) %#ok<INUSD>
-            %NONETWORK The Downloader every test hands setupNonGravForces: it refuses, so no test reaches the
-            %   network whatever a Fetch setting says (2026-11-28: setup fetches everything by default).
-            error('NgfTestCase:network', 'a test asked setupNonGravForces to download %s', url);
-        end
         function args = setupOffline(varargin)
-            %SETUPOFFLINE The arguments that keep setupNonGravForces off the network, the compiler and the
-            %   user's saved state (pathdef.m, the preference astrobayer/dataPool), followed by varargin.
-            args = [{'Verbose', false, 'Build', "never", 'Save', false, 'Downloader', @NgfTestCase.noNetwork}, varargin];
+            %SETUPOFFLINE The arguments that keep setupNonGravForces off the compiler and the user's saved
+            %   state (pathdef.m, the preference astrobayer/dataPool), followed by varargin. Setup reaches no
+            %   network since 1.0.0 (it downloads nothing), so there is no Downloader to inject any more.
+            args = [{'Verbose', false, 'Build', "never", 'Save', false}, varargin];
         end
         function T = recordTable()
             s = NgfTestCase.recordStore('get');

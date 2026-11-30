@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 66 units, toolbox version 0.22.0.
+\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 66 units, toolbox version 1.0.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -198,7 +198,7 @@ c.\allowbreak{}grace & 1x1 & struct & - & Launch mass (Bettadpur 2012, GRACE 327
 
 \begin{lstlisting}
 v = NonGravForces.toolboxVersion            % struct
-s = NonGravForces.toolboxVersion('string')  % '0.22.0'
+s = NonGravForces.toolboxVersion('string')  % '1.0.0'
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
@@ -232,7 +232,7 @@ format & 1x1 & string & - & "struct" (default) or "string". \\
 \endfoot
 \bottomrule
 \endlastfoot
-v & 1x1 & struct & - & .major .minor .patch (uint16), .semantic (string, composed), .date (string, ISO), .concept (uint8, 3 = this redesign), .model (string: authoring model of this revision). With "string": char '0.22.0'. \\
+v & 1x1 & struct & - & .major .minor .patch (uint16), .semantic (string, composed), .date (string, ISO), .concept (uint8, 3 = this redesign), .model (string: authoring model of this revision). With "string": char '1.0.0'. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -437,10 +437,11 @@ report = NonGravForces.buildMex('Target', "kernel")       % one target, scalar r
 \endlastfoot
 Check & 1x1 & logical & - & true: report only (default false). \\
 Target & 1x1 & string & - & "all" (default), "msis", "msis21", "hwm14", "dtm2020", "rhs" or "kernel". "all" returns one report per target, in that order. \\
-MsisSource & 1x1 & string & - & Directory holding the NRLMSISE-00 C source. Default: the NGF\_NRLMSISE00 environment variable if set, else mex/nrlmsise00. \\
-Msis21Source & 1x1 & string & - & Directory holding the NRLMSIS 2.1 package. Default: the NGF\_NRLMSIS21 environment variable if set, else mex/nrlmsis21. \\
-Hwm14Source & 1x1 & string & - & Directory holding the HWM14 files. Default: the NGF\_HWM14 environment variable if set, else mex/hwm14. \\
-Dtm2020Source & 1x1 & string & - & Directory holding the DTM2020 files. Default: the NGF\_DTM2020 environment variable if set, else mex/dtm2020. \\
+MsisSource & 1x1 & string & - & Directory holding the NRLMSISE-00 C source. Default: the NGF\_NRLMSISE00 environment variable if set, else mex/nrlmsise00 when it holds the source, else \textless{}pool\textgreater{}/ModelSources/nrlmsise00. \\
+Msis21Source & 1x1 & string & - & Directory holding the NRLMSIS 2.1 package. Default: the NGF\_NRLMSIS21 environment variable if set, else mex/nrlmsis21 when it holds the source, else \textless{}pool\textgreater{}/ModelSources/nrlmsis21. \\
+Hwm14Source & 1x1 & string & - & Directory holding the HWM14 files. Default: the NGF\_HWM14 environment variable if set, else mex/hwm14 when it holds the source, else \textless{}pool\textgreater{}/ModelSources/hwm14. \\
+Dtm2020Source & 1x1 & string & - & Directory holding the DTM2020 files. Default: the NGF\_DTM2020 environment variable if set, else mex/dtm2020 when it holds the source, else \textless{}pool\textgreater{}/ModelSources/dtm2020. \\
+Pool & 1x1 & string & - & Root of the data pool whose ModelSources/ is searched last. Default "": NonGravForces.dataPool resolves it (DATAPOOL, the preference astrobayer/dataPool); none set means the pool is not searched. \\
 GjToolboxSource & 1x1 & string & - & Directory holding gj\_native.h (odeSuite's csrc). Default: the NGF\_GJTOOLBOX environment variable, else the csrc folder of the gjToolbox on the path. \\
 \end{longtable}
 
@@ -458,7 +459,7 @@ GjToolboxSource & 1x1 & string & - & Directory holding gj\_native.h (odeSuite's 
 \endfoot
 \bottomrule
 \endlastfoot
-report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 for "all"), each with .target (string), .file (string), .present (logical), .upToDate (logical: present and digest matches the sources), .sourceDigest (string, SHA-256 of the sources), .binaryDigest (string recorded at build time, "" if none), .compiler (string, "" when not built now), .built (logical: compiled in this call), .sources (1xN string), .sourcesPresent (logical: every source file exists; false is a REPORT under 'Check' and an error otherwise), .message (string, "" when there is nothing to say; otherwise why the target was skipped or cannot be built: the absent model source and how to fetch it), .sourceDir (string, where the third-party source was looked for; gjToolbox's csrc for rhs; "" for the kernel, which has none, and for an unbuildable rhs). The digest covers whatever source was actually used, so a different NRLMSISE-00 release marks the binary stale and forces a rebuild -- which is the mechanism that makes tracking upstream safe rather than merely convenient. \\
+report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 for "all"), each with .target (string), .file (string), .present (logical), .upToDate (logical: present and digest matches the sources), .sourceDigest (string, SHA-256 of the sources), .binaryDigest (string recorded at build time, "" if none), .compiler (string, "" when not built now), .built (logical: compiled in this call), .sources (1xN string), .sourcesPresent (logical: every source file exists; false is a REPORT under 'Check' and an error otherwise), .message (string, "" when there is nothing to say; otherwise why the target was skipped or cannot be built: the absent model source and where to place it), .sourceDir (string, where the third-party source was looked for; gjToolbox's csrc for rhs; "" for the kernel, which has none, and for an unbuildable rhs). The digest covers whatever source was actually used, so a different NRLMSISE-00 release marks the binary stale and forces a rebuild -- which is the mechanism that makes tracking upstream safe rather than merely convenient. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -472,18 +473,17 @@ report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 
 
 \subsection{\texttt{NonGravForces.fetchCatalog}}
 \label{api:NonGravForces.fetchCatalog}
-\noindent Everything setupNonGravForces can fetch: spans, sizes, licence classes, and what a selection implies.
+\noindent Every product NonGravForces reads: where to download it, which files, the folder below the pool.
 
 \begin{lstlisting}
 T = NonGravForces.fetchCatalog
-[~, ~, defaults] = NonGravForces.fetchCatalog          % the extent setupNonGravForces fetches by default
-[T, plan] = NonGravForces.fetchCatalog('PoolDays', "2020-01-01..2020-01-31", 'Items', ["itsg" "dst"])
-[T, plan] = NonGravForces.fetchCatalog('PoolMonths', "all")
+T = NonGravForces.fetchCatalog('Pool', "E:\DATAPOOL")     % adds the column present
+[T, report] = NonGravForces.fetchCatalog('Pool', p)       % and the message setup prints
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
+(none)
 
-\noindent (none)
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -499,12 +499,7 @@ T = NonGravForces.fetchCatalog
 \endfoot
 \bottomrule
 \endlastfoot
-PoolDays & 1xN & string & - & Reference days for FetchPool (Dst, F30, ITSG, Swarm, TOLEOS); default none. \\
-PoolMonths & 1xM & string & - & Whole months (GRACE-FO Level-1B, Swarm, complete SW-All and finals2000A), from 2018-06; default none. \\
-SwarmMonths & 1xS & string & - & Months of Swarm A/B/C densities alone, from 2014-01; default none. \\
-DensityMonths & 1xD & string & - & Months of TOLEOS densities (CHAMP, GRACE-A, GRACE-FO 1); a range or "all" skips the gap 2017-11..2018-04, a single month no mission flew in is refused; default none. \\
-Items & 1xI & string & - & Ids to select (column id); default empty = every id. \\
-Today & 1x1 & datetime & - & The date "ongoing" and "in the future" are judged against; default today (UTC). Tests pass a fixed date. \\
+Pool & 1x1 & string & - & Root of the data pool. Default "": no column present. When given, T gains the logical column present (every probe found below it). The folder need not exist (then nothing is present). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -521,18 +516,17 @@ Today & 1x1 & datetime & - & The date "ongoing" and "in the future" are judged a
 \endfoot
 \bottomrule
 \endlastfoot
-T & Rx23 & table & - & One row per id: id, group, description, setting (the setup option that governs it), parameter (the selection that sizes it, "" if fixed), destination ("toolbox" for the model sources, "pool" for every data source), folder (below the pool, or below the toolbox for a model source), owner (the toolbox that owns the product), fetcher (the function that downloads it), unit (what one item is), first, last (datetime, NaT for undated), ongoing (logical), download\_MB, disk\_MB (per item), sizeBasis, licence, licenceText, notice, source (host), selected (logical), count (items this selection implies; undated sources count their fixed files), totalDisk\_MB (count x disk\_MB, 0 when not selected). \\
-plan & 1x1 & struct & - & .PoolDays, .PoolMonths, .SwarmMonths, .DensityMonths (expanded, 1xK string "yyyy-mm-dd" / "yyyy-mm"), .Items (1xI string, the ids selected), .toleos (1x3 struct: dataset, start, stop as "yyyy-mm-ddTHH:MM:SS"), .itsgSpans (2x2 datetime, rows GRACE and GRACE-FO), .swarmFirst, .l1bFirst, .lastComplete, .today (datetime). \\
-defaults & 1x1 & struct & - & The extent setupNonGravForces takes when it is given none: .PoolDays (1x4 string), .PoolMonths, .SwarmMonths, .DensityMonths (1xK string "yyyy-mm"); independent of every option of this call. \\
+T & Px15 & table & - & One row per product, columns (all string except first/last): id, group, description, folder (below the pool, "/"-separated, ending in "/"), from (URL, URL pattern, or "see \textless{}owner\textgreater{}, docs/DATA\_POOL.md section 6"), files (", "-separated names or patterns), unpack (what to do with them), licence ("open" \textbar{} "academic" \textbar{} "unstated" \textbar{} "unreviewed"), licenceText, notice (the THIRD-PARTY-NOTICES.md heading, "" for unreviewed), owner (the toolbox that documents the product), pin (git commit or SHA-256 of the files, "" when none), probe (";"-separated paths below the pool), first, last (datetime: the span the provider publishes, NaT for an undated or ongoing end); plus present (logical) with 'Pool'. \\
+report & 1xN & char & - & The data catalogue as setupNonGravForces prints it (the plan's D3 wording): a header naming the pool, or how to set DATAPOOL when 'Pool' is ""; then per product "[ok]" with its folder, or "[missing]" (no pool: "[no pool]") followed by from / file / then / to lines. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}fetchCatalog:\allowbreak{}inputSyntax}] An element is not a day, a month, a range or "all".
-\item[\texttt{NonGravForces:\allowbreak{}fetchCatalog:\allowbreak{}inputRange}] A range ends before it starts.
-\item[\texttt{NonGravForces:\allowbreak{}fetchCatalog:\allowbreak{}inputSpan}] A date before the product's first or after 'Today', a DensityMonths element that selects no month a TOLEOS mission flew in, or one reaching past the last such month.
-\item[\texttt{NonGravForces:\allowbreak{}fetchCatalog:\allowbreak{}inputItems}] An id in Items that the catalogue does not hold.
-\end{description}
+None raised by the unit itself; an unknown name-value argument is refused by the arguments block
+
+(the options of 0.x, PoolDays, PoolMonths, SwarmMonths, DensityMonths, Items and Today, are gone
+
+with the downloads in 1.0.0, and so are the outputs plan and defaults).
+
 
 \subsection{\texttt{NonGravForces.dataPool}}
 \label{api:NonGravForces.dataPool}
@@ -575,7 +569,7 @@ explicit & 1x1 & string & - & The caller's own pool option; "" (default) defers 
 \endfoot
 \bottomrule
 \endlastfoot
-Required & 1x1 & logical & - & true (default) refuses when no root is named; false returns "" instead (setupNonGravForces, which warns and skips its fetches). \\
+Required & 1x1 & logical & - & true (default) refuses when no root is named; false returns "" instead (setupNonGravForces, which then prints how to set DATAPOOL). \\
 Option & 1x1 & string & - & The caller's option name, quoted in the refusal (default "DataPool"). \\
 Remember & 1x1 & logical & - & true writes a non-empty explicit root into the preference (step 3), so later sessions of every toolbox find it; default false (a reader never persists anything). \\
 Preference & 1x1 & string & - & "group/name" of the preference of step 3, default "astrobayer/dataPool"; the tests name a private one so that the user's own is neither read nor written. \\
@@ -1646,7 +1640,7 @@ info & 1x1 & struct & - & .backend, .drivers (struct actually used: f107 f107a a
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputDrivers}] no sw and no Drivers; sw not of the celestrak family; Drivers or LocalSolarTime\_h malformed
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputExponential}] "exponential" without a complete Exponential struct
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}numericNaN}] NaN in lla or in the drivers
-\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}depMissing}] the backend's MEX is not built (e.g. its model left out by setupNonGravForces 'Models')
+\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}depMissing}] the backend's MEX is not built (e.g. its model source not placed in \textless{}pool\textgreater{}/ModelSources)
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputOption}] LocalSolarTime\_h given to msis21, which forms local time itself
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputRange}] dtm2020 below 150 km
 \item[\texttt{NonGravForces:\allowbreak{}dtm2020Gateway:\allowbreak{}*}] path, coefficient file and screening errors of the gateway, unwrapped
@@ -1878,7 +1872,7 @@ info & 1x1 & struct & - & .model, .corotation\_m\_s (3xK, the term removed), .hw
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputShape}] r, v or Wind\_m\_s not 3xK with K matching the epoch
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputEop}] "corotation" or "hwm14" without 'Eop'
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputAp}] "hwm14" disturbed without an ap source (or with a SpaceWeather not of the celestrak family), both sources, a negative or malformed Ap, an ap source with 'Disturbed' false, or an ap input to another model
-\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}depMissing}] "hwm14" MEX not built (e.g. hwm14 left out by setupNonGravForces 'Models')
+\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}depMissing}] "hwm14" MEX not built (e.g. hwm14's source not placed in \textless{}pool\textgreater{}/ModelSources)
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRange}] "hwm14" at a position below the ellipsoid (the model does not return there)
 \item[\texttt{NonGravForces:\allowbreak{}hwm14Gateway:\allowbreak{}*}] the gateway's refusals, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}numericNaN}] NaN/Inf in r, v or the supplied wind

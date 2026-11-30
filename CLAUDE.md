@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) by Claude Opus 5.5. Toolbox version 0.22.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) by Claude Opus 5.5. Toolbox version 1.0.0.
 
 ---
 
@@ -147,11 +147,10 @@ run('...\odeSuite\gjToolboxSetup.m')                % must run, or tNgfIntegrati
 run('...\timeSeriesPreparation\setupTimeSeriesPreparation.m')   % CRN kernel, qc, Arc (ciGate requires it)
 run('...\lsqvce\lsqvce_setup.m')                     % the estimator of app.fitCalibration (ciGate requires it)
 cd('...\NonGravForces'); setupNonGravForces          % adds root, tests/, tools/; registers doc
-% with DATAPOOL set (or 'DataPool'), setup also fetches the reference days' observations
-% ('FetchPool', default ifMissing; 'PoolDays'): Kyoto Dst, CLS F30, TU Graz attitude/forces/orbits
-% EVERY downloaded data file goes to the pool (2026-11-08): the suite reads <pool>/SPICE/de440s.bsp,
-% so the gate needs DATAPOOL (or READING_DATA_POOL); without one setup skips every data fetch
-runNgfTests                                          % 'ExcludeSlow',false adds the speed tag
+% NOTHING DOWNLOADS (1.0.0): setup prints the data catalogue, [ok]/[missing] per product, where
+% from and the folder below DATAPOOL. buildMex compiles the four model sources from
+% <pool>/ModelSources/<id> (or mex/<id>, or NGF_*): the gate needs them there.
+runNgfTests                                          % 'Tier': "fast" (default) | "speed" | "realdata" | "all"
 doc NonGravForces
 ```
 
@@ -159,7 +158,7 @@ doc NonGravForces
 the MEX gateway against a `mex.h` shim and runs `mex/ngfKernel.c` against the frozen
 mirror fixtures. CI runs it in the `audit` job.
 
-`matlab -batch ciGate` is the same gate CI runs (CI's pull-request runs add `'ExcludeSlow', true`: the speed tag runs only in the manual `extended` run, 2026-11-14) (installs dependencies from
+`matlab -batch ciGate` is the same gate CI runs (`'Tier'`, default "fast": what every pull request runs; the tiers speed, realdata and all are manual `workflow_dispatch` runs, 1.0.0) (installs dependencies from
 sibling folders, runs the suite, judges, raises `NonGravForces:ciGate:red`).
 
 **CI** (`.github/workflows/ci.yml`): job `audit` on `ubuntu-latest`
@@ -179,7 +178,22 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-11-28, release 0.22.0)
+## 5. Current status (2026-11-30, release 1.0.0)
+
+- **2026-11-30, release 1.0.0 (MAJOR; the plan PLAN_USER_DATA_LEAN_CI of 2026-11-29, wave 2: no toolbox fetches data):**
+  `setupNonGravForces` keeps Verbose, Save, Build, DataPool and prints `NonGravForces.fetchCatalog`'s report, [ok] or
+  [missing] (from / file / then / to) per product, [no pool] and how to set DATAPOOL without one; missing data never fail
+  it. The twelve download options raise `setupNonGravForces:removedOption`. `fetchCatalog` is a catalogue only
+  (`[T, report] = fetchCatalog('Pool', p)`); `fetch-data.yml` and the calls of referenceSystem's downloads are gone.
+  THE MODEL SOURCES LIVE IN `<pool>/ModelSources/<id>` (owner: "fetch the model source once and store it in DATAPOOL";
+  E:\DATAPOOL holds them, A8's pool must too, O-68); `buildMex` searches option, NGF_*, mex/<id>, then the pool.
+  TEST TIERS (`runNgfTests`/`ciGate` 'Tier'): fast (every PR), speed (tags speed and extended), realdata, all; 97 tests
+  left the fast tier (95 extended incl. tutorials and demos, 2 realdata: the two DE440 tests). Audit checks 13/14 warn
+  (D7), check 16 bans network calls in any .m (fault-injected). CI: `timeout-minutes` 8 on the fast tier, dispatch input
+  `tier`. Help search database built only with 'Save'. ☑ local ciGate (owner's host, R2026a, worktree,
+  DATAPOOL=E:\DATAPOOL, model sources from the pool only): **386/386, GATE TRUE, predicted 386**, suite 82.9 s (0.22.0's
+  PR tier: 698 s), gate 116 s; Code Analyzer clean on the package; auditPackage clean with the two D7 warnings
+  (benchmark and baseline measured at 0.22.0: run release-checks before tagging).
 
 - **2026-11-28, release 0.22.0 (the data-pool convention, `docs/DATA_POOL.md`; the toolbox installer is deprecated):**
   `setupNonGravForces` with no arguments is the whole installation: savepath (`'Save'`), `buildMex` (`'Build'` "auto"),
@@ -980,7 +994,7 @@ repository had written down about them.
   under `tests/fixtures/groops/` and committed; neither CI nor the host needs a
   GROOPS installation.
 
-**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-63 with an owner
+**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-68 with an owner
 and a re-entry condition each. This file deliberately does NOT list them: the copy that
 used to live here had drifted to O-15 of 21 and showed two closed items as open, and no
 check compared the two (R1). Read Part H.

@@ -1,8 +1,8 @@
 %% Tutorial 14 - A real month from the data pool
 % The committed excerpts are minutes long; a calibration that means something is days long. Whole
 % days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the
-% environment variable DATAPOOL names (|setupNonGravForces('FetchPool', ...)| or the toolbox
-% installer fill it). This tutorial reads five days of January 2020 for both GRACE-FO satellites
+% environment variable DATAPOOL names (downloaded by the user as |setupNonGravForces| prints; the toolbox
+% installer is deprecated). This tutorial reads five days of January 2020 for both GRACE-FO satellites
 % from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with
 % the standard Model and the thruster firings of THR1B masked, and looks at the residual day by
 % day. The days are chosen to contain a known event: GRACE-D came out of a safe mode on
@@ -42,8 +42,8 @@ if ~isfile(eopFile), eopFile = fullfile(root, 'data', 'eop', 'finals2000A_2019-0
 if ~isfile(swFile), swFile = fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'); end
 swarm = string(fullfile(pool, "Swarm", "DNSxPOD", "2020", "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01.csv"));
 f30 = fullfile(pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
-assert(isfolder(monthDir), 'the pool holds no GRACE-FO Level-1B for 2020: fetch the month (setupNonGravForces ''PoolMonths'')');
-assert(all(isfile(swarm)) && isfile(f30), 'the pool lacks the Swarm month 2020-01 or CLS F30: setupNonGravForces(''FetchPool'', ...)');
+assert(isfolder(monthDir), 'the pool holds no GRACE-FO Level-1B for 2020: download the month as setupNonGravForces prints');
+assert(all(isfile(swarm)) && isfile(f30), 'the pool lacks the Swarm month 2020-01 or CLS F30: download them as setupNonGravForces prints');
 fprintf('pool %s\nEOP %s\nspace weather %s\n', pool, eopFile, swFile);
 days = "2020-01-" + compose("%02d", 22:26);
 fprintf('days: %s\n', strjoin(days, ', '));

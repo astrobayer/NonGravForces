@@ -17,9 +17,10 @@ function pool = dataPool(explicit, options)
 %     <pool>/CERES/EBAF                         CERES EBAF 4.2.1 rsut / rlut / rsdt
 %     <pool>/EarthRadiationPressure             the GROOPS grids
 %     <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>   Level-1B days (owner gracefoReading)
-%     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations of FetchPool
-%   Model sources with the coefficient files they ship with, compiled MEX and the files committed
-%   to the repository stay in the toolbox; they are not downloads of data.
+%     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations
+%     <pool>/ModelSources/<id>                  the four model sources buildMex compiles (1.0.0)
+%   Nothing in the toolbox downloads (1.0.0): the user places every product, NonGravForces.fetchCatalog
+%   says where from. Compiled MEX and the files committed to the repository stay in the toolbox.
 %
 %   THE ROOT IS RESOLVED IN ONE ORDER, here and nowhere else (R1; DATA_POOL.md section 1):
 %     1. explicit, when it is not empty (a caller's 'DataPool' or 'Pool');
@@ -43,7 +44,7 @@ function pool = dataPool(explicit, options)
 %   Name        Size  Type     Units  Description
 %   ----        ----  ----     -----  -----------
 %   Required    1x1   logical  -      true (default) refuses when no root is named; false returns ""
-%                                     instead (setupNonGravForces, which warns and skips its fetches).
+%                                     instead (setupNonGravForces, which then prints how to set DATAPOOL).
 %   Option      1x1   string   -      The caller's option name, quoted in the refusal (default
 %                                     "DataPool").
 %   Remember    1x1   logical  -      true writes a non-empty explicit root into the preference

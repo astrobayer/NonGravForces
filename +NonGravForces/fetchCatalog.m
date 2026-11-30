@@ -1,375 +1,268 @@
-function [T, plan, defaults] = fetchCatalog(options)
-%FETCHCATALOG Everything setupNonGravForces can fetch: spans, sizes, licence classes, and what a selection implies.
+function [T, report] = fetchCatalog(options)
+%FETCHCATALOG Every product NonGravForces reads: where to download it, which files, the folder below the pool.
 %
 %   T = NonGravForces.fetchCatalog
-%   [~, ~, defaults] = NonGravForces.fetchCatalog          % the extent setupNonGravForces fetches by default
-%   [T, plan] = NonGravForces.fetchCatalog('PoolDays', "2020-01-01..2020-01-31", 'Items', ["itsg" "dst"])
-%   [T, plan] = NonGravForces.fetchCatalog('PoolMonths', "all")
+%   T = NonGravForces.fetchCatalog('Pool', "E:\DATAPOOL")     % adds the column present
+%   [T, report] = NonGravForces.fetchCatalog('Pool', p)       % and the message setup prints
 %
-%   One row per selectable SOURCE (an id), not per file: the sources a caller can choose with
-%   setupNonGravForces('Items', ...). The table says where each source goes, which setup option
-%   governs it, the span the provider publishes, what one file costs in download and on disk,
-%   and the licence class this repository has RECORDED for it. It reaches no network and reads
-%   no file outside the toolbox; it is the catalogue an installer shows before anything is
-%   fetched.
+%   THE ONE CATALOGUE OF THIS TOOLBOX'S DATA (docs/DATA_POOL.md sections 4-6, the plan of
+%   2026-11-29: "no toolbox fetches data"). NonGravForces DOWNLOADS NOTHING since 1.0.0: the user
+%   downloads each product and places it in the pool. One row per product: what it is, the folder
+%   below the pool where it goes, where to download it (a URL, a URL pattern, or the owner's
+%   section 6 for a product another toolbox documents), which files, what to do with them (unpack,
+%   keep compressed, rename), the licence class this repository has RECORDED for it, the toolbox
+%   that documents it (owner), and the pins a copy can be checked against. setupNonGravForces
+%   prints this table with [ok] or [missing] per row; docs/DATA_POOL.md section 6 shows the same
+%   table and tNgfDataPool/dataPoolDocReference compares the two, row by row.
 %
-%   THE ONE AUTHORITY FOR FIVE FACTS (R1). setupNonGravForces owns the URLs, pins and the fetch
-%   itself; this unit owns (1) the ids, (2) the spans of the dated products, (3) how a
-%   selection is expanded, (4) the DEFAULT EXTENT setup fetches when it is given no selection
-%   (output defaults, read by setup's arguments block), and (5) each product's pool folder, its
-%   OWNER and the function that fetches it (columns folder, owner, fetcher; docs/DATA_POOL.md
-%   section 6 lists the same and tNgfFetchCatalog compares the two). setup calls this unit with its own options and fetches exactly the
-%   expanded plan, so "all" and "a..b" mean the same thing here and there.
-%   tNgfFetchCatalog/fetchCatalogMetamorphic compares the counts of this table with the records
-%   setup produces for the same selection, per id, so the two cannot drift apart unnoticed.
+%   THE MODEL SOURCES ARE CODE, NOT DATA, BUT THEIR LICENCES FORBID REDISTRIBUTION: NRLMSISE-00,
+%   NRLMSIS 2.1, HWM14 and DTM2020 live in the pool too, in ModelSources/<id>/ (owner, 2026-11-30:
+%   "fetch the model source once and store it in DATAPOOL"), and NonGravForces.buildMex compiles
+%   them from there when no other copy is named. Their pins (git commit, SHA-256 per file) are the
+%   ones the 0.x setups checked every download against.
 %
-%   SELECTION SYNTAX (PoolDays, PoolMonths, SwarmMonths, DensityMonths). Each element is one of
-%     "yyyy-mm-dd" or "yyyy-mm"                    a single day or month
-%     "yyyy-mm-dd..yyyy-mm-dd", "yyyy-mm..yyyy-mm" an inclusive range
-%     "all"                                        every day or month the provider publishes
-%   Elements are united, sorted and de-duplicated. "all" for PoolDays is the union of TU Graz's
-%   operational spans (GRACE, then GRACE-FO), about 8800 days and 25 GB.
-%
-%   THE TOLEOS GAP (DensityMonths). No TOLEOS mission flew 2017-11..2018-04 (GRACE-A's last day
-%   2017-10-31, GRACE-FO 1's first 2018-05-29). "all" is the union of the three missions' own
-%   spans: 2000-07..2017-10 and 2018-05..2026-04, 304 months, the gap months absent. An explicit
-%   range that crosses the gap keeps its flown months and SKIPS the gap's, which hold no file; the
-%   plan lists exactly the months kept, so nothing is dropped unseen ("2017-10..2018-05" is two
-%   months). An element that selects no flown month is refused: a single gap month ("2017-11")
-%   or a range inside the gap. A range reaching past the last TOLEOS month is refused too: that
-%   is outside the published span, not a gap. Until 2026-11-09 "all" was expanded as the one
-%   envelope 2000-07..2026-04 and refused itself at 2017-11.
-%
-%   LICENCE CLASSES. The class is what THIRD-PARTY-NOTICES.md records, and nothing more:
-%     "open"        reuse allowed, commercial included, with attribution (CC BY 4.0, ESA's open data)
-%     "academic"    research, academic and non-profit use only; commercial use prohibited
-%     "unstated"    the package carries no licence and no grant; nothing may be inferred from that
-%     "unreviewed"  provider terms apply and this repository has not reviewed them
-%   An installer should ask for an acknowledgement before fetching "academic" or "unstated".
-%   Column notice names the heading of THIRD-PARTY-NOTICES.md that records the class ("" for
-%   "unreviewed"); tNgfFetchCatalog/fetchCatalogContract checks that every named heading exists.
-%
-%   THE DEFAULT EXTENT (DATA_POOL.md section 5, owner 2026-11-28: everything on by default, an
-%   open-ended series at the reference days or months the catalogue names). The reference days are
-%   the fixture days 2008-01-01 and 2020-01-01..03; the months are the months they fall in, where
-%   the product has them: PoolMonths 2020-01 (GRACE-FO Level-1B starts 2018-06, so 2008-01 has none),
-%   SwarmMonths 2020-01 (Swarm starts 2014-01), DensityMonths 2008-01 and 2020-01 (CHAMP and
-%   GRACE-A; GRACE-FO 1). setupNonGravForces prints the download this implies before it starts.
-%
-%   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). EOP and the DE440 kernel are referenceSystem's
-%   products: setup fetches them through referenceSystem.downloadEop and downloadKernels and keeps
-%   no download of its own. GRACE-FO Level-1B is gracefoReading's product; gracefoReading has no
-%   fetch function yet (gracefoReading.fetchL1b is planned), so setup keeps its own fetch from GFZ's
-%   ISDC, into the folder the convention gives the product (column fetcher says so).
-%
-%   WHERE EACH SOURCE GOES (column destination; owner, 2026-11-08: "All data go always to the
-%   data pool. Only model code or libraries go to the toolbox."). Every DATA source is "pool": it
-%   is written below the root NonGravForces.dataPool resolves ('DataPool', else DATAPOOL, else the
-%   preference astrobayer/dataPool), in the product folder every astrobayer toolbox shares (SPICE, EOP,
-%   SpaceWeather, IGRF, CERES/EBAF, EarthRadiationPressure, GRACEFO/L1B/RL04, ITSG, Swarm, TOLEOS).
-%   Only the four MODEL SOURCES (nrlmsise00, nrlmsis21, hwm14, dtm2020, with the coefficient files
-%   they ship with) are "toolbox": they are compiled into its MEX. Until 2026-11-08 eop,
-%   spaceweather, igrf, l1b-reference, ceres and de440 went into the toolbox's data/ folder.
-%
-%   SPANS AND SIZES ARE MEASURED, AND SAY SO. Column sizeBasis says where each figure comes from.
-%   Measured on 2026-11-06 (the owner's host and pool, MATLAB webread): TU Graz's operational
-%   products from 2002-04-04 to 2017-06-29 (GRACE) and from 2018-06-01 (GRACE-FO, last day
-%   2026-09-30 on that date); one ITSG file 0.34-0.66 MB; a TOLEOS GRACE-FO month 39.9 MB; the
-%   five GRACE-FO Level-1B members of one day for C and D 299 MB on disk. TOLEOS spans are the HAPI
-%   headers of the committed excerpts (data/samples/toleos), Swarm's first day the header of
-%   data/samples/swarm (2014-01-01). An "ongoing" product ends, for "all", on the last day of the
-%   month before 'Today': later files may not be published yet, and setup reports each missing one.
+%   WHAT [ok] MEANS: every probe of the row exists below the pool. A probe without a placeholder is
+%   a file that must be there; a probe with one (<yyyy>, <sat>, ...) is satisfied when the folder
+%   before its first placeholder holds at least one entry, so [ok] says nothing about WHICH days or
+%   months are there.
 %
 % INPUT ARGUMENTS
-%   Name   Size  Type  Units  Description
-%   ----   ----  ----  -----  -----------
 %   (none)
 %
 % NAME-VALUE ARGUMENTS
-%   Name           Size  Type      Units  Description
-%   ----           ----  ----      -----  -----------
-%   PoolDays       1xN   string    -      Reference days for FetchPool (Dst, F30, ITSG, Swarm, TOLEOS);
-%                                         default none.
-%   PoolMonths     1xM   string    -      Whole months (GRACE-FO Level-1B, Swarm, complete SW-All and
-%                                         finals2000A), from 2018-06; default none.
-%   SwarmMonths    1xS   string    -      Months of Swarm A/B/C densities alone, from 2014-01; default none.
-%   DensityMonths  1xD   string    -      Months of TOLEOS densities (CHAMP, GRACE-A, GRACE-FO 1); a
-%                                         range or "all" skips the gap 2017-11..2018-04, a single
-%                                         month no mission flew in is refused; default none.
-%   Items          1xI   string    -      Ids to select (column id); default empty = every id.
-%   Today          1x1   datetime  -      The date "ongoing" and "in the future" are judged against;
-%                                         default today (UTC). Tests pass a fixed date.
-%
-% OUTPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
 %   ----   ----  ----    -----  -----------
-%   T      Rx23  table   -      One row per id: id, group, description, setting (the setup option
-%                               that governs it), parameter (the selection that sizes it, "" if fixed),
-%                               destination ("toolbox" for the model sources, "pool" for every
-%                               data source), folder (below the pool, or below the toolbox for a
-%                               model source), owner (the toolbox that owns the product), fetcher
-%                               (the function that downloads it), unit (what one item is), first, last
-%                               (datetime, NaT for undated), ongoing (logical), download_MB, disk_MB
-%                               (per item), sizeBasis, licence, licenceText, notice, source (host),
-%                               selected (logical), count (items this selection implies; undated
-%                               sources count their fixed files), totalDisk_MB (count x disk_MB,
-%                               0 when not selected).
-%   plan   1x1   struct  -      .PoolDays, .PoolMonths, .SwarmMonths, .DensityMonths (expanded,
-%                               1xK string "yyyy-mm-dd" / "yyyy-mm"), .Items (1xI string, the ids
-%                               selected), .toleos (1x3 struct: dataset, start, stop as
-%                               "yyyy-mm-ddTHH:MM:SS"), .itsgSpans (2x2 datetime, rows GRACE and
-%                               GRACE-FO), .swarmFirst, .l1bFirst, .lastComplete, .today (datetime).
-%   defaults 1x1 struct -      The extent setupNonGravForces takes when it is given none: .PoolDays
-%                               (1x4 string), .PoolMonths, .SwarmMonths, .DensityMonths (1xK string
-%                               "yyyy-mm"); independent of every option of this call.
+%   Pool   1x1   string  -      Root of the data pool. Default "": no column present. When given,
+%                               T gains the logical column present (every probe found below it).
+%                               The folder need not exist (then nothing is present).
+%
+% OUTPUT ARGUMENTS
+%   Name  Size  Type   Units  Description
+%   ----  ----  ----   -----  -----------
+%   T       Px15  table  -    One row per product, columns (all string except first/last):
+%                             id, group, description, folder (below the pool, "/"-separated,
+%                             ending in "/"), from (URL, URL pattern, or "see <owner>,
+%                             docs/DATA_POOL.md section 6"), files (", "-separated names or
+%                             patterns), unpack (what to do with them), licence ("open" |
+%                             "academic" | "unstated" | "unreviewed"), licenceText, notice (the
+%                             THIRD-PARTY-NOTICES.md heading, "" for unreviewed), owner (the
+%                             toolbox that documents the product), pin (git commit or SHA-256 of
+%                             the files, "" when none), probe (";"-separated paths below the pool),
+%                             first, last (datetime: the span the provider publishes, NaT for an
+%                             undated or ongoing end); plus present (logical) with 'Pool'.
+%   report  1xN   char   -    The data catalogue as setupNonGravForces prints it (the plan's D3
+%                             wording): a header naming the pool, or how to set DATAPOOL when 'Pool'
+%                             is ""; then per product "[ok]" with its folder, or "[missing]" (no pool:
+%                             "[no pool]") followed by from / file / then / to lines.
 %
 % ERRORS
-%   NonGravForces:fetchCatalog:inputSyntax   An element is not a day, a month, a range or "all".
-%   NonGravForces:fetchCatalog:inputRange    A range ends before it starts.
-%   NonGravForces:fetchCatalog:inputSpan     A date before the product's first or after 'Today', a
-%                                            DensityMonths element that selects no month a TOLEOS
-%                                            mission flew in, or one reaching past the last such month.
-%   NonGravForces:fetchCatalog:inputItems    An id in Items that the catalogue does not hold.
+%   None raised by the unit itself; an unknown name-value argument is refused by the arguments block
+%   (the options of 0.x, PoolDays, PoolMonths, SwarmMonths, DensityMonths, Items and Today, are gone
+%   with the downloads in 1.0.0, and so are the outputs plan and defaults).
 %
 % ACCURACY
-%   Sizes are per item and, where sizeBasis says "estimate", good to a factor of two; the measured
-%   ones vary by day (an ITSG file 0.34-0.66 MB, an L1B day with the satellites' activity). Counts
-%   are exact: they are the number of distinct source URLs setup would request.
+%   Not applicable: a catalogue. The spans (first, last) are measured: the TOLEOS spans from the
+%   HAPI headers of the committed excerpts (fetch-data run 40632322798, 2026-10-28), Swarm's first
+%   month from its HAPI header, TU Graz's from their server listing (2026-11-06).
 %
 % REFERENCES
-%   THIRD-PARTY-NOTICES.md (licence classes); HAPI 3.0 (startDate/stopDate of the TOLEOS and Swarm
-%   headers); HANDOVER Part I (2026-11-06, the catalogue and setup's 'Items').
+%   docs/DATA_POOL.md (the data-pool convention, sections 4-6); THIRD-PARTY-NOTICES.md;
+%   PLAN_USER_DATA_LEAN_CI.md of 2026-11-29 (decisions D1-D3).
 %
 % EXAMPLE
-%   [T, plan] = NonGravForces.fetchCatalog('PoolDays', "2020-01-01..2020-01-03");
-%   T(T.count > 0, ["id" "count" "totalDisk_MB" "licence"])
+%   T = NonGravForces.fetchCatalog;
+%   T(:, ["id" "folder" "from"])
+%   T = NonGravForces.fetchCatalog('Pool', NonGravForces.dataPool("", 'Required', false));
 %
-% See also setupNonGravForces, NonGravForces.dependencyReport.
+% See also setupNonGravForces, NonGravForces.dataPool, NonGravForces.buildMex.
 %
-% KEYWORDS fetch catalogue licence data pool installer
-% Created 2026-11-06 by Claude Opus 5.5 (Anthropic); every data source to the pool 2026-11-08 by Claude Opus 5.5 (Anthropic); DensityMonths "all" across the TOLEOS gap 2026-11-09 by Claude Opus 5.5 (Anthropic); default extent, folder, owner and fetcher 2026-11-28 by Claude Opus 5.5 (Anthropic).
+% KEYWORDS catalogue data pool download instructions licence model sources
+% Created 2026-11-06 by Claude Opus 5.5 (Anthropic); every data source to the pool 2026-11-08; the downloads removed, a catalogue of where to get each product (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
 arguments
-    options.PoolDays (1,:) string = strings(1, 0)
-    options.PoolMonths (1,:) string = strings(1, 0)
-    options.SwarmMonths (1,:) string = strings(1, 0)
-    options.DensityMonths (1,:) string = strings(1, 0)
-    options.Items (1,:) string = strings(1, 0)
-    options.Today (1,1) datetime = NaT
+    options.Pool (1,1) string = ""
 end
-% THE DEFAULT EXTENT: the fixture days, and the months they fall in where the product has them.
-defaults = struct('PoolDays', ["2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"], ...
-    'PoolMonths', "2020-01", 'SwarmMonths', "2020-01", 'DensityMonths', ["2008-01" "2020-01"]);
-today = options.Today;
-if isnat(today)
-    today = datetime('now', 'TimeZone', 'UTC');
+T = localRows();
+if strlength(options.Pool) > 0
+    T.present = arrayfun(@(k) localPresent(options.Pool, T.probe(k)), (1:height(T))');
 end
-today.TimeZone = '';
-today = dateshift(today, 'start', 'day');
-lastComplete = dateshift(today, 'start', 'month') - caldays(1);
-
-% THE SPANS (measured; the help says where). Ongoing products end at lastComplete.
-itsgSpans = [datetime(2002, 4, 4), datetime(2017, 6, 29); datetime(2018, 6, 1), lastComplete];
-swarmFirst = datetime(2014, 1, 1);
-l1bFirst = datetime(2018, 6, 1);
-toleos = struct('dataset', {"CH_OPER_DNS_ACC_2_", "GR_OPER_DNS1ACC_2_", "GF_OPER_DNS1ACC_2_"}, ...
-    'start', {"2000-07-29T00:00:00", "2002-04-04T00:00:00", "2018-05-29T00:00:00"}, ...
-    'stop', {"2010-09-04T23:59:50", "2017-10-31T23:59:50", "2026-04-30T23:59:50"});
-tStart = datetime([toleos.start], 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
-tStop = datetime([toleos.stop], 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
-
-T = localRows(itsgSpans, swarmFirst, l1bFirst, min(tStart), max(tStop), lastComplete);
-
-% Items
-items = options.Items;
-unknown = setdiff(items, T.id);
-if ~isempty(unknown)
-    NonGravForces.fail("fetchCatalog", "inputItems", ...
-        "unknown id(s) %s -> choose from %s", strjoin(unknown, ", "), strjoin(T.id, ", "));
+if nargout > 1
+    report = localReport(T, options.Pool);
 end
-if isempty(items)
-    T.selected = true(height(T), 1);
+end
+
+function txt = localReport(T, pool)
+%LOCALREPORT The data catalogue in the plan's D3 wording: [ok] or [missing] per product.
+if strlength(pool) > 0
+    txt = sprintf('Data (pool %s)\n', pool);
+    base = pool;
 else
-    T.selected = ismember(T.id, items);
+    txt = sprintf('Data (no pool set: setx DATAPOOL <folder>, or setupNonGravForces(''DataPool'', <folder>))\n');
+    base = "<pool>";
 end
-
-% Selections, expanded
-% A reference day has no lower bound (Dst and F30 reach back decades); "all" days are TU Graz's spans.
-days = localExpand(options.PoolDays, "day", "PoolDays", itsgSpans, NaT, today);
-poolMonths = localExpand(options.PoolMonths, "month", "PoolMonths", [l1bFirst, lastComplete], l1bFirst, today);
-swarmMonths = localExpand(options.SwarmMonths, "month", "SwarmMonths", [swarmFirst, lastComplete], swarmFirst, today);
-% TOLEOS has a GAP: no mission flew 2017-11..2018-04. "all" is the union of the missions' own spans
-% (one row each), never the envelope from the first start to the last stop: that envelope crosses
-% the gap, and until 2026-11-09 the check below refused "all" at 2017-11. Each element is expanded
-% and judged on its own: it must select at least one flown month and end by the last one; the gap
-% months a range crosses are skipped (they hold no file), and the plan lists what remains.
-spans = strjoin(string(tStart, 'yyyy-MM') + ".." + string(tStop, 'yyyy-MM'), ", ");
-densityMonths = NaT(1, 0);
-for e = strtrim(options.DensityMonths)
-    em = localExpand(e, "month", "DensityMonths", [tStart(:), tStop(:)], min(tStart), today);
-    flown = arrayfun(@(m) any(localFlying(m, tStart, tStop)), em);
-    if ~any(flown)
-        NonGravForces.fail("fetchCatalog", "inputSpan", ...
-            "no TOLEOS mission flew in %s (spans %s) -> pick a month inside one of them", e, spans);
-    end
-    if any(em(~flown) > dateshift(max(tStop), 'start', 'month'))
-        NonGravForces.fail("fetchCatalog", "inputSpan", ...
-            "DensityMonths element ""%s"" reaches past the last TOLEOS month %s (spans %s)" + ...
-            " -> end it there", e, string(max(tStop), 'yyyy-MM'), spans);
-    end
-    densityMonths = [densityMonths, em(flown)]; %#ok<AGROW>
-end
-densityMonths = unique(densityMonths);
-
-% Counts: the distinct source URLs setup requests for this selection, per id
-first = unique(dateshift(days, 'start', 'month'));
-n = zeros(height(T), 1);
-put = @(id) find(T.id == id);
-n(put("nrlmsise00")) = 1; n(put("nrlmsis21")) = 1; n(put("hwm14")) = 1; n(put("dtm2020")) = 1;
-n(put("eop")) = 1; n(put("spaceweather")) = 1; n(put("igrf")) = 1; n(put("l1b-reference")) = 1;
-n(put("ceres")) = 3; n(put("de440")) = 1; n(put("groops-syn1deg")) = 2; n(put("groops-grid")) = 2;
-if ~isempty(days)
-    n(put("dst")) = numel(unique([first, first - calmonths(1)]));
-    n(put("f30")) = 2;
-    n(put("itsg")) = 6 * numel(days);          % two satellites x three products per day
-end
-swarmAll = unique([first(first >= swarmFirst), poolMonths(poolMonths >= swarmFirst), swarmMonths]);
-n(put("swarm")) = 3 * numel(swarmAll);
-tolMonths = unique([first, densityMonths]);
-n(put("toleos")) = sum(arrayfun(@(m) nnz(localFlying(m, tStart, tStop)), tolMonths));
-if ~isempty(poolMonths)
-    n(put("pool-l1b")) = sum(arrayfun(@(m) day(dateshift(m, 'end', 'month')), poolMonths));
-    n(put("pool-spaceweather")) = 1;
-    n(put("pool-eop")) = 1;
-end
-T.count = n;
-T.totalDisk_MB = T.count .* T.disk_MB .* T.selected;
-
-plan = struct('PoolDays', string(days, 'yyyy-MM-dd'), 'PoolMonths', string(poolMonths, 'yyyy-MM'), ...
-    'SwarmMonths', string(swarmMonths, 'yyyy-MM'), 'DensityMonths', string(densityMonths, 'yyyy-MM'), ...
-    'Items', T.id(T.selected)', 'toleos', toleos, 'itsgSpans', itsgSpans, 'swarmFirst', swarmFirst, ...
-    'l1bFirst', l1bFirst, 'lastComplete', lastComplete, 'today', today);
-end
-
-function T = localRows(itsg, swarmFirst, l1bFirst, tolFirst, tolLast, lastComplete)
-%LOCALROWS The catalogue. One row per id; the help says where each span and size was measured.
-NaTd = NaT;
-oN = "Data files under data/";
-r = { ...
-% id                 group                         description                                                      setting         parameter                                     dest       unit                first           last          ongoing download disk   sizeBasis                                                        licence      licenceText                                                                                                                                       notice                                                         source
-"nrlmsise00",        "Model sources",              "NRLMSISE-00 C source (msis00 density, the default backend)",    "FetchMsis",    "",                                           "toolbox", "git clone",        NaTd,           NaTd,         false,  0.3,     0.2,   "measured on disk 2026-11-06; the clone adds its history",       "unstated",  "The package carries no licence and no redistribution grant, and none is implied by that; it is fetched from its maintainer and never redistributed.", "NRLMSISE-00 — fetched, not redistributed (settled 2026-09-09)", "git.linta.de";
-"nrlmsis21",         "Model sources",              "NRLMSIS 2.1 Fortran source (msis21 density, precise preset)",   "FetchMsis",    "",                                           "toolbox", "tarball",          NaTd,           NaTd,         false,  0.3,     0.8,   "measured on disk 2026-11-06",                                   "academic",  "NRL Open Source Academic Research License: research, academic and non-profit use only; commercial use is prohibited.",                      "NRLMSIS 2.1 — fetched, not redistributed (settled 2026-09-15)", "map.nrl.navy.mil";
-"hwm14",             "Model sources",              "HWM14 Fortran source and data (drag.wind hwm14, opt-in)",          "FetchMsis",    "",                                           "toolbox", "7 files",          NaTd,           NaTd,         false,  0.3,     0.3,   "measured on disk 2026-11-06",                                   "unstated",  "NRL's package carries no licence or redistribution statement; two data files come from the MIT-licensed pyHWM14 repository.",                "HWM14 — fetched, not redistributed (settled 2026-09-15)",     "map.nrl.navy.mil";
-"dtm2020",           "Model sources",              "DTM2020 Fortran source and coefficients (opt-in density)",      "FetchMsis",    "",                                           "toolbox", "3 files",          NaTd,           NaTd,         false,  1,       1,     "estimate",                                                      "academic",  "CNES: academic, non-commercial use only; no modification, no redistribution; name CNES's DTM in any publication based on it.",               "DTM2020 — fetched, not redistributed (2026-10-27)",           "raw.githubusercontent.com";
-"eop",               "Reference data",             "IERS finals2000A.all Earth orientation",                        "FetchData",    "",                                           "pool",    "file",             NaTd,           NaTd,         false,  3.8,     3.8,   "measured 2026-11-06",                                           "unreviewed", "IERS product, under the provider's terms; this repository has not reviewed them.",                                                         "",                                                            "maia.usno.navy.mil";
-"spaceweather",      "Reference data",             "CelesTrak SW-All.csv space weather",                            "FetchData",    "",                                           "pool",    "file",             NaTd,           NaTd,         false,  2.9,     2.9,   "measured 2026-11-06",                                           "unreviewed", "CelesTrak product, under the provider's terms; this repository has not reviewed them.",                                                     "",                                                            "celestrak.org";
-"igrf",              "Reference data",             "IGRF-14 coefficients (IAGA V-MOD)",                             "FetchData",    "",                                           "pool",    "file",             NaTd,           NaTd,         false,  0.04,    0.04,  "measured on disk 2026-11-06",                                   "unreviewed", "IAGA V-MOD product, under the provider's terms; this repository has not reviewed them.",                                                     "",                                                            "www.ngdc.noaa.gov";
-"l1b-reference",     "Reference data",             "GRACE-FO Level-1B GNV1B/SCA1B/MAG1B of 2020-01-01 (C)",         "FetchData",    "",                                           "pool",    "day archive",      NaTd,           NaTd,         false,  147,     40,    "download as stated by setup; disk estimate",                    "unreviewed", "NASA/JPL GRACE-FO Level-1B served by GFZ's ISDC, under the provider's terms; this repository has not reviewed them.",                       "",                                                            "isdc-data.gfz.de";
-"ceres",             "Reference data",             "CERES EBAF 4.2.1 monthly means rsut/rlut/rsdt 2000-03..2025-09", "FetchData",   "",                                           "pool",    "file",             NaTd,           NaTd,         false,  21.7,    21.7,  "65 MB for the three, as stated by setup",                       "open",      "NASA LaRC, CC BY 4.0: reuse allowed, commercial included, with attribution (data/ceres/README.md).",                                        oN,                                                            "esgf-node.ornl.gov";
-"de440",             "Ephemeris",                  "JPL DE440 planetary ephemeris (de440s.bsp)",                    "FetchKernels", "",                                           "pool",    "file",             NaTd,           NaTd,         false,  32.7,    32.7,  "measured: 32 726 016 bytes",                                    "unreviewed", "NASA/JPL NAIF kernel, under the provider's terms; this repository has not reviewed them.",                                                  "",                                                            "naif.jpl.nasa.gov";
-"groops-syn1deg",    "Earth-radiation grids",      "GROOPS CERES SYN1deg albedo and longwave climatologies",       "FetchGroops",  "",                                           "pool",    "file",             NaTd,           NaTd,         false,  1250.9,  1250.9, "measured in the pool 2026-11-06",                              "unreviewed", "Published openly in TU Graz's GROOPS data pool, derived from NASA CERES SYN1deg; the terms are not recorded here.",                          "",                                                            "ftp.tugraz.at";
-"groops-grid",       "Earth-radiation grids",      "GROOPS CERES reflectivity and emissivity 2.5 deg grids",        "FetchGroops",  "",                                           "pool",    "file",             NaTd,           NaTd,         false,  1.1,     1.1,   "measured in the pool 2026-11-06",                               "unreviewed", "Published openly in TU Graz's GROOPS data pool, derived from NASA CERES; the terms are not recorded here.",                                  "",                                                            "ftp.tugraz.at";
-"dst",               "Reference-day observations", "Kyoto WDC final hourly Dst (each day's month and the one before)", "FetchPool",  "PoolDays",                                   "pool",    "month",            NaTd,           NaTd,         false,  0.03,    0.03,  "estimate",                                                      "unreviewed", "World Data Center for Geomagnetism, Kyoto, under the provider's terms; this repository has not reviewed them.",                              "",                                                            "wdc.kugi.kyoto-u.ac.jp";
-"f30",               "Reference-day observations", "CLS 30 cm radio flux F30 (adjusted and absolute files)",        "FetchPool",    "PoolDays",                                   "pool",    "file",             NaTd,           NaTd,         false,  1,       1,     "estimate",                                                      "unreviewed", "CLS product, under the provider's terms; this repository has not reviewed them.",                                                          "",                                                            "ftpsedr.cls.fr";
-"itsg",              "Reference-day observations", "TU Graz attitude, non-conservative forces and orbits (both satellites)", "FetchPool", "PoolDays",                           "pool",    "file",             itsg(1, 1),     itsg(2, 2),   true,   0.48,    0.48,  "measured 2026-11-06: 0.34-0.66 MB per file",                    "unreviewed", "TU Graz ITSG operational products, under the provider's terms; this repository has not reviewed them.",                                      "",                                                            "ftp.tugraz.at";
-"swarm",             "Densities",                  "ESA Swarm A/B/C POD densities DNSxPOD (one file per satellite and month)", "FetchPool", "PoolDays, PoolMonths, SwarmMonths",  "pool",    "file",             swarmFirst,     lastComplete, true,   13.3,    13.3,  "about 40 MB per month for three, as stated by setup",           "open",      "ESA Swarm data, free and open under ESA's terms (vires.services/data_terms); credit: Data provided by ESA, Swarm mission.",               "ESA Swarm thermosphere densities (2026-10-27)",              "vires.services";
-"toleos",            "Densities",                  "TU Delft accelerometer densities, ESA TOLEOS (CHAMP, GRACE-A, GRACE-FO 1)", "FetchPool", "PoolDays, DensityMonths",          "pool",    "file",             tolFirst,       tolLast,      false,  39.9,    39.9,  "measured 2026-11-06: a GRACE-FO month",                         "open",      "ESA TOLEOS version 02, CC BY 4.0: reuse allowed, commercial included, with attribution to ESA and TU Delft.",                                 "ESA TOLEOS accelerometer densities (2026-10-28)",            "vires.services";
-"pool-l1b",          "Whole months",               "GRACE-FO Level-1B ACT1B/GNV1B/SCA1B/THR1B/IMU1B of C and D, every day", "FetchPool", "PoolMonths",                             "pool",    "day archive",      l1bFirst,       lastComplete, true,   150,     299,   "download as stated by setup; disk measured 2026-11-06 (34 days)", "unreviewed", "NASA/JPL GRACE-FO Level-1B served by GFZ's ISDC, under the provider's terms; this repository has not reviewed them.",                     "",                                                            "isdc-data.gfz.de";
-"pool-spaceweather", "Whole months",               "CelesTrak SW-All.csv, complete, into the pool",                 "FetchPool",    "PoolMonths",                                 "pool",    "file",             NaTd,           NaTd,         false,  2.9,     2.9,   "measured 2026-11-06",                                           "unreviewed", "CelesTrak product, under the provider's terms; this repository has not reviewed them.",                                                     "",                                                            "celestrak.org";
-"pool-eop",          "Whole months",               "IERS finals2000A.all, complete, into the pool",                 "FetchPool",    "PoolMonths",                                 "pool",    "file",             NaTd,           NaTd,         false,  3.8,     3.8,   "measured 2026-11-06",                                           "unreviewed", "IERS product, under the provider's terms; this repository has not reviewed them.",                                                         "",                                                            "maia.usno.navy.mil"};
-names = ["id" "group" "description" "setting" "parameter" "destination" "unit" "first" "last" "ongoing" ...
-    "download_MB" "disk_MB" "sizeBasis" "licence" "licenceText" "notice" "source"];
-T = cell2table(r, 'VariableNames', names);
-for v = ["id" "group" "description" "setting" "parameter" "destination" "unit" "sizeBasis" "licence" "licenceText" "notice" "source"]
-    T.(v) = string(T.(v));
-end
-% WHERE EACH PRODUCT LIVES, WHO OWNS IT, WHO FETCHES IT (DATA_POOL.md sections 3 and 4), in the order
-% of the rows above; a model source's folder is below the toolbox, every other below the pool.
-S = "setupNonGravForces";
-L1B = "setupNonGravForces (until gracefoReading.fetchL1b exists)";
-w = [ ...
-"mex/nrlmsise00",                            "NonGravForces",   S;
-"mex/nrlmsis21",                             "NonGravForces",   S;
-"mex/hwm14",                                 "NonGravForces",   S;
-"mex/dtm2020",                               "NonGravForces",   S;
-"EOP",                                       "referenceSystem", "referenceSystem.downloadEop";
-"SpaceWeather",                              "NonGravForces",   S;
-"IGRF",                                      "NonGravForces",   S;
-"GRACEFO/L1B/RL04/2020/2020-01-01",          "gracefoReading",  L1B;
-"CERES/EBAF",                                "NonGravForces",   S;
-"SPICE",                                     "referenceSystem", "referenceSystem.downloadKernels";
-"EarthRadiationPressure",                    "NonGravForces",   S;
-"EarthRadiationPressure",                    "NonGravForces",   S;
-"SpaceWeather/Dst",                          "NonGravForces",   S;
-"SpaceWeather/F30",                          "NonGravForces",   S;
-"ITSG/operational/<sat>/<product>/<yyyy>",   "NonGravForces",   S;
-"Swarm/DNSxPOD/<yyyy>",                      "NonGravForces",   S;
-"TOLEOS/<dataset>/<yyyy>",                   "NonGravForces",   S;
-"GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>",      "gracefoReading",  L1B;
-"SpaceWeather",                              "NonGravForces",   S;
-"EOP",                                       "referenceSystem", "referenceSystem.downloadEop"];
-T = addvars(T, w(:, 1), w(:, 2), w(:, 3), 'After', 'destination', 'NewVariableNames', ["folder" "owner" "fetcher"]);
-end
-
-function d = localExpand(list, kind, name, spans, lower, today)
-%LOCALEXPAND Days or months from singles, "a..b" ranges and "all"; sorted and unique (datetime row).
-%   spans (Sx2) is what "all" means; lower (NaT = none) and today bound an explicit element.
-d = NaT(1, 0);
-if kind == "day"
-    pat = digitsPattern(4) + "-" + digitsPattern(2) + "-" + digitsPattern(2);
-    fmt = 'yyyy-MM-dd';
-else
-    pat = digitsPattern(4) + "-" + digitsPattern(2);
-    fmt = 'yyyy-MM';
-end
-for e = strtrim(list)
-    if e == "all"
-        for s = 1:size(spans, 1)
-            a = spans(s, 1); b = spans(s, 2);
-            if kind == "month", a = dateshift(a, 'start', 'month'); b = dateshift(b, 'start', 'month'); end
-            d = [d, localStep(a, b, kind)]; %#ok<AGROW>
-        end
+txt = string(txt);
+for k = 1:height(T)
+    folder = fullfile(base, replace(T.folder(k), "/", filesep));
+    if strlength(pool) > 0 && T.present(k)
+        txt = txt + sprintf('  %-9s %s   %s\n', '[ok]', T.description(k), folder);
         continue
     end
-    parts = split(e, "..");
-    if ~(numel(parts) <= 2 && all(matches(parts, pat)))
-        NonGravForces.fail("fetchCatalog", "inputSyntax", ...
-            "%s element ""%s"" is not ""%s"", ""%s..%s"" or ""all"" -> e.g. ""%s""", ...
-            name, e, fmt, fmt, fmt, string(today, fmt));
-    end
-    % A date that does not round-trip is not a calendar date ("2021-02-29" would roll over to March).
-    try
-        a = datetime(parts(1), 'InputFormat', fmt);
-        b = datetime(parts(end), 'InputFormat', fmt);
-        ok = ~any(isnat([a b])) && string(a, fmt) == parts(1) && string(b, fmt) == parts(end);
-    catch
-        ok = false;
-    end
-    if ~ok
-        NonGravForces.fail("fetchCatalog", "inputSyntax", "%s element ""%s"" is not a calendar date -> correct it", name, e);
-    end
-    if b < a
-        NonGravForces.fail("fetchCatalog", "inputRange", "%s range ""%s"" ends before it starts -> swap its ends", name, e);
-    end
-    first = lower;
-    if kind == "month" && ~isnat(first), first = dateshift(first, 'start', 'month'); end
-    if (~isnat(first) && a < first) || b > today
-        if isnat(first), from = "any date"; else, from = string(first, fmt); end
-        NonGravForces.fail("fetchCatalog", "inputSpan", ...
-            "%s element ""%s"" reaches outside %s..%s -> stay inside the published span", ...
-            name, e, from, string(today, fmt));
-    end
-    d = [d, localStep(a, b, kind)]; %#ok<AGROW>
+    if strlength(pool) > 0, mark = "[missing]"; else, mark = "[no pool]"; end
+    txt = txt + sprintf('  %-9s %s\n', mark, T.description(k)) + ...
+        sprintf('            from  %s\n', T.from(k)) + ...
+        sprintf('            file  %s\n', T.files(k)) + ...
+        sprintf('            then  %s\n', T.unpack(k)) + ...
+        sprintf('            to    %s\n', folder);
 end
-d = unique(d);
+txt = char(txt);
 end
 
-function d = localStep(a, b, kind)
-if kind == "day", d = a:caldays(1):b; else, d = a:calmonths(1):b; end
+function T = localRows()
+%LOCALROWS The catalogue. The help says where each span was measured.
+NaTd = NaT;
+msisNrl = "https://map.nrl.navy.mil/map/pub/nrl/";
+hwmNrl = msisNrl + "HWM/HWM14/HWM14_ess224-sup-0002-supinfo/";
+hwmPy = "https://raw.githubusercontent.com/rilma/pyHWM14/115fd958f4d196d6eb89bf6d997b5930355ada98/data/";
+swami = "https://raw.githubusercontent.com/swami-h2020-eu/mcm/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/";
+hapi = "https://vires.services/hapi/data?dataset=<dataset>&start=<yyyy-mm>-01T00:00:00Z&stop=<next month>-01T00:00:00Z&format=csv&include=header";
+asIs = "save as it is";
+rsDoc = "see referenceSystem, docs/DATA_POOL.md section 6";
+grDoc = "see gracefoReading, docs/DATA_POOL.md section 6.1";
+unrev = "under the provider's terms; this repository has not reviewed them.";
+toleosLicence = "ESA TOLEOS version 02, CC BY 4.0: reuse allowed, commercial included, with attribution to ESA and TU Delft.";
+toleosNotice = "ESA TOLEOS accelerometer densities (2026-10-28)";
+% id, group, description, folder, from, files, unpack, licence, licenceText, notice, owner, pin, probe, first, last
+r = { ...
+"nrlmsise00", "Model sources", "NRLMSISE-00 C source (drag.density msis00, the standard preset)", ...
+    "ModelSources/nrlmsise00/", "https://git.linta.de/~brodo/nrlmsise-00.git", ...
+    "nrlmsise-00.c, nrlmsise-00_data.c, nrlmsise-00.h", ...
+    "git clone it into the folder, then git checkout bc9a2feba4344e74201281e563332688a4d09cc3", ...
+    "unstated", "The package carries no licence and no redistribution grant, and none is implied by that; it is obtained from its maintainer and never redistributed.", ...
+    "NRLMSISE-00 — fetched, not redistributed (settled 2026-09-09)", "NonGravForces", ...
+    "git commit bc9a2feba4344e74201281e563332688a4d09cc3", "ModelSources/nrlmsise00/nrlmsise-00.c", NaTd, NaTd;
+"nrlmsis21", "Model sources", "NRLMSIS 2.1 Fortran source (drag.density msis21, the precise preset)", ...
+    "ModelSources/nrlmsis21/", msisNrl + "NRLMSIS/NRLMSIS2.1/nrlmsis2.1.tar.gz", "nrlmsis2.1.tar.gz", ...
+    "unpack into the folder (its files sit at the top level), delete the archive", ...
+    "academic", "NRL Open Source Academic Research License: research, academic and non-profit use only; commercial use is prohibited.", ...
+    "NRLMSIS 2.1 — fetched, not redistributed (settled 2026-09-15)", "NonGravForces", ...
+    "nrlmsis2.1.tar.gz SHA-256 41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a6a8", ...
+    "ModelSources/nrlmsis21/msis_calc.F90;ModelSources/nrlmsis21/msis21.parm", NaTd, NaTd;
+"hwm14", "Model sources", "HWM14 Fortran source and data (drag.wind hwm14, the precise preset)", ...
+    "ModelSources/hwm14/", hwmNrl + " (dwm07b104i.dat, gd2qd.dat: " + hwmPy + ")", ...
+    "hwm14.f90, hwm123114.bin, checkhwm14.f90, Check/gfortran.txt, README.txt, dwm07b104i.dat, gd2qd.dat", ...
+    "put the seven files side by side in the folder (gfortran.txt without its Check/ folder)", ...
+    "unstated", "NRL's package carries no licence or redistribution statement; two data files come from the MIT-licensed pyHWM14 repository.", ...
+    "HWM14 — fetched, not redistributed (settled 2026-09-15)", "NonGravForces", ...
+    "SHA-256 hwm14.f90 6bb4e031917b44c93201f0289ada8bf6f6d81eb3f292c89151c6937e2e7bf76e, " + ...
+    "hwm123114.bin 6e445f8337c7efc815b7ff7f9f967d8a9a16b469d93df9c46e54930553beb906, " + ...
+    "checkhwm14.f90 6a58eaafb065ffa9d34cfba409f865531b8cbe7c1a0ee274ca6c21fcbeb26091, " + ...
+    "gfortran.txt 2b1d4f4f103be3531393c48bf32d034548babfb6c080549884cad9fd3a2c8652, " + ...
+    "README.txt 14b6e5e48d346ff034e2f6bfd7f26dc550945c9b90ad9661c7710e721ac89b15, " + ...
+    "dwm07b104i.dat f2b8eff002d55b0f6d49d202c73b7a9cb6685f2c6bb57f1291a2adc7aa07cf4f, " + ...
+    "gd2qd.dat 6bb1f2384e30b409240ee92c32726ed2a3d73eb550c05e0969d1178032319804", ...
+    "ModelSources/hwm14/hwm14.f90;ModelSources/hwm14/hwm123114.bin;ModelSources/hwm14/dwm07b104i.dat;ModelSources/hwm14/gd2qd.dat", NaTd, NaTd;
+"dtm2020", "Model sources", "DTM2020 Fortran source and coefficients (drag.density dtm2020, opt-in)", ...
+    "ModelSources/dtm2020/", swami + " (src/libswamif/, data/)", ...
+    "src/libswamif/dtm2020_F107_Kp-subr_MCM.f90, data/DTM_2020_F107_Kp.dat, LICENSE", ...
+    "put the three files side by side in the folder and save LICENSE as LICENSE_MCM_DTM.txt", ...
+    "academic", "CNES: academic, non-commercial use only; no modification, no redistribution; name CNES's DTM in any publication based on it.", ...
+    "DTM2020 — fetched, not redistributed (2026-10-27)", "NonGravForces", ...
+    "SHA-256 dtm2020_F107_Kp-subr_MCM.f90 1b109af61c85b90177d028e89fa0a6ba1c7208fb6e0f50fb1a793062a1e2f208, " + ...
+    "DTM_2020_F107_Kp.dat c08f7ca61a3521a736a857850bd6cacd169f9302c356dc8523608b1a1d941588, " + ...
+    "LICENSE_MCM_DTM.txt b45cc69494a849efd7232d3e2de85480c8ac6e389c974244a9b882aeab4e5085", ...
+    "ModelSources/dtm2020/dtm2020_F107_Kp-subr_MCM.f90;ModelSources/dtm2020/DTM_2020_F107_Kp.dat;ModelSources/dtm2020/LICENSE_MCM_DTM.txt", NaTd, NaTd;
+"eop", "Reference data", "IERS finals2000A.all Earth orientation (precise rotations, the tools)", ...
+    "EOP/", rsDoc, "finals2000A.all", asIs, ...
+    "unreviewed", "IERS product, " + unrev, "", "referenceSystem", "", "EOP/finals2000A.all", NaTd, NaTd;
+"de440", "Reference data", "JPL DE440 short planetary ephemeris (sun.source rs.de440, the precise preset)", ...
+    "SPICE/", rsDoc, "de440s.bsp", asIs, ...
+    "unreviewed", "NASA/JPL NAIF kernel, " + unrev, "", "referenceSystem", ...
+    "de440s.bsp SHA-256 c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2", "SPICE/de440s.bsp", NaTd, NaTd;
+"spaceweather", "Reference data", "CelesTrak SW-All.csv space weather (F10.7, Ap, Kp)", ...
+    "SpaceWeather/", "https://celestrak.org/SpaceData/SW-All.csv", "SW-All.csv", asIs, ...
+    "unreviewed", "CelesTrak product, " + unrev, "", "NonGravForces", "", "SpaceWeather/SW-All.csv", NaTd, NaTd;
+"dst", "Reference data", "Kyoto WDC final hourly Dst, one file per month", ...
+    "SpaceWeather/Dst/", "https://wdc.kugi.kyoto-u.ac.jp/dst_final/<yyyymm>/", "dst<yymm>.for.request", asIs, ...
+    "unreviewed", "World Data Center for Geomagnetism, Kyoto, " + unrev, "", "NonGravForces", "", "SpaceWeather/Dst/<yymm>", NaTd, NaTd;
+"f30", "Reference data", "CLS 30 cm radio flux F30 (adjusted and absolute)", ...
+    "SpaceWeather/F30/", "ftp://ftpsedr.cls.fr/pub/previsol/solarflux/observation/", ...
+    "radio_flux_adjusted_observation.txt, radio_flux_absolute_observation.txt", asIs, ...
+    "unreviewed", "CLS product, " + unrev, "", "NonGravForces", "", ...
+    "SpaceWeather/F30/radio_flux_adjusted_observation.txt;SpaceWeather/F30/radio_flux_absolute_observation.txt", NaTd, NaTd;
+"igrf", "Reference data", "IGRF-14 coefficients (IAGA V-MOD)", ...
+    "IGRF/", "https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt", "igrf14coeffs.txt", asIs, ...
+    "unreviewed", "IAGA V-MOD product, " + unrev, "", "NonGravForces", "", "IGRF/igrf14coeffs.txt", NaTd, NaTd;
+"ceres", "Reference data", "CERES EBAF 4.2.1 monthly means rsut, rlut, rsdt 2000-03..2025-09 (obs4MIPs)", ...
+    "CERES/EBAF/", "https://esgf-node.ornl.gov/thredds/fileServer/user_pub_work/obs4MIPs/NASA-LaRC/CERES-EBAF-4-2-1/mon/<variable>/gn/v20260220/", ...
+    "<variable>_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc for <variable> = rsut, rlut, rsdt", asIs, ...
+    "open", "NASA LaRC, CC BY 4.0: reuse allowed, commercial included, with attribution (data/ceres/README.md).", ...
+    "Data files under data/", "NonGravForces", ...
+    "SHA-256 rsut 6869b2207d86ec6581a6518f63b65f41fc209dda4ea5e64afbf6f3b6d47ea592, " + ...
+    "rlut 1e611d51416d512a945ee4a61983f5c88a991f08a6aee6d6d7662ea76bd9ab5a, " + ...
+    "rsdt 3e4cd4ad8f1c283369cd2dd385ac3f655c4e10c9ed2a6b954b829097a61125e8", ...
+    "CERES/EBAF/rsut_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc;CERES/EBAF/rlut_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc;CERES/EBAF/rsdt_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc", ...
+    datetime(2000, 3, 1), datetime(2025, 9, 30);
+"groops-syn1deg", "Earth-radiation grids", "GROOPS CERES SYN1deg albedo and longwave climatologies (1.25 GB each)", ...
+    "EarthRadiationPressure/", "https://ftp.tugraz.at/pub/ITSG/groops/data/earthRadiationPressure/", ...
+    "CERES_SYN1deg_albedo_climatology.dat, CERES_SYN1deg_longwaveFlux_climatology.dat", asIs, ...
+    "unreviewed", "Published openly in TU Graz's GROOPS data pool, derived from NASA CERES SYN1deg; the terms are not recorded here.", ...
+    "", "NonGravForces", "", ...
+    "EarthRadiationPressure/CERES_SYN1deg_albedo_climatology.dat;EarthRadiationPressure/CERES_SYN1deg_longwaveFlux_climatology.dat", NaTd, NaTd;
+"groops-grid", "Earth-radiation grids", "GROOPS CERES reflectivity and emissivity 2.5 deg grids", ...
+    "EarthRadiationPressure/", "https://ftp.tugraz.at/pub/ITSG/groops/data/albedo/", ...
+    "earth_ceres_reflectivity_grid2.5.dat, earth_ceres_emissivity_grid2.5.dat", asIs, ...
+    "unreviewed", "Published openly in TU Graz's GROOPS data pool, derived from NASA CERES; the terms are not recorded here.", ...
+    "", "NonGravForces", "", ...
+    "EarthRadiationPressure/earth_ceres_reflectivity_grid2.5.dat;EarthRadiationPressure/earth_ceres_emissivity_grid2.5.dat", NaTd, NaTd;
+"itsg", "Observations", "TU Graz operational attitude, non-conservative forces and reduced-dynamic orbits, one file per day", ...
+    "ITSG/operational/<sat>/<product>/<yyyy>/", ...
+    "https://ftp.tugraz.at/pub/ITSG/satelliteOrbitProducts/operational/<sat>/<product>/<yyyy>/", ...
+    "<sat>_<product>_<yyyy-mm-dd>.txt.gz for <sat> = GRACEFO-1, GRACEFO-2 (GRACE-1, GRACE-2 before 2018) and <product> = attitude, nonConservativeForces, reducedDynamicOrbit", ...
+    "keep it compressed (the readers read .gz)", ...
+    "unreviewed", "TU Graz ITSG operational products, " + unrev, "", "NonGravForces", "", ...
+    "ITSG/operational/<sat>", datetime(2002, 4, 4), NaTd;
+"swarm", "Observations", "ESA Swarm A, B, C POD-only densities (SW_OPER_DNSxPOD_2_, 30 s), one CSV per satellite and month", ...
+    "Swarm/DNSxPOD/<yyyy>/", replace(hapi, "<dataset>", "SW_OPER_DNS<x>POD_2_"), ...
+    "SW_OPER_DNS<x>POD_2_<yyyy-mm>.csv for <x> = A, B, C (the server's reply, saved under this name)", asIs, ...
+    "open", "ESA Swarm data, free and open under ESA's terms (vires.services/data_terms); credit: Data provided by ESA, Swarm mission.", ...
+    "ESA Swarm thermosphere densities (2026-10-27)", "NonGravForces", "", "Swarm/DNSxPOD/<yyyy>", datetime(2014, 1, 1), NaTd;
+"toleos-champ", "Observations", "TU Delft CHAMP accelerometer densities (ESA TOLEOS v02, CH_OPER_DNS_ACC_2_, 10 s), one CSV per month", ...
+    "TOLEOS/CH_OPER_DNS_ACC_2_/<yyyy>/", replace(hapi, "<dataset>", "CH_OPER_DNS_ACC_2_"), ...
+    "CH_OPER_DNS_ACC_2_<yyyy-mm>.csv (the server's reply; in the first and last month clip start and stop to the span)", asIs, ...
+    "open", toleosLicence, toleosNotice, "NonGravForces", "", "TOLEOS/CH_OPER_DNS_ACC_2_/<yyyy>", ...
+    datetime(2000, 7, 29), datetime(2010, 9, 4, 23, 59, 50);
+"toleos-grace", "Observations", "TU Delft GRACE-A accelerometer densities (ESA TOLEOS v02, GR_OPER_DNS1ACC_2_, 10 s), one CSV per month", ...
+    "TOLEOS/GR_OPER_DNS1ACC_2_/<yyyy>/", replace(hapi, "<dataset>", "GR_OPER_DNS1ACC_2_"), ...
+    "GR_OPER_DNS1ACC_2_<yyyy-mm>.csv (the server's reply; in the first and last month clip start and stop to the span)", asIs, ...
+    "open", toleosLicence, toleosNotice, "NonGravForces", "", "TOLEOS/GR_OPER_DNS1ACC_2_/<yyyy>", ...
+    datetime(2002, 4, 4), datetime(2017, 10, 31, 23, 59, 50);
+"toleos-gracefo", "Observations", "TU Delft GRACE-FO 1 accelerometer densities (ESA TOLEOS v02, GF_OPER_DNS1ACC_2_, 10 s), one CSV per month", ...
+    "TOLEOS/GF_OPER_DNS1ACC_2_/<yyyy>/", replace(hapi, "<dataset>", "GF_OPER_DNS1ACC_2_"), ...
+    "GF_OPER_DNS1ACC_2_<yyyy-mm>.csv (the server's reply; in the first month clip start to the span)", asIs, ...
+    "open", toleosLicence, toleosNotice, "NonGravForces", "", "TOLEOS/GF_OPER_DNS1ACC_2_/<yyyy>", ...
+    datetime(2018, 5, 29), NaTd;
+"l1b", "Observations", "GRACE-FO Level-1B RL04 (ACT1B, GNV1B, SCA1B, THR1B, IMU1B, MAG1B of C and D), one day per folder", ...
+    "GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/", grDoc, "gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz", ...
+    "as gracefoReading's section 6.1 says (unpack into the day folder)", ...
+    "unreviewed", "NASA/JPL GRACE-FO Level-1B served by GFZ's ISDC, " + unrev, "", "gracefoReading", "", ...
+    "GRACEFO/L1B/RL04/<yyyy>", datetime(2018, 6, 1), NaTd};
+names = ["id" "group" "description" "folder" "from" "files" "unpack" "licence" "licenceText" "notice" ...
+    "owner" "pin" "probe" "first" "last"];
+T = cell2table(r, 'VariableNames', names);
+for v = names(1:end-2)
+    T.(v) = string(T.(v));
+end
 end
 
-function tf = localFlying(m, tStart, tStop)
-%LOCALFLYING Which TOLEOS datasets cover part of month m; setup's localToleosTargets clips the same way.
-t0 = max(m, tStart);
-t1 = min(m + calmonths(1), tStop);
-tf = t1 > t0;
+function tf = localPresent(pool, probe)
+%LOCALPRESENT Every probe of a row is below the pool: a plain path as a file, a patterned one by its folder.
+tf = true;
+for p = split(probe, ";")'
+    if contains(p, "<")
+        folder = fullfile(pool, extractBefore(p, "<"));
+        d = dir(folder);
+        tf = tf && isfolder(folder) && any(~ismember({d.name}, {'.', '..'}));
+    else
+        tf = tf && isfile(fullfile(pool, p));
+    end
+end
 end

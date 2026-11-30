@@ -1,16 +1,14 @@
 classdef tNgfDataPool < NgfTestCase
-%TNGFDATAPOOL Tests of NonGravForces.dataPool and of setupNonGravForces writing every data file into the pool.
-%   The convention (docs/DATA_POOL.md, approved 2026-11-28): the pool root is the explicit argument,
-%   else DATAPOOL, else the preference astrobayer/dataPool, else (one release, with a warning)
-%   READING_DATA_POOL, else a refusal; everything downloaded that is data goes below it, laid out by
-%   product, each product fetched by its one owner, and nothing falls back to the toolbox folder.
-%   Each test sets both environment variables itself and restores them on teardown. The resolver's
-%   own tests name a PRIVATE preference ('Preference'), so the user's astrobayer/dataPool is neither
-%   read nor written; the setup tests that need "no pool at all" hold the user's preference aside
-%   and put it back on teardown (setup has no hook for it, on purpose). setup always runs offline:
-%   'Build' "never", 'Save' false and a Downloader that refuses or answers from fixtures.
-% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the 2026-11-28 convention (preference, deprecated
-% fallback, owners' fetches, default extent, Build, Save, the size line) by Claude Opus 5.5 (Anthropic).
+%TNGFDATAPOOL Tests of NonGravForces.dataPool and of setupNonGravForces checking the pool (it downloads nothing).
+%   The convention (docs/DATA_POOL.md): the pool root is the explicit argument, else DATAPOOL, else the
+%   preference astrobayer/dataPool, else (one more release, with a warning) READING_DATA_POOL, else a
+%   refusal. Since 1.0.0 no toolbox downloads (the plan of 2026-11-29): setup prints, per product, [ok] or
+%   where to download it and the folder below the pool where it goes, and never fails for missing data.
+%   Each test sets both environment variables itself and restores them on teardown. The resolver's own
+%   tests name a PRIVATE preference ('Preference'); the setup tests pass 'Save' false and a temporary
+%   'DataPool', so the user's astrobayer/dataPool and pathdef.m are neither read nor written by them.
+% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the 2026-11-28 convention by Claude Opus 5.5 (Anthropic);
+% the download-free setup (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
 
     methods (Test, TestTags = {'contract'})
         function dataPoolContract(tc)
@@ -44,25 +42,55 @@ classdef tNgfDataPool < NgfTestCase
         function setupBuildSaveContract(tc)
             % 'Build' takes three values, "never" only checks (one record per buildMex target, nothing
             % compiled); 'Save' false writes nothing that outlives the session -- neither pathdef.m (not
-            % called: info.saved false) nor the preference, although 'DataPool' is given; no pool WARNS.
+            % called: info.saved false) nor the preference, although 'DataPool' is given.
             tc.verifyError(@() setupNonGravForces('Build', "sometimes"), 'MATLAB:validators:mustBeMember');
+            % EVERY DOWNLOAD OPTION OF 0.x IS REFUSED BY NAME, before anything is done (1.0.0)
+            gone = ["FetchMsis" "Models" "FetchData" "FetchKernels" "FetchGroops" "FetchPool" "PoolDays" ...
+                "PoolMonths" "SwarmMonths" "DensityMonths" "Items" "Downloader"];
+            for g = gone
+                tc.verifyErrorId(@() setupNonGravForces(g, "never", 'Save', false, 'Build', "never"), ...
+                    "setupNonGravForces:removedOption");
+            end
+            try
+                setupNonGravForces('FetchData', "never", 'PoolDays', strings(1, 0));
+                tc.verifyFail('two removed options were accepted');
+            catch err
+                tc.verifyTrue(contains(err.message, "FetchData, PoolDays") && contains(err.message, "1.0.0"), err.message);
+            end
             pool = tc.freshPool();
             before = tc.sharedPreference();
-            info = tc.setup('DataPool', pool, 'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", ...
-                'FetchGroops', "never", 'FetchPool', "never");
+            info = tc.setup('DataPool', pool);
             tc.verifyFalse(info.saved);
             tc.verifyEqual(tc.sharedPreference(), before, "'Save' false wrote the preference astrobayer/dataPool");
+            tc.verifyEqual(info.dataPool, pool);
             check = NonGravForces.buildMex('Check', true);
             tc.verifyEqual([info.build.target], [check.target]);
             tc.verifyTrue(all(ismember([info.build.action], ["current" "not built"])), strjoin([info.build.action], " | "));
-            tc.verifyEqual([info.build.action] == "current", [check.upToDate]);
-            % every setting "never": nothing to download, and the size line says 0 MB
-            tc.verifyEqual(info.download_MB, 0);
-            tc.holdPreferenceAside();
+            % the output fields of 1.0.0, and none of the download era
+            tc.verifyTrue(all(isfield(info, ["root" "version" "dataPool" "saved" "dependencies" "build" "mex" ...
+                "catalog" "missing" "report"])));
+            tc.verifyFalse(any(isfield(info, ["data" "sources" "plan" "download_MB" "msis" "models"])));
+            % an empty pool holds nothing: every product is missing, and setup does not fail for it
+            tc.verifyEqual(info.missing, info.catalog.id');
+        end
+
+        function setupWithoutPoolContract(tc)
+            % WITHOUT A POOL setup does not fail: it prints the catalogue with <pool> and how to set
+            % DATAPOOL. Reachable only when the user's preference astrobayer/dataPool is unset (a test
+            % never writes it); the no-pool report itself is asserted on the catalogue, which renders it
+            % for setup (dataPoolMetamorphic shows that setup prints the catalogue's report as it is).
             tc.environment("", "");
-            info = tc.verifyWarning(@() tc.setup('FetchMsis', "never"), "setupNonGravForces:noDataPool");
-            tc.verifyEqual(info.dataPool, "");
-            tc.verifyEqual(info.download_MB, 0, 'without a pool no data download is counted (the model sources are present or never)');
+            [~, expected] = NonGravForces.fetchCatalog();
+            tc.verifyTrue(startsWith(expected, "Data (no pool set: setx DATAPOOL <folder>"));
+            tc.verifyFalse(contains(expected, "[ok]"));
+            if ~ispref('astrobayer', 'dataPool')
+                info = [];
+                out = evalc('info = tc.setup(''Verbose'', true);');
+                tc.verifyEqual(info.dataPool, "");
+                tc.verifyEqual(info.report, expected);
+                tc.verifyTrue(contains(out, expected), 'setup printed the no-pool catalogue');
+                tc.verifyEqual(info.missing, info.catalog.id');
+            end
         end
     end
 
@@ -83,7 +111,7 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyEqual(NonGravForces.dataPool('F:\char', 'Preference', pref), "F:\char", 'a char argument is a name too');
             tc.environment(" ", sprintf('\t'));
             tc.verifyErrorId(@() NonGravForces.dataPool("  ", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            % a pool that does not exist yet is still the pool: setup creates the product folders
+            % a pool that does not exist yet is still the pool
             missing = string(tempname);
             tc.verifyEqual(NonGravForces.dataPool(missing, 'Preference', pref), missing);
             tc.verifyFalse(isfolder(missing), 'resolving a name creates nothing');
@@ -94,77 +122,33 @@ classdef tNgfDataPool < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'precision'})
-        function setupOwnersPrecision(tc)
-            % ONE OWNER PER PRODUCT (DATA_POOL.md section 4), with an injected Downloader that answers
-            % from fixtures. EOP is asked of referenceSystem.downloadEop and the kernel of
-            % referenceSystem.downloadKernels (their pseudo-URLs), never of a host of this toolbox's own;
-            % each reply is judged by its CONTENT before it replaces anything: the committed finals2000A
-            % excerpt is kept in <pool>/EOP, an HTML page served for SW-All is discarded, and a kernel whose
-            % SHA-256 is not the pin leaves <pool>/SPICE empty.
-            pool = tc.freshPool();
-            here = fileparts(mfilename('fullpath'));
-            eop = fullfile(fileparts(here), 'data', 'eop', 'finals2000A_2019-09_2020-03.all');
-            tc.assumeTrue(isfile(eop), 'the committed finals2000A excerpt');
-            asked = strings(0, 1);
-            function fake(file, url)
-                asked(end+1, 1) = string(url);
-                switch string(url)
-                    case "referenceSystem.downloadEop(finals2000A)", copyfile(eop, file);
-                    case "referenceSystem.downloadKernels(de440s.bsp)", localWrite(file, 'not a kernel');
-                    otherwise, localWrite(file, '<html><body>503 Service Unavailable</body></html>');
-                end
-            end
-            info = tc.setup('DataPool', pool, 'Items', ["eop" "spaceweather" "de440"], 'FetchMsis', "never", ...
-                'FetchPool', "never", 'FetchGroops', "never", 'Downloader', @fake);
-            tc.verifyEqual(sort(asked), sort(["referenceSystem.downloadEop(finals2000A)"; ...
-                "https://celestrak.org/SpaceData/SW-All.csv"; "referenceSystem.downloadKernels(de440s.bsp)"]), ...
-                'exactly the three selected sources were asked for, EOP and the kernel of their owner');
-            rec = @(id) info.data.items([info.data.items.id] == id);
-            e = rec("eop");
-            tc.verifyEqual(e.action, "fetched");
-            tc.verifyEqual(e.source, "referenceSystem.downloadEop(finals2000A)");
-            tc.verifyEqual(e.file, string(fullfile(pool, "EOP", "finals2000A.all")));
-            tc.verifyEqual(fileread(e.file), fileread(eop), 'the owner''s file, byte for byte');
-            s = rec("spaceweather");
-            tc.verifyTrue(startsWith(s.action, "failed: the server's reply is not the expected product"), s.action);
-            tc.verifyFalse(isfile(fullfile(pool, "SpaceWeather", "SW-All.csv")), 'a rejected reply replaced nothing');
-            k = rec("de440");
-            tc.verifyTrue(startsWith(k.action, "failed: SHA-256"), k.action);
-            tc.verifyEqual(k.source, "referenceSystem.downloadKernels(de440s.bsp)");
-            tc.verifyFalse(isfile(fullfile(pool, "SPICE", "de440s.bsp")), 'a kernel failing its pin is never written');
-            % THE SECOND DOWNLOAD IS GONE: no host of finals2000A is named in setup any more
-            txt = fileread(which('setupNonGravForces'));
-            tc.verifyFalse(contains(txt, "https://datacenter.iers.org"), 'setup still downloads finals2000A itself');
-            tc.verifyFalse(contains(txt, "maia.usno.navy.mil"), 'setup names referenceSystem''s EOP host');
-            % the size printed first is the catalogue's: 3 selected sources, one file each
-            T = info.catalog;
-            tc.verifyEqual(info.download_MB, sum(T.download_MB(ismember(T.id, ["eop" "spaceweather" "de440"]))), 'AbsTol', 1e-9);
-        end
-    end
-
     methods (Test, TestTags = {'reference'})
         function dataPoolDocReference(tc)
-            % docs/DATA_POOL.md: sections 1-5 are the convention (headings checked here; their text is
-            % copied verbatim from toolboxInstaller's DATA_POOL_CONVENTION.md), and section 6 lists every
-            % catalogue id with the catalogue's folder, owner and fetcher -- so the document and
-            % NonGravForces.fetchCatalog cannot drift apart unnoticed.
+            % docs/DATA_POOL.md: sections 1-5 are the convention (headings checked here; sections 4 and 5
+            % are the plan of 2026-11-29's text, the same in every repository), and section 6 lists every
+            % catalogue id with the catalogue's folder, source, files, owner and licence -- so the
+            % document and NonGravForces.fetchCatalog cannot drift apart unnoticed (the plan's D3).
             here = fileparts(mfilename('fullpath'));
             doc = string(splitlines(fileread(fullfile(fileparts(here), 'docs', 'DATA_POOL.md'))));
             heads = doc(startsWith(doc, "## "));
             tc.verifyEqual(extractBefore(heads + " ", " ")', repmat("##", 1, 6));
             tc.verifyEqual(extractBetween(heads, "## ", ".")', string(1:6));
+            tc.verifyEqual(heads(4), "## 4. One documenting toolbox per product");
+            tc.verifyEqual(heads(5), "## 5. What a setup does");
             s6 = doc(find(startsWith(doc, "## 6."), 1):end);
             T = NonGravForces.fetchCatalog();
+            rows = s6(startsWith(s6, "| `"));
+            tc.verifyNumElements(rows, height(T), 'section 6 has one row per catalogue id, and no other');
             for k = 1:height(T)
                 row = s6(startsWith(s6, "| `" + T.id(k) + "` |"));
                 tc.assertNumElements(row, 1, "section 6 has no row for " + T.id(k));
-                cells = strtrim(split(extractBetween(row, 2, strlength(row) - 1), "|"));
+                cells = strtrim(split(extractBetween(row, 3, strlength(row) - 2), " | "));
+                tc.assertNumElements(cells, 6, T.id(k) + ": six columns");
                 tc.verifyEqual(erase(cells(2), "`"), T.folder(k), T.id(k) + ": folder");
-                tc.verifyEqual(cells(3), T.owner(k), T.id(k) + ": owner");
-                tc.verifyEqual(erase(cells(4), "`"), T.fetcher(k), T.id(k) + ": fetcher");
-                tc.verifyEqual(cells(5), T.source(k), T.id(k) + ": host");
-                tc.verifyEqual(cells(7), T.licence(k), T.id(k) + ": licence");
+                tc.verifyEqual(erase(cells(3), "`"), T.from(k), T.id(k) + ": from");
+                tc.verifyEqual(erase(cells(4), "`"), T.files(k), T.id(k) + ": files");
+                tc.verifyEqual(cells(5), T.owner(k), T.id(k) + ": owner");
+                tc.verifyEqual(cells(6), T.licence(k), T.id(k) + ": licence");
             end
         end
     end
@@ -172,95 +156,34 @@ classdef tNgfDataPool < NgfTestCase
     methods (Test, TestTags = {'metamorphic'})
         function dataPoolMetamorphic(tc)
             % (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and DATAPOOL naming the same folder
-            % give setup the same root and the same records. (2) Every data file setup keeps lies below
-            % that root, in the product folder of the convention, and none below the toolbox. (3) Without
-            % any name, every data step is skipped -- with every Fetch setting "ifMissing", so a fallback
-            % to the toolbox would have had every chance (the Downloader refuses, so a fetch would read
-            % "failed") -- it warns, and the toolbox's data folder is left exactly as it was.
-            pool = tc.freshPool();
-            % placeholders where the convention puts each product (presence is by exact file; the
-            % kernel's is then refused by its digest, which proves it was looked for in SPICE)
-            day = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020", "2020-01-01");
-            ceres = ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc";
-            files = [fullfile(pool, "EOP", "finals2000A.all"), fullfile(pool, "SpaceWeather", "SW-All.csv"), ...
-                fullfile(pool, "IGRF", "igrf14coeffs.txt"), fullfile(day, ["GNV1B" "SCA1B" "MAG1B"] + "_2020-01-01_C_04.txt"), ...
-                fullfile(pool, "CERES", "EBAF", ceres), fullfile(pool, "SPICE", "de440s.bsp")];
-            for f = files
-                if ~isfolder(fileparts(f)), mkdir(fileparts(f)); end
-                localWrite(f, 'placeholder');
-            end
-            never = {'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never"};
-            ids = ["eop" "spaceweather" "igrf" "l1b-reference" "ceres" "de440"];
-            tc.environment("", "");
-            a = tc.setup(never{:}, 'DataPool', pool);
-            tc.environment(pool, "");
-            b = tc.setup(never{:});
-            tc.verifyEqual([a.dataPool b.dataPool], [pool pool]);
-            tc.verifyEqual(b.data.items, a.data.items, 'DATAPOOL and DataPool give the same records');
-            recs = a.data.items(ismember([a.data.items.id], ids));
-            tc.verifyEqual(numel(recs), 1 + 1 + 1 + 1 + 3 + 1, 'one record per file, the Level-1B day one record');
+            % give setup the same root, the same catalogue and the same report. (2) Placing one product's
+            % files flips exactly that product to [ok]. (3) setup prints the catalogue's report as it is.
+            % (4) The toolbox's data folder is left exactly as it was.
             root = string(fileparts(fileparts(mfilename('fullpath'))));
-            for r = recs(ismember([recs.id], ids(1:5)))
-                tc.verifyEqual(r.action, "present", r.name + " was not found where the convention puts it");
-                kept = splitlines(r.file);
-                tc.verifyTrue(all(startsWith(kept, pool)), r.name + " is not below the pool");
-                tc.verifyFalse(any(startsWith(kept, root)), r.name + " is below the toolbox");
-            end
-            tc.verifyEqual(extractBefore(recs([recs.id] == "l1b-reference").file, newline), fullfile(day, "GNV1B_2020-01-01_C_04.txt"));
-            k = recs([recs.id] == "de440");
-            tc.verifyTrue(startsWith(k.action, "failed: the file on disk has SHA-256"), ...
-                "the placeholder in <pool>/SPICE was not the file the kernel step judged: " + k.action);
-            % (3) no name at all
-            tc.holdPreferenceAside();
             before = localListing(fullfile(root, 'data'));
-            tc.environment("", "");
-            d = tc.verifyWarning(@() tc.setup('FetchMsis', "never", 'FetchGroops', "ifMissing", ...
-                'FetchData', "ifMissing", 'FetchKernels', "ifMissing", 'FetchPool', "ifMissing"), "setupNonGravForces:noDataPool");
-            tc.verifyEqual(d.dataPool, "");
-            skip = "skipped: DATAPOOL is not set -> set the DATAPOOL environment variable or pass 'DataPool'";
-            tc.verifyTrue(all([d.data.items.action] == skip), strjoin(unique([d.data.items.action]), " | "));
-            tc.verifyTrue(all([d.data.items.file] == ""));
-            tc.verifyTrue(all(ismember(ids, [d.data.items.id])), 'every data source says it was skipped');
-            tc.verifyEqual(localListing(fullfile(root, 'data')), before, 'the toolbox data folder changed');
-        end
-
-        function setupDefaultsMetamorphic(tc)
-            % THE DEFAULT EXTENT IS THE CATALOGUE'S (R1): setup without a selection plans exactly what
-            % NonGravForces.fetchCatalog expands from its declared defaults, and passing those defaults
-            % explicitly changes no record. By hand: the reference days 2008-01-01 and 2020-01-01..03, the
-            % months 2020-01 (PoolMonths, SwarmMonths) and 2008-01, 2020-01 (DensityMonths). ONE RECORD PER
-            % SOURCE: the Swarm month 2020-01, named by PoolDays, PoolMonths and SwarmMonths, is listed
-            % once per satellite.
-            [~, ~, d] = NonGravForces.fetchCatalog();
-            tc.verifyEqual(d, struct('PoolDays', ["2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"], ...
-                'PoolMonths', "2020-01", 'SwarmMonths', "2020-01", 'DensityMonths', ["2008-01" "2020-01"]));
             pool = tc.freshPool();
-            never = {'DataPool', pool, 'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", ...
-                'FetchGroops', "never", 'FetchPool', "never"};
-            a = tc.setup(never{:});
-            b = tc.setup(never{:}, 'PoolDays', d.PoolDays, 'PoolMonths', d.PoolMonths, 'SwarmMonths', d.SwarmMonths, ...
-                'DensityMonths', d.DensityMonths);
-            [~, plan] = NonGravForces.fetchCatalog('PoolDays', d.PoolDays, 'PoolMonths', d.PoolMonths, ...
-                'SwarmMonths', d.SwarmMonths, 'DensityMonths', d.DensityMonths);
-            tc.verifyEqual(rmfield(a.plan, 'today'), rmfield(plan, 'today'));
-            tc.verifyEqual(a.data.items, b.data.items);
-            ids = [a.data.items.id];
-            src = [a.data.items.source];
-            tc.verifyEqual(numel(unique(ids + " " + src)), numel(ids), 'one record per (id, source)');
-            tc.verifyEqual(nnz(ids == "swarm"), 3, 'Swarm 2020-01, three satellites, once');
-            tc.verifyEqual(nnz(ids == "toleos"), 3, '2008-01 CHAMP and GRACE-A, 2020-01 GRACE-FO 1');
-            tc.verifyEqual(nnz(ids == "pool-l1b"), 31);
-            % the size line of the defaults, with every setting at ITS default, is the catalogue's sum
-            T = a.catalog;
-            expected = sum(T.count .* T.download_MB);
-            tc.verifyGreaterThan(expected, 7000, 'the whole default installation is several GB');
-            tc.verifyLessThan(expected, 8000);
+            T0 = NonGravForces.fetchCatalog('Pool', pool);
+            localWrite(fullfile(pool, "SpaceWeather", "SW-All.csv"), 'placeholder');
+            tc.environment("", "");
+            a = tc.setup('DataPool', pool);
+            tc.environment(pool, "");
+            b = [];
+            out = evalc('b = tc.setup(''Verbose'', true);');
+            tc.verifyEqual([a.dataPool b.dataPool], [pool pool]);
+            tc.verifyEqual(b.catalog, a.catalog, 'DATAPOOL and DataPool give the same catalogue');
+            tc.verifyEqual(b.report, a.report);
+            tc.verifyEqual(setdiff(T0.id(~T0.present), string(a.missing)')', "spaceweather");
+            tc.verifyTrue(contains(a.report, "  [ok]      " + a.catalog.description(a.catalog.id == "spaceweather")));
+            [~, r] = NonGravForces.fetchCatalog('Pool', pool);
+            tc.verifyEqual(a.report, r, 'setup reports what the catalogue reports');
+            tc.verifyTrue(contains(out, r), 'setup PRINTS the catalogue''s report');
+            tc.verifyEqual(localListing(fullfile(root, 'data')), before, 'the toolbox data folder changed');
         end
     end
 
     methods (Access = private)
         function info = setup(~, varargin)
-            % setupNonGravForces off the network, the compiler and the user's saved state.
+            % setupNonGravForces off the compiler and the user's saved state.
             args = NgfTestCase.setupOffline(varargin{:});
             info = setupNonGravForces(args{:});
         end
@@ -290,14 +213,6 @@ classdef tNgfDataPool < NgfTestCase
         function v = sharedPreference(~)
             if ispref('astrobayer', 'dataPool'), v = getpref('astrobayer', 'dataPool'); else, v = []; end
         end
-        function holdPreferenceAside(tc)
-            % The user's astrobayer/dataPool, removed for this test and put back exactly on teardown.
-            if ispref('astrobayer', 'dataPool')
-                v = getpref('astrobayer', 'dataPool');
-                tc.addTeardown(@() setpref('astrobayer', 'dataPool', v));
-                rmpref('astrobayer', 'dataPool');
-            end
-        end
         function v = quiet(~, f)
             % f() with the deprecation warning off (a test that is not about it).
             st = warning('off', 'NonGravForces:dataPool:deprecatedFallback');
@@ -326,6 +241,7 @@ L = sort(string(fullfile({d.folder}, {d.name})) + " " + string([d.bytes]) + " " 
 end
 
 function localWrite(file, text)
+if ~isfolder(fileparts(file)), mkdir(fileparts(file)); end
 fid = fopen(file, 'w'); fwrite(fid, text); fclose(fid);
 end
 

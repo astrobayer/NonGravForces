@@ -17,9 +17,10 @@ these sources (HANDOVER O-9); they came separately, below.
 
 ## Dst and F30 (O-9), fetched 2026-10-26
 
-First fetched by `.github/workflows/fetch-data.yml` on 2026-10-26 (run 40361879447). The full products are now
-fetched by `setupNonGravForces('FetchPool', ...)` into `<DATAPOOL>/SpaceWeather` (on the CI runner, its
-`READING_DATA_POOL`), and these excerpts are cut from them by `tools/cutFixtures.py`; the workflow does both. `io.spaceWeather` reads both as families of their own (2026-10-26): `"dst"` from one or more Kyoto month
+First fetched by `.github/workflows/fetch-data.yml` on 2026-10-26 (run 40361879447). The full products are
+downloaded by the user into `<DATAPOOL>/SpaceWeather` (fetched by `setupNonGravForces('FetchPool', ...)` until 0.22,
+and by that workflow on the CI runner, into its `READING_DATA_POOL`, until it was deleted in 1.0.0), and these
+excerpts are cut from them by `tools/cutFixtures.py`. `io.spaceWeather` reads both as families of their own (2026-10-26): `"dst"` from one or more Kyoto month
 files (hourly Dst, `query(epoch).dst`), `"f30"` from one CLS file (`query(epoch)`: f30 of the day, of the day
 before, and its 81-day centred mean). These files are the oracle of `tNgfIo/spaceWeatherDstF30*`.
 

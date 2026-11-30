@@ -39,7 +39,7 @@ classdef tNgfRevolutions < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function perRevolutionContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.2, 'Seed', 2);
             [T, info] = NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0);
@@ -68,6 +68,8 @@ classdef tNgfRevolutions < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.perRevolution(obs.derive(obs.t, nan(size(obs.obs)), "test.nan"), ref), ...
                 "NonGravForces:perRevolution:dataEmpty");
         end
+    end
+    methods (Test, TestTags = {'contract'})
 
         function attributeRevolutionsContract(tc)
             [T, D] = tc.densityCase(1, 40);
@@ -208,7 +210,7 @@ classdef tNgfRevolutions < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function perRevolutionRobustness(tc)
             % A window mostly lost to a gap is "window"; with the window gate lowered, the estimator's own
             % minimum-data gate refuses it and the reason is recorded -- in neither case a number.
@@ -224,6 +226,8 @@ classdef tNgfRevolutions < NgfTestCase
             tc.verifyTrue(contains(i2.messages(2), "weight"));
             tc.verifyEqual(T2.gate(1, 1), "pass", 'the other windows are untouched');
         end
+    end
+    methods (Test, TestTags = {'robustness'})
 
         function attributeRevolutionsRobustness(tc)
             % Collinear drivers are a verdict, not an error; a constant driver is dropped and named; gated

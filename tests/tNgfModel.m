@@ -102,7 +102,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function modelContract(tc)
             mm = tc.macro;
             M0 = NonGravForces.Model(mm, NonGravForces.Options("fast"));
@@ -141,7 +141,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function modelReference(tc)
             % The measured ACT1B accelerations of the same real day: shape, not level.
             [epa, aMeas] = NonGravForces.io.readACC1B(fullfile(tc.root, 'data', 'samples', 'ACT1B_2020-01-01_C_04.txt'));
@@ -189,6 +189,8 @@ classdef tNgfModel < NgfTestCase
             % sets -- and exists to catch a sign, a factor or a unit, not to claim agreement.
             tc.verifyBoundAndRecord("thermal recoil cross-track RMS vs Hladczuk 2024 case (a) (4.22 nm/s^2)", abs(sqrt(mean(info.thermal(2, :).^2)) - 4.22e-9), 2.5e-9, "m/s^2", "the residual left by omitting thermal emission bounds its magnitude; measured 5.263e-9, between the GRACE-FO and GRACE-A published figures");
         end
+    end
+    methods (Test, TestTags = {'reference'})
         function modelGroopsReference(tc)
             % O-19: GROOPS against this toolbox on the real day. TU Graz's operational
             % nonConservativeForces for 2020-01-01 GRACE-C (GRACEFO-1) are MODELLED by GROOPS (owner,
@@ -276,6 +278,8 @@ classdef tNgfModel < NgfTestCase
                 "measured 0.497 (CI 40411254932): context for the along-track numbers above");
             fprintf('  magnitude ratio %.4f, RMS difference / RMS GROOPS %.4f, drag share %.4f\n', mag, resid, median(vecnorm(info.drag) ./ vecnorm(a)));
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function modelAct1bReference(tc)
             % THE MODEL AGAINST THE MEASUREMENT, the way Huckfeldt et al. (2024, ASR 73, Sec. 3.5, eqs.
             % 7-10) validate theirs: ACT1B with the thruster firings cut, one bias per day and per axis,
@@ -351,6 +355,8 @@ classdef tNgfModel < NgfTestCase
                     "what the THR1B mask is worth on the one day it is committed for; measured 0.019 / 0.314 / 0.067 (CI 40411254932)");
             end
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function modelDragDiagnosis(tc)
             % WHERE THE ALONG-TRACK EXCESS COMES FROM. modelGroopsReference and modelAct1bReference found the
             % model's along-track 1.5x GROOPS's RMS (drag mean 1.67e-8 against a GROOPS total of 0.71e-8) and
@@ -491,7 +497,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'vectorization'})
+    methods (Test, TestTags = {'vectorization', 'extended'})
         function modelVectorization(tc)
             % A batch of epochs equals the same epochs one at a time, bitwise, and chunking
             % the series changes nothing: that is what makes a chunked or parallel run trustworthy.
@@ -515,7 +521,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function modelRobustness(tc)
             M0 = NonGravForces.Model(NonGravForces.geom.graceFO("D"));
             tc.verifyEqual(M0.options.preset, "standard");
@@ -562,7 +568,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function modelMetamorphic(tc)
             [e, rr, vv] = tc.arc(4);
             [a, info] = tc.M.accel(e, rr, vv);
@@ -638,7 +644,7 @@ classdef tNgfModel < NgfTestCase
             S = NonGravForces.env.densityScale(files, tc.sw);
         end
     end
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         % drag.densityScale "swarm" (O-19, 2026-10-27)
         function modelDensityScaleContract(tc)
             S = tc.swarmScale();
@@ -695,7 +701,7 @@ classdef tNgfModel < NgfTestCase
             tc.verifyEqual(MP.accel(e, rr, vv), MCt.accel(e, rr, vv));
         end
     end
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function modelDensityScaleMetamorphic(tc)
             % The gas force is linear in the species densities, so the scaled Model's drag is the unscaled Model's
             % drag times the factor at each epoch, and nothing else moves (radiation, thermal, the factor itself is

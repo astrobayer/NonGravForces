@@ -18,7 +18,7 @@
 %   Graz's attitude product is read (|AttitudeProvider.fromItsg|);
 % * the four space-weather families (SW-All, SOLFSMY/DTCFILE, Kyoto Dst, CLS F30);
 % * how the Swarm and TOLEOS density files are read;
-% * where full data sets live (the data pool), what can be fetched (|fetchCatalog|), and how
+% * where full data sets live (the data pool), where each product comes from (|fetchCatalog|), and how
 %   every result records where it came from (|provenance|).
 %
 % *Requirements:* none - every file this tutorial reads is committed in |data/|. Nothing is
@@ -283,9 +283,10 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>, Swarm, TOLEOS, ...). |NonGravForces.dataPool| resolves its
 % root - an explicit argument, else the environment variable DATAPOOL, else READING_DATA_POOL -
 % and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
-% written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists everything
-% |setupNonGravForces| CAN fetch, with spans, sizes and the licence class this repository has
-% recorded, and expands a selection into a plan. It reaches no network and fetches nothing.
+% written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product
+% the toolbox reads: where to download it, which files, the folder below the pool where it goes,
+% and the licence class this repository has recorded. Nothing in the toolbox downloads anything;
+% |setupNonGravForces| prints this catalogue with [ok] or [missing] per product.
 p = auxG.provenance;
 fprintf('provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n', p.unit, ...
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));
@@ -304,8 +305,6 @@ catch err
     fprintf('dataPool() refuses without a pool: %s\n', err.identifier);
 end
 T = NonGravForces.fetchCatalog();
-disp(T(:, ["id" "group" "destination" "licence" "first" "last" "disk_MB"]))
-[Tp, plan] = NonGravForces.fetchCatalog('PoolDays', "2020-01-01..2020-01-03", 'Items', ["itsg" "dst" "f30" "swarm"]);
-disp(Tp(Tp.selected, ["id" "count" "totalDisk_MB" "licence"]))
-fprintf('the plan expands to %d days: %s\n', numel(plan.PoolDays), strjoin(plan.PoolDays, ", "));
+disp(T(:, ["id" "group" "folder" "owner" "licence" "first" "last"]))
+fprintf('the Swarm densities: from %s\n  file %s\n', T.from(T.id == "swarm"), T.files(T.id == "swarm"));
 fprintf('constants: S0 = %g W/m^2, au = %.0f m, species %s\n', c.S0, c.au, strjoin(c.speciesName, " "));

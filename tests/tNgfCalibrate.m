@@ -59,6 +59,8 @@ classdef tNgfCalibrate < NgfTestCase
             tc.verifyErrorId(@() C(tc.acc, tc.Mfast), "NonGravForces:calibrate:inputOrbit");
             tc.verifyErrorId(@() C(obs, tc.Mfast, 'Orbit', tc.orb), "NonGravForces:calibrate:inputOrbit");   % 2020-01-01 orbit, a 2020-01-02 arc
         end
+    end
+    methods (Test, TestTags = {'contract', 'extended'})
         function calibrateCampaignContract(tc)
             % N-09: an Arc array is a campaign -- run per day, one joint fit, results per day.
             obs = timeSeriesPreparation.Arc.empty; ref = obs;
@@ -79,7 +81,7 @@ classdef tNgfCalibrate < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function calibrateReference(tc)
             % The composition is the oracle: run's arc and the raw reference through fitCalibration
             % with run's kernel give the same calibration, bit for bit.
@@ -100,6 +102,8 @@ classdef tNgfCalibrate < NgfTestCase
                 tc.verifyBoundAndRecord("calibrate noise-free scale axis " + i, abs(res.calibration.scale(i, i) - truth.scale(i, i)) / bound, 1, "-", "error / computed bound");
             end
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function calibrateRealDay(tc)
             % Integration: ACT1B of 2020-01-01 against the Model along GNV1B with SCA1B attitude.
             res = NonGravForces.app.calibrate(tc.acc, tc.Mfast, 'Orbit', tc.orb, 'Attitude', tc.att, ...
@@ -118,6 +122,8 @@ classdef tNgfCalibrate < NgfTestCase
                     "least squares with a constant in the basis cannot do worse than the mean");
             end
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function calibrateCampaignRealDays(tc)
             % N-09 on real data: GRACE-C 2020-01-01..03 (30 min of each, GFZ ISDC RL04, fetched
             % 2026-10-15), ACT1B against the fast Model along each day's GNV1B with SCA1B attitude.
@@ -153,7 +159,8 @@ classdef tNgfCalibrate < NgfTestCase
             tc.verifyBoundAndRecord("calibrate campaign, real x bias day-to-day spread / mean", (max(bx) - min(bx)) / abs(mean(bx)), 0.2, "-", ...
                 "three consecutive days of one instrument; measured 0.08 when written (-3.38, -3.32, -3.12e-7)");
         end
-
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function calibrateRegressorsRealDay(tc)
             % N-11a on real data: 30 min of 2020-01-01 GRACE-C, ACT1B against the fast Model, with the
             % sensor-unit temperature TSU_Y+ (AHK1B) and the three net magnetorquer currents (MAG1B) as
@@ -196,7 +203,7 @@ classdef tNgfCalibrate < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function calibrateReferenceInterpolationPrecision(tc)
             % HANDOVER Part I, N-02c, the owner's question of 2026-10-15: calibrate evaluates the Model
             % at the 1 s orbit epochs and interpolates by pchip onto the 10 Hz raw grid. Measured here
@@ -246,7 +253,8 @@ classdef tNgfCalibrate < NgfTestCase
             tc.verifyBoundAndRecord("calibrate reference, pchip vs 10 Hz Model, CRN-filtered, / signal", max(abs(d(ok, :)), [], 'all') / signal, 1e-3, "-", ...
                 "100x below the Model's own 10 % (density) error; measured 3.2e-5, i.e. 9.3e-13 m/s^2, against a filtered noise floor ESTIMATED at ~2e-11 (1e-10/rtHz over the 0.035 Hz band)");
         end
-
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
         function calibratePrecision(tc)
             % Coloured noise, spikes and a gap through run's QC: the diagonal scale within 5 bootstrap sigma.
             [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', 7);
@@ -258,7 +266,7 @@ classdef tNgfCalibrate < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function calibrateRobustness(tc)
             % A jump in the bias, declared: the step column recovers it and leaves the scale alone.
             [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.1, 'NoiseAsd', tc.Quiet, 'Spikes', 0, 'Gap_s', 0);
@@ -303,7 +311,7 @@ classdef tNgfCalibrate < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function calibrateMetamorphic(tc)
             % Two entry points, one code path: the Model reference handed back in as an Arc gives the
             % same calibration bitwise; only the attribution, which needs the effects, differs.

@@ -215,7 +215,7 @@ d(~ok) = 1;                                          % a placeholder index; thos
 bad = ~ok | isnan(low(d)) | isnan(high(d));
 if any(bad) && isempty(F)
     bad = unique(day(bad));
-    NonGravForces.fail(unit, "dataDay", "no Swarm density factor for UTC day(s) MJD %s -> fetch the Swarm DNSxPOD files of those days (setupNonGravForces('FetchPool')), or pass 'Fallback'", mat2str(bad));
+    NonGravForces.fail(unit, "dataDay", "no Swarm density factor for UTC day(s) MJD %s -> place the Swarm DNSxPOD files of those days in the pool (setupNonGravForces prints where from), or pass 'Fallback'", mat2str(bad));
 end
 f = nan(size(day));
 g = ~bad; dg = d(g); hg = h(g);

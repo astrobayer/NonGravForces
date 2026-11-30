@@ -113,7 +113,7 @@ arguments
 end
 unit = "importGroopsGrid";
 if ~isfile(file)
-    NonGravForces.fail(unit, "inputFile", "%s does not exist -> run setupNonGravForces with 'FetchGroops' set to ifMissing and DATAPOOL named", file);
+    NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure (setupNonGravForces prints where from)", file);
 end
 tr = options.TimeRange;
 if ~isempty(tr) && ~(isequal(size(tr), [1 2]) && all(isfinite(tr)) && tr(2) >= tr(1))

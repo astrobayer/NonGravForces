@@ -83,7 +83,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function fitCalibrationContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
             [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);
@@ -118,6 +118,8 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs, ref, 'Span', [1 2], 'NBoot', 0), "NonGravForces:fitCalibration:inputSpan");
             tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs, ref, 'Span', obs.t([end 1]), 'NBoot', 0), "NonGravForces:fitCalibration:inputSpan");
         end
+    end
+    methods (Test, TestTags = {'contract'})
 
         function fitCalibrationTimeVaryingContract(tc)
             % N-03a: 'ScaleBasis' makes every estimated entry a curve the Calibration carries.
@@ -190,7 +192,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function fitCalibrationPrecision(tc)
             % Coloured noise, spikes and a gap: every diagonal scale within 5 bootstrap sigma of the
             % truth, and the bootstrap sigma no smaller than half the formal one (the filtered
@@ -203,7 +205,8 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyGreaterThan(min(diag(cal.uncertainty.inflation)), 0.5);
             tc.verifyTrue(all(isfinite(cal.covScale(logical(eye(9))))));
         end
-
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
         function fitCalibrationTimeVaryingPrecision(tc)
             % Coloured noise and a 1 %/day along-track drift (v3 WP-14's case): the recovered slope
             % within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering
@@ -226,7 +229,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function fitCalibrationRobustness(tc)
             % Spikes and a gap: the fit runs over the windows the filter left, nothing else.
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 5);
@@ -263,7 +266,7 @@ classdef tNgfFitCalibration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function fitCalibrationTimeVaryingRobustness(tc)
             % Knotted scale bases over a gap and spikes: every curve finite where it is evaluated,
             % and a cubic B-spline curve on an arc shorter than its knot spacing still solves.
@@ -369,7 +372,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== N-09: many arcs, one scale
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function fitCalibrationMultiArcContract(tc)
             [obs, ref] = tc.multiPair(3, true, 'Spikes', 0);
             [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'NBoot', 0);
@@ -390,7 +393,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs([2 1 3]), ref([2 1 3]), 'NBoot', 0), "NonGravForces:fitCalibration:inputArc");
         end
     end
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function fitCalibrationMultiArcReference(tc)
             % Noise-free, three days, ONE planted scale and three different biases: the joint fit returns
             % them all. The scale bound is the single-arc one over all rows (the common cofactor info.Qxx
@@ -411,7 +414,7 @@ classdef tNgfFitCalibration < NgfTestCase
                 "rounding of the CRN-filtered solve; measured ~1e-15 when written");
         end
     end
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function fitCalibrationMultiArcDayBootstrapPrecision(tc)
             % A day-bootstrap replicate is lsqvce.solveContributions on the drawn multiplicities. Its oracle is
             % the public joint fit over the EXPANDED day list -- a day drawn twice entered twice, as a copy of
@@ -441,6 +444,8 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyBoundAndRecord("day bootstrap sigma S_xx: solveContributions vs full refits of the expanded day lists", ...
                 abs(sGot / sOracle - 1), 1e-6, "rel", "lsqvce: solveContributions equals a fit over the expanded days to 1e-9 in x; the spread of 8 replicates of ~1e-4 keeps ~5 digits of that");
         end
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
         function fitCalibrationMultiArcPrecision(tc)
             % The algebra of pre-elimination: lsqvce's joint solve with each day's bias as a local block
             % equals the DENSE joint least squares -- a block-diagonal bias design beside the common scale
@@ -470,7 +475,7 @@ classdef tNgfFitCalibration < NgfTestCase
                 max(abs(yb(:) - xd(1:end - 1))) / max(abs(xd(1:end - 1))) / bound, 1, "-", "same solve, the local block");
         end
     end
-    methods (Test, TestTags = {'vectorization'})
+    methods (Test, TestTags = {'vectorization', 'extended'})
         function fitCalibrationVectorization(tc)
             % 'ScaleMode' "perArc" is N single-arc fits, bitwise, arc k with seed Seed + k - 1.
             [obs, ref] = tc.multiPair(3, true);
@@ -484,7 +489,7 @@ classdef tNgfFitCalibration < NgfTestCase
             end
         end
     end
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function fitCalibrationMultiArcRobustness(tc)
             % Spikes and a gap inside every day (several sub-arcs per day), the held S_yy axis that has no
             % common column (it decouples into per-day fits), and the bootstrap over days: all finite.
@@ -498,7 +503,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyEqual(cal(1).uncertainty.bootstrap, "days");
         end
     end
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function fitCalibrationMultiArcMetamorphic(tc)
             % Doubling every day's observation doubles the common scale and every bias of the free axes,
             % bitwise (the equilibration takes a power of two out exactly); and the day's own reference is
@@ -513,7 +518,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== N-11a: measured regressors
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function fitCalibrationScaleTemperatureReference(tc)
             % N-11b. Noise-free with a planted dS/dT on x and z: the coefficients return to the solve's rounding,
             % at the planted reference (the mean over the raw grid on both sides). Over three days whose
@@ -556,6 +561,8 @@ classdef tNgfFitCalibration < NgfTestCase
             Sx = tr.scale + S1 * (T0 - 22.4);
             tc.verifyEqual(c2(1).scale([1 9]), Sx([1 9]), 'RelTol', 1e-9);
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function fitCalibrationRegressorReference(tc)
             % Noise-free with a planted coupling to two measured series: every parameter, the
             % coefficients included, returns to the computed rounding bound; over two days in common mode
@@ -582,7 +589,7 @@ classdef tNgfFitCalibration < NgfTestCase
                 "noise-free; rounding of the joint solve, measured ~1e-13 when written");
         end
     end
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function fitCalibrationScaleTemperatureContract(tc)
             % The column names, the refusals, and the gate seeing the new columns.
             [obs, ref, truth] = tc.tempPair();
@@ -633,7 +640,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyFalse(any(info.rows(obs.t > R.t(find(half, 1, 'last')), 1)), 'no row beyond the series is fitted');
         end
     end
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function fitCalibrationScaleTemperatureMetamorphic(tc)
             % The temperature in another unit, T' = 10 T + 5: dS/dT' = dS/dT / 10, T0' = 10 T0 + 5, and the
             % scale at the reference is the same -- one physical coupling, two descriptions.
@@ -646,6 +653,8 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyEqual(c2.scaleTemperature.reference, 10 * c1.scaleTemperature.reference + 5, 'RelTol', 1e-14);
             tc.verifyEqual(c2.scale, c1.scale, 'AbsTol', 1e-12);
         end
+    end
+    methods (Test, TestTags = {'metamorphic'})
         function fitCalibrationRegressorMetamorphic(tc)
             % A series in other units (x 10) has its coefficients divided by 10, and an offset (+ 5) changes
             % nothing but the stored mean: the column is demeaned.

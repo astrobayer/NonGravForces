@@ -3,7 +3,7 @@
 % DO NOT EDIT: auditPackage.py compares this file by content and refuses a stale one.
 % Regenerate with: python tools/buildDocs.py
 
-\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 529 test methods in 25 classes, 529 recorded bounds, toolbox version 0.22.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
+\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 525 test methods in 25 classes, 529 recorded bounds, toolbox version 1.0.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
 
 \subsection{\texttt{tNgfApp}}
 \noindent Tests of the application layer (LP-7): app.forceBudget, app.densityInversion.
@@ -20,12 +20,12 @@
 \item forceBudget maxima under chunking: measured 0.0000e+00, bound 0 m/s\textasciicircum{}2 --- \emph{a maximum of maxima is exact whatever the grouping}
 \item forceBudget share vs rms\_norm ratio: measured 0.0000e+00, bound 0 --- \emph{one division, quoted back}
 \end{itemize}
-\item[forceBudgetTransientChunks] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the last temperatures, so the interval across every boundary was held instead of integrated; since then a later chunk is evaluated from one epoch early and drops it. Chunked and unchunked then integrate the same intervals from the same states, and differ by the rounding of the overlap epoch evaluated in another batch.
+\item[forceBudgetTransientChunks] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the last temperatures, so the interval across every boundary was held instead of integrated; since then a later chunk is evaluated from one epoch early and drops it. Chunked and unchunked then integrate the same intervals from the same states, and differ by the rounding of the overlap epoch evaluated in another batch.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item forceBudget, transient walls, chunks of 7 vs one chunk: measured 0.0000e+00, bound 1e-12 --- \emph{the boundary intervals are integrated as in one call; a held step would show at \textasciitilde{}1e-4 relative in the thermal row}
 \item Model.series, transient walls, chunks of 7 vs 8640: measured 0.0000e+00, bound 1e-12 --- \emph{as above, for series' own chunking}
 \end{itemize}
-\item[forceBudgetVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Two models in one call must give exactly what two calls give, one each: stacking is bookkeeping and may not touch a number.
+\item[forceBudgetVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Two models in one call must give exactly what two calls give, one each: stacking is bookkeeping and may not touch a number.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item forceBudget, two models stacked vs one each: measured 0.0000e+00, bound 0 m/s\textasciicircum{}2 --- \emph{stacking is bookkeeping; a difference here would mean the models see each other}
 \end{itemize}
@@ -61,11 +61,11 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item densityInversion, one epoch at a time vs the whole arc: measured 0.0000e+00, bound 1e-13 --- \emph{the inversion has no cross-epoch term; what is left is Model.accel associating differently at K = 1 than at K = 10}
 \end{itemize}
-\item[densityInversionRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}}
+\item[densityInversionRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}}
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item a measurement against the modelled drag returns a negative scale: measured 2.2204e-16, bound 1e-13 --- \emph{the sign is data, not an error: clipping it at zero would hide the case it reports}
 \end{itemize}
-\item[densityInversionMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}}
+\item[densityInversionMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}}
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item doubling the measured gas part doubles the density: measured 1.1375e-16, bound 1e-13 --- \emph{linearity in rho, seen from the other side}
 \item a radiation error along the drag direction moves rho by exactly its size: measured 2.2204e-16, bound 1e-12 --- \emph{nothing separates the two along that direction, which is why residualPerp is reported beside every value}
@@ -81,24 +81,24 @@
 \noindent Tests of N-12 (\#69): io.readIMU1B, geom.attitudeQuality and geom.AttitudeProvider.fromItsg.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[readIMU1BContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}}
-\item[readIMU1BReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- The raw text, parsed here: record k carries rcvtime\_intg, rcvtime\_frac (microseconds), time\_ref, satellite, gyro\_id and FiltAng (degrees). Epoch = 2000-01-01 12:00 GPS + intg + frac, i.e. GPS day 51544 + floor(...), the angle deg2rad(FiltAng).
+\item[readIMU1BContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}}
+\item[readIMU1BReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- The raw text, parsed here: record k carries rcvtime\_intg, rcvtime\_frac (microseconds), time\_ref, satellite, gyro\_id and FiltAng (degrees). Epoch = 2000-01-01 12:00 GPS + intg + frac, i.e. GPS day 51544 + floor(...), the angle deg2rad(FiltAng).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item readIMU1B first epoch vs 2020-01-01 00:00:00.116294 GPS: measured 2.6375e-08, bound 1e-6 s --- \emph{the tag's resolution is 1 us; CI 40978582699 found it off by more than 1e-9 s (value not printed)}
 \end{itemize}
-\item[readIMU1BPrecision] {\small\emph{precision \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- The conversion is one multiplication by pi/180: back in degrees the published 15 digits return.
+\item[readIMU1BPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- The conversion is one multiplication by pi/180: back in degrees the published 15 digits return.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item readIMU1B rad2deg(angle) vs the published FiltAng, record 1: measured 0.0000e+00, bound 4 * eps rel --- \emph{one multiplication there and back}
 \end{itemize}
-\item[readIMU1BVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- Two days read together are the two days read alone, concatenated, bitwise.
-\item[readIMU1BRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- A record not tagged in GPS time is refused, an empty TimeRange is refused, a TimeRange inside the excerpt returns exactly the records it covers.
+\item[readIMU1BVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- Two days read together are the two days read alone, concatenated, bitwise.
+\item[readIMU1BRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- A record not tagged in GPS time is refused, an empty TimeRange is refused, a TimeRange inside the excerpt returns exactly the records it covers.
 \item[readIMU1BMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- Each gyro is sampled at 8 Hz, its records strictly increasing in time, and its accumulated angle turns at no more than the orbital rate projected on its axis (\textbar{}rate\textbar{} \textless{}= \textbar{}omega\textbar{} \textasciitilde{} 1.1e-3 rad/s).
 \item[readIMU1BSpeed] {\small\emph{speed \textperiodcentered\ \texttt{io.\allowbreak{}readIMU1B}}} --- The reader adds a column lookup, a conversion and a GPS check to gracefoReading's read: ratio near 1.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item readIMU1B / readL1b time ratio: measured 1.0075e+00, bound 5 --- \emph{a lookup and a conversion over the read}
 \end{itemize}
-\item[attitudeQualityContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}}
-\item[attitudeQualityReference] {\small\emph{reference \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- tools/pyxcheck/attitude\_quality\_check.py 2020-01-01 (standard library, raw text, the definitions): omega over the 101st interval and each gyro's residual RMS after the projection.
+\item[attitudeQualityContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}}
+\item[attitudeQualityReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- tools/pyxcheck/attitude\_quality\_check.py 2020-01-01 (standard library, raw text, the definitions): omega over the 101st interval and each gyro's residual RMS after the projection.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item attitudeQuality omega(101) vs the stdlib oracle: measured 2.7789e-14, bound 1e-9 --- \emph{the same rotation vector of R\_k' R\_k+1 in two languages; the oracle's convention (R\textasciicircum{}T of the active matrix) is the one the gyros fit}
 \item attitudeQuality gyro residual RMS vs the stdlib oracle (3 gyros): measured 3.8585e-10, bound 1e-5 rel --- \emph{both are exact projections; the epochs differ by referenceSystem's rounding of the GPS seconds}
@@ -108,9 +108,9 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1e-12 --- \emph{an orthogonal projection by economy QR}
 \end{itemize}
-\item[attitudeQualityVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- The gyros are processed one at a time: passing only gyro 2's records gives gyro 2's result bitwise.
-\item[attitudeQualityRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- A gyro reset (a jump larger than the threshold) splits that gyro's series: no interval spans it, and every other interval keeps its rate.
-\item[attitudeQualityMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- 1. Physics: an Earth-pointing satellite turns about body y at the orbital rate, so the SCA1B rates are \textasciitilde{}(0, 2 pi / P, 0), and against the nominal frame the attitude is off by about a degree.
+\item[attitudeQualityVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- The gyros are processed one at a time: passing only gyro 2's records gives gyro 2's result bitwise.
+\item[attitudeQualityRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- A gyro reset (a jump larger than the threshold) splits that gyro's series: no interval spans it, and every other interval keeps its rate.
+\item[attitudeQualityMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- 1. Physics: an Earth-pointing satellite turns about body y at the orbital rate, so the SCA1B rates are \textasciitilde{}(0, 2 pi / P, 0), and against the nominal frame the attitude is off by about a degree.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item attitudeQuality residual invariant to a gyro bias of 1e-5 rad/s: measured 1.3539e-08, bound 1e-6 --- \emph{the bias lies in the span of the design; rounding of a 1e-5 rad/s rate over 1 s}
 \end{itemize}
@@ -130,40 +130,40 @@
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[calibrateContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- a day after the real excerpt, so that the orbit of 2020-01-01 cannot cover it
-\item[calibrateCampaignContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-09: an Arc array is a campaign -- run per day, one joint fit, results per day.
-\item[calibrateReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- The composition is the oracle: run's arc and the raw reference through fitCalibration with run's kernel give the same calibration, bit for bit.
+\item[calibrateCampaignContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-09: an Arc array is a campaign -- run per day, one joint fit, results per day.
+\item[calibrateReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- The composition is the oracle: run's arc and the raw reference through fitCalibration with run's kernel give the same calibration, bit for bit.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1 --- \emph{error / computed bound}
 \end{itemize}
-\item[calibrateRealDay] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Integration: ACT1B of 2020-01-01 against the Model along GNV1B with SCA1B attitude.
+\item[calibrateRealDay] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Integration: ACT1B of 2020-01-01 against the Model along GNV1B with SCA1B attitude.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1 + 1e-12 --- \emph{least squares with a constant in the basis cannot do worse than the mean}
 \end{itemize}
-\item[calibrateCampaignRealDays] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-09 on real data: GRACE-C 2020-01-01..03 (30 min of each, GFZ ISDC RL04, fetched 2026-10-15), ACT1B against the fast Model along each day's GNV1B with SCA1B attitude. Completion and consistency, not truth: one common scale, finite per-day biases that agree to a few per cent between consecutive days.
+\item[calibrateCampaignRealDays] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-09 on real data: GRACE-C 2020-01-01..03 (30 min of each, GFZ ISDC RL04, fetched 2026-10-15), ACT1B against the fast Model along each day's GNV1B with SCA1B attitude. Completion and consistency, not truth: one common scale, finite per-day biases that agree to a few per cent between consecutive days.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate campaign, real x bias day-to-day spread / mean: measured 7.9303e-02, bound 0.2 --- \emph{three consecutive days of one instrument; measured 0.08 when written (-3.38, -3.32, -3.12e-7)}
 \end{itemize}
-\item[calibrateRegressorsRealDay] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-11a on real data: 30 min of 2020-01-01 GRACE-C, ACT1B against the fast Model, with the sensor-unit temperature TSU\_Y+ (AHK1B) and the three net magnetorquer currents (MAG1B) as measured regressors, both on the MAG1B grid (the temperature linearly). Completion and finite coefficients. TICUR is recorded, not refused: it reads absolute zero with a 3 mK quantisation wobble, so the constancy check cannot tell it dead (found writing this test).
+\item[calibrateRegressorsRealDay] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- N-11a on real data: 30 min of 2020-01-01 GRACE-C, ACT1B against the fast Model, with the sensor-unit temperature TSU\_Y+ (AHK1B) and the three net magnetorquer currents (MAG1B) as measured regressors, both on the MAG1B grid (the temperature linearly). Completion and finite coefficients. TICUR is recorded, not refused: it reads absolute zero with a 3 mK quantisation wobble, so the constancy check cannot tell it dead (found writing this test).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate real day, TICUR distance from absolute zero: measured 5.4834e-02, bound 0.1 C --- \emph{a dead channel: -273.2 C on every record, varying by its 3 mK quantisation (choose live channels)}
 \item calibrate real day, TSU\_Y+ span over the 30 min: measured 6.5012e-03, bound 0.05 C --- \emph{recorded: the thermally controlled sensor unit barely moves (0.022 C over the whole day)}
 \end{itemize}
-\item[calibrateReferenceInterpolationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Part I, N-02c, the owner's question of 2026-10-15: calibrate evaluates the Model at the 1 s orbit epochs and interpolates by pchip onto the 10 Hz raw grid. Measured here against the Model evaluated AT 10 Hz, across a shadow entry -- the hardest case, the radiation dropping in seconds -- through calibrate's own route (diagnostics.rawReference), both then CRN-filtered as the fit sees them. The orbit is circular at 490 km in the plane holding the Sun direction, so it crosses the umbra; states at both rates are the closed form, so no orbit is interpolated.
+\item[calibrateReferenceInterpolationPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Part I, N-02c, the owner's question of 2026-10-15: calibrate evaluates the Model at the 1 s orbit epochs and interpolates by pchip onto the 10 Hz raw grid. Measured here against the Model evaluated AT 10 Hz, across a shadow entry -- the hardest case, the radiation dropping in seconds -- through calibrate's own route (diagnostics.rawReference), both then CRN-filtered as the fit sees them. The orbit is circular at 490 km in the plane holding the Sun direction, so it crosses the umbra; states at both rates are the closed form, so no orbit is interpolated.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate reference, pchip vs 10 Hz Model, raw grid, / signal: measured 3.8097e-03, bound 0.05 --- \emph{recorded: unfiltered, the 1 s interpolation is visible at the shadow boundary (measured 3.9e-3)}
 \item calibrate reference, pchip vs 10 Hz Model, CRN-filtered, / signal: measured 3.2482e-05, bound 1e-3 --- \emph{100x below the Model's own 10 \% (density) error; measured 3.2e-5, i.e. 9.3e-13 m/s\textasciicircum{}2, against a filtered noise floor ESTIMATED at \textasciitilde{}2e-11 (1e-10/rtHz over the 0.035 Hz band)}
 \end{itemize}
-\item[calibratePrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Coloured noise, spikes and a gap through run's QC: the diagonal scale within 5 bootstrap sigma.
+\item[calibratePrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Coloured noise, spikes and a gap through run's QC: the diagonal scale within 5 bootstrap sigma.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate scale error in bootstrap sigma: measured 3.0306e+00, bound 5 sigma --- \emph{seeded noise, 50 replicates, run's QC}
 \end{itemize}
-\item[calibrateRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- A jump in the bias, declared: the step column recovers it and leaves the scale alone.
+\item[calibrateRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- A jump in the bias, declared: the step column recovers it and leaves the scale alone.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate recovers a declared jump: measured 3.5293e-15, bound 1e-6 rel --- \emph{noise-free; the step is one more exact column}
 \item calibrate scale beside a jump: measured 0.0000e+00, bound 1e-6 --- \emph{noise-free}
 \item calibrate jump epochs vs UTC-\textgreater{}GPS arithmetic: measured 0.0000e+00, bound 2 * eps(max(sec)) * 1e9 + 1 ns --- \emph{oracle in double seconds: eps of \textasciitilde{}6.3e8 s, plus the 1 ns rounding}
 \end{itemize}
-\item[calibrateMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Two entry points, one code path: the Model reference handed back in as an Arc gives the same calibration bitwise; only the attribution, which needs the effects, differs.
+\item[calibrateMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Two entry points, one code path: the Model reference handed back in as an Arc gives the same calibration bitwise; only the attribution, which needs the effects, differs.
 \item[calibrateSpeed] {\small\emph{speed \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- calibrate's OWN cost: its parts are run (whose change-point QC is quadratic in the worst case) and fitCalibration, each with its own speed claim; what calibrate adds -- the jump conversion, the merge of options, the attribution -- must stay small beside them. A ratio of three timings on the same host (rule T5).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate / (run + fitCalibration): measured 1.1437e+00, bound 1.5 --- \emph{calibrate adds conversions and a merge; an Arc reference has no attribution to fit}
@@ -246,16 +246,16 @@
 \noindent Tests of the calibration model comparison (N-03b): app.compareCalibrations.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[compareCalibrationsContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}}
+\item[compareCalibrationsContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}}
 \item[compareCalibrationsReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- The composition, re-derived by hand for one interior fold: fit app.fitCalibration on the rows outside the test block and its buffers, predict the test block, square and average. Bitwise the fold loss compareCalibrations reports.
-\item[compareCalibrationsPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- The planted bias order (linear on x and z, constant on y) against a flexible spline: CV must pick the truth on every axis of every seeded realisation, and AIC is recorded beside it -- it picked the spline on 9 of 9 axes when this test was written, which is the v3 plan's reason for reporting it as IC\_unreliable.
+\item[compareCalibrationsPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- The planted bias order (linear on x and z, constant on y) against a flexible spline: CV must pick the truth on every axis of every seeded realisation, and AIC is recorded beside it -- it picked the spline on 9 of 9 axes when this test was written, which is the v3 plan's reason for reporting it as IC\_unreliable.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item compareCalibrations CV misses of the planted bias order, fraction: measured 0.0000e+00, bound 0 --- \emph{3 seeds x 3 axes, Days 0.25, 5 folds; CV must find the truth every time}
 \item compareCalibrations AIC picks the overfit spline, fraction: measured 1.0000e+00, bound 1 --- \emph{recorded, not bounded: the v3 plan's claim is that it exceeds 0.5 (IC\_unreliable)}
 \end{itemize}
-\item[compareCalibrationsVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- Candidates compared together equal candidates compared one at a time, bitwise: the folds and the buffer depend on the observation only, and each candidate's fit on a fold is independent of the others.
-\item[compareCalibrationsRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- The default pair carries spikes and a mid-arc gap: every fold still scores finitely.
-\item[compareCalibrationsMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- Reordering the candidates permutes the rows, bitwise, and leaves the winners alone; a 'Fit' pair a spec repeats is overridden by the spec.
+\item[compareCalibrationsVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- Candidates compared together equal candidates compared one at a time, bitwise: the folds and the buffer depend on the observation only, and each candidate's fit on a fold is independent of the others.
+\item[compareCalibrationsRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- The default pair carries spikes and a mid-arc gap: every fold still scores finitely.
+\item[compareCalibrationsMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- Reordering the candidates permutes the rows, bitwise, and leaves the winners alone; a 'Fit' pair a spec repeats is overridden by the spec.
 \item[compareCalibrationsSpeed] {\small\emph{speed \textperiodcentered\ \texttt{app.\allowbreak{}compareCalibrations}}} --- Each candidate costs Folds + 1 fits: two candidates, about twice one.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item compareCalibrations, 2 candidates / 1: measured 1.9923e+00, bound 4 --- \emph{linear in candidates would be 2; the shared buffer computation pulls it lower}
@@ -286,23 +286,22 @@
 \end{description}
 
 \subsection{\texttt{tNgfDataPool}}
-\noindent Tests of NonGravForces.dataPool and of setupNonGravForces writing every data file into the pool.
+\noindent Tests of NonGravForces.dataPool and of setupNonGravForces checking the pool (it downloads nothing).
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[dataPoolContract] {\small\emph{contract \textperiodcentered\ \texttt{dataPool}}}
-\item[setupBuildSaveContract] {\small\emph{contract \textperiodcentered\ no unit}} --- 'Build' takes three values, "never" only checks (one record per buildMex target, nothing compiled); 'Save' false writes nothing that outlives the session -- neither pathdef.m (not called: info.saved false) nor the preference, although 'DataPool' is given; no pool WARNS.
+\item[setupBuildSaveContract] {\small\emph{contract \textperiodcentered\ no unit}} --- 'Build' takes three values, "never" only checks (one record per buildMex target, nothing compiled); 'Save' false writes nothing that outlives the session -- neither pathdef.m (not called: info.saved false) nor the preference, although 'DataPool' is given.
+\item[setupWithoutPoolContract] {\small\emph{contract \textperiodcentered\ no unit}} --- A POOL setup does not fail: it prints the catalogue with \textless{}pool\textgreater{} and how to set DATAPOOL. Reachable only when the user's preference astrobayer/dataPool is unset (a test never writes it); the no-pool report itself is asserted on the catalogue, which renders it for setup (dataPoolMetamorphic shows that setup prints the catalogue's report as it is).
 \item[dataPoolRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{dataPool}}}
-\item[setupOwnersPrecision] {\small\emph{precision \textperiodcentered\ no unit}} --- OWNER PER PRODUCT (DATA\_POOL.md section 4), with an injected Downloader that answers from fixtures. EOP is asked of referenceSystem.downloadEop and the kernel of referenceSystem.downloadKernels (their pseudo-URLs), never of a host of this toolbox's own; each reply is judged by its CONTENT before it replaces anything: the committed finals2000A excerpt is kept in \textless{}pool\textgreater{}/EOP, an HTML page served for SW-All is discarded, and a kernel whose SHA-256 is not the pin leaves \textless{}pool\textgreater{}/SPICE empty.
-\item[dataPoolDocReference] {\small\emph{reference \textperiodcentered\ \texttt{dataPool}}} --- docs/DATA\_POOL.md: sections 1-5 are the convention (headings checked here; their text is copied verbatim from toolboxInstaller's DATA\_POOL\_CONVENTION.md), and section 6 lists every catalogue id with the catalogue's folder, owner and fetcher -- so the document and NonGravForces.fetchCatalog cannot drift apart unnoticed.
-\item[dataPoolMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{dataPool}}} --- (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and DATAPOOL naming the same folder give setup the same root and the same records. (2) Every data file setup keeps lies below that root, in the product folder of the convention, and none below the toolbox. (3) Without any name, every data step is skipped -- with every Fetch setting "ifMissing", so a fallback to the toolbox would have had every chance (the Downloader refuses, so a fetch would read "failed") -- it warns, and the toolbox's data folder is left exactly as it was.
-\item[setupDefaultsMetamorphic] {\small\emph{metamorphic \textperiodcentered\ no unit}} --- DEFAULT EXTENT IS THE CATALOGUE'S (R1): setup without a selection plans exactly what NonGravForces.fetchCatalog expands from its declared defaults, and passing those defaults explicitly changes no record. By hand: the reference days 2008-01-01 and 2020-01-01..03, the months 2020-01 (PoolMonths, SwarmMonths) and 2008-01, 2020-01 (DensityMonths). ONE RECORD PER SOURCE: the Swarm month 2020-01, named by PoolDays, PoolMonths and SwarmMonths, is listed once per satellite.
+\item[dataPoolDocReference] {\small\emph{reference \textperiodcentered\ \texttt{dataPool}}} --- docs/DATA\_POOL.md: sections 1-5 are the convention (headings checked here; sections 4 and 5 are the plan of 2026-11-29's text, the same in every repository), and section 6 lists every catalogue id with the catalogue's folder, source, files, owner and licence -- so the document and NonGravForces.fetchCatalog cannot drift apart unnoticed (the plan's D3).
+\item[dataPoolMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{dataPool}}} --- (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and DATAPOOL naming the same folder give setup the same root, the same catalogue and the same report. (2) Placing one product's files flips exactly that product to [ok]. (3) setup prints the catalogue's report as it is. (4) The toolbox's data folder is left exactly as it was.
 \end{description}
 
 \subsection{\texttt{tNgfDemos}}
 \noindent Every demo in demos/ runs to completion under the gate.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[demoRuns] {\small\emph{contract \textperiodcentered\ no unit}} --- Demos print by design -- they are top-level scripts, not library code -- and the output is swallowed so the gate's own report stays readable. evalc also means a demo that starts printing megabytes is a memory problem here rather than a wall of text in the run log.
+\item[demoRuns] {\small\emph{contract, extended \textperiodcentered\ no unit}} --- Demos print by design -- they are top-level scripts, not library code -- and the output is swallowed so the gate's own report stays readable. evalc also means a demo that starts printing megabytes is a memory problem here rather than a wall of text in the run log.
 \end{description}
 
 \subsection{\texttt{tNgfEnv}}
@@ -315,7 +314,7 @@
 \item[magneticFieldContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}magneticField}}}
 \item[eclipseFactorContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}eclipseFactor}}} --- at 490 km the penumbra spans 67.97..68.51 deg from the anti-Sun point (b -/+ a); 68.25 is inside it
 \item[earthRadianceContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}earthRadiance}}}
-\item[radiationSourcesDe440Reference] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}radiationSources}}} --- PRECISE PRESET'S OWN DEFAULT, evaluated at last. Until 2026-09-16 the only test naming rs.de440 asserted that it REFUSES without kernels, so a shipped preset's default sun.source had never produced a number (HANDOVER O-7, O-15).  Oracle: JPL's DE440 through referenceSystem's MICE provider -- an ephemeris this project did not compute. The claim is NOT that the two agree to rounding; they are different ephemerides. It is that referenceSystem's analytic Sun is accurate enough for radiation pressure, which is what justifies rs.analytic being a preset value at all. The kernel is DATA and lives in the pool, \textless{}pool\textgreater{}/SPICE (2026-11-08; data/kernels before): without a pool NonGravForces.dataPool ...
+\item[radiationSourcesDe440Reference] {\small\emph{contract, realdata \textperiodcentered\ \texttt{env.\allowbreak{}radiationSources}}} --- PRECISE PRESET'S OWN DEFAULT, evaluated at last. Until 2026-09-16 the only test naming rs.de440 asserted that it REFUSES without kernels, so a shipped preset's default sun.source had never produced a number (HANDOVER O-7, O-15).  Oracle: JPL's DE440 through referenceSystem's MICE provider -- an ephemeris this project did not compute. The claim is NOT that the two agree to rounding; they are different ephemerides. It is that referenceSystem's analytic Sun is accurate enough for radiation pressure, which is what justifies rs.analytic being a preset value at all. The kernel is DATA and lives in the pool, \textless{}pool\textgreater{}/SPICE (2026-11-08; data/kernels before), 33 MB of SPICE binary that is never ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item DE440 vs the analytic Sun: direction: measured 3.1446e-03, bound 0.05 arcsec --- \emph{measured 0.0031 arcsec 2026-09-16; 1 arcsec of Sun direction moves a panel's cosine by 5e-6}
 \item DE440 vs the analytic Sun: distance: measured 2.0083e-09, bound 1e-7 --- \emph{measured 2.0e-9 (0.3 km) 2026-09-16}
@@ -328,7 +327,7 @@
 \item co-rotation vs a nominal omega x r: measured 1.4123e-06, bound 5e-3 --- \emph{Rdot carries polar motion and the length-of-day term that a nominal rate omits}
 \item co-rotation speed vs omega * sqrt(x\textasciicircum{}2 + y\textasciicircum{}2) over the arc: measured 1.5651e-06, bound 5e-3 --- \emph{the residual is the polar motion and the length-of-day term; measured 2e-6 over 600 epochs spanning 256 to 467 m/s}
 \end{itemize}
-\item[windHwm14Reference] {\small\emph{reference \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from), printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of checkhwm14.f90, whose fixed inputs are transcribed below from that driver. Through THIS unit: epoch, GCRS position, rotation, geodetic conversion and the rotation of the wind back are all in the loop. Quiet columns use 'Disturbed', false; total columns 'Ap'. Rows the unit cannot pose are left out and named: the two poles (north and east undefined by a position), day 0 (no such date), local times whose UT the driver pushes past 86400 s (a date interface normalises them into the next ...
+\item[windHwm14Reference] {\small\emph{reference, extended \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from), printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of checkhwm14.f90, whose fixed inputs are transcribed below from that driver. Through THIS unit: epoch, GCRS position, rotation, geodetic conversion and the rotation of the wind back are all in the loop. Quiet columns use 'Disturbed', false; total columns 'Ap'. Rows the unit cannot pose are left out and named: the two poles (north and east undefined by a position), day 0 (no such date), local times whose UT the driver pushes past 86400 s (a date interface normalises them into the next ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 6e-4 m/s --- \emph{half a printed unit (5e-4) plus the model's single-precision response to a geodetic round trip; disturbed = total - quiet carries two roundings, halved}
 \end{itemize}
@@ -590,33 +589,30 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item densityDriverScale.at / msis00 on 8640 points, time ratio: measured 4.0610e-02, bound 1 --- \emph{first run}
 \end{itemize}
-\item[buildMexModelAbsentRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- setupNonGravForces('Models', ...) can leave a model's source unfetched. buildMex then REPORTS the target skipped with a message naming the model and 'Models' (Target "all" builds the rest), and a named Target refuses with depMissing. Simulated by pointing two model sources at an empty folder; under 'Check' nothing is compiled or written.
+\item[buildMexModelAbsentRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- A user may place only some model sources (their licences differ). buildMex then REPORTS the target skipped with a message naming the model and \textless{}pool\textgreater{}/ModelSources (Target "all" builds the rest), and a named Target refuses with depMissing. Simulated by pointing two model sources at an empty folder; under 'Check' nothing is compiled or written.
 \end{description}
 
 \subsection{\texttt{tNgfFetchCatalog}}
-\noindent Tests of NonGravForces.fetchCatalog and of setupNonGravForces' 'Items' against it.
+\noindent Tests of NonGravForces.fetchCatalog: the catalogue of every product the toolbox reads.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[fetchCatalogContract] {\small\emph{contract \textperiodcentered\ \texttt{fetchCatalog}}}
 \item[fetchCatalogReference] {\small\emph{reference \textperiodcentered\ \texttt{fetchCatalog}}} --- The spans against an authority not written here: the HAPI headers of the committed TOLEOS and Swarm excerpts (startDate, stopDate), as the server returned them.
-\item[fetchCatalogPrecision] {\small\emph{precision \textperiodcentered\ \texttt{fetchCatalog}}} --- Counts derived by hand for one selection; each line says how.
-\item[fetchCatalogRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{fetchCatalog}}} --- no selection: the dated sources count nothing, the undated keep their fixed files
-\item[fetchCatalogDensityGap] {\small\emph{robustness \textperiodcentered\ \texttt{fetchCatalog}}} --- TOLEOS GAP (2026-11-09): no mission flew 2017-11..2018-04 (GRACE-A's last day is 2017-10-31, GRACE-FO 1's first 2018-05-29). Until this date "all" was expanded as ONE range 2000-07..2026-04 and the per-month check refused its own expansion at 2017-11, which the toolbox installer showed as "all (refused by the catalogue)".
-\item[fetchCatalogMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{fetchCatalog}}} --- (1) a range is the list of its days, and splitting it changes nothing
-\item[setupModelsContract] {\small\emph{contract \textperiodcentered\ no unit}} --- CHOICES ARE THE CATALOGUE'S MODEL-SOURCE IDS, compared mechanically (R1): the list in setup's arguments block is read from the file and must equal fetchCatalog's group "Model sources", in order, and equal the default (all four).
-\item[setupModelsLeftOutRobustness] {\small\emph{robustness \textperiodcentered\ no unit}} --- A MODEL LEFT OUT IS NEVER FETCHED, WHATEVER FetchMsis SAYS: FetchMsis "force" with no model selected must reach no network (a fetch would read "fetched" or "failed"), and the report names every model left out. Every data setting is "never", the pool a fresh empty folder.
+\item[fetchCatalogPrecision] {\small\emph{precision \textperiodcentered\ \texttt{fetchCatalog}}} --- A pool built by hand: the probe files of igrf and of nrlmsis21, and one file in a Swarm year folder. Exactly those three are present, and the report says so in the plan's D3 wording: "[ok]" with the folder for each, "[missing]" with from / file / then / to for the rest.
+\item[fetchCatalogRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{fetchCatalog}}} --- a pool that does not exist holds nothing, and asking creates nothing
+\item[fetchCatalogMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{fetchCatalog}}} --- (1) THE POOL'S NAME CHANGES NOTHING BUT ITSELF: two pools with the same content give the same table and the same report up to the root. (2) Adding one product's files flips that product, and only it, from [missing] to [ok].
 \end{description}
 
 \subsection{\texttt{tNgfFigures}}
 \noindent Tests of the calibration figures (N-05): app.plotCalibration, app.plotAttribution.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[plotCalibrationContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}}
-\item[plotAttributionContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}}
+\item[plotCalibrationContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}}
+\item[plotAttributionContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}}
 \item[plotCalibrationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}} --- The figure draws the calibration and nothing else: bitwise its methods' values.
 \item[plotAttributionPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}} --- The per-revolution points are T's, and each fitted line is regressDrivers' coefficients.
-\item[plotCalibrationRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}} --- A constant calibration with no covariance (a hand-built one) draws flat lines and no bands; a residual with a gap still whitens, run by run.
-\item[plotAttributionRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}} --- A gated revolution is drawn as a gap (NaN), never as a point; an unresolved parameter (no regression) still gets its time panel and banner.
+\item[plotCalibrationRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}} --- A constant calibration with no covariance (a hand-built one) draws flat lines and no bands; a residual with a gap still whitens, run by run.
+\item[plotAttributionRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}} --- A gated revolution is drawn as a gap (NaN), never as a point; an unresolved parameter (no regression) still gets its time panel and banner.
 \item[plotCalibrationSpeed] {\small\emph{speed \textperiodcentered\ \texttt{app.\allowbreak{}plotCalibration}}} --- Curves of twice the epochs: about twice the drawing, the fixed figure cost pulling it lower.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item plotCalibration, 2x epochs / 1x: measured 1.4868e+00, bound 4 --- \emph{linear would be 2}
@@ -631,24 +627,24 @@
 \noindent Tests of the calibration estimator (N-02b): app.fitCalibration.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[fitCalibrationContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}}
+\item[fitCalibrationContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}}
 \item[fitCalibrationTimeVaryingContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- N-03a: 'ScaleBasis' makes every estimated entry a curve the Calibration carries.
 \item[fitCalibrationReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free, a full S with off-diagonals and a drifting bias: the truth to rounding.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1 --- \emph{error / computed bound}
 \end{itemize}
 \item[fitCalibrationTimeVaryingReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free with a planted linear scale drift: S(t) a is exactly in the span of the columns H([1, t] .* a), so the curve returns to the same computed rounding bound.
-\item[fitCalibrationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise, spikes and a gap: every diagonal scale within 5 bootstrap sigma of the truth, and the bootstrap sigma no smaller than half the formal one (the filtered residual is correlated, so it should inflate, never collapse).
+\item[fitCalibrationPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise, spikes and a gap: every diagonal scale within 5 bootstrap sigma of the truth, and the bootstrap sigma no smaller than half the formal one (the filtered residual is correlated, so it should inflate, never collapse).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration scale error in bootstrap sigma: measured 3.1104e+00, bound 5 sigma --- \emph{seeded noise, 100 replicates}
 \end{itemize}
-\item[fitCalibrationTimeVaryingPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise and a 1 \%/day along-track drift (v3 WP-14's case): the recovered slope within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering the true S\_xx(t) at more than 90 \% of the fitted epochs.
+\item[fitCalibrationTimeVaryingPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise and a 1 \%/day along-track drift (v3 WP-14's case): the recovered slope within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering the true S\_xx(t) at more than 90 \% of the fitted epochs.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration scale drift error in bootstrap sigma: measured 1.0221e+00, bound 4 sigma --- \emph{seeded noise, 40 replicates; the slope of a linear S\_xx(t)}
 \item fitCalibration S(t) outside its 2-sigma band, fraction of epochs: measured 0.0000e+00, bound 0.1 --- \emph{the v3 WP-14 criterion: the band covers the truth at more than 90 \% of epochs}
 \end{itemize}
-\item[fitCalibrationRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Spikes and a gap: the fit runs over the windows the filter left, nothing else.
-\item[fitCalibrationTimeVaryingRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Knotted scale bases over a gap and spikes: every curve finite where it is evaluated, and a cubic B-spline curve on an arc shorter than its knot spacing still solves.
+\item[fitCalibrationRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Spikes and a gap: the fit runs over the windows the filter left, nothing else.
+\item[fitCalibrationTimeVaryingRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Knotted scale bases over a gap and spikes: every curve finite where it is evaluated, and a cubic B-spline curve on an arc shorter than its knot spacing still solves.
 \item[fitCalibrationMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}}
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration prediction + residual vs observation: measured 1.3156e-01, bound 1 --- \emph{two subtractions of the same fitted value; bound 4 eps max\textbar{}y\textbar{}}
@@ -665,41 +661,41 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration, 2x arc / 1x arc: measured 1.9099e+00, bound 4 --- \emph{linear would be 2 and a fixed overhead pulls it lower; quadratic 4}
 \end{itemize}
-\item[fitCalibrationMultiArcContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}}
-\item[fitCalibrationMultiArcReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free, three days, ONE planted scale and three different biases: the joint fit returns them all. The scale bound is the single-arc one over all rows (the common cofactor info.Qxx times the row rounding); a bias is a constant per day, recovered to the same rounding relative to the signal it sits beside.
+\item[fitCalibrationMultiArcContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}}
+\item[fitCalibrationMultiArcReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free, three days, ONE planted scale and three different biases: the joint fit returns them all. The scale bound is the single-arc one over all rows (the common cofactor info.Qxx times the row rounding); a bias is a constant per day, recovered to the same rounding relative to the signal it sits beside.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1 --- \emph{error / (2 sqrt(Q n) eRow + 100 eps cond sqrt(Q n) \textbar{}signal\textbar{}), n over all days}
 \item fitCalibration multi-arc per-day biases, relative to the signal: measured 9.5291e-15, bound 1e-9 --- \emph{rounding of the CRN-filtered solve; measured \textasciitilde{}1e-15 when written}
 \end{itemize}
-\item[fitCalibrationMultiArcDayBootstrapPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- A day-bootstrap replicate is lsqvce.solveContributions on the drawn multiplicities. Its oracle is the public joint fit over the EXPANDED day list -- a day drawn twice entered twice, as a copy of its data generated at another day's time (syntheticPair is shift-invariant) -- for the very draws timeSeriesPreparation.bootstrap makes (same seed, same stage name). Under white noise the two are one estimator, so the bootstrap sigma must agree to the solves' rounding.
+\item[fitCalibrationMultiArcDayBootstrapPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- A day-bootstrap replicate is lsqvce.solveContributions on the drawn multiplicities. Its oracle is the public joint fit over the EXPANDED day list -- a day drawn twice entered twice, as a copy of its data generated at another day's time (syntheticPair is shift-invariant) -- for the very draws timeSeriesPreparation.bootstrap makes (same seed, same stage name). Under white noise the two are one estimator, so the bootstrap sigma must agree to the solves' rounding.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item day bootstrap sigma S\_xx: solveContributions vs full refits of the expanded day lists: measured 2.2286e-12, bound 1e-6 rel --- \emph{lsqvce: solveContributions equals a fit over the expanded days to 1e-9 in x; the spread of 8 replicates of \textasciitilde{}1e-4 keeps \textasciitilde{}5 digits of that}
 \end{itemize}
-\item[fitCalibrationMultiArcPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The algebra of pre-elimination: lsqvce's joint solve with each day's bias as a local block equals the DENSE joint least squares -- a block-diagonal bias design beside the common scale column, solved here by QR -- at the rounding of that solve, cond * eps.
+\item[fitCalibrationMultiArcPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The algebra of pre-elimination: lsqvce's joint solve with each day's bias as a local block equals the DENSE joint least squares -- a block-diagonal bias design beside the common scale column, solved here by QR -- at the rounding of that solve, cond * eps.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration multi-arc scale vs dense joint LS (relative): measured 3.8149e-08, bound 1 --- \emph{two solvers of one problem; bound 100 eps cond(X)}
 \item fitCalibration multi-arc biases vs dense joint LS (relative to max bias): measured 7.2281e-08, bound 1 --- \emph{same solve, the local block}
 \end{itemize}
-\item[fitCalibrationVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- 'ScaleMode' "perArc" is N single-arc fits, bitwise, arc k with seed Seed + k - 1.
-\item[fitCalibrationMultiArcRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Spikes and a gap inside every day (several sub-arcs per day), the held S\_yy axis that has no common column (it decouples into per-day fits), and the bootstrap over days: all finite.
-\item[fitCalibrationMultiArcMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Doubling every day's observation doubles the common scale and every bias of the free axes, bitwise (the equilibration takes a power of two out exactly); and the day's own reference is what matters -- passing one reference arc per day equals passing them as an array.
-\item[fitCalibrationScaleTemperatureReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- N-11b. Noise-free with a planted dS/dT on x and z: the coefficients return to the solve's rounding, at the planted reference (the mean over the raw grid on both sides). Over three days whose temperatures differ only by a daily OFFSET (5 mK of in-day swing), the common S1 returns too -- which a per-day reference could not give -- and the scale is S at the common T0. And apply undoes the coupling to the bound of exchanging the filter with S(T(t)) over its window.
+\item[fitCalibrationVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- 'ScaleMode' "perArc" is N single-arc fits, bitwise, arc k with seed Seed + k - 1.
+\item[fitCalibrationMultiArcRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Spikes and a gap inside every day (several sub-arcs per day), the held S\_yy axis that has no common column (it decouples into per-day fits), and the bootstrap over days: all finite.
+\item[fitCalibrationMultiArcMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Doubling every day's observation doubles the common scale and every bias of the free axes, bitwise (the equilibration takes a power of two out exactly); and the day's own reference is what matters -- passing one reference arc per day equals passing them as an array.
+\item[fitCalibrationScaleTemperatureReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- N-11b. Noise-free with a planted dS/dT on x and z: the coefficients return to the solve's rounding, at the planted reference (the mean over the raw grid on both sides). Over three days whose temperatures differ only by a daily OFFSET (5 mK of in-day swing), the common S1 returns too -- which a per-day reference could not give -- and the scale is S at the common T0. And apply undoes the coupling to the bound of exchanging the filter with S(T(t)) over its window.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration dS/dT, one noise-free arc, relative: measured 3.5421e-13, bound 1e-9 --- \emph{rounding of the solve; measured 2.8e-13 on 2026-10-20}
 \item Calibration apply of a fitted temperature-dependent scale vs H(model), relative: measured 2.2117e-04, bound bound --- \emph{the filter and S(T(t)) exchanged over one window: 2 \textbar{}S1\textbar{} max dT(window); measured 2.2e-4 at 0.5 C per orbit}
 \item fitCalibration dS/dT, three days, common, relative: measured 2.3492e-11, bound 1e-8 --- \emph{noise-free; the daily offsets alone carry S1; measured 2.4e-11 on 2026-10-20}
 \end{itemize}
-\item[fitCalibrationRegressorReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free with a planted coupling to two measured series: every parameter, the coefficients included, returns to the computed rounding bound; over two days in common mode the coefficients are one set and return too.
+\item[fitCalibrationRegressorReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Noise-free with a planted coupling to two measured series: every parameter, the coefficients included, returns to the computed rounding bound; over two days in common mode the coefficients are one set and return too.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration multi-arc regressor coefficients, relative: measured 9.9874e-14, bound 1e-9 --- \emph{noise-free; rounding of the joint solve, measured \textasciitilde{}1e-13 when written}
 \end{itemize}
-\item[fitCalibrationScaleTemperatureContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The column names, the refusals, and the gate seeing the new columns.
+\item[fitCalibrationScaleTemperatureContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The column names, the refusals, and the gate seeing the new columns.
 \item[fitCalibrationScaleTemperatureRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- A housekeeping gap: the temperature series is missing over 20 minutes mid-arc. The rows it leaves undefined are not fitted, and the coefficients still return (noise-free).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration dS/dT across a temperature gap, relative: measured 1.5613e-11, bound 1e-8 --- \emph{noise-free; fewer rows, same algebra}
 \end{itemize}
 \item[fitCalibrationRegressorRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- A constant channel is refused before any fit, paired with the live series accepted; a series covering only part of the arc fits the rows it covers.
-\item[fitCalibrationScaleTemperatureMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The temperature in another unit, T' = 10 T + 5: dS/dT' = dS/dT / 10, T0' = 10 T0 + 5, and the scale at the reference is the same -- one physical coupling, two descriptions.
+\item[fitCalibrationScaleTemperatureMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- The temperature in another unit, T' = 10 T + 5: dS/dT' = dS/dT / 10, T0' = 10 T0 + 5, and the scale at the reference is the same -- one physical coupling, two descriptions.
 \item[fitCalibrationRegressorMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- A series in other units (x 10) has its coefficients divided by 10, and an offset (+ 5) changes nothing but the stored mean: the column is demeaned.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration regressor x10 -\textgreater{} coefficient / 10: measured 2.7802e-14, bound 1e-9 --- \emph{a rescaled column in an equilibrated solve; rounding only}
@@ -760,14 +756,14 @@
 \noindent Tests of the LP-4 geom units: boxWing, selfShadow, thermalState, AttitudeProvider, checkAttitudeSense.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[flowShadowTableContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Method "table": the table itself (both cones), the struct it returns, and what it refuses.
+\item[flowShadowTableContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Method "table": the table itself (both cones), the struct it returns, and what it refuses.
 \item[flowShadowContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}}
 \item[boxWingContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}boxWing}}}
 \item[selfShadowContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}}
 \item[thermalStateContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}}
 \item[attitudeProviderContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}}
 \item[checkAttitudeSenseContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}checkAttitudeSense}}}
-\item[flowShadowTableReference] {\small\emph{reference \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- The table against the computation it tabulates (Method lut), over GRACE-FO's stream: yaw +-4 deg, pitch +-1 deg about both +x and -x, s\_O 7..10. Measured 2026-10-17 on 81952 epochs of ten real days (C and D): 1.2e-3 at most, which moved the drag by 6.7e-13 m/s\textasciicircum{}2 of 2.1e-8. Bound 4x.
+\item[flowShadowTableReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- The table against the computation it tabulates (Method lut), over GRACE-FO's stream: yaw +-4 deg, pitch +-1 deg about both +x and -x, s\_O 7..10. Measured 2026-10-17 on 81952 epochs of ten real days (C and D): 1.2e-3 at most, which moved the drag by 6.7e-13 m/s\textasciicircum{}2 of 2.1e-8. Bound 4x.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item flowShadow table vs Method lut, every ratio, GRACE-FO cone (400 epochs): measured 1.1079e-03, bound 5e-3 --- \emph{trilinear at 0.5 deg and 0.5 in s\_O; measured 1.2e-3 on 81952 real epochs (2026-10-17)}
 \end{itemize}
@@ -798,7 +794,7 @@
 \item thermalState absorbed flux vs radiationPanelForce's, per-source occlusion: measured 1.8086e-16, bound 1e-13 --- \emph{the same product a P c gamma o summed over 577 sources in two association orders}
 \item nadir absorbed flux: per-source minus Sun-only occlusion (F2 regression): measured -5.3882e+01, bound 0 W/m\textasciicircum{}2 --- \emph{per-source occlusion never absorbs less than the Sun column forced onto the Earth tiles}
 \end{itemize}
-\item[flowShadowTablePrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- At its own nodes the table returns what it stored, and what it stored is Method lut at that node: a node read back differs from the exact evaluation there only by the rounding of the node's coordinates.
+\item[flowShadowTablePrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- At its own nodes the table returns what it stored, and what it stored is Method lut at that node: a node read back differs from the exact evaluation there only by the rounding of the node's coordinates.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item flowShadow table at its nodes vs Method lut there: measured 0.0000e+00, bound 1e-10 --- \emph{node coordinates rebuilt from v/\textbar{}v\textbar{} carry a few ulp, times a slope below 1e2 per unit of tan}
 \end{itemize}
@@ -827,13 +823,13 @@
 \item checkAttitudeSense nadir angle of the nominal frame: measured 2.1572e-14, bound 1e-9 deg --- \emph{atan2 of cross and dot: rounding only}
 \item checkAttitudeSense along-track angle of the nominal frame: measured 7.5903e-02, bound 1 deg --- \emph{flight-path angle of the near-circular orbit (\textless{} 0.2 deg)}
 \end{itemize}
-\item[flowShadowTableVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Element by element, inside and outside the table alike: a batch equals its epochs one at a time, bitwise.
+\item[flowShadowTableVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Element by element, inside and outside the table alike: a batch equals its epochs one at a time, bitwise.
 \item[flowShadowVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- five epochs at once equal five single epochs, bitwise: every sum runs along a dimension whose length does not depend on the number of epochs
 \item[selfShadowVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}}
 \item[thermalStateVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}}
 \item[attitudeProviderVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}}
 \item[checkAttitudeSenseVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{geom.\allowbreak{}checkAttitudeSense}}}
-\item[flowShadowTableRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Outside the table -- a stream 20 deg off the axis, side-on, or a speed ratio beyond [5, 12] -- the epoch is computed exactly, bitwise as Method lut computes it, and flagged; the epochs inside are not disturbed.
+\item[flowShadowTableRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Outside the table -- a stream 20 deg off the axis, side-on, or a speed ratio beyond [5, 12] -- the epoch is computed exactly, bitwise as Method lut computes it, and flagged; the epochs inside are not disturbed.
 \item[flowShadowRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- the stream exactly along a plate normal (no tangential direction), exactly edge-on, exactly leeward, a very cold and a very hot gas, and no epochs at all: finite ratios in [0, 1], and exactly 1 on GRACE-FO plates nothing screens
 \item[boxWingRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}boxWing}}} --- A flat box (thin plate), a tiny box, an array without a name, and a polygon check on a hand-built model.
 \item[selfShadowRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- Exactly edge-on beams, a beam along the body axis, and the two-plate model with no overlap and with full overlap. Along +x nothing obstructs any plate: the Front plate faces it, the Rear plate's mirror direction is -x, and the six edge-on plates take their front-side limit (1e-6 rad out of plane), which clears the Front plate's edge.
@@ -844,7 +840,7 @@
 \item squad vs slerp between 1 Hz nodes: measured 3.0705e-08, bound 1e-6 --- \emph{orbital rate 1.1e-3 rad/s: cubic vs linear over 0.5 s}
 \end{itemize}
 \item[checkAttitudeSenseRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}checkAttitudeSense}}} --- A tolerance below the real pointing offset turns ok false without an error; a single epoch works; mixed sense reported.
-\item[flowShadowTableMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
+\item[flowShadowTableMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item Model drag, flowShadow table vs exact (sample arc): measured 6.7914e-06, bound 1e-4 rel --- \emph{measured 6.7e-13 m/s\textasciicircum{}2 of 4.5e-8 on real days (1.5e-5); bound \textasciitilde{}7x}
 \end{itemize}
@@ -857,7 +853,7 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item boxWing area scaling: measured 0.0000e+00, bound 1e-14 m\textasciicircum{}2 --- \emph{products of two lengths}
 \end{itemize}
-\item[selfShadowMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- (1) sampling convergence: the 40- and 100-sample casts differ by less than the sampling bound 2/40; (2) the table read at its own nodes returns the stored values (bilinear weights (1,0,0,0)); (3) the table error decreases with resolution; (4) mirror symmetry of GRACE-FO in y swaps starboard and port; (5) a back-facing direction returns exactly the value of its mirror direction in the plate's plane.
+\item[selfShadowMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- (1) sampling convergence: the 40- and 100-sample casts differ by less than the sampling bound 2/40; (2) the table read at its own nodes returns the stored values (bilinear weights (1,0,0,0)); (3) the table error decreases with resolution; (4) mirror symmetry of GRACE-FO in y swaps starboard and port; (5) a back-facing direction returns exactly the value of its mirror direction in the plate's plane.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item selfShadow 40 vs 100 samples: measured 1.0000e-02, bound 2 / 40 --- \emph{one edge row of the coarser grid}
 \item cube map at its nodes vs the table: measured 1.0408e-17, bound 1e-12 --- \emph{a node is read back through two arctangents; one ulp in the face angle moves the weight by 1e-16, times a jump of at most 1 between neighbours}
@@ -912,53 +908,53 @@
 \noindent Tests of app.DynamicsSource: the integrator interface and its native C evaluator (LP-C, WP-C9).
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[DynamicsSourceContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
-\item[DynamicsSourceReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- Model.accel is the reference and the native evaluator is the port: at a table node the two are two implementations of the same expressions, and nothing else differs. Seven configurations, chosen to reach every branch the native path serves: exponential density with constantCd and no shadowing (fast); msis00, sentman, Knocke tiles, the cube-map shadow and the transient walls (standard); msis21, CERES, SOLAARS-CF, a 32-cell table and transient walls (precise); HWM14 winds, maxwell, the point source and the lunar shadow (hwm14). The last two exist only to reach the accommodation enum: MATLAB and C number it independently, so a value no configuration selects would let both paths run and ...
+\item[DynamicsSourceContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
+\item[DynamicsSourceReference] {\small\emph{reference, realdata \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- Model.accel is the reference and the native evaluator is the port: at a table node the two are two implementations of the same expressions, and nothing else differs. Seven configurations, chosen to reach every branch the native path serves: exponential density with constantCd and no shadowing (fast); msis00, sentman, Knocke tiles, the cube-map shadow and the transient walls (standard); msis21, CERES, SOLAARS-CF, a 32-cell table and transient walls (precise); HWM14 winds, maxwell, the point source and the lunar shadow (hwm14). The last two exist only to reach the accommodation enum: MATLAB and C number it independently, so a value no configuration selects would let both paths run and ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native evaluator vs Model.accel at the table nodes (7 configurations): measured 1.1398e-15, bound 1e-13 --- \emph{accumulated rounding of two implementations of one expression set, written in the same association order where it decides the digits; measured 2.504e-14 on 2026-09-16}
 \item native evaluator vs Model.accel between the table nodes (60 s tables): measured 8.1162e-11, bound 1e-9 --- \emph{the cubic tables' interpolation error, not the model's: measured 8.124e-11 at 60 s spacing, and it falls as the fourth power of the step}
 \item native evaluator vs Model.accel between the table nodes, transient walls (60 s tables): measured 2.7676e-05, bound 1e-4 --- \emph{the wall-temperature table's cubic between nodes; measured 1.564e-05 (CI 41152904075); shrink TableStep\_s where it matters}
 \end{itemize}
-\item[DynamicsSourceThermalTableReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- thermal.model transient on the native path (2026-10-30, the owner's ruling that standard goes transient and stays integrable): prepare integrates the walls ONCE along 'ThermalOrbit' with Model.accel, and the C reads the temperatures by time. On that orbit and at a table node (an orbit epoch) the native path and Model.accel of the SAME orbit evaluate the same temperatures, so they are again two implementations of one expression set; the thermal recoil is compared on its own through the diagnostics, so a parity carried by the drag cannot pass for one of the walls.
+\item[DynamicsSourceThermalTableReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- thermal.model transient on the native path (2026-10-30, the owner's ruling that standard goes transient and stays integrable): prepare integrates the walls ONCE along 'ThermalOrbit' with Model.accel, and the C reads the temperatures by time. On that orbit and at a table node (an orbit epoch) the native path and Model.accel of the SAME orbit evaluate the same temperatures, so they are again two implementations of one expression set; the thermal recoil is compared on its own through the diagnostics, so a parity carried by the drag cannot pass for one of the walls.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native transient table vs Model.accel at the table nodes, on the reference orbit: measured 8.9358e-16, bound 1e-13 --- \emph{the same parity as the seven configurations: the temperatures are the same numbers, the recoil the same expression}
 \item native transient thermal recoil vs Model's at the table nodes: measured 1.5161e-16, bound 1e-13 rel --- \emph{kernel.thermalRecoil and its C port on identical temperatures}
 \item native transient table vs Model.accel between the nodes (60 s tables): measured 1.1598e-05, bound 1e-2 --- \emph{the cubic reads the wall temperatures as smooth between nodes; recorded, not claimed (shrink TableStep\_s where it matters)}
 \end{itemize}
-\item[DynamicsSourceDensityScaleReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- drag.densityScale on the native path (2026-10-29, O-19): the daily table against Model.accel at the table nodes, for Swarm's bracket (interpolated in height in C), the driver scale (one factor per day) and a combined scale forced onto its fallback (MinRecords above any day's count). The factor itself is compared through the diagnostics, so a parity that holds only because the drag is small against the radiation cannot pass for one that holds on the scale.
+\item[DynamicsSourceDensityScaleReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- drag.densityScale on the native path (2026-10-29, O-19): the daily table against Model.accel at the table nodes, for Swarm's bracket (interpolated in height in C), the driver scale (one factor per day) and a combined scale forced onto its fallback (MinRecords above any day's count). The factor itself is compared through the diagnostics, so a parity that holds only because the drag is small against the radiation cannot pass for one that holds on the scale.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native evaluator vs Model.accel at the table nodes, drag.densityScale swarm / driver / combined: measured 1.0185e-15, bound 1e-13 --- \emph{the same parity as the seven configurations: the scale is one multiplication after the density}
 \item native density scale vs Model's: measured 0.0000e+00, bound 1e-14 rel --- \emph{Swarm's bracket: the same log-linear expression in the same order; driver days: the factor itself, computed by S.at}
 \end{itemize}
-\item[DynamicsSourcePrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The two PATHS of one source: the native entry and Model.accel, at a node, with everything else identical. And the gravity source is added, not folded in: with it the acceleration is the sum.
+\item[DynamicsSourcePrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The two PATHS of one source: the native entry and Model.accel, at a node, with everything else identical. And the gravity source is added, not folded in: with it the acceleration is the sum.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item the source's two paths at a table node: measured 6.1849e-16, bound 1e-12 --- \emph{the C evaluator against Model.accel through the same source}
 \item native density vs Model's: measured 0.0000e+00, bound 1e-13 rel --- \emph{the same backend called with the same drivers}
 \item native relative velocity vs Model's: measured 0.0000e+00, bound 1e-12 --- \emph{the co-rotation from the same rotation tables}
 \item native shadow factor vs Model's: measured 0.0000e+00, bound 1e-12 --- \emph{the same eclipse model}
 \end{itemize}
-\item[DynamicsSourceNativeGradientPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- S4: the native gradient. Gr and Gv of the C evaluator (gj\_native\_gradient, reached as an integrator reaches it, through gjToolbox.nativeStepper) against the central differences stateJacobian takes in MATLAB of the SAME native acceleration (one scheme, two languages: the only difference is the step's \textbar{}x\textbar{}, a BLAS norm against a sum of squares); Gp against Model.partials (analytic) at the native path's parity with Model.accel.
+\item[DynamicsSourceNativeGradientPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- S4: the native gradient. Gr and Gv of the C evaluator (gj\_native\_gradient, reached as an integrator reaches it, through gjToolbox.nativeStepper) against the central differences stateJacobian takes in MATLAB of the SAME native acceleration (one scheme, two languages: the only difference is the step's \textbar{}x\textbar{}, a BLAS norm against a sum of squares); Gp against Model.partials (analytic) at the native path's parity with Model.accel.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native Gr vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{one difference scheme on the same native acceleration; the step differs by the norm's rounding}
 \item native Gv vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{as Gr}
 \item native Gp vs Model.partials: measured ---, bound 1e-12 rel --- \emph{the unscaled drag and radiation sums: the native path's parity with Model.accel}
 \end{itemize}
 \item[DynamicsSourceVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- An n-by-m block equals m single-column calls, BITWISE: the evaluator loops over columns and carries nothing between them, which is what makes the integrator's ensembles trustworthy.
-\item[DynamicsSourceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
-\item[DynamicsSourceMetamorphicFlowTable] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The reference test's parity covers the flow-shadow table only if BOTH paths read it: the standard preset's native acceleration agrees with Model.accel at a node, and the exact flow shadow moves the result by far more than the two paths differ.
+\item[DynamicsSourceRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
+\item[DynamicsSourceMetamorphicFlowTable] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The reference test's parity covers the flow-shadow table only if BOTH paths read it: the standard preset's native acceleration agrees with Model.accel at a node, and the exact flow shadow moves the result by far more than the two paths differ.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native vs Model.accel, both on the flow-shadow table, at a node: measured 5.6190e-16, bound 1e-13 --- \emph{the C trilinear is MATLAB's in the same order}
 \end{itemize}
-\item[DynamicsSourceMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- 1. cdScale multiplies the gas part and nothing else, through the native evaluator.
+\item[DynamicsSourceMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- 1. cdScale multiplies the gas part and nothing else, through the native evaluator.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native drag doubles with cdScale: measured 0.0000e+00, bound 1e-15 --- \emph{an exact power of two through a linear factor}
 \item propagated arc: native binding vs vectorized binding over 300 s: measured 0.0000e+00, bound 1e-6 m --- \emph{one model through two stepping kernels; the acceleration differs by 1e-14 relative and the arc is 300 s (measured 0 m)}
 \end{itemize}
-\item[DynamicsSourceDensityScaleMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The gas force is linear in the densities, so the native drag with the driver scale is the unscaled native drag times the day's factor, and radiation and thermal do not notice it.
+\item[DynamicsSourceDensityScaleMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The gas force is linear in the densities, so the native drag with the driver scale is the unscaled native drag times the day's factor, and radiation and thermal do not notice it.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native drag with the driver scale / (factor x unscaled native drag): measured 3.9496e-16, bound 1e-14 --- \emph{a linear factor through the per-species force sums; fixed accommodation does not read the density}
 \end{itemize}
-\item[DynamicsSourceDensityScaleRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- A Swarm-only scale on days without a factor prepares (the table marks them missing) and is REFUSED when a step reaches one, as Model.accel refuses it; the combined scale's fallback serves the same day.
+\item[DynamicsSourceDensityScaleRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- A Swarm-only scale on days without a factor prepares (the table marks them missing) and is REFUSED when a step reaches one, as Model.accel refuses it; the combined scale's fallback serves the same day.
 \item[DynamicsSourceSpeed] {\small\emph{speed \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The native entry exists to be cheap in an inner loop: one evaluation against the same source's MATLAB path, both timed inside one repeat on this host (rule T5, a ratio and never an absolute).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native accel / MATLAB accel, one state: measured 4.4211e-02, bound 0.08 --- \emph{measured 0.0234 (43x) on 2026-09-16, R2026a, standard preset; budget 3x the measured ratio}
@@ -1505,8 +1501,8 @@
 \noindent Tests of NonGravForces.Model: the single point of access (LP-6, WP-14 to WP-17).
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[modelContract] {\small\emph{contract \textperiodcentered\ \texttt{Model}}}
-\item[modelReference] {\small\emph{reference \textperiodcentered\ \texttt{Model}}} --- The measured ACT1B accelerations of the same real day: shape, not level.
+\item[modelContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{Model}}}
+\item[modelReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{Model}}} --- The measured ACT1B accelerations of the same real day: shape, not level.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item ACT1B cross-track correlation shortfall: measured 2.7768e-02, bound 0.10 --- \emph{measured 0.980; the cross-track is radiation-dominated and the model reproduces its shape}
 \item ACT1B radial correlation shortfall: measured 4.6458e-03, bound 0.10 --- \emph{measured 0.994}
@@ -1525,7 +1521,7 @@
 \item GROOPS vs Model RMS of the difference / RMS of GROOPS: measured 3.9100e-01, bound 0.6 --- \emph{measured 0.391 (CI 40411254932); drag dominates the along-track, radiation the cross-track}
 \item GROOPS comparison: modelled drag share of \textbar{}a\textbar{} (recorded): measured 4.9719e-01, bound 0.75 --- \emph{measured 0.497 (CI 40411254932): context for the along-track numbers above}
 \end{itemize}
-\item[modelAct1bReference] {\small\emph{reference \textperiodcentered\ \texttt{Model}}} --- MODEL AGAINST THE MEASUREMENT, the way Huckfeldt et al. (2024, ASR 73, Sec. 3.5, eqs. 7-10) validate theirs: ACT1B with the thruster firings cut, one bias per day and per axis, scale 1, then the daily RMS of model minus calibrated ACT1B. A bias-only fit keeps model errors out of the calibration parameters; a bias-plus-scale fit is recorded beside it, because GRACE-C's ACT1B scale is not 1 (tools/baseline\_reference.json: S\_xx 0.762).  Data: the committed 30 min of each of 2020-01-01..03 (GRACE-C, data/samples/multiday), this toolbox's own state -- GNV1B, SCA1B conjugated once by io.readSCA1B -- and the standard preset. THR1B is committed for 2020-01-01 only; that day's three firings in ...
+\item[modelAct1bReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{Model}}} --- MODEL AGAINST THE MEASUREMENT, the way Huckfeldt et al. (2024, ASR 73, Sec. 3.5, eqs. 7-10) validate theirs: ACT1B with the thruster firings cut, one bias per day and per axis, scale 1, then the daily RMS of model minus calibrated ACT1B. A bias-only fit keeps model errors out of the calibration parameters; a bias-plus-scale fit is recorded beside it, because GRACE-C's ACT1B scale is not 1 (tools/baseline\_reference.json: S\_xx 0.762).  Data: the committed 30 min of each of 2020-01-01..03 (GRACE-C, data/samples/multiday), this toolbox's own state -- GNV1B, SCA1B conjugated once by io.readSCA1B -- and the standard preset. THR1B is committed for 2020-01-01 only; that day's three firings in ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound rbBound(i) m/s\textasciicircum{}2 --- \emph{measured 5.55 / 3.37 / 2.10 nm/s\textasciicircum{}2 (CI 40411254932); Huckfeldt 2024: 3-5 x, \textless{}= 2 y and z; GROOPS 2.7 / 3.1 / 1.8}
 \item \emph{(computed label)}: measured ---, bound 1 + 1e-12 --- \emph{least squares with one more column cannot do worse: an identity}
@@ -1533,7 +1529,7 @@
 \item \emph{(computed label)}: measured ---, bound rhoBound(i) --- \emph{measured 0.187 / 0.060 / 0.045 (CI 40411254932); GROOPS against the same ACT1B 0.07 / 0.06 / 0.03}
 \item \emph{(computed label)}: measured ---, bound 0.5 --- \emph{what the THR1B mask is worth on the one day it is committed for; measured 0.019 / 0.314 / 0.067 (CI 40411254932)}
 \end{itemize}
-\item[modelDragDiagnosis] {\small\emph{reference \textperiodcentered\ \texttt{Model}}} --- THE ALONG-TRACK EXCESS COMES FROM. modelGroopsReference and modelAct1bReference found the model's along-track 1.5x GROOPS's RMS (drag mean 1.67e-8 against a GROOPS total of 0.71e-8) and 5.5 nm/s\textasciicircum{}2 from ACT1B against GROOPS's 2.7. Two diagnoses on the same committed data, 10 s grid:  (a) EFFECT SCALES: each reference is written as k\_d drag + k\_r radiation + k\_t thermal of the standard preset, per axis (against ACT1B with one bias per day besides). A k\_d that is constant over the orbit says SCALE (density or Cd); one that varies with the orbit says geometry, wind or the gas-surface model. k = (1, 1, 1) is a feasible point, so the fitted residual can only be smaller: that identity is the ...
+\item[modelDragDiagnosis] {\small\emph{reference, extended \textperiodcentered\ \texttt{Model}}} --- THE ALONG-TRACK EXCESS COMES FROM. modelGroopsReference and modelAct1bReference found the model's along-track 1.5x GROOPS's RMS (drag mean 1.67e-8 against a GROOPS total of 0.71e-8) and 5.5 nm/s\textasciicircum{}2 from ACT1B against GROOPS's 2.7. Two diagnoses on the same committed data, 10 s grid:  (a) EFFECT SCALES: each reference is written as k\_d drag + k\_r radiation + k\_t thermal of the standard preset, per axis (against ACT1B with one bias per day besides). A k\_d that is constant over the orbit says SCALE (density or Cd); one that varies with the orbit says geometry, wind or the gas-surface model. k = (1, 1, 1) is a feasible point, so the fitted residual can only be smaller: that identity is the ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1 + 1e-12 --- \emph{k = (1, 1, 1) is feasible, so the least-squares fit cannot do worse: an identity}
 \item drag diagnosis: ACT1B drag-scale fit RMS over bias-only RMS, along-track: measured 2.9517e-01, bound 1 + 1e-12 --- \emph{the bias-only fit is the k\_drag = 1 point of the same design: an identity}
@@ -1550,9 +1546,9 @@
 \item budget total RMS vs accel: measured 0.0000e+00, bound 0 m/s\textasciicircum{}2 --- \emph{bitwise: budget reduces the same array}
 \item gcrs vs body magnitude: measured 9.9262e-24, bound 1e-23 m/s\textasciicircum{}2 --- \emph{an orthogonal rotation of a 3e-8 vector; measured 7e-24}
 \end{itemize}
-\item[modelVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{Model}}} --- A batch of epochs equals the same epochs one at a time, bitwise, and chunking the series changes nothing: that is what makes a chunked or parallel run trustworthy.
-\item[modelRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{Model}}}
-\item[modelMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{Model}}}
+\item[modelVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{Model}}} --- A batch of epochs equals the same epochs one at a time, bitwise, and chunking the series changes nothing: that is what makes a chunked or parallel run trustworthy.
+\item[modelRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{Model}}}
+\item[modelMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{Model}}}
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item thermal inertia vs instantaneous: the step it is worth: measured 9.4977e-10, bound 4e-9 m/s\textasciicircum{}2 --- \emph{[H24] Table 3 (b)-\textgreater{}(c) buys 1.34 nm/s\textasciicircum{}2 of residual on GRACE-FO; measured 0.950e-9 as a model difference, the same order}
 \item drag doubles with cdScale: measured 0.0000e+00, bound 1e-15 --- \emph{an exact power of two through a linear factor}
@@ -1565,8 +1561,8 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fast preset vs standard preset, same arc (40 epochs): measured 5.2812e-01, bound 0.75 --- \emph{measured 0.25 on 2026-09-15 (it was 0.02 before WP-C3; that 88 ms of HANDOVER O-29 was per-call overhead, not physics)}
 \end{itemize}
-\item[modelDensityScaleContract] {\small\emph{contract \textperiodcentered\ \texttt{Model}}}
-\item[modelDensityScaleMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{Model}}} --- The gas force is linear in the species densities, so the scaled Model's drag is the unscaled Model's drag times the factor at each epoch, and nothing else moves (radiation, thermal, the factor itself is S.at at the Model's own geodetic height). Bound from the rounding of one product per term.
+\item[modelDensityScaleContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{Model}}}
+\item[modelDensityScaleMetamorphic] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{Model}}} --- The gas force is linear in the species densities, so the scaled Model's drag is the unscaled Model's drag times the factor at each epoch, and nothing else moves (radiation, thermal, the factor itself is S.at at the Model's own geodetic height). Bound from the rounding of one product per term.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item scaled drag / (factor x unscaled drag) - 1: measured 2.2078e-16, bound 1e-12 --- \emph{linear in the densities; a few products' rounding}
 \end{itemize}
@@ -1576,7 +1572,7 @@
 \noindent Tests of the per-revolution fit and its attribution (N-03c): app.perRevolution, app.attributeRevolutions.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[perRevolutionContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}}
+\item[perRevolutionContract] {\small\emph{contract, extended \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}}
 \item[attributeRevolutionsContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}}
 \item[perRevolutionReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- The composition: each window is app.fitCalibration on that window's rows, bitwise.
 \item[attributeRevolutionsReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}} --- The composition: the coefficients are regressDrivers' on the same drivers, bitwise ...
@@ -1596,7 +1592,7 @@
 \end{itemize}
 \item[perRevolutionVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- A window does not see the others: the first windows of a longer arc equal those of the arc cut after them, bitwise.
 \item[attributeRevolutionsVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}} --- Two axes attributed together equal each attributed alone, bitwise.
-\item[perRevolutionRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- A window mostly lost to a gap is "window"; with the window gate lowered, the estimator's own minimum-data gate refuses it and the reason is recorded -- in neither case a number.
+\item[perRevolutionRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- A window mostly lost to a gap is "window"; with the window gate lowered, the estimator's own minimum-data gate refuses it and the reason is recorded -- in neither case a number.
 \item[attributeRevolutionsRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}} --- Collinear drivers are a verdict, not an error; a constant driver is dropped and named; gated revolutions (NaN) are left out.
 \item[perRevolutionMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- Doubling the observation doubles every estimated parameter of the free axes, bitwise (the equilibration takes a power of two out exactly).
 \item[attributeRevolutionsMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}} --- A driver in other units (x 10) has its coefficient divided by 10 and the verdict unchanged.
@@ -1749,7 +1745,7 @@
 \noindent The development instruments in tools/ run to completion under the gate.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[benchmarkRunsAndKeepsItsShape] {\small\emph{contract \textperiodcentered\ no unit}} --- The smallest run that still exercises every path: one batch size, one timed repetition. The cost is dominated by reading the arc and building the two Models, not by the timing loop, so asking for more would buy no coverage.
+\item[benchmarkRunsAndKeepsItsShape] {\small\emph{contract, extended \textperiodcentered\ no unit}} --- The smallest run that still exercises every path: one batch size, one timed repetition. The cost is dominated by reading the arc and building the two Models, not by the timing loop, so asking for more would buy no coverage.
 \item[benchmarkRefusesAnArcItDoesNotHave] {\small\emph{contract \textperiodcentered\ no unit}} --- The committed GNV1B excerpt is an excerpt, so a large enough batch has no states to time. The count is deliberately not written here -- benchmark.m reads it from the file and puts it in the message; 100000 is past any excerpt this fixture will hold. Until 2026-09-18 this reached ep.day(1:n) and raised MATLAB's "Index exceeds the number of array elements" -- a message naming neither the fixture nor the limit, from no unit the caller can look up. Paired with the call that must SUCCEED, because a refusal test whose sibling does not run proves only that everything refuses.
 \end{description}
 
@@ -1757,6 +1753,6 @@
 \noindent Every first-time tutorial in tutorials/ runs to completion on the committed data.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[tutorialRuns] {\small\emph{contract \textperiodcentered\ no unit}} --- Every offline tutorial runs on the current code. What the PDF shows of it (doc/src/tutorials/*/run.json) is checked against the script by tools/makeTutorialsTex.py --check (auditPackage.py check 15).
+\item[tutorialRuns] {\small\emph{contract, extended \textperiodcentered\ no unit}} --- Every offline tutorial runs on the current code. What the PDF shows of it (doc/src/tutorials/*/run.json) is checked against the script by tools/makeTutorialsTex.py --check (auditPackage.py check 15).
 \item[tutorialRequirementsDeclared] {\small\emph{contract \textperiodcentered\ no unit}} --- Every tutorial declares what it needs, one of three words; the gate runs the "none" ones and there is at least one of them.
 \end{description}

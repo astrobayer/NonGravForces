@@ -32,12 +32,14 @@ classdef tNgfEnv < NgfTestCase
             % The oracle travels WITH the source: section 7 of the package's own DOCUMENTATION
             % is its published testing output, so whichever NRLMSISE-00 release is present is
             % checked against its own table. Since 2026-09-09 that source is not in this
-            % repository (O-34) and the run needs it fetched first.
-            docPath = fullfile(tc.root, 'mex', 'nrlmsise00', 'DOCUMENTATION');
+            % repository (O-34): it is read from where buildMex found it (option, NGF_NRLMSISE00, mex/,
+            % or <pool>/ModelSources/nrlmsise00 since 1.0.0), never from a path guessed here.
+            r00 = NonGravForces.buildMex('Check', true, 'Target', "msis");
+            docPath = fullfile(r00.sourceDir, 'DOCUMENTATION');
             tc.assertTrue(isfile(docPath), ...
                 sprintf(['the NRLMSISE-00 source is not at %s. It is not redistributed with this ' ...
-                         'toolbox (THIRD-PARTY-NOTICES.md): run setupNonGravForces, which fetches ' ...
-                         'it at the pinned commit the first time it runs.'], docPath));
+                         'toolbox (THIRD-PARTY-NOTICES.md): place it in <pool>/ModelSources/nrlmsise00 ' ...
+                         'as setupNonGravForces prints.'], docPath));
             L = splitlines(string(fileread(docPath)));
             rows = L(~cellfun(@isempty, regexp(L, '^\d\.\d{6}E[+-]\d{2} ', 'once')));
             tc.assertEqual(numel(rows), 17, 'DOCUMENTATION §7 must hold the 17 published rows');
@@ -55,7 +57,7 @@ classdef tNgfEnv < NgfTestCase
             tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "msis").present, 'the MSIS MEX must be built before this class runs (ciGate builds it)');
             % NRLMSIS 2.1: the oracle is read from the package the MEX was built from (buildMex reports where).
             r21 = NonGravForces.buildMex('Check', true, 'Target', "msis21");
-            tc.assertTrue(r21.upToDate, 'the NRLMSIS 2.1 MEX must be built and current before this class runs (setupNonGravForces fetches the package, ciGate builds it)');
+            tc.assertTrue(r21.upToDate, 'the NRLMSIS 2.1 MEX must be built and current before this class runs (its package in <pool>/ModelSources/nrlmsis21, ciGate builds it)');
             tc.msis21In = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_in.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
             tc.msis21Ref = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_ref_dp.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
             tc.assertSize(tc.msis21In, [200 9], 'msis2.1_test_in.txt holds 200 cases of 9 inputs');
@@ -64,7 +66,7 @@ classdef tNgfEnv < NgfTestCase
             tc.msis21Ref = tc.msis21Ref(:, 10:20);
             % DTM2020 (2026-10-27): the oracle is CNES's own benchmark (Mod_DTM2020F107Kp_Benchmark.f90), transcribed below.
             tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "dtm2020").upToDate, ...
-                'the DTM2020 MEX must be built and current before this class runs (setupNonGravForces fetches CNES''s files, ciGate builds them)');
+                'the DTM2020 MEX must be built and current before this class runs (CNES''s files in <pool>/ModelSources/dtm2020, ciGate builds them)');
             tc.igrf = NonGravForces.io.igrfCoefficients(fullfile(tc.root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
             tc.cer = NonGravForces.io.importCERES(string(fullfile(tc.root, 'data', 'ceres', ...
                 ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc")));
@@ -326,6 +328,8 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() E("knocke", ep, [12 24], rC, 'Ceres', tc.cer), 'NonGravForces:earthRadiance:inputCeres');
             tc.verifyErrorId(@() E("ceres", referenceSystem.mjdToEpoch([58870; 58849.5], "UTC"), [12 24], rC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:dataRange');
         end
+    end
+    methods (Test, TestTags = {'contract', 'realdata'})
         function radiationSourcesDe440Reference(tc)
             % THE PRECISE PRESET'S OWN DEFAULT, evaluated at last. Until 2026-09-16 the only test
             % naming rs.de440 asserted that it REFUSES without kernels, so a shipped preset's default
@@ -335,12 +339,15 @@ classdef tNgfEnv < NgfTestCase
             % did not compute. The claim is NOT that the two agree to rounding; they are different
             % ephemerides. It is that referenceSystem's analytic Sun is accurate enough for radiation
             % pressure, which is what justifies rs.analytic being a preset value at all.
-            % The kernel is DATA and lives in the pool, <pool>/SPICE (2026-11-08; data/kernels before):
-            % without a pool NonGravForces.dataPool refuses (dataPoolUnset), which is this test's
-            % refusal too -- it does not look anywhere else.
-            kernel = fullfile(NonGravForces.dataPool(), 'SPICE', 'de440s.bsp');
-            tc.assertTrue(isfile(kernel), ...
-                char(kernel + " is missing: run setupNonGravForces (FetchKernels ifMissing) with a DATAPOOL. This test does NOT skip -- a preset default that nothing evaluates is exactly how rs.de440 stayed unrun for two levels."));
+            % The kernel is DATA and lives in the pool, <pool>/SPICE (2026-11-08; data/kernels before),
+            % 33 MB of SPICE binary that is never committed. This test is therefore in the REALDATA tier
+            % (1.0.0, the plan of 2026-11-29): it runs when that tier is started and SKIPS without the
+            % kernel. The fast tier evaluates rs.analytic only; the realdata run is what keeps rs.de440
+            % evaluated, so the release checklist starts it (HANDOVER Part I, 2026-11-30).
+            pool = NonGravForces.dataPool("", 'Required', false);
+            kernel = fullfile(pool, 'SPICE', 'de440s.bsp');
+            tc.assumeTrue(strlength(pool) > 0 && isfile(kernel), ...
+                'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setupNonGravForces prints');
             eph = referenceSystem.readEphemeris(string(kernel));
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
@@ -362,6 +369,8 @@ classdef tNgfEnv < NgfTestCase
                 max(abs(srcD.P(1, :) ./ srcA.P(1, :) - 1)), 1e-7, "-", ...
                 "twice the relative distance difference (1/r^2); measured 4.0e-9, far below the 1e-3 uncertainty of the solar constant itself");
         end
+    end
+    methods (Test, TestTags = {'contract'})
         function radiationSourcesContract(tc)
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
@@ -458,6 +467,8 @@ classdef tNgfEnv < NgfTestCase
                 max(abs(vecnorm(info.corotation_m_s) - nominalSpeed) ./ nominalSpeed), 5e-3, "-", ...
                 "the residual is the polar motion and the length-of-day term; measured 2e-6 over 600 epochs spanning 256 to 467 m/s");
         end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
         function windHwm14Reference(tc)
             % Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from),
             % printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of
@@ -505,6 +516,8 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("hwm14 through env.wind vs NRL Check/gfortran.txt (" + string(rows) + " rows, m/s)", worst, 6e-4, "m/s", ...
                 "half a printed unit (5e-4) plus the model's single-precision response to a geodetic round trip; disturbed = total - quiet carries two roundings, halved");
         end
+    end
+    methods (Test, TestTags = {'reference'})
         function densityDtm2020Reference(tc)
             % CNES's benchmark, every printed number: tz and tinf to 3 decimals, ro to 5 significant digits.
             [ep, lla, drv, lst, ref] = tc.dtmBenchmark();
@@ -1727,8 +1740,8 @@ classdef tNgfEnv < NgfTestCase
     % ===================================================================== buildMex, a model left out
     methods (Test, TestTags = {'robustness'})
         function buildMexModelAbsentRobustness(tc)
-            % setupNonGravForces('Models', ...) can leave a model's source unfetched. buildMex then
-            % REPORTS the target skipped with a message naming the model and 'Models' (Target "all"
+            % A user may place only some model sources (their licences differ). buildMex then
+            % REPORTS the target skipped with a message naming the model and <pool>/ModelSources (Target "all"
             % builds the rest), and a named Target refuses with depMissing. Simulated by pointing two
             % model sources at an empty folder; under 'Check' nothing is compiled or written.
             e = string(tempname);
@@ -1738,7 +1751,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual([r.target], ["msis" "msis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             tc.verifyClass(r(1).message, 'string');
             tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
-            tc.verifyTrue(startsWith(r(4).message, "skipped:") && contains(r(4).message, "dtm2020") && contains(r(4).message, "'Models'"), r(4).message);
+            tc.verifyTrue(startsWith(r(4).message, "skipped:") && contains(r(4).message, "dtm2020") && contains(r(4).message, "ModelSources"), r(4).message);
             tc.verifyTrue(contains(r(2).message, "nrlmsis21"), r(2).message);
             % rhs links nrlmsise00, nrlmsis21 and hwm14, not dtm2020: it names the one it lacks
             tc.verifyTrue(contains(r(5).message, "nrlmsis21") && ~contains(r(5).message, "dtm2020"), r(5).message);

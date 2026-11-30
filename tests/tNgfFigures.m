@@ -34,7 +34,7 @@ classdef tNgfFigures < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function plotCalibrationContract(tc)
             folder = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             [f, files] = NonGravForces.app.plotCalibration(tc.cal, tc.obs.t, 'Residual', tc.info.residual, ...
@@ -59,7 +59,8 @@ classdef tNgfFigures < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.plotCalibration(tc.cal, tc.obs.t, 'ExportTo', fullfile(folder, "nowhere")), ...
                 "NonGravForces:plotCalibration:inputExport");
         end
-
+    end
+    methods (Test, TestTags = {'contract', 'extended'})
         function plotAttributionContract(tc)
             folder = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             [f, files] = NonGravForces.app.plotAttribution(tc.T, tc.A, tc.ainfo, 'Visible', "off", 'ExportTo', folder);
@@ -108,7 +109,7 @@ classdef tNgfFigures < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function plotCalibrationRobustness(tc)
             % A constant calibration with no covariance (a hand-built one) draws flat lines and no bands;
             % a residual with a gap still whitens, run by run.
@@ -121,7 +122,8 @@ classdef tNgfFigures < NgfTestCase
             g = tc.keep(NonGravForces.app.plotCalibration(tc.cal, tc.obs.t, 'Residual', r.derive(r.t, y, "test.gap"), 'Visible', "off"));
             tc.verifyTrue(all(isfinite(findobj(g, 'Tag', "acfWhite_x").YData(1:10))));
         end
-
+    end
+    methods (Test, TestTags = {'robustness', 'extended'})
         function plotAttributionRobustness(tc)
             % A gated revolution is drawn as a gap (NaN), never as a point; an unresolved parameter
             % (no regression) still gets its time panel and banner.

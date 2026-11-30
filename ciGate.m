@@ -17,16 +17,17 @@ function ciGate(options)
 %                               Default: the parent of this repository, which
 %                               is the CI checkout layout and the owner's
 %                               local layout.
-%   ExcludeSlow     1x1 logical Skip the 'speed' tag. Default false: a local
-%                               postflight runs everything. CI's pull-request
-%                               runs pass true since 2026-11-14 (owner:
-%                               benchmarks apart from the unit tests); its
-%                               manual 'extended' run passes false.
+%   Tier            1x1 string  The test tier (runNgfTests): "fast" (default,
+%                               what CI runs on every pull request: committed
+%                               data only), "speed" (the speed and extended
+%                               tags), "realdata" (reads the pool, skips what
+%                               is absent) or "all". CI's manual run takes it as
+%                               the workflow_dispatch input 'tier'.
 %
 % ERRORS
 %   NonGravForces:ciGate:depMissing   a required dependency setup was not found, MICE is absent,
 %                                     gjToolbox's stepper did not build, or a MEX target did not
-%   NonGravForces:ciGate:dataMissing  a data fetch failed: its download, or its SHA-256 check
+%                                     (its model source not in <pool>/ModelSources, mex/ or NGF_*)
 %   NonGravForces:ciGate:red          the gate is not GREEN; message lists why
 %   NonGravForces:buildMex:*          no compiler / missing sources (O-14)
 %
@@ -36,10 +37,10 @@ function ciGate(options)
 %       machine's saved path is not what it was (O-43).
 %
 % KEYWORDS ci gate
-% Created 2026-08-27 by Claude Fable 5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic); tiers and no fetch 2026-11-30 by Claude Opus 5.5 (Anthropic).
 arguments
     options.DependencyRoot (1,1) string = string(fileparts(fileparts(mfilename('fullpath'))))
-    options.ExcludeSlow (1,1) logical = false
+    options.Tier (1,1) string {mustBeMember(options.Tier, ["fast","speed","realdata","all"])} = "fast"
 end
 here = fileparts(mfilename('fullpath'));
 % odeSuite is OPTIONAL for the toolbox (NonGravForces computes forces without an integrator)
@@ -94,15 +95,16 @@ if ~isempty(pathdefBefore)
     end
 end
 % MICE, for the same reason and with the same rule as gjToolbox: optional for the toolbox,
-% required by the gate. tNgfEnv and tNgfIntegration evaluate sun.source rs.de440, which is the
-% precise preset's OWN DEFAULT, and it cannot be evaluated without NAIF's toolkit. It is reached
-% here only because it sits on this machine's MATLAB path, so the gate names it out loud instead
-% of depending on it silently -- the same trap that cost two green gates on 2026-09-16.
-if exist('cspice_tkvrsn', 'file') == 0
-    error("NonGravForces:ciGate:depMissing", ...
-        "NAIF MICE is not on the MATLAB path -> the suite evaluates sun.source rs.de440, the precise preset's default, and cannot without it; install MICE or add it to the path");
+% required by the gate that evaluates sun.source rs.de440, the precise preset's OWN DEFAULT -- the
+% realdata tier (tNgfEnv/radiationSourcesDe440Reference, tNgfIntegration/DynamicsSourceReference,
+% 1.0.0). The fast tier never reads the kernel, so it does not require MICE either.
+if ismember(options.Tier, ["realdata" "all"])
+    if exist('cspice_tkvrsn', 'file') == 0
+        error("NonGravForces:ciGate:depMissing", ...
+            "NAIF MICE is not on the MATLAB path -> the realdata tier evaluates sun.source rs.de440, the precise preset's default, and cannot without it; install MICE or add it to the path");
+    end
+    fprintf("ciGate: MICE %s\n", string(cspice_tkvrsn('TOOLKIT')));
 end
-fprintf("ciGate: MICE %s\n", string(cspice_tkvrsn('TOOLKIT')));
 % gjToolbox's NATIVE STEPPING KERNEL is an optional build of that toolbox, and this gate asserts
 % through it: tNgfIntegration propagates one arc on Binding "native" and requires it to agree with
 % the vectorized binding. A fresh CI checkout carries no gj_stepper (the binary is not committed,
@@ -126,13 +128,11 @@ if ~gjToolbox.nativeStepper("available")
             "gjToolbox's native stepping kernel is still not available after buildtool mex in %s -> the native binding cannot be gated without it", odeRoot);
     end
 end
-% The model sources are fetched when missing (buildMex cannot build without them); the data are NOT:
-% every test reads the committed excerpts, and a 147 MB archive per CI run would test the network.
-% The DE440 kernel IS fetched when missing (FetchKernels), into <pool>/SPICE like every other data
-% file (2026-11-08): the gate needs a pool (DATAPOOL or the preference astrobayer/dataPool; READING_DATA_POOL
-% on the runner is read through 0.22.x with a deprecation warning). GROOPS (2.5 GB) is never fetched here.
-info = setupNonGravForces('Verbose', true, 'FetchData', "never", 'FetchPool', "never", 'FetchGroops', "never", ...
-    'Build', "never", 'Save', false);   % ciGate builds below; a gate never writes pathdef.m or the pool preference
+% NOTHING IS FETCHED (1.0.0, the plan of 2026-11-29): the fast tier reads only committed excerpts. The
+% four model sources are code the gate must compile; their licences forbid committing them, so the
+% runner holds them in <pool>/ModelSources/<id> (or names them by NGF_*), and buildMex below refuses
+% when one is absent. Setup's data catalogue is printed for the log; a missing product is not a failure.
+info = setupNonGravForces('Verbose', true, 'Build', "never", 'Save', false);   % ciGate builds below; a gate never writes pathdef.m or the pool preference
 mexReport = NonGravForces.buildMex();          % O-14: a runner without a compiler turns the gate red here, by design
 for m = 1:numel(mexReport)                     % one element per target (msis, msis21, hwm14, dtm2020, rhs, kernel)
     fprintf("ciGate: MEX %s (%s) present=%d, built with %s\n", mexReport(m).file, mexReport(m).target, ...
@@ -144,15 +144,6 @@ end
 notBuilt = [mexReport(~[mexReport.upToDate]).target];
 if ~isempty(notBuilt)
     error("NonGravForces:ciGate:depMissing", "the MEX target(s) %s did not build -> read the table above", strjoin(notBuilt, ", "));
-end
-% A FETCH THAT FAILED ITS CONTENT CHECK IS A RED GATE. setupNonGravForces reports per item and
-% nothing here read that report until 2026-09-16, when a kernel whose SHA-256 did not match was
-% printed as "failed" three lines above "GATE TRUE". A "missing (... never)" item is not a failure:
-% the gate deliberately does not fetch observations.
-failed = info.data.items(startsWith([info.data.items.action], "failed"));
-if ~isempty(failed)
-    error("NonGravForces:ciGate:dataMissing", "%d data fetch(es) failed (download or content check) -> %s", ...
-        numel(failed), strjoin(compose("%s: %s", [failed.name]', [failed.action]'), "; "));
 end
 req = info.dependencies([info.dependencies.required]);
 if ~all([req.present])
@@ -167,16 +158,18 @@ if ~isempty(old)
     error("NonGravForces:ciGate:depMissing", "%s -> install at least the declared minimum", ...
         strjoin(compose("%s %s is below the declared minimum %s", [old.name], [old.version], [old.minimum]), "; "));
 end
-r = runNgfTests('ExcludeSlow', options.ExcludeSlow, 'Strict', false);
+r = runNgfTests('Tier', options.Tier, 'Strict', false);
 reasons = strings(0, 1);
 if r.failed > 0,     reasons(end+1) = sprintf("%d failed", r.failed); end
-if r.incomplete > 0, reasons(end+1) = sprintf("%d incomplete", r.incomplete); end
+% A realdata test skips by assumption when its pool file is absent (the plan, D5); everywhere else an
+% incomplete test is red.
+if r.incomplete > 0 && options.Tier ~= "realdata", reasons(end+1) = sprintf("%d incomplete", r.incomplete); end
 short = r.audit(~r.audit.complete, :);          % an exemption for one category never excuses another
 if ~isempty(short), reasons(end+1) = "category audit shortfall: " + strjoin(short.unit, ", "); end
 if ~isfile(r.logFile), reasons(end+1) = string(r.logFile) + " was not written"; end
 if r.passed == 0,    reasons(end+1) = "no test passed (suite not discovered?)"; end
-fprintf("ciGate: %d passed, %d failed, %d incomplete, %d exempt units, GATE %s\n", ...
-    r.passed, r.failed, r.incomplete, nnz(r.audit.exempt), string(isempty(reasons)));
+fprintf("ciGate: tier %s, %d passed, %d failed, %d incomplete, %d exempt units, GATE %s\n", ...
+    options.Tier, r.passed, r.failed, r.incomplete, nnz(r.audit.exempt), string(isempty(reasons)));
 if ~isempty(reasons)
     error("NonGravForces:ciGate:red", "gate is RED -> %s", strjoin(reasons, "; "));
 end

@@ -12,7 +12,7 @@
 # tools/runTutorials.m writes doc/src/tutorials/<name>/run.json and each cell's figures (the user guide's
 # tutorials chapter is built from them by tools/makeTutorialsTex.py, which refuses a record whose code
 # differs from the script), tools/publishTutorials.m the Help-browser pages doc/html/tutorials/. That
-# record IS committed, by the job "commit" on GitHub's machine (as fetch-data.yml commits its excerpts):
+# record IS committed, by the job "commit" on GitHub's machine (fetch-data.yml, which did the same for excerpts, is gone with 1.0.0):
 # the sessions that write this toolbox have no MATLAB and cannot reach the artefact storage. A push made
 # with GITHUB_TOKEN starts no CI on its commit (CLAUDE.md section 7): push once more by hand afterwards.
 #
@@ -79,7 +79,7 @@ jobs:
             fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
         end
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
+        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
         what = string(getenv("RELEASE_WHAT"));
         switch what
             case "baseline-freeze"
@@ -105,8 +105,7 @@ jobs:
             case "alignment"
                 preset = string(getenv("RELEASE_PRESET")); if strlength(preset) == 0, preset = "standard"; end
                 targets = "msis";
-                if preset == "precise"   % msis21 and the DE440 kernel, which this run otherwise does not fetch
-                    setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'FetchData', "never", 'FetchKernels', "ifMissing", 'FetchGroops', "never", 'FetchPool', "never");
+                if preset == "precise"   % msis21 (from <pool>/ModelSources) and the DE440 kernel (<pool>/SPICE), placed by hand
                     targets = ["msis" "msis21"];
                 end
                 for target = targets

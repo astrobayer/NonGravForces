@@ -7,7 +7,7 @@ function [epoch, lla, rho, aux] = readSwarmDensity(files, options)
 %   Reads ESA's Level-2 thermosphere density of Swarm A, B or C derived from
 %   precise orbit determination ALONE (no accelerometer), as the VirES for
 %   Swarm HAPI server serves it: CSV with the HAPI JSON header in '#' lines,
-%   which is what setupNonGravForces('FetchPool') stores in DATAPOOL and what
+%   which is what the user saves into the pool (NonGravForces.fetchCatalog row swarm) and what
 %   tools/cutFixtures.py cuts into data/samples/swarm. The header is decoded
 %   and the columns are found BY NAME, and their units are checked against
 %   what this reader converts from; a reordered or relabelled product is
@@ -201,7 +201,7 @@ txt = fileread(file);
 lines = splitlines(string(txt));
 isHead = startsWith(lines, "#");
 if ~any(isHead) || ~startsWith(strtrim(extractAfter(lines(find(isHead, 1)), 1)), "{")
-    NonGravForces.fail(unit, "dataFormat", "%s has no HAPI JSON header ('#{' first) -> fetch it through setupNonGravForces('FetchPool')", file);
+    NonGravForces.fail(unit, "dataFormat", "%s has no HAPI JSON header ('#{' first) -> save the HAPI reply with include=header, as NonGravForces.fetchCatalog row swarm says", file);
 end
 try
     hdr = jsondecode(char(strjoin(extractAfter(lines(isHead), 1), newline)));

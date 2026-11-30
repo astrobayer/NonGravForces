@@ -4,7 +4,7 @@
 #
 # tools/densityDriverFit.m does the work and prints the tables into this log; nothing is committed.
 # On demand only (since 2026-11-22 a manual call of the shared local workflow, ci-admin CI_GUIDE
-# B.3); the Swarm months must be in the pool first (fetch-data.yml, input 'swarm').
+# B.3); the Swarm months must be in the pool first (placed by hand, as setupNonGravForces prints).
 name: Density driver fit
 
 on:
@@ -17,7 +17,7 @@ on:
         description: "last month, yyyy-mm"
         default: "2026-08"
       missions:
-        description: "space-separated: swarm champ grace gracefo (TOLEOS months via fetch-data input 'densities')"
+        description: "space-separated: swarm champ grace gracefo (TOLEOS months placed in the pool by hand)"
         default: "swarm"
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
             fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
         end
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", 'FetchPool', "never");
+        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
         rep = NonGravForces.buildMex('Target', "msis");
         assert(rep.upToDate, "densityFit:mex", "MEX target msis did not build");
         R = densityDriverFit('First', string(getenv("FIT_FIRST")), 'Last', string(getenv("FIT_LAST")), 'Missions', split(strtrim(string(getenv("FIT_MISSIONS"))))');

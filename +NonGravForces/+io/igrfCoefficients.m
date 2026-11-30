@@ -94,7 +94,7 @@ arguments
 end
 unit = "igrfCoefficients";
 if ~isfile(file)
-    NonGravForces.fail(unit, "dataMissing", "the IGRF coefficient file %s does not exist -> setupNonGravForces fetches it, or download it from https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt", file);
+    NonGravForces.fail(unit, "dataMissing", "the IGRF coefficient file %s does not exist -> download it from https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt", file);
 end
 lines = splitlines(string(fileread(file)));
 lines = lines(strlength(strtrim(lines)) > 0);
