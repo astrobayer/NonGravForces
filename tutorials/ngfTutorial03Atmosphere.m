@@ -56,7 +56,7 @@ fprintf('height above a SPHERE of the equatorial radius instead: %.1f .. %.1f km
 % (8 x K, number densities in 1/m^3, in the order of |NonGravForces.const().speciesName|) and
 % |T| (2 x K, K: exospheric temperature and temperature at the satellite). The other backends,
 % NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from
-% sources that |setupNonGravForces| fetches; the loop below uses them when they are built and
+% sources you place in the data pool (|setupNonGravForces| prints where from); the loop below uses them when they are built and
 % prints the refusal otherwise.
 [rho, sp, T, info] = NonGravForces.env.density("msis00", ep, lla, sw);
 fprintf('msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n', min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));
@@ -207,7 +207,7 @@ legend("TOLEOS (accelerometer)", "NRLMSISE-00", "NRLMSISE-00 x combined scale", 
 % it as v - Rdot (R' r), with R and Rdot from the same |referenceSystem| rotation that made the
 % GCRS state - never a hand-written omega x r, which would miss polar motion and the length of
 % day. Inputs and outputs are GCRS, m and m/s. "hwm14" adds NRL's Horizontal Wind Model 14
-% (quiet-time winds of 40-80 m/s); it is compiled from sources |setupNonGravForces| fetches and
+% (quiet-time winds of 40-80 m/s); it is compiled from sources you place in the data pool and
 % is the precise preset's choice, so it is not used in this offline tutorial.
 [vrel, winfo] = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop);
 turn = atan2d(vecnorm(cross(v, vrel)), dot(v, vrel));

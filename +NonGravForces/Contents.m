@@ -1,5 +1,5 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 0.22.0  28-Nov-2026
+% Version 1.0.0  30-Nov-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | series |
@@ -15,11 +15,11 @@
 %   buildMex           - Build the MEX gateways in mex/ (msis, msis21, hwm14, dtm2020,
 %                        kernel, rhs; never committed) or report their state
 %   provenance         - Metadata record that travels with every result
-%   fetchCatalog       - Everything setupNonGravForces can fetch: ids, spans, sizes,
-%                        licence classes, and the expansion of a day/month selection
-%   dataPool           - The root of the shared data pool every downloaded data file
-%                        goes to: 'DataPool', else DATAPOOL, else the preference
-%                        astrobayer/dataPool (READING_DATA_POOL warned, 0.22.x only)
+%   fetchCatalog       - Every product the toolbox reads: where to download it, which
+%                        files, the folder below the pool; [ok]/[missing] per product
+%   dataPool           - The root of the shared data pool where the user places every
+%                        product: 'DataPool', else DATAPOOL, else the preference
+%                        astrobayer/dataPool (READING_DATA_POOL warned)
 %
 % Layers (see doc)
 %   io      - readers over gracefoReading, space weather, mass, CERES, IGRF

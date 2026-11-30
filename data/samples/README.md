@@ -55,9 +55,9 @@ published. IMU1B is NOT a rate: each record is one gyro's filtered, ACCUMULATED 
 ## itsg/ — TU Graz operational orbit products (N-12 attitude; an external force series for O-19)
 
 Excerpts of the Institute of Geodesy's operational products, `https://ftp.tugraz.at/pub/ITSG/satelliteOrbitProducts/operational/<satellite>/<product>/<year>/`,
-first fetched 2026-10-26 by `.github/workflows/fetch-data.yml` (run 40361879447). The full products are fetched by
-`setupNonGravForces('FetchPool', ...)` into `<DATAPOOL>/ITSG/operational/<satellite>/<product>/<year>/` and cut by
-`tools/cutFixtures.py`; the workflow does both on the CI runner. Free of charge for
+first fetched 2026-10-26 by `.github/workflows/fetch-data.yml` (run 40361879447). The full products are downloaded by
+the user into `<DATAPOOL>/ITSG/operational/<satellite>/<product>/<year>/` (fetched by `setupNonGravForces('FetchPool', ...)`
+until 0.22, and by that workflow on the CI runner until it was deleted in 1.0.0) and cut by `tools/cutFixtures.py`. Free of charge for
 any use; publications acknowledge TU Graz (their `README.txt`). GRACE-1/-2 are GRACE-A/-B, GRACEFO-1/-2 are GRACE-C/-D. Days: 2008-01-01 (A, B) and 2020-01-01..03 (C, D).
 
 Each file is the **first 600 epochs (10 s sampling, 00:00:00 to 01:39:50 GPS)** of the day, GROOPS instrument format

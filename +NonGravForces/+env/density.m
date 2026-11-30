@@ -25,7 +25,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                  for drag above ~500 km; 'AnomalousOxygen', false gives gtd7.
 %     msis21       NRLMSIS 2.1 (NRL 2022; formulation Emmert et al. 2021) through the MEX of NRL's
 %                  unmodified Fortran, compiled in double precision
-%                  (NonGravForces.buildMex; setupNonGravForces fetches the package).
+%                  (NonGravForces.buildMex; the user places the package in <pool>/ModelSources).
 %                  The same drivers as msis00, with the same meaning (MSISCALC's
 %                  header: previous-day F10.7, 81-day centred mean, ap history read
 %                  when 7xK). The model forms local time from UT and longitude
@@ -44,7 +44,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %     dtm2020      DTM2020 operational (Bruinsma & Boniface 2021; CNES), driven by F10.7 and Kp,
 %                  through the MEX of CNES's unmodified subroutines as SWAMI's MCM repository
 %                  ships them, compiled in double precision (NonGravForces.buildMex;
-%                  setupNonGravForces fetches them). Fitted to the TU Delft CHAMP, GOCE and
+%                  placed in <pool>/ModelSources by the user). Fitted to the TU Delft CHAMP, GOCE and
 %                  Swarm-A densities, which were derived with high-fidelity satellite models:
 %                  on average 20-25 % below DTM2013 (SWAMI's documentation). Drivers from a
 %                  celestrak-family spaceWeather struct: previous-day observed F10.7, the
@@ -144,7 +144,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   NonGravForces:density:inputExponential  "exponential" without a complete
 %                                           Exponential struct
 %   NonGravForces:density:numericNaN        NaN in lla or in the drivers
-%   NonGravForces:density:depMissing        the backend's MEX is not built (e.g. its model left out by setupNonGravForces 'Models')
+%   NonGravForces:density:depMissing        the backend's MEX is not built (e.g. its model source not placed in <pool>/ModelSources)
 %   NonGravForces:density:inputOption       LocalSolarTime_h given to msis21, which forms local time itself
 %   NonGravForces:density:inputRange        dtm2020 below 150 km
 %   NonGravForces:dtm2020Gateway:*          path, coefficient file and screening errors of the gateway, unwrapped
@@ -208,7 +208,7 @@ switch model
         drv = localDrivers(unit, epoch, sw, options.Drivers, K);
         gw = fullfile(fileparts(mfilename('fullpath')), 'private', "msisGateway." + mexext);
         if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the NRLMSISE-00 MEX %s is not built -> run setupNonGravForces with 'Models' including nrlmsise00 (fetches its source) and NonGravForces.buildMex once on this machine", gw);
+            NonGravForces.fail(unit, "depMissing", "the NRLMSISE-00 MEX %s is not built -> place its source in <pool>/ModelSources/nrlmsise00 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
         end
         utc = referenceSystem.convertTimeScale(epoch, "UTC");
         dt = referenceSystem.epochTo(utc, "datetime");
@@ -242,7 +242,7 @@ switch model
         here = fullfile(fileparts(mfilename('fullpath')), 'private');
         gw = fullfile(here, "msis21Gateway." + mexext);
         if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the NRLMSIS 2.1 MEX %s is not built -> run setupNonGravForces with 'Models' including nrlmsis21 (fetches NRL's package) and NonGravForces.buildMex once on this machine", gw);
+            NonGravForces.fail(unit, "depMissing", "the NRLMSIS 2.1 MEX %s is not built -> place its source in <pool>/ModelSources/nrlmsis21 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
         end
         utc = referenceSystem.convertTimeScale(epoch, "UTC");
         dt = referenceSystem.epochTo(utc, "datetime");
@@ -266,7 +266,7 @@ switch model
         here = fullfile(fileparts(mfilename('fullpath')), 'private');
         gw = fullfile(here, "dtm2020Gateway." + mexext);
         if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the DTM2020 MEX %s is not built -> run setupNonGravForces with 'Models' including dtm2020 (fetches CNES's files) and NonGravForces.buildMex once on this machine", gw);
+            NonGravForces.fail(unit, "depMissing", "the DTM2020 MEX %s is not built -> place its source in <pool>/ModelSources/dtm2020 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
         end
         utc = referenceSystem.convertTimeScale(epoch, "UTC");
         dt = referenceSystem.epochTo(utc, "datetime");

@@ -3,9 +3,8 @@
 
     python3 tools/cutFixtures.py --pool <DATAPOOL root> [--out <repository root>]
 
-setupNonGravForces('FetchPool', ...) is what FETCHES (it is the one place of the toolbox that
-touches the network, and it owns every URL). This script only READS what setup put into the
-pool and writes the excerpts the tests are allowed to see:
+The user downloads the products into the pool (NonGravForces.fetchCatalog says where from; until 0.22
+setupNonGravForces fetched them). This script only READS what is in the pool and writes the excerpts the tests are allowed to see:
 
   data/spaceweather/dst<yymm>.for.request      Kyoto final Dst, whole months, unchanged
   data/spaceweather/radio_flux_*_observation_2007-09_2008-03_2019-09_2020-03.txt
@@ -152,7 +151,7 @@ def dst_months(days):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--pool", required=True, help="DATAPOOL root that setupNonGravForces('FetchPool') filled")
+    ap.add_argument("--pool", required=True, help="DATAPOOL root holding the products")
     ap.add_argument("--out", default=".", help="repository root to write the excerpts into")
     ap.add_argument("--days", nargs="*", default=DAYS)
     a = ap.parse_args()
@@ -253,7 +252,7 @@ def main():
     print("\n".join(report))
     if missing:
         print("NOT CUT:\n  " + "\n  ".join(missing))
-        print("-> run setupNonGravForces('FetchPool', \"ifMissing\", 'DataPool', <pool>) first")
+        print("-> download the products into the pool first, as setupNonGravForces prints")
         return 1
     return 0
 

@@ -149,11 +149,13 @@ Most of the architecture is invisible from outside. Four decisions are not.
 \item \textbf{A C compiler}, for the compiled density and kernel paths. On Windows this is the
  MinGW-w64 support package. MATLAB routinely forgets where it is; \texttt{NonGravForces.buildMex}
  locates it itself and runs \texttt{mex -setup C} for the session, so you should not have to.
-\item \textbf{Git}, and roughly \SI{1}{\giga\byte} of disk if you fetch the optional data.
+\item \textbf{Git}, and disk for the data pool if you download the optional data (from a few
+ megabytes for the reference files to several gigabytes for whole months of Level-1B).
 \end{itemize}
 
 \noindent You do \emph{not} need \LaTeX, GROOPS, or any of the third-party atmosphere models: the
-last are fetched from their maintainers at pinned versions when you ask for them.
+last are obtained by you from their maintainers, at the pinned versions the data catalogue names,
+when you want the backends that need them.
 
 \section{Getting the code}
 Clone the toolbox and its dependencies \emph{as siblings}, in one directory. referenceSystem and
@@ -190,73 +192,73 @@ setupNonGravForces
 \noindent \texttt{setupNonGravForces} adds the toolbox root, \texttt{tests/}, \texttt{tools/},
 \texttt{demos/} and \texttt{tutorials/} to the path and registers the documentation. It prints a line for everything it does.
 
-\section{What setup fetches, and what it refuses to}
-\textbf{Setup is the only place in the toolbox that touches the network}, it does so only when
-something is missing, and it says so when it does. \texttt{NonGravForces.buildMex} never fetches:
-it refuses and names setup. An installer may reach the network; a build step may not.
+\section{What setup does, and where the data come from}
+\textbf{Nothing in the toolbox touches the network} (1.0.0): neither \texttt{setupNonGravForces} nor any
+other unit downloads anything, and a static check refuses \texttt{websave}, \texttt{webread},
+\texttt{urlread} and their relatives in the toolbox's code. You download every data product and every
+model source yourself, into the data pool; setup tells you what is missing, where it comes from and
+where it goes.
 
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}llp{7.2cm}@{}}\toprule
 Option & Default & What it controls\\\midrule
+\texttt{'Verbose'} & \texttt{true} & Print the dependency table, the MEX state and the data catalogue.\\
 \texttt{'Save'} & \texttt{true} & \texttt{savepath} after the path is set, and a given \texttt{'DataPool'}
  written into the preference \texttt{astrobayer/dataPool}; \texttt{false} writes neither.\\
 \texttt{'Build'} & \texttt{"auto"} & \texttt{NonGravForces.buildMex} for every MEX target that is missing or
  stale and whose sources are on disk (\texttt{"always"} rebuilds all, \texttt{"never"} only checks). A
  failed build is reported in \texttt{info.build}, never raised.\\
-\texttt{'FetchMsis'} & \texttt{"ifMissing"} & NRLMSISE-00 and NRLMSIS 2.1 source, cloned at a
- pinned commit from its maintainer. Not redistributed here: it carries no redistribution grant.\\
-\texttt{'Models'} & all four & Which model sources \texttt{'FetchMsis'} may fetch: any of
- \texttt{"nrlmsise00"} (licence unstated), \texttt{"nrlmsis21"} (NRL, academic use),
- \texttt{"hwm14"} (unstated), \texttt{"dtm2020"} (CNES, academic use); the terms are
- \texttt{NonGravForces.fetchCatalog}'s \texttt{licence} and \texttt{licenceText} columns. A model left out
- is never fetched, \texttt{buildMex} skips its gateway and reports why, and a call that needs it
- refuses (\texttt{density:depMissing}, \texttt{wind:depMissing}); \texttt{info.modelsLeftOut} lists them.\\
-\texttt{'FetchData'} & \texttt{"ifMissing"} & IERS Earth orientation (through
- \texttt{referenceSystem.downloadEop}, its owner), CelesTrak space weather, IGRF-14, CERES EBAF, and
- GRACE-FO Level-1B from the GFZ ISDC archive, into the data pool.\\
-\texttt{'FetchKernels'} & \texttt{"ifMissing"} & The DE440 planetary ephemeris through
- \texttt{referenceSystem.downloadKernels}, pinned by SHA-256, into \texttt{<pool>/SPICE}.\\
-\texttt{'FetchGroops'} & \texttt{"ifMissing"} & The GROOPS CERES grids; two of the files are
- \SI{1.25}{\giga\byte} \emph{each} (default \emph{never} until 0.22.0).\\
-\texttt{'FetchPool'} & \texttt{"ifMissing"} & The observations of the reference days and months
- (\texttt{'PoolDays'}, \texttt{'PoolMonths'}, \texttt{'SwarmMonths'}, \texttt{'DensityMonths'}), whose
- defaults are \texttt{NonGravForces.fetchCatalog}'s default extent: 2008-01-01 and 2020-01-01..03, and
- the months 2008-01 and 2020-01 where the product has them.\\
-\texttt{'DataPool'} & \texttt{""} & The data pool, where \emph{every} downloaded data file goes; the
- default is the \texttt{DATAPOOL} environment variable, then the preference \texttt{astrobayer/dataPool},
- then (in 0.22.x only, with a warning) the older \texttt{READING\_DATA\_POOL}
- (\texttt{NonGravForces.dataPool}). Without one, setup warns and every data fetch is skipped.\\
+\texttt{'DataPool'} & \texttt{""} & The root of the data pool. The default is the \texttt{DATAPOOL}
+ environment variable, then the preference \texttt{astrobayer/dataPool}, then (for one more release,
+ with a warning) the older \texttt{READING\_DATA\_POOL} (\texttt{NonGravForces.dataPool}). Without one,
+ setup prints the catalogue with \texttt{<pool>} and how to set \texttt{DATAPOOL}.\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\noindent \textbf{Everything is on by default} (the data-pool convention of 28 November 2026,
-\texttt{docs/DATA\_POOL.md}): a bare \texttt{setupNonGravForces} saves the path, builds the MEX, fetches the
-model sources and downloads up to about \SI{7.6}{\giga\byte} into the pool (the figure is printed before
-the first download; most of it is the 31 Level-1B days of January 2020 and the two GROOPS climatologies).
+\noindent The options of 0.x that downloaded --- \texttt{'FetchMsis'}, \texttt{'Models'},
+\texttt{'FetchData'}, \texttt{'FetchKernels'}, \texttt{'FetchGroops'}, \texttt{'FetchPool'},
+\texttt{'PoolDays'}, \texttt{'PoolMonths'}, \texttt{'SwarmMonths'}, \texttt{'DensityMonths'},
+\texttt{'Items'} and \texttt{'Downloader'} --- were removed in 1.0.0 and raise
+\texttt{setupNonGravForces:removedOption}, so a script written for 0.22 cannot silently skip a step it
+relied on.
 
-\noindent \textbf{Data go to the pool, never into the toolbox} (owner, 8 November 2026). The pool is
-laid out by product and shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/},
-\texttt{SpaceWeather/}, \texttt{IGRF/}, \texttt{CERES/EBAF/}, \texttt{EarthRadiationPressure/},
-\texttt{GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/}, \texttt{ITSG/}, \texttt{Swarm/}, \texttt{TOLEOS/}. Only
-the model sources with their coefficient files, the compiled MEX and the committed excerpts under
-\texttt{data/} live in the toolbox. The tests read the DE440 kernel from \texttt{<pool>/SPICE}, so the
-suite needs a pool.
+\noindent \textbf{The data catalogue.} A bare \texttt{setupNonGravForces} puts the toolbox on the path
+(saved), builds the MEX gateways, and prints one line per product: \texttt{[ok]} with its folder when the
+product is in the pool, \texttt{[missing]} followed by where to download it, which files, what to do with
+them and the folder below the pool where they go, or \texttt{[no pool]} with the same instructions when
+no pool is named. Missing data never make setup fail; \texttt{info.missing} lists them.
+\texttt{NonGravForces.fetchCatalog} returns the same table (one row per product: folder, source, files,
+licence, owner and pins) and \texttt{docs/DATA\_POOL.md} section 6 prints it. EOP and the DE440 kernel
+\texttt{de440s.bsp} are documented by referenceSystem, GRACE-FO Level-1B by gracefoReading; the
+catalogue points there for them.
 
-\noindent Every fetch is verified by content, not by HTTP status: a status code is not a file, and
-one of these URLs answers \texttt{200} with an HTML error page. Every downloaded file is hashed on
-\emph{every} call, not only when it is first downloaded, because a check that runs only on download
-protects only the first run.
+\noindent \textbf{Data go to the pool, never into the toolbox}. The pool is laid out by product and
+shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/}, \texttt{SpaceWeather/},
+\texttt{IGRF/}, \texttt{CERES/EBAF/}, \texttt{EarthRadiationPressure/},
+\texttt{GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/}, \texttt{ITSG/}, \texttt{Swarm/}, \texttt{TOLEOS/},
+\texttt{ModelSources/}. Only the compiled MEX and the committed excerpts under \texttt{data/} live in
+the toolbox.
 
-To install without any network access at all:
+\noindent \textbf{The model sources.} NRLMSISE-00, NRLMSIS~2.1, HWM14 and DTM2020 carry no right to
+redistribute them (\texttt{THIRD-PARTY-NOTICES.md}), so you obtain each once, at the version the
+catalogue pins, and place it in \texttt{<pool>/ModelSources/<id>} (\texttt{nrlmsise00},
+\texttt{nrlmsis21}, \texttt{hwm14}, \texttt{dtm2020}). \texttt{NonGravForces.buildMex} looks for each in
+its option (\texttt{'MsisSource'}, \texttt{'Msis21Source'}, \texttt{'Hwm14Source'},
+\texttt{'Dtm2020Source'}), then the environment variable (\texttt{NGF\_NRLMSISE00},
+\texttt{NGF\_NRLMSIS21}, \texttt{NGF\_HWM14}, \texttt{NGF\_DTM2020}), then \texttt{mex/<id>} when it
+holds the source, then the pool. Check a copy against the catalogue's pins (\texttt{pin} column) before
+you build it.
+
+\noindent To install without building anything and without writing \texttt{pathdef.m}:
 
 \begin{lstlisting}
-setupNonGravForces('FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", ...
-    'FetchGroops', "never", 'FetchPool', "never")
+info = setupNonGravForces('Build', "never", 'Save', false);
+info.missing                       % the products not in the pool
 \end{lstlisting}
 
-\noindent Everything except the \texttt{msis00} and \texttt{msis21} density backends works without
-any of it.
+\noindent Everything except the \texttt{msis00}, \texttt{msis21} and \texttt{dtm2020} density backends
+and HWM14 winds works without any model source.
 
 \section{Building the compiled parts}
 \begin{lstlisting}
@@ -271,13 +273,19 @@ rather than raising, so a user without \texttt{gjToolbox} still gets the other f
 
 \section{Verifying the installation}
 \begin{lstlisting}
-runNgfTests                      % the suite; 'ExcludeSlow', false adds the speed tag
+runNgfTests                      % the fast tier: committed data only
+runNgfTests('Tier', "all")       % adds the speed tier and the realdata tier
 NonGravForces.dependencyReport   % what is present, which version, and what is missing
 doc NonGravForces                % the browsable documentation
 \end{lstlisting}
 
-\noindent If you want exactly what continuous integration runs --- dependencies installed from the
-sibling folders, the suite, and a single verdict --- run \texttt{matlab -batch ciGate}. It raises
+\noindent The tests come in tiers: \texttt{"fast"} (the default; every test without the tags
+\texttt{speed}, \texttt{extended} and \texttt{realdata}, on committed data only, run on every pull
+request), \texttt{"speed"} (the slow tests, the tutorials and the demos), \texttt{"realdata"} (reads
+\texttt{<pool>/SPICE/de440s.bsp} and skips when it is absent) and \texttt{"all"}; the last three are run
+by hand. If you want exactly what continuous integration runs --- dependencies installed from the
+sibling folders, the suite, and a single verdict --- run \texttt{matlab -batch ciGate}
+(\texttt{ciGate('Tier', ...)} picks the tier, \texttt{"fast"} by default). It raises
 \texttt{NonGravForces:ciGate:red} on any failure, so a batch call exits non-zero. It restores your
 saved MATLAB path afterwards: dependency setups call \texttt{savepath}, and a gate has no business
 rewriting your environment.
@@ -308,7 +316,7 @@ cell, or run it whole), a page in the Help browser (\texttt{doc NonGravForces}, 
 and the section of this chapter that shows its code with the output and figures of a RECORDED run on the
 CI runner --- not text written about the output. \texttt{tools/makeTutorialsTex.py} refuses a record
 whose code differs from the script, so nothing printed here belongs to code that is no longer there,
-and \texttt{tests/tNgfTutorials.m} runs every tutorial that needs no data pool in every gate. They run
+and \texttt{tests/tNgfTutorials.m} runs every tutorial that needs no data pool in the speed tier. They run
 on the data committed in \texttt{data/} (the GRACE-C excerpts of 2020-01-01..03 and the space-weather,
 Swarm and EOP excerpts around them); the one that needs a whole month says so in its header.
 
@@ -1006,12 +1014,13 @@ The first and last 703 samples (\SI{70.3}{s}) of an arc are marked invalid in \t
 \end{itemize}
 
 \section{Data the toolbox does not ship}
-Level-1B products, CERES grids, the DE440 ephemeris and the atmosphere model sources are fetched or
-supplied by you into the data pool (the folder \texttt{DATAPOOL} names), never redistributed. What
+Level-1B products, CERES grids, the DE440 ephemeris and the atmosphere model sources are downloaded
+by you into the data pool (the folder \texttt{DATAPOOL} names), never redistributed;
+\texttt{setupNonGravForces} prints where each comes from. What
 the toolbox does ship are short EXCERPTS of real data in \texttt{data/} (ten minutes of GRACE-C's
 2020-01-01, 30 minutes of 2020-01-01..03, the Earth orientation, space weather and Swarm densities
 around them): every demo, every tutorial that says \emph{Requirements: none} and every test runs on
-them, and the gate runs all of them.
+them: the fast tier runs every such test, the speed tier the demos and tutorials.
 
 %=======================================================================================
 \appendix

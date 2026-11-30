@@ -79,7 +79,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function flowShadowTableContract(tc)
             % Method "table": the table itself (both cones), the struct it returns, and what it refuses.
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
@@ -108,6 +108,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyErrorId(@() g(tc.mm, vb, [950 1000 1050], 'Method', "table", 'Lut', lut), 'NonGravForces:flowShadow:inputShape');
             tc.verifyErrorId(@() g(tc.mm, vb, [950 -1], 'Method', "table", 'Lut', lut), 'NonGravForces:flowShadow:inputRange');
         end
+    end
+    methods (Test, TestTags = {'contract'})
         function flowShadowContract(tc)
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4, 'Samples', 10);
             vb = 7600 * [-1 -0.99; 0.02 0.1; 0.01 -0.05]; vb = 7600 * vb ./ vecnorm(vb); T = [950 1000];
@@ -223,7 +225,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function flowShadowTableReference(tc)
             % The table against the computation it tabulates (Method lut), over GRACE-FO's stream: yaw +-4 deg, pitch
             % +-1 deg about both +x and -x, s_O 7..10. Measured 2026-10-17 on 81952 epochs of ten real days (C and D):
@@ -241,6 +243,8 @@ classdef tNgfGeometry < NgfTestCase
                 "trilinear at 0.5 deg and 0.5 in s_O; measured 1.2e-3 on 81952 real epochs (2026-10-17)");
             tc.verifyEqual(St.beam, Se.beam);
         end
+    end
+    methods (Test, TestTags = {'reference'})
         function flowShadowReference(tc)
             % Oracle: tools/pyxcheck/tpmc_check.py, a standard-library test-particle Monte Carlo of the incident number,
             % normal-momentum and tangential-momentum fluxes on a tiny plate screened by a wall, written from a physics
@@ -354,6 +358,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyBoundAndRecord("nadir absorbed flux: per-source minus Sun-only occlusion (F2 regression)", ...
                 -min(it.absorbed_W_m2(7, :) - itOld.absorbed_W_m2(7, :)), 0, "W/m^2", "per-source occlusion never absorbs less than the Sun column forced onto the Earth tiles");
         end
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
         function flowShadowTablePrecision(tc)
             % At its own nodes the table returns what it stored, and what it stored is Method lut at that node: a node
             % read back differs from the exact evaluation there only by the rounding of the node's coordinates.
@@ -371,6 +377,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyBoundAndRecord("flowShadow table at its nodes vs Method lut there", err, 1e-10, "-", ...
                 "node coordinates rebuilt from v/|v| carry a few ulp, times a slope below 1e2 per unit of tan");
         end
+    end
+    methods (Test, TestTags = {'precision'})
         function flowShadowPrecision(tc)
             % Without occlusion the directional integrals ARE Sentman's incident coefficients (number flux, normal and
             % tangential momentum): an identity of kinetic theory, so the comparison measures the quadrature alone.
@@ -454,7 +462,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'vectorization'})
+    methods (Test, TestTags = {'vectorization', 'extended'})
         function flowShadowTableVectorization(tc)
             % Element by element, inside and outside the table alike: a batch equals its epochs one at a time, bitwise.
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
@@ -467,6 +475,8 @@ classdef tNgfGeometry < NgfTestCase
                 tc.verifyEqual(Sk.tangential, S.tangential(:, k, :)); tc.verifyEqual(Sk.tableFallback, S.tableFallback(k));
             end
         end
+    end
+    methods (Test, TestTags = {'vectorization'})
         function flowShadowVectorization(tc)
             % five epochs at once equal five single epochs, bitwise: every sum runs along a dimension whose length does
             % not depend on the number of epochs
@@ -525,7 +535,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function flowShadowTableRobustness(tc)
             % Outside the table -- a stream 20 deg off the axis, side-on, or a speed ratio beyond [5, 12] -- the epoch is
             % computed exactly, bitwise as Method lut computes it, and flagged; the epochs inside are not disturbed.
@@ -542,6 +552,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyEqual(S1.number, S.number(:, 1, :));
             tc.verifyTrue(all(S.number(:) >= 0 & S.number(:) <= 1 & S.normal(:) >= 0 & S.normal(:) <= 1));
         end
+    end
+    methods (Test, TestTags = {'robustness'})
         function flowShadowRobustness(tc)
             % the stream exactly along a plate normal (no tangential direction), exactly edge-on, exactly leeward, a very cold
             % and a very hot gas, and no epochs at all: finite ratios in [0, 1], and exactly 1 on GRACE-FO plates nothing screens
@@ -635,7 +647,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function flowShadowTableMetamorphic(tc)
             % Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
             % recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
@@ -654,6 +666,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyBoundAndRecord("Model drag, flowShadow table vs exact (sample arc)", d / max(vecnorm(ie.drag)), 1e-4, "rel", ...
                 "measured 6.7e-13 m/s^2 of 4.5e-8 on real days (1.5e-5); bound ~7x");
         end
+    end
+    methods (Test, TestTags = {'metamorphic'})
         function flowShadowMetamorphic(tc)
             % (1) the beam field IS selfShadow along v_rel, bitwise; (2) mirroring the stream in y swaps starboard and port;
             % (3) as the gas cools (s -> inf) every ratio converges on the beam value: the error falls as s rises.
@@ -683,6 +697,8 @@ classdef tNgfGeometry < NgfTestCase
             p = NonGravForces.geom.boxWing([1 0.5 2], o);
             tc.verifyEqual(sort(p.A), sort(a.A));
         end
+    end
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function selfShadowMetamorphic(tc)
             % (1) sampling convergence: the 40- and 100-sample casts differ by less than the sampling bound 2/40;
             % (2) the table read at its own nodes returns the stored values (bilinear weights (1,0,0,0)); (3) the table
@@ -711,6 +727,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyBoundAndRecord("back-facing direction vs its mirror (nadir plate)", max(abs(fb(k, :) - fmir(k, :))), 0, "-", ...
                 "the same rays are cast: the mirror of the mirror is the direction itself to rounding, and the occlusion test is discrete");
         end
+    end
+    methods (Test, TestTags = {'metamorphic'})
         function thermalStateMetamorphic(tc)
             % Energy balance in steady state (emitted = absorbed + internal) exactly; doubling every pressure raises every
             % steady temperature by 2^(1/4); a transient run from the steady state stays there.

@@ -13,7 +13,7 @@ classdef tNgfCompareCalibrations < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function compareCalibrationsContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.1, 'Seed', 2);
             [T, info] = NonGravForces.app.compareCalibrations(obs, ref, tc.Specs, 'Names', tc.Names);
@@ -76,7 +76,7 @@ classdef tNgfCompareCalibrations < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function compareCalibrationsPrecision(tc)
             % The planted bias order (linear on x and z, constant on y) against a flexible spline:
             % CV must pick the truth on every axis of every seeded realisation, and AIC is recorded
@@ -104,7 +104,7 @@ classdef tNgfCompareCalibrations < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'vectorization'})
+    methods (Test, TestTags = {'vectorization', 'extended'})
         function compareCalibrationsVectorization(tc)
             % Candidates compared together equal candidates compared one at a time, bitwise: the folds
             % and the buffer depend on the observation only, and each candidate's fit on a fold is
@@ -121,7 +121,7 @@ classdef tNgfCompareCalibrations < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function compareCalibrationsRobustness(tc)
             % The default pair carries spikes and a mid-arc gap: every fold still scores finitely.
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.1, 'Seed', 5);
@@ -139,7 +139,7 @@ classdef tNgfCompareCalibrations < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function compareCalibrationsMetamorphic(tc)
             % Reordering the candidates permutes the rows, bitwise, and leaves the winners alone;
             % a 'Fit' pair a spec repeats is overridden by the spec.

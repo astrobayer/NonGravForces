@@ -29,7 +29,7 @@ classdef tNgfTools < NgfTestCase
 %   repository. A test run must not restate the fact it is supposed to protect.
 %
 % Created 2026-09-18 by Claude Opus 5 (Anthropic).
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function benchmarkRunsAndKeepsItsShape(tc)
             % The smallest run that still exercises every path: one batch size, one timed
             % repetition. The cost is dominated by reading the arc and building the two Models,
@@ -61,6 +61,8 @@ classdef tNgfTools < NgfTestCase
             % the exact shape of claim that made O-29 survive ten days of quotation.
             tc.verifyTrue(all(T.epochs >= 1), 'every row records the batch size it was timed at');
         end
+    end
+    methods (Test, TestTags = {'contract'})
 
         function benchmarkRefusesAnArcItDoesNotHave(tc)
             % The committed GNV1B excerpt is an excerpt, so a large enough batch has no states to

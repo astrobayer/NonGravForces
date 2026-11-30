@@ -25,9 +25,17 @@ PKG = os.path.join(ROOT, "+NonGravForces")
 TAXONOMY = ("input", "dep", "data", "numeric", "unsupported", "notImplemented")
 PRINT_ALLOWED = {"dependencyReport.m"}
 findings = []
+warnings = []
 
 def note(msg):
     findings.append(msg)
+
+def warn(msg):
+    # A STALE MEASUREMENT IS A WARNING, NOT A REFUSAL (D7 of the plan of 2026-11-29, approved by the
+    # owner): the benchmark and the regression baseline are measured when the owner starts them
+    # (release-checks.yml), never on a pull request, so a version bump must not turn the PR red.
+    # Printed here and as a GitHub annotation, so it shows on the PR; the release notes repeat it.
+    warnings.append(msg)
 
 # 1. catalogue <-> files
 rows = list(csv.DictReader(open(os.path.join(ROOT, "doc", "functionlist.csv"), encoding="utf-8")))
@@ -453,7 +461,7 @@ else:
         note("tools/benchmark_reference.csv has no '# generated ... toolbox <version>' header -> "
              "re-run tools/benchmark.m; the header is what dates the numbers")
     elif version and stamp.group(2) != version:
-        note("tools/benchmark_reference.csv was measured against toolbox %s but this tree is %s "
+        warn("tools/benchmark_reference.csv was measured against toolbox %s but this tree is %s "
              "-> re-run tools/benchmark.m and commit it, or the per-epoch figures it licenses "
              "describe code that has moved" % (stamp.group(2), version))
     # A CLOSED set, every member of which ASSERTS that the number is not current. The marker must
@@ -513,7 +521,7 @@ else:
         bmeta = {}
         note("tools/baseline_reference.json is not readable JSON (%s) -> regenerate it" % e)
     if version and bmeta.get("toolbox") != version:
-        note("tools/baseline_reference.json was last verified at toolbox %s but this tree is %s "
+        warn("tools/baseline_reference.json was last verified at toolbox %s but this tree is %s "
              "-> run tools/regressionBaseline on the DATAPOOL (Mode \"compare\") before the release"
              % (bmeta.get("toolbox"), version))
 
@@ -553,9 +561,42 @@ if TUTS:
             note("tutorials: %s has no published page doc/html/tutorials/%s.html -> record it "
                  "(release-checks, what: tutorials)" % (t, t))
 
+# 16. NOTHING SHIPPED REACHES THE NETWORK (1.0.0; D1 of the plan of 2026-11-29: no toolbox
+#     fetches data). The user downloads every product and places it in the pool; setupNonGravForces
+#     prints where from. So no .m file of the repository -- package, setup, tests, tools, demos,
+#     tutorials -- may CALL websave, webread, webwrite, urlread, urlwrite, matlab.net.http or ftp(.
+#     Comment lines are not calls (a help text may name what is banned); a call inside a string, an
+#     eval, is beyond a static check and is the reviewer's.
+#     WHAT IT DOES NOT CHECK: system('git ...'), curl through system, Java or .NET networking, and
+#     the workflows (a workflow that downloads is a change to CI, reviewed as such).
+NET = re.compile(r"\b(websave|webread|webwrite|urlread|urlwrite)\s*\(|\bmatlab\.net\.http\b|\bftp\s*\(")
+for dirpath, dirnames, filenames in os.walk(ROOT):
+    dirnames[:] = [d for d in dirnames if d not in (".git", "html", "helpsearch-v4_en", "nrlmsise00",
+                                                    "hwm14", "nrlmsis21", "dtm2020", "node_modules")]
+    for fn in filenames:
+        if not fn.endswith(".m"):
+            continue
+        fp = os.path.join(dirpath, fn)
+        rel = os.path.relpath(fp, ROOT).replace("\\", "/")
+        try:
+            lines = open(fp, encoding="utf-8").read().splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for i, line in enumerate(lines, 1):
+            if line.lstrip().startswith("%"):
+                continue
+            m = NET.search(line)
+            if m:
+                note("%s:%d calls %s -> nothing in NonGravForces downloads (1.0.0): drop the call and "
+                     "list the product in NonGravForces.fetchCatalog, which setup prints" % (rel, i, m.group(0).strip()))
+
+for w in warnings:
+    print("auditPackage: WARNING", w)
+    print("::warning title=auditPackage::" + w)
+
 if findings:
     print(f"auditPackage: {len(findings)} finding(s)")
     for f in findings:
         print("  -", f)
     sys.exit(1)
-print(f"auditPackage: clean ({len(on_disk)} units, {len(private)} private helpers, {len(rows)} catalogue rows, version {version})")
+print(f"auditPackage: clean, {len(warnings)} warning(s) ({len(on_disk)} units, {len(private)} private helpers, {len(rows)} catalogue rows, version {version})")

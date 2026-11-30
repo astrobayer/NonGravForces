@@ -32,12 +32,15 @@ classdef tNgfIntegration < NgfTestCase
             tc.att = NonGravForces.geom.AttitudeProvider(eps2, qq);
             tc.macro = NonGravForces.geom.graceFO("C");
             tc.cer = NonGravForces.io.importCERES(string(f('data', 'ceres', ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc")));
-            % The precise preset's own sun.source is rs.de440, so the kernel is a requirement of this
-            % class, not an extra. It is fetched by setupNonGravForces (FetchKernels) into <pool>/SPICE
-            % and never committed; without a pool NonGravForces.dataPool refuses (dataPoolUnset).
-            kernel = fullfile(NonGravForces.dataPool(), 'SPICE', 'de440s.bsp');
-            tc.assertTrue(isfile(kernel), char(kernel + " is missing: run setupNonGravForces with a DATAPOOL so the precise preset can be evaluated as shipped"));
-            tc.eph = referenceSystem.readEphemeris(string(kernel));
+            % The precise preset's own sun.source is rs.de440. The kernel lives in <pool>/SPICE and is never
+            % committed (33 MB of SPICE binary), so ONLY the realdata test that evaluates the precise
+            % configurations needs it (DynamicsSourceReference, which assumes it and skips without it);
+            % every other test of this class runs on the committed excerpts (1.0.0, the plan of 2026-11-29).
+            pool = NonGravForces.dataPool("", 'Required', false);
+            kernel = fullfile(pool, 'SPICE', 'de440s.bsp');
+            if strlength(pool) > 0 && isfile(kernel)
+                tc.eph = referenceSystem.readEphemeris(string(kernel));
+            end
             e1 = referenceSystem.daySecondToEpoch([tc.ep.day(1) tc.ep.sec(1)], tc.ep.scale);
             tc.tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
         end
@@ -51,8 +54,9 @@ classdef tNgfIntegration < NgfTestCase
                 if isempty(tc.combinedScale), tc.combinedScale = tc.scaleOf("combined"); end
                 extra = {'DensityScale', tc.combinedScale};
             end
+            if ~isempty(tc.eph), extra = [extra, {'Ephemeris', tc.eph}]; end
             M = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, ...
-                'Ceres', tc.cer, 'Ephemeris', tc.eph, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3), extra{:});
+                'Ceres', tc.cer, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3), extra{:});
         end
         function o = optionsFor(~, name)
             %OPTIONSFOR The seven configurations the parity is claimed over, INCLUDING the precise preset
@@ -99,8 +103,10 @@ classdef tNgfIntegration < NgfTestCase
             % CLS excerpts; extra arguments go to env.densityScale (e.g. 'MinRecords' to force the fallback).
             S = tc.scaleOf(kind, varargin{:});
             % steady walls: these tests are about the density scale, and one of them propagates an arc ('Native' false)
+            ephArgs = {};
+            if ~isempty(tc.eph), ephArgs = {'Ephemeris', tc.eph}; end
             M = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", kind).set("thermal.model", "steadyState"), 'Attitude', tc.att, ...
-                'Eop', tc.eop, 'SpaceWeather', tc.sw, 'Ceres', tc.cer, 'Ephemeris', tc.eph, 'DensityScale', S);
+                'Eop', tc.eop, 'SpaceWeather', tc.sw, 'Ceres', tc.cer, 'DensityScale', S, ephArgs{:});
         end
         function S = scaleOf(tc, kind, varargin)
             f = @(varargin) fullfile(tc.root, varargin{:});
@@ -155,7 +161,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function DynamicsSourceContract(tc)
             M = tc.modelFor(tc.optionsFor("standardSteady"));   % the refusals below test other arguments than the walls
             src = NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, 'TableStep_s', 60);
@@ -225,7 +231,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'realdata'})
         function DynamicsSourceReference(tc)
             % Model.accel is the reference and the native evaluator is the port: at a table node the two
             % are two implementations of the same expressions, and nothing else differs. Seven
@@ -235,6 +241,8 @@ classdef tNgfIntegration < NgfTestCase
             % HWM14 winds, maxwell, the point source and the lunar shadow (hwm14). The last two exist
             % only to reach the accommodation enum: MATLAB and C number it independently, so a value no
             % configuration selects would let both paths run and quietly evaluate different models.
+            % REALDATA: the precise configurations evaluate sun.source rs.de440 from <pool>/SPICE/de440s.bsp.
+            tc.assumeNotEmpty(tc.eph, 'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setupNonGravForces prints');
             worstNode = 0; worstBetween = 0; worstBetweenTransient = 0;
             names = ["fast" "standard" "precise" "hwm14" "pilinski2011" "walker2014" "sesam"];
             for name = names
@@ -267,7 +275,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function DynamicsSourceThermalTableReference(tc)
             % thermal.model transient on the native path (2026-10-30, the owner's ruling that standard goes
             % transient and stays integrable): prepare integrates the walls ONCE along 'ThermalOrbit' with
@@ -304,7 +312,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'reference'})
+    methods (Test, TestTags = {'reference', 'extended'})
         function DynamicsSourceDensityScaleReference(tc)
             % drag.densityScale on the native path (2026-10-29, O-19): the daily table against Model.accel at the
             % table nodes, for Swarm's bracket (interpolated in height in C), the driver scale (one factor per
@@ -336,7 +344,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function DynamicsSourcePrecision(tc)
             % The two PATHS of one source: the native entry and Model.accel, at a node, with everything else
             % identical. And the gravity source is added, not folded in: with it the acceleration is the sum.
@@ -360,7 +368,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'precision'})
+    methods (Test, TestTags = {'precision', 'extended'})
         function DynamicsSourceNativeGradientPrecision(tc)
             % P17 S4: the native gradient. Gr and Gv of the C evaluator (gj_native_gradient, reached as an
             % integrator reaches it, through gjToolbox.nativeStepper) against the central differences
@@ -427,7 +435,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function DynamicsSourceRobustness(tc)
             src = tc.sourceFor("standard");
             % outside the tables the evaluator REFUSES; it does not extrapolate the rotation or the drivers
@@ -462,7 +470,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function DynamicsSourceMetamorphicFlowTable(tc)
             % The reference test's parity covers the flow-shadow table only if BOTH paths read it: the standard
             % preset's native acceleration agrees with Model.accel at a node, and the exact flow shadow moves the
@@ -477,6 +485,8 @@ classdef tNgfIntegration < NgfTestCase
                 "the C trilinear is MATLAB's in the same order");
             tc.verifyGreaterThan(norm(aT - aE), 100 * norm(aN - aT));
         end
+    end
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function DynamicsSourceMetamorphic(tc)
             % 1. cdScale multiplies the gas part and nothing else, through the native evaluator.
             [s1, M] = tc.sourceFor("standard");
@@ -512,7 +522,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'metamorphic'})
+    methods (Test, TestTags = {'metamorphic', 'extended'})
         function DynamicsSourceDensityScaleMetamorphic(tc)
             % The gas force is linear in the densities, so the native drag with the driver scale is the unscaled
             % native drag times the day's factor, and radiation and thermal do not notice it.
@@ -530,7 +540,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'robustness'})
+    methods (Test, TestTags = {'robustness', 'extended'})
         function DynamicsSourceDensityScaleRobustness(tc)
             % A Swarm-only scale on days without a factor prepares (the table marks them missing) and is REFUSED
             % when a step reaches one, as Model.accel refuses it; the combined scale's fallback serves the same day.

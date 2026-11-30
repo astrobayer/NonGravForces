@@ -1,8 +1,9 @@
 # Third-party notices
 
 NonGravForces is MIT licensed (see `LICENSE`). That covers the code written for
-this toolbox. It does not cover the third-party source fetched below, and this
-file records what that source is and what is known about the terms it carries.
+this toolbox. It does not cover the third-party source named below, which the
+user obtains from its provider (NonGravForces downloads nothing since 1.0.0), and
+this file records what that source is and what is known about the terms it carries.
 
 ## NRLMSISE-00 — fetched, not redistributed (settled 2026-09-09)
 
@@ -14,24 +15,19 @@ absence. NRLMSISE-00 originates with a US government laboratory, whose work is
 often public domain — but *often* is not a legal finding, and this file will not
 make one.
 
-So the source is obtained from its maintainer, and **`setupNonGravForces` does
-that for you** the first time it runs:
+So the source is obtained from its maintainer, by you, once (the URL and the
+pinned commit are `NonGravForces.fetchCatalog`'s, row `nrlmsise00`), and placed in
+the data pool:
 
-    setupNonGravForces          % clones into mex/nrlmsise00 at the pinned commit
+    git clone https://git.linta.de/~brodo/nrlmsise-00.git <pool>/ModelSources/nrlmsise00
+    git -C <pool>/ModelSources/nrlmsise00 checkout bc9a2feba4344e74201281e563332688a4d09cc3
 
-or by hand, if you prefer:
-
-    git clone https://git.linta.de/~brodo/nrlmsise-00.git mex/nrlmsise00
-
-The installer is the right place for a network call and a build step is not:
-`NonGravForces.buildMex` looks in `'MsisSource'`, then `NGF_NRLMSISE00`, then
-`mex/nrlmsise00`, and **refuses** if it finds nothing rather than fetching. A
-build that reaches the network without being asked is a build nobody can audit.
-Setup prints one line whenever it clones, whatever `'Verbose'` says, because a
-network action has to be visible; `'FetchMsis', "never"` leaves the network
-alone entirely, and `NGF_NRLMSISE00` suppresses the fetch because you already
-have a copy. CI needs no step of its own — `ciGate` calls setup before it
-builds.
+Until 0.22 `setupNonGravForces` cloned it into `mex/nrlmsise00`; since 1.0.0 no
+part of the toolbox reaches the network. `NonGravForces.buildMex` looks in
+`'MsisSource'`, then `NGF_NRLMSISE00`, then `mex/nrlmsise00` when it holds the
+source, then `<pool>/ModelSources/nrlmsise00`, and **refuses** if it finds nothing.
+A build that reaches the network is a build nobody can audit. `setupNonGravForces`
+prints the row as `[missing]`, with where to get it, until the source is there.
 
 **Model authors:** Mike Picone, Alan Hedin and Doug Drob (Naval Research
 Laboratory), building on MSISE90. **C release maintainer:** Dominik Brodowski.
@@ -73,7 +69,7 @@ makes tracking upstream safe rather than merely convenient.
 
 That statement is required by section 4c of the agreement from any package that
 incorporates the software, and it is repeated here, in `mex/ngfMsis21Shim.F90`,
-and by `setupNonGravForces` whenever it fetches the package. (In NRL's release
+and was printed by `setupNonGravForces` whenever it fetched the package (until 0.22). (In NRL's release
 tarball the file is named `nrlmsis2.1_license..txt`, with two dots.)
 
 **What the agreement allows, in its own words:** use, reproduction and
@@ -84,13 +80,14 @@ NRL's terms.** Every other backend (`exponential`, `msis00`) is unaffected.
 
 What this repository does about it:
 
-- **Nothing of NRL's is committed.** `setupNonGravForces` downloads NRL's
-  release tarball (`nrlmsis2.1.tar.gz` of 2022-04-04 from
-  `map.nrl.navy.mil`), refuses it unless its SHA-256 is
+- **Nothing of NRL's is committed, and nothing is downloaded for you.** You
+  obtain NRL's release tarball (`nrlmsis2.1.tar.gz` of 2022-04-04 from
+  `map.nrl.navy.mil`; the URL and the pin are `NonGravForces.fetchCatalog`'s,
+  row `nrlmsis21`), check that its SHA-256 is
   `41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a6a8`, and
-  unpacks it into `mex/nrlmsis21` (ignored by git). `'FetchMsis', "never"`
-  leaves the network alone; `NGF_NRLMSIS21` or `buildMex('Msis21Source', ...)`
-  point at a copy you already hold.
+  unpack it into `<pool>/ModelSources/nrlmsis21`. `NGF_NRLMSIS21` or
+  `buildMex('Msis21Source', ...)` point at a copy held elsewhere. (Until 0.22
+  `setupNonGravForces` downloaded and unpacked it into `mex/nrlmsis21`.)
 - **No NRL file is modified.** The seven model files are compiled as shipped
   (gfortran, `-O2 -cpp -DDBLE`) and called through two `bind(C)` wrappers of
   this toolbox's own (`mex/ngfMsis21Shim.F90`) and a C gateway
@@ -112,8 +109,10 @@ not in this repository. Its package (`README.txt`, `hwm14.f90`) carries no licen
 or redistribution statement, which this file reads the same way as NRLMSISE-00's:
 no grant, and none implied by its absence.
 
-`setupNonGravForces` fetches seven files into `mex/hwm14` (ignored by git), each
-kept only if its SHA-256 is the pinned one: `hwm14.f90`, `hwm123114.bin`,
+You obtain seven files and place them in `<pool>/ModelSources/hwm14` (the URLs
+and the SHA-256 pins are `NonGravForces.fetchCatalog`'s, row `hwm14`; until 0.22
+`setupNonGravForces` fetched them into `mex/hwm14` and kept each only if its
+SHA-256 was the pinned one): `hwm14.f90`, `hwm123114.bin`,
 `checkhwm14.f90`, `Check/gfortran.txt` (saved as `gfortran.txt`) and `README.txt`
 from NRL's supplement (`map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/`);
 and `dwm07b104i.dat` and `gd2qd.dat`, which NRL's server answers with HTTP 403,
@@ -140,13 +139,15 @@ it. Every other backend is unaffected, and no preset selects `dtm2020`.
 
 What this repository does about it:
 
-- **Nothing of CNES's is committed.** `setupNonGravForces` fetches three files of
-  the SWAMI project's repository `swami-h2020-eu/mcm` at commit
-  `a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0` into `mex/dtm2020` (ignored by git),
-  each kept only if its SHA-256 is the pinned one: `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90`
+- **Nothing of CNES's is committed, and nothing is downloaded for you.** You
+  obtain three files of the SWAMI project's repository `swami-h2020-eu/mcm` at
+  commit `a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0` and place them in
+  `<pool>/ModelSources/dtm2020` (the URL and the SHA-256 pins are
+  `NonGravForces.fetchCatalog`'s, row `dtm2020`): `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90`
   (the operational DTM2020 subroutines), `data/DTM_2020_F107_Kp.dat` (the
-  coefficients) and `LICENSE` (saved as `LICENSE_MCM_DTM.txt`), and prints the
-  licence statement when it does.
+  coefficients) and `LICENSE` (saved as `LICENSE_MCM_DTM.txt`). Until 0.22
+  `setupNonGravForces` fetched them into `mex/dtm2020` and printed the licence
+  statement when it did.
 - **No CNES file is modified.** The subroutine file is compiled as shipped
   (gfortran, `-O2 -cpp -fdefault-real-8`: CNES's benchmark program asks for a
   double-precision compile) and called through two `bind(C)` wrappers of this
@@ -176,11 +177,14 @@ this toolbox's to relicense.
 
 The toolbox is published **via git only** — `.mltbx` packaging was deprecated on
 2026-09-09 — so the question of what a package may carry does not arise.
-`setupNonGravForces` downloads the full products, only when they are missing, into
-the data pool (`DATAPOOL`; never into the toolbox, owner 2026-11-08), and otherwise
-supplying them is the user's responsibility.
+The full products are downloaded by the user into the data pool (`DATAPOOL`; never
+into the toolbox): `setupNonGravForces` prints, for each one missing, where it comes
+from and the folder below the pool where it goes (`NonGravForces.fetchCatalog`,
+`docs/DATA_POOL.md` section 6). EOP is documented by referenceSystem and GRACE-FO
+Level-1B by gracefoReading. Until 0.22 setup downloaded them itself; the table records
+what it fetched then.
 
-| source | fetched by setup | where from |
+| source | fetched by setup until 0.22 | where from |
 |---|---|---|
 | Earth orientation | yes | `https://datacenter.iers.org/data/9/finals2000A.all` |
 | space weather | yes, with one retry | `https://celestrak.org/SpaceData/SW-All.csv` |
@@ -195,7 +199,8 @@ exactly the filenames this toolbox's fixtures use, so setup keeps only the three
 needs (GNV1B, SCA1B, MAG1B) and discards the rest. Since 2026-09-15 every fetched
 file must also pass a check of its first lines before it replaces anything.
 
-`'FetchData', "never"` leaves the network alone entirely.
+Since 1.0.0 the toolbox touches the network nowhere; `'FetchData'` is refused
+(`setupNonGravForces:removedOption`).
 
 ### ESA Swarm thermosphere densities (2026-10-27)
 
@@ -203,7 +208,8 @@ file must also pass a check of its first lines before it replaces anything.
 thermosphere density derived from precise orbit determination only (`SW_OPER_DNSxPOD_2_`),
 as the VirES for Swarm HAPI server (`https://vires.services/hapi/data`) returns them: the
 HAPI JSON header and the 30 s lines unchanged, cut by `tools/cutFixtures.py` from the month
-files `setupNonGravForces('FetchPool')` puts into DATAPOOL. Swarm data are provided by the
+files in DATAPOOL (fetched by `setupNonGravForces('FetchPool')` until 0.22; downloaded by the
+user since 1.0.0). Swarm data are provided by the
 European Space Agency, freely and openly, and their use is subject to ESA's terms as the
 header of every file names them (`https://vires.services/data_terms`). **Data provided by
 the European Space Agency (ESA), Swarm mission.** They are not covered by the MIT licence of
@@ -215,7 +221,8 @@ this toolbox.
 densities of CHAMP (`CH_OPER_DNS_ACC_2_`), GRACE-A (`GR_OPER_DNS1ACC_2_`) and GRACE-FO 1
 (`GF_OPER_DNS1ACC_2_`), ESA TOLEOS version 02, as the VirES for Swarm HAPI server returns them
 (header unchanged), cut by `tools/cutFixtures.py` from the month files
-`setupNonGravForces('DensityMonths')` puts into DATAPOOL. The datasets are published under
+in DATAPOOL (fetched by `setupNonGravForces('DensityMonths')` until 0.22; downloaded by the user
+since 1.0.0). The datasets are published under
 **CC BY 4.0** and are subject to ESA's terms as every file's header names them
 (`https://vires.services/data_terms`): reuse is allowed, commercial use included, with
 attribution to ESA (TOLEOS) and TU Delft. They are not covered by the MIT licence of this
@@ -223,7 +230,7 @@ toolbox.
 
 ### Licence classes for an installer (2026-11-06)
 
-`NonGravForces.fetchCatalog` gives every source `setupNonGravForces` can fetch a licence class
+`NonGravForces.fetchCatalog` gives every product NonGravForces reads a licence class
 and names the heading of this file that records it: `open` (reuse allowed with attribution),
 `academic` (research, academic and non-profit use only), `unstated` (no licence and no grant in
 the package; nothing may be inferred from that) or `unreviewed` (the provider's terms apply and

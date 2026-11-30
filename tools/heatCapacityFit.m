@@ -87,7 +87,7 @@ oTr = NonGravForces.Options("standard", "thermal.model", "transient");
 swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
 f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~all(isfile(swarm)) || ~isfile(f30)
-    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> fetch them with setupNonGravForces('FetchPool')", ...
+    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.fetchCatalog)", ...
         strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
 end
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));

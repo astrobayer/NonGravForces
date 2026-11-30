@@ -31,7 +31,7 @@ function R = dragScaleMonth(options)
 %
 %   SWARM DENSITY SCALE (O-19, 2026-10-27): when the pool holds ESA's Swarm POD-only densities
 %   of the month (<Pool>/Swarm/DNSxPOD/<yyyy>/SW_OPER_DNS<x>POD_2_<yyyy-mm>.csv, fetched by
-%   setupNonGravForces('FetchPool')), env.densityScale gives each day f = sum(rho_Swarm) /
+%   NonGravForces.fetchCatalog row swarm), env.densityScale gives each day f = sum(rho_Swarm) /
 %   sum(rho_model) per satellite at Swarm's own positions. Three variants: the preset's drag times
 %   Swarm B's factor (~515 km, above GRACE-FO) and times A+C's (~450 km, below) -- exact, because the
 %   gas force is linear in the species densities -- and the Model option drag.densityScale "swarm",
@@ -53,7 +53,7 @@ function R = dragScaleMonth(options)
 %   of the month, so they are the extrapolable correction judged against the same ACT1B.
 %
 %   SPACE WEATHER AND EOP: the complete files in the pool (<Pool>/SpaceWeather/SW-All.csv,
-%   <Pool>/EOP/finals2000A.all, fetched with the month by setupNonGravForces('PoolMonths')) when
+%   <Pool>/EOP/finals2000A.all, placed in the pool by the user, NonGravForces.fetchCatalog row eop) when
 %   they are there, else the committed 2019-09..2020-03 excerpts, which serve 2020-01 only. A month
 %   the chosen files do not cover is refused rather than evaluated with a held driver.
 %
@@ -128,7 +128,7 @@ mjd1 = juliandate(dateshift(m0, 'end', 'month') + caldays(1)) - 2400000.5;
 seen = sw.mjd(all(isfinite(sw.index.kp3h), 2) & isfinite(sw.index.f107Observed));   % observed rows, not predictions
 swSpan = [min(seen) max(seen)];
 if swSpan(1) > mjd0 || swSpan(2) < mjd1
-    NonGravForces.fail(unit, "dataMissing", "%s spans MJD %d..%d, the month needs %d..%d -> fetch the month with setupNonGravForces('PoolMonths', ""%s"")", ...
+    NonGravForces.fail(unit, "dataMissing", "%s spans MJD %d..%d, the month needs %d..%d -> download the current file into the pool (NonGravForces.fetchCatalog), it must cover %s", ...
         swFile, swSpan(1), swSpan(2), mjd0, mjd1, options.Month);
 end
 fprintf('dragScaleMonth: space weather %s, EOP %s\n', swFile, eopFile);

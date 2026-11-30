@@ -14,26 +14,25 @@ function report = buildMex(options)
 %
 %             THE NRLMSISE-00 SOURCE IS NOT IN THIS REPOSITORY. Its package
 %             carries no redistribution grant (THIRD-PARTY-NOTICES.md), so it is
-%             obtained from its maintainer instead of vendored:
+%             obtained from its maintainer by the user (NonGravForces.fetchCatalog
+%             row nrlmsise00 names the URL and the pinned commit):
 %
-%                 git clone https://git.linta.de/~brodo/nrlmsise-00.git mex/nrlmsise00
+%                 git clone https://git.linta.de/~brodo/nrlmsise-00.git <pool>/ModelSources/nrlmsise00
 %
-%             setupNonGravForces does that clone for you the first time it runs,
-%             and it owns the URL and the pinned commit. Three places are
-%             searched here, in order: the 'MsisSource' option, the
-%             NGF_NRLMSISE00 environment variable, then mex/nrlmsise00. If none
-%             holds the source this refuses with depMissing and names setup;
-%             it does NOT fetch anything itself, because a build step that
-%             reaches the network without being asked is a build step nobody
-%             can audit -- an installer may, a build may not.
+%             Four places are searched here, in order: the 'MsisSource' option,
+%             the NGF_NRLMSISE00 environment variable, mex/nrlmsise00 when it holds
+%             the source (the 0.x setups cloned it there), then
+%             <pool>/ModelSources/nrlmsise00. If none holds the source this refuses
+%             with depMissing. NOTHING IN THIS TOOLBOX FETCHES (1.0.0): the user
+%             places the source, and setupNonGravForces prints where.
 %     msis21  the UNMODIFIED NRLMSIS 2.1 Fortran of NRL, a bind(C) shim of this
 %             toolbox's own (mex/ngfMsis21Shim.F90) and the C gateway
 %             mex/ngfMsis21Gateway.c, built into +env/private/msis21Gateway with the
 %             model's parameter file msis21.parm and NRL's licence agreement copied
 %             beside it (the agreement travels with every copy, 4c). The NRL package is
 %             not redistributed either (Open Source Academic Research License):
-%             setupNonGravForces fetches NRL's tarball, checks its SHA-256 and unpacks
-%             it into mex/nrlmsis21; 'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
+%             the user unpacks NRL's tarball (its SHA-256 is fetchCatalog's pin) into
+%             <pool>/ModelSources/nrlmsis21; 'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
 %             The Fortran is compiled with the gfortran of the MinGW-w64 support
 %             package (the compiler MATLAB's mex uses for C), in double precision
 %             (-cpp -DDBLE, which the package names as the setting that reproduces its
@@ -42,16 +41,16 @@ function report = buildMex(options)
 %     hwm14   the UNMODIFIED HWM14 Fortran of NRL (Drob et al. 2015), a bind(C) shim
 %             (mex/ngfHwm14Shim.F90) and the gateway mex/ngfHwm14Gateway.c, built into
 %             +env/private/hwm14Gateway with the model's three data files beside it.
-%             setupNonGravForces fetches the files by SHA-256 into mex/hwm14;
+%             The user places the files (fetchCatalog's pins) in <pool>/ModelSources/hwm14;
 %             'Hwm14Source' and NGF_HWM14 point elsewhere. Same compiler and static
 %             runtime as msis21; the model itself is single precision.
 %     dtm2020 CNES's UNMODIFIED DTM2020 operational subroutines (F10.7, Kp) as SWAMI's MCM
 %             repository ships them, a bind(C) shim (mex/ngfDtm2020Shim.F90) and the
 %             gateway mex/ngfDtm2020Gateway.c, built into +env/private/dtm2020Gateway with
 %             the coefficient file and CNES's licence beside it. Not redistributed (CNES:
-%             academic, non-commercial use only, no modification): setupNonGravForces
-%             fetches the files by SHA-256 into mex/dtm2020; 'Dtm2020Source' and NGF_DTM2020
-%             point elsewhere. Same compiler and static runtime as msis21, compiled in
+%             academic, non-commercial use only, no modification): the user places the
+%             files (fetchCatalog's pins) in <pool>/ModelSources/dtm2020; 'Dtm2020Source' and
+%             NGF_DTM2020 point elsewhere. Same compiler and static runtime as msis21, compiled in
 %             double precision (-fdefault-real-8), as CNES's benchmark program asks.
 %     rhs     the WHOLE non-gravitational chain for one state in C (mex/ngfRhs.c),
 %             built into +app/private/rhsGateway, where NonGravForces.app.DynamicsSource
@@ -68,9 +67,9 @@ function report = buildMex(options)
 %             NonGravForces.kernel.singleEpoch can call it and nothing else can.
 %
 %   A MODEL WHOSE SOURCE IS ABSENT IS SKIPPED, NOT FATAL, under Target "all" (2026-11-28):
-%   setupNonGravForces('Models', ...) lets a user install only the atmosphere and wind models
-%   whose licences they accept, so "all" builds every target whose sources are on disk and
-%   REPORTS each one it skipped (.message names the absent model and how to fetch it; .built
+%   a user places only the atmosphere and wind models whose licences they accept (each one's
+%   licence is NonGravForces.fetchCatalog's), so "all" builds every target whose sources are on disk and
+%   REPORTS each one it skipped (.message names the absent model and where to place it; .built
 %   false). The rhs target links nrlmsise00, nrlmsis21 and hwm14 and is skipped when any of the
 %   three is absent. Asking for such a target by name still refuses with depMissing. A skipped
 %   gateway is not built, so a call that needs it refuses with its own named error
@@ -101,13 +100,20 @@ function report = buildMex(options)
 %   Target   1x1   string   -      "all" (default), "msis", "msis21", "hwm14", "dtm2020", "rhs" or "kernel". "all"
 %                                  returns one report per target, in that order.
 %   MsisSource 1x1 string   -      Directory holding the NRLMSISE-00 C source. Default: the
-%                                  NGF_NRLMSISE00 environment variable if set, else mex/nrlmsise00.
+%                                  NGF_NRLMSISE00 environment variable if set, else mex/nrlmsise00 when
+%                                  it holds the source, else <pool>/ModelSources/nrlmsise00.
 %   Msis21Source 1x1 string -      Directory holding the NRLMSIS 2.1 package. Default: the
-%                                  NGF_NRLMSIS21 environment variable if set, else mex/nrlmsis21.
+%                                  NGF_NRLMSIS21 environment variable if set, else mex/nrlmsis21 when it
+%                                  holds the source, else <pool>/ModelSources/nrlmsis21.
 %   Hwm14Source 1x1 string  -      Directory holding the HWM14 files. Default: the NGF_HWM14
-%                                  environment variable if set, else mex/hwm14.
+%                                  environment variable if set, else mex/hwm14 when it holds the
+%                                  source, else <pool>/ModelSources/hwm14.
 %   Dtm2020Source 1x1 string -     Directory holding the DTM2020 files. Default: the NGF_DTM2020
-%                                  environment variable if set, else mex/dtm2020.
+%                                  environment variable if set, else mex/dtm2020 when it holds the
+%                                  source, else <pool>/ModelSources/dtm2020.
+%   Pool       1x1 string   -      Root of the data pool whose ModelSources/ is searched last. Default
+%                                  "": NonGravForces.dataPool resolves it (DATAPOOL, the preference
+%                                  astrobayer/dataPool); none set means the pool is not searched.
 %   GjToolboxSource 1x1 string -   Directory holding gj_native.h (odeSuite's csrc). Default: the
 %                                  NGF_GJTOOLBOX environment variable, else the csrc folder of the
 %                                  gjToolbox on the path.
@@ -131,7 +137,7 @@ function report = buildMex(options)
 %                                 error otherwise),
 %                                 .message (string, "" when there is nothing to say;
 %                                 otherwise why the target was skipped or cannot be
-%                                 built: the absent model source and how to fetch it),
+%                                 built: the absent model source and where to place it),
 %                                 .sourceDir (string, where the third-party source
 %                                 was looked for; gjToolbox's csrc for rhs; "" for
 %                                 the kernel, which has none, and for an unbuildable rhs).
@@ -168,7 +174,7 @@ function report = buildMex(options)
 % See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setupNonGravForces.
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Check (1,1) logical = false
     options.Target (1,1) string {mustBeMember(options.Target, ["all","msis","msis21","hwm14","dtm2020","rhs","kernel"])} = "all"
@@ -177,15 +183,19 @@ arguments
     options.Hwm14Source (1,1) string = ""
     options.Dtm2020Source (1,1) string = ""
     options.GjToolboxSource (1,1) string = ""
+    options.Pool (1,1) string = ""
 end
 unit = "buildMex";
 pkgRoot = fileparts(mfilename('fullpath'));                 % +NonGravForces
 root = fileparts(pkgRoot);
 mexDir = fullfile(root, 'mex');
-msisDir = localSourceDir(options.MsisSource, 'NGF_NRLMSISE00', fullfile(mexDir, 'nrlmsise00'));
-msis21Dir = localSourceDir(options.Msis21Source, 'NGF_NRLMSIS21', fullfile(mexDir, 'nrlmsis21'));
-hwm14Dir = localSourceDir(options.Hwm14Source, 'NGF_HWM14', fullfile(mexDir, 'hwm14'));
-dtm2020Dir = localSourceDir(options.Dtm2020Source, 'NGF_DTM2020', fullfile(mexDir, 'dtm2020'));
+% The pool is consulted only for a model whose source is not in mex/ (and named by no option or
+% variable): a reader never persists anything and an unset pool is not an error here.
+pool = NonGravForces.dataPool(options.Pool, 'Required', false, 'Option', "Pool");
+msisDir = localSourceDir(options.MsisSource, 'NGF_NRLMSISE00', mexDir, pool, 'nrlmsise00', 'nrlmsise-00.c');
+msis21Dir = localSourceDir(options.Msis21Source, 'NGF_NRLMSIS21', mexDir, pool, 'nrlmsis21', 'msis_calc.F90');
+hwm14Dir = localSourceDir(options.Hwm14Source, 'NGF_HWM14', mexDir, pool, 'hwm14', 'hwm14.f90');
+dtm2020Dir = localSourceDir(options.Dtm2020Source, 'NGF_DTM2020', mexDir, pool, 'dtm2020', 'dtm2020_F107_Kp-subr_MCM.f90');
 gjDir = localGjDir(options.GjToolboxSource);
 hwm14Fortran = [string(fullfile(hwm14Dir, 'hwm14.f90')), string(fullfile(mexDir, 'ngfHwm14Shim.F90'))];
 % NRL's compile order: each file uses the modules of the files before it (readme.txt).
@@ -264,15 +274,15 @@ for t = 1:numel(targets)
     rep.sourcesPresent = isempty(missing);
     rep.sourceDir = tg.sourceDir;
     rep.message = "";
-    % Which MODEL sources are absent (a folder setupNonGravForces('Models', ...) left unfetched).
+    % Which MODEL sources are absent (a model the user has not placed).
     absent = tg.models(arrayfun(@(d) any(startsWith(missing, d + filesep)), tg.modelDirs));
     if ~isempty(absent)
         hints = arrayfun(@localSourceHint, absent);
-        rep.message = "skipped: the source of " + strjoin(absent, ", ") + " is absent -> run setupNonGravForces " + ...
-            "with 'Models' including " + strjoin(absent, ", ") + " (it fetches at the pin), or point " + ...
+        rep.message = "skipped: the source of " + strjoin(absent, ", ") + " is absent -> place it in " + ...
+            "<pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog), or point " + ...
             strjoin(hints, "; ") + " at a copy; until then a call that needs the model refuses";
         if options.Target == "all" && ~options.Check
-            % Skipped and REPORTED: the user chose the models (setupNonGravForces 'Models'), and the
+            % Skipped and REPORTED: the user chose the models (the sources placed), and the
             % other targets still build. ciGate, which needs every target, turns the report red.
             rep.target = tg.name;
             rep.file = string(fullfile(tg.outDir, string(tg.output) + "." + mexext));
@@ -284,14 +294,14 @@ for t = 1:numel(targets)
     if ~rep.sourcesPresent && ~options.Check
         if ~isempty(absent)
             NonGravForces.fail(unit, "depMissing", ...
-                "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Run setupNonGravForces with 'Models' including %s, which fetches it at its pin; or point %s at an existing copy", ...
+                "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog); or point %s at an existing copy", ...
                 tg.name, strjoin(absent, ", "), strjoin(missing, ", "), strjoin(absent, ", "), strjoin(arrayfun(@localSourceHint, absent), "; "));
         end
         % Under 'Check' a missing source is REPORTED: "report its state" is what Check is for,
-        % and a machine that has not fetched the models yet must still be able to ask.
+        % and a machine whose user has not placed the models yet must still be able to ask.
         if strlength(tg.sourceDir) > 0 && any(startsWith(missing, tg.sourceDir))
             NonGravForces.fail(unit, "depMissing", ...
-                "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Run setupNonGravForces, which fetches it at its pin; or point %s at an existing copy", ...
+                "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog); or point %s at an existing copy", ...
                 tg.name, tg.sourceDir, strjoin(missing, ", "), localSourceHint(tg.name));
         end
         NonGravForces.fail(unit, "dataMissing", "source file(s) missing: %s -> restore the mex/ folder from the repository", strjoin(missing, ", "));
@@ -337,10 +347,12 @@ for t = 1:numel(targets)
 end
 end
 
-function d = localSourceDir(override, variable, default)
-%LOCALSOURCEDIR Where a third-party source is expected: option, environment, then the default.
+function d = localSourceDir(override, variable, mexDir, pool, id, marker)
+%LOCALSOURCEDIR Where a third-party source is expected: option, environment, mex/<id>, then <pool>/ModelSources/<id>.
 % Resolution order is fixed and reported, so a machine with two copies cannot be surprised by
-% which one was compiled: buildMex puts the answer in report.sourceDir.
+% which one was compiled: buildMex puts the answer in report.sourceDir. mex/<id> wins over the pool
+% only when it holds the source (its marker file); with neither, the answer is mex/<id>, so the
+% refusal names the folder a 0.x installation used.
 if strlength(override) > 0
     d = override;
     return
@@ -350,7 +362,13 @@ if strlength(env) > 0
     d = env;
     return
 end
-d = string(default);
+d = string(fullfile(mexDir, id));
+if ~isfile(fullfile(d, marker)) && strlength(pool) > 0
+    p = string(fullfile(pool, 'ModelSources', id));
+    if isfile(fullfile(p, marker))
+        d = p;
+    end
+end
 end
 
 function d = localGjDir(override)

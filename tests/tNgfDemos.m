@@ -27,7 +27,7 @@ classdef tNgfDemos < NgfTestCase
             s = cellfun(@(n) n(1:end-2), {d.name}, 'UniformOutput', false);
         end
     end
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function demoRuns(tc, demo)
             % Demos print by design -- they are top-level scripts, not library code -- and the
             % output is swallowed so the gate's own report stays readable. evalc also means a

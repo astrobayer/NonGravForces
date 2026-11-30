@@ -52,7 +52,7 @@ classdef tNgfTutorials < NgfTestCase
             set(groot, 'DefaultFigureVisible', old);
         end
     end
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})
         function tutorialRuns(tc, tutorial)
             % Every offline tutorial runs on the current code. What the PDF shows of it
             % (doc/src/tutorials/*/run.json) is checked against the script by
@@ -63,6 +63,8 @@ classdef tNgfTutorials < NgfTestCase
             out = tNgfTutorials.runTutorial(file);
             tc.verifyGreaterThan(strlength(out), 0, 'a tutorial that prints nothing shows nothing');
         end
+    end
+    methods (Test, TestTags = {'contract'})
         function tutorialRequirementsDeclared(tc)
             % Every tutorial declares what it needs, one of three words; the gate runs the "none" ones
             % and there is at least one of them.

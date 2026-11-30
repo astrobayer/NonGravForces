@@ -1,9 +1,10 @@
 # NonGravForces CI - modelled on referenceSystem's ci.yml (same owner, same
 # runner, same MATLAB release). Two gates, cheapest first:
-#   setupNonGravForces fetches the NRLMSISE-00 C source at a pinned commit the
-#   first time it runs: that source is not in this repository (O-34) and the
-#   density backend cannot build without it. ciGate calls setup before buildMex,
-#   so CI needs no step of its own.
+#   NOTHING IS DOWNLOADED (1.0.0, the plan of 2026-11-29). The four model
+#   sources (NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020) cannot be committed
+#   (their licences), so the runner holds them once in its pool,
+#   <pool>/ModelSources/<id>, where NonGravForces.buildMex finds them. The fast
+#   tier reads nothing else from the pool: only the committed excerpts.
 #
 #   audit    auditPackage.py, stdlib only, seconds: catalogue <-> files, help
 #            template, fail taxonomy, banned constructs (HANDOVER E.2/E.3, R1),
@@ -38,12 +39,15 @@ on:
   pull_request:          # one run per dev push on the merge-preview commit
   workflow_dispatch:
     inputs:
-      extended:
+      tier:
         description: >-
-          Also run the benchmarks (tag speed). Pull requests run without them
-          since 2026-11-14 (owner: benchmarks apart from the unit tests).
-        type: boolean
-        default: false
+          The test tier (runNgfTests): fast is what every pull request runs;
+          speed adds nothing to it but runs the tags speed and extended (the
+          slow tests, tutorials and demos); realdata runs the tests that read
+          the pool (skipping what is absent); all runs everything.
+        type: choice
+        options: [fast, speed, realdata, all]
+        default: fast
 
 permissions:
   contents: read
@@ -157,7 +161,9 @@ jobs:
     needs: [audit]
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.5.0
     with:
-      timeout-minutes: 45
+      # The fast tier must finish in 5 min (the plan's D6); 8 is the hard stop. The manual tiers
+      # run the slow tests and get the old budget.
+      timeout-minutes: ${{ (inputs.tier == '' || inputs.tier == 'fast') && 8 || 45 }}
       path: NonGravForces
       siblings: >-
         [{"repository": "astrobayer/referenceSystem", "ref": "", "path": "referenceSystem"},
@@ -170,18 +176,11 @@ jobs:
       log-file: NonGravForces/tests/last_run.txt
       command: |
         setenv('NONGRAVFORCES_CI', '1');
-        pool = string(getenv("READING_DATA_POOL"));
-        if strlength(pool) == 0
-            disp("READING_DATA_POOL is not set for this repository");
-        else
-            fprintf('READING_DATA_POOL = %s\n', pool);
-            m = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020");
-            if isfolder(m), fprintf('2020 days present: %d\n', numel(dir(fullfile(m, "2020-01-*"))));
-            else, fprintf('no %s\n', m); end
-            k = fullfile(pool, "SPICE", "de440s.bsp");
-            if isfile(k), fprintf('DE440 kernel present: %s\n', k);
-            else, fprintf('no %s (ciGate''s setup fetches it)\n', k); end
-        end
+        % The pool holds the model sources buildMex compiles (<pool>/ModelSources). The runner names
+        % it by the organisation variable READING_DATA_POOL; passed on as DATAPOOL, the name
+        % NonGravForces.dataPool reads first, so no deprecation warning is printed for it.
+        if strlength(getenv('DATAPOOL')) == 0, setenv('DATAPOOL', getenv('READING_DATA_POOL')); end
+        fprintf('DATAPOOL = %s\n', getenv('DATAPOOL'));
         cd NonGravForces
         issues = codeIssues(fullfile(pwd, "+NonGravForces"));
         if ~isempty(issues.Issues)
@@ -190,6 +189,6 @@ jobs:
         end
         disp("Code Analyzer: clean");
         % lsqvce >= 7.0: app.fitCalibration declares a lsqvce.TaskDefinition (O-53)
-        ciGate('ExcludeSlow', ${{ inputs.extended && 'false' || 'true' }})
+        ciGate('Tier', "${{ inputs.tier || 'fast' }}")
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

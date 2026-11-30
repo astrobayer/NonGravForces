@@ -101,7 +101,7 @@ if o.drag.densityScale ~= "none"
     swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
     f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
     if ~all(isfile(swarm)) || ~isfile(f30)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> fetch them with setupNonGravForces('FetchPool')", ...
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.fetchCatalog)", ...
             options.Preset, o.drag.densityScale, strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
     end
     D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
@@ -136,7 +136,7 @@ end
 if o.sun.source == "rs.de440"
     kernel = fullfile(options.Pool, 'SPICE', 'de440s.bsp');
     if ~isfile(kernel)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes sun.source rs.de440 and %s is missing -> run setupNonGravForces('FetchKernels', ""ifMissing"") with this pool", options.Preset, kernel);
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes sun.source rs.de440 and %s is missing -> place de440s.bsp in <pool>/SPICE (setupNonGravForces prints where from)", options.Preset, kernel);
     end
     extraArgs = [extraArgs, {'Ephemeris', referenceSystem.readEphemeris(string(kernel))}];
 end
