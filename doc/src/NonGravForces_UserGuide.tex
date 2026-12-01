@@ -193,11 +193,12 @@ setupNonGravForces
 \texttt{demos/} and \texttt{tutorials/} to the path and registers the documentation. It prints a line for everything it does.
 
 \section{What setup does, and where the data come from}
-\textbf{Nothing in the toolbox touches the network} (1.0.0): neither \texttt{setupNonGravForces} nor any
-other unit downloads anything, and a static check refuses \texttt{websave}, \texttt{webread},
-\texttt{urlread} and their relatives in the toolbox's code. You download every data product and every
-model source yourself, into the data pool; setup tells you what is missing, where it comes from and
-where it goes.
+\textbf{Setup does not touch the network} (1.0.0): \texttt{setupNonGravForces} downloads nothing; it
+tells you what is missing from the data pool, where it comes from and where it goes. You download every
+data product and every model source into the pool yourself, or call \texttt{NonGravForces.downloadData}
+(2026-12-01), the one unit that fetches: it takes the download options setup had until 0.22, and
+nothing in the toolbox calls it. A static check refuses \texttt{websave}, \texttt{webread},
+\texttt{urlread} and their relatives in every other file of the toolbox.
 
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}llp{7.2cm}@{}}\toprule

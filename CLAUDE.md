@@ -192,8 +192,9 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   `websave` is still flagged, and a missing downloadData.m is a finding), check 4 lets it print. setup's `removedOption` message,
   fetchCatalog's report and buildMex's refusals name it. 7 tests in `tests/tNgfDownloadData.m`, every one offline (injected
   Downloader or every setting "never"); the content check fault-injected (accept-all reddens the owners test). O-70 (the shared
-  DATA_POOL.md section 4 names only referenceSystem's download function) and O-71 (tutorial 02's "nothing downloads" sentence,
-  needs a re-recording) opened. No version bump (a MINOR, 1.1.0, is the release PR's). ☑ local ciGate (owner's host, R2026a,
+  DATA_POOL.md section 4 names only referenceSystem's download function) and O-71 (tutorial 02's "nothing downloads"
+  sentence) opened; both closed the same day: toolboxInstaller is archived, and the sentence is a comment, which check 15
+  lets change without a new recording (the user guide's setup section corrected with it). No version bump (a MINOR, 1.1.0, is the release PR's). ☑ local ciGate (owner's host, R2026a,
   worktree, DATAPOOL=E:\DATAPOOL, siblings at origin/main): **393/393, GATE TRUE, predicted 393** (386 + 7); Code Analyzer clean on
   the package; auditPackage clean, 0 warnings (67 units). ☑ CI 46591988663: **393/393, GATE TRUE**, reconciled with the prediction 393 (suite 171.3 s); merged as `521a8bb` (PR #162).
 
