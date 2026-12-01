@@ -33,7 +33,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  local:
+  sync:
     if: >-
       github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
       github.event.label.name == 'prune-pool'
