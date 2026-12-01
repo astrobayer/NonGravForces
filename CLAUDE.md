@@ -181,7 +181,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-12-01, release 1.0.0 and one unreleased PR)
 
-- **2026-12-01, PR (`NonGravForces.downloadData`, owner: "Move the old download options to a function downloadData. Don't
+- **2026-12-01, PR #162 (`NonGravForces.downloadData`, owner: "Move the old download options to a function downloadData. Don't
   make it part of the setup"):** the twelve download options of setup until 0.22 (FetchMsis, Models, FetchData, FetchKernels,
   FetchGroops, FetchPool, PoolDays, PoolMonths, SwarmMonths, DensityMonths, Items, Downloader) live in one new L0 unit (67
   units) with their meanings and defaults (7587 MB, printed first). Model sources go to `<pool>/ModelSources/<id>` (0.x: `mex/`),
@@ -195,7 +195,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   DATA_POOL.md section 4 names only referenceSystem's download function) and O-71 (tutorial 02's "nothing downloads" sentence,
   needs a re-recording) opened. No version bump (a MINOR, 1.1.0, is the release PR's). ☑ local ciGate (owner's host, R2026a,
   worktree, DATAPOOL=E:\DATAPOOL, siblings at origin/main): **393/393, GATE TRUE, predicted 393** (386 + 7); Code Analyzer clean on
-  the package; auditPackage clean, 0 warnings (67 units). CI pending.
+  the package; auditPackage clean, 0 warnings (67 units). ☑ CI 46591988663: **393/393, GATE TRUE**, reconciled with the prediction 393 (suite 171.3 s); merged as `521a8bb` (PR #162).
 
 - **2026-11-30, PR (the cleanup after the rollout, toolboxInstaller `docs/rollout/CLEANUP_PROMPTS.md`):** the ci-actions
   pin was already v1.6.0 with #158's stopgap dropped (#159). `NonGravForces.dataPool` no longer reads `READING_DATA_POOL`
