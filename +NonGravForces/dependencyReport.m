@@ -73,12 +73,19 @@ spec = { ...
 % data pool, whose layout setupNonGravForces writes (<pool>/EOP, <pool>/SPICE), and the EXAMPLE of
 % io.readGNV1B reads finals2000A.all from the .EOP field of dataFolder's second output, which 3.0
 % introduced. Before 3.0 dataFolder() named a per-toolbox folder holding the EOP file flat.
-  "referenceSystem", true,  "3.0", "setupReferenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
+% It rose from 3.0 to 6.0 on 2026-12-01 (the data pool as downloaded): 6.0.0 keeps the EOP files under
+% their IERS names (eopc04.1962-now, no longer eopc04_20.1962-now) and writes every file of
+% referenceSystem.downloadData, which NonGravForces.downloadData calls for EOP and SPICE, as downloaded.
+  "referenceSystem", true,  "6.0", "setupReferenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
 % gracefoReading's minimum rose from 1.0.1 to 1.1 on 2026-10-26 (O-19): tNgfModel/modelGroopsReference
 % reads TU Graz's GROOPS output with readGroopsInstrument, which reads the real GROOPS dialect (comment
 % header, column legend, .gz) only since 1.1.0. 1.1 is MAJOR.MINOR again, so the PATCH exception of
 % O-12/O-25 described above is no longer exercised; 1.1 contains the 1.0.1 fix it was made for.
-  "gracefoReading",  true,  "1.1", "setupGraceFOReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
+% It rose from 1.1 to 2.2 on 2026-12-01 (the data pool as downloaded, docs/DATA_POOL.md section 2): the
+% Level-1B days stay in the pool as the archives the server serves, and the tools, tutorial 14 and
+% tNgfDataPool take a day's files from gracefoReading.poolFiles, which extracts them into the pool's
+% cache and is new in 2.2.0.
+  "gracefoReading",  true,  "2.2", "setupGraceFOReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
 % gjToolbox stays OPTIONAL: the toolbox computes forces without an integrator. It is required by
 % exactly one unit, app.DynamicsSource, which subclasses gjToolbox.DynamicsSource and therefore
 % cannot even load without it, and by the buildMex target "rhs", which compiles against its

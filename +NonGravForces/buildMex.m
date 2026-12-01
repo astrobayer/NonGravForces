@@ -19,9 +19,8 @@ function report = buildMex(options)
 %
 %                 git clone https://git.linta.de/~brodo/nrlmsise-00.git <pool>/ModelSources/nrlmsise00
 %
-%             Four places are searched here, in order: the 'MsisSource' option,
-%             the NGF_NRLMSISE00 environment variable, mex/nrlmsise00 when it holds
-%             the source (the 0.x setups cloned it there), then
+%             Three places are searched here, in order: the 'MsisSource' option,
+%             the NGF_NRLMSISE00 environment variable, then
 %             <pool>/ModelSources/nrlmsise00. If none holds the source this refuses
 %             with depMissing. A BUILD NEVER FETCHES: the user places the source, by
 %             hand or with NonGravForces.downloadData (2026-12-01), and
@@ -32,8 +31,11 @@ function report = buildMex(options)
 %             model's parameter file msis21.parm and NRL's licence agreement copied
 %             beside it (the agreement travels with every copy, 4c). The NRL package is
 %             not redistributed either (Open Source Academic Research License):
-%             the user unpacks NRL's tarball (its SHA-256 is fetchCatalog's pin) into
-%             <pool>/ModelSources/nrlmsis21; 'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
+%             the user places NRL's tarball nrlmsis2.1.tar.gz AS DOWNLOADED (its SHA-256 is
+%             fetchCatalog's pin) in <pool>/ModelSources/nrlmsis21, and this unit extracts it
+%             into <pool>/cache/NonGravForces/ModelSources/nrlmsis21/nrlmsis2.1.tar.gz/ (once per
+%             version of the archive; below tempdir when the pool is not writable);
+%             'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
 %             The Fortran is compiled with the gfortran of the MinGW-w64 support
 %             package (the compiler MATLAB's mex uses for C), in double precision
 %             (-cpp -DDBLE, which the package names as the setting that reproduces its
@@ -42,7 +44,8 @@ function report = buildMex(options)
 %     hwm14   the UNMODIFIED HWM14 Fortran of NRL (Drob et al. 2015), a bind(C) shim
 %             (mex/ngfHwm14Shim.F90) and the gateway mex/ngfHwm14Gateway.c, built into
 %             +env/private/hwm14Gateway with the model's three data files beside it.
-%             The user places the files (fetchCatalog's pins) in <pool>/ModelSources/hwm14;
+%             The user places the files as downloaded (fetchCatalog's pins; gfortran.txt
+%             stays in its Check/ folder) in <pool>/ModelSources/hwm14;
 %             'Hwm14Source' and NGF_HWM14 point elsewhere. Same compiler and static
 %             runtime as msis21; the model itself is single precision.
 %     dtm2020 CNES's UNMODIFIED DTM2020 operational subroutines (F10.7, Kp) as SWAMI's MCM
@@ -50,7 +53,8 @@ function report = buildMex(options)
 %             gateway mex/ngfDtm2020Gateway.c, built into +env/private/dtm2020Gateway with
 %             the coefficient file and CNES's licence beside it. Not redistributed (CNES:
 %             academic, non-commercial use only, no modification): the user places the
-%             files (fetchCatalog's pins) in <pool>/ModelSources/dtm2020; 'Dtm2020Source' and
+%             files as downloaded (fetchCatalog's pins; CNES's licence under its name LICENSE, copied
+%             beside the binary as LICENSE_MCM_DTM.txt) in <pool>/ModelSources/dtm2020; 'Dtm2020Source' and
 %             NGF_DTM2020 point elsewhere. Same compiler and static runtime as msis21, compiled in
 %             double precision (-fdefault-real-8), as CNES's benchmark program asks.
 %     rhs     the WHOLE non-gravitational chain for one state in C (mex/ngfRhs.c),
@@ -90,6 +94,14 @@ function report = buildMex(options)
 %   depCompiler; so do the Fortran targets (msis21, hwm14, dtm2020) when the selected C
 %   compiler has no gfortran beside it (a non-MinGW compiler).
 %
+%   THE MODEL SOURCES ARE READ AS DOWNLOADED (docs/DATA_POOL.md section 2, revision of 2026-12-01):
+%   nothing is unpacked, renamed or moved by the user. Each file a target needs is FOUND BY NAME
+%   anywhere below the model's folder (option, environment variable or <pool>/ModelSources/<id>), so a
+%   download that kept the server's sub-folders (src/libswamif/, data/, Check/) and one that did not
+%   are both read; an archive (.tar.gz, .tgz, .zip) in that folder is extracted into the pool's cache
+%   first and searched too. A damaged archive refuses with dataArchive. No unpacked copy of 0.x is
+%   looked for (mex/<id> is no longer searched).
+%
 %   STALENESS IS DECIDED BY CONTENT. A SHA-256 digest of the sources is written
 %   beside the binary; 'Check' compares it with the sources on disk, so an
 %   edited C file makes the binary report stale even though it still loads.
@@ -100,19 +112,18 @@ function report = buildMex(options)
 %   Check    1x1   logical  -      true: report only (default false).
 %   Target   1x1   string   -      "all" (default), "msis", "msis21", "hwm14", "dtm2020", "rhs" or "kernel". "all"
 %                                  returns one report per target, in that order.
-%   MsisSource 1x1 string   -      Directory holding the NRLMSISE-00 C source. Default: the
-%                                  NGF_NRLMSISE00 environment variable if set, else mex/nrlmsise00 when
-%                                  it holds the source, else <pool>/ModelSources/nrlmsise00.
-%   Msis21Source 1x1 string -      Directory holding the NRLMSIS 2.1 package. Default: the
-%                                  NGF_NRLMSIS21 environment variable if set, else mex/nrlmsis21 when it
-%                                  holds the source, else <pool>/ModelSources/nrlmsis21.
+%   MsisSource 1x1 string   -      Directory holding the NRLMSISE-00 C source (a git clone). Default:
+%                                  the NGF_NRLMSISE00 environment variable if set, else
+%                                  <pool>/ModelSources/nrlmsise00.
+%   Msis21Source 1x1 string -      Directory holding the NRLMSIS 2.1 package, as the tarball or its
+%                                  files. Default: the NGF_NRLMSIS21 environment variable if set, else
+%                                  <pool>/ModelSources/nrlmsis21.
 %   Hwm14Source 1x1 string  -      Directory holding the HWM14 files. Default: the NGF_HWM14
-%                                  environment variable if set, else mex/hwm14 when it holds the
-%                                  source, else <pool>/ModelSources/hwm14.
+%                                  environment variable if set, else <pool>/ModelSources/hwm14.
 %   Dtm2020Source 1x1 string -     Directory holding the DTM2020 files. Default: the NGF_DTM2020
-%                                  environment variable if set, else mex/dtm2020 when it holds the
-%                                  source, else <pool>/ModelSources/dtm2020.
-%   Pool       1x1 string   -      Root of the data pool whose ModelSources/ is searched last. Default
+%                                  environment variable if set, else <pool>/ModelSources/dtm2020.
+%   Pool       1x1 string   -      Root of the data pool whose ModelSources/ is searched last, and whose
+%                                  cache/NonGravForces/ receives an extracted archive. Default
 %                                  "": NonGravForces.dataPool resolves it (DATAPOOL, the preference
 %                                  astrobayer/dataPool); none set means the pool is not searched.
 %   GjToolboxSource 1x1 string -   Directory holding gj_native.h (odeSuite's csrc). Default: the
@@ -139,8 +150,10 @@ function report = buildMex(options)
 %                                 .message (string, "" when there is nothing to say;
 %                                 otherwise why the target was skipped or cannot be
 %                                 built: the absent model source and where to place it),
-%                                 .sourceDir (string, where the third-party source
-%                                 was looked for; gjToolbox's csrc for rhs; "" for
+%                                 .sourceDir (string, the folder holding the model's
+%                                 first file -- for nrlmsis21 from the pool, the cache
+%                                 folder of the extracted tarball -- or, when it is
+%                                 absent, where it was looked for; gjToolbox's csrc for rhs; "" for
 %                                 the kernel, which has none, and for an unbuildable rhs).
 %                                 The digest covers whatever source was actually
 %                                 used, so a different NRLMSISE-00 release marks
@@ -158,6 +171,7 @@ function report = buildMex(options)
 %                                        is absent (Target "all" skips and reports it instead), or Target
 %                                        "rhs" without gjToolbox or its gj_native.h
 %   NonGravForces:buildMex:dataMissing   a source file of mex/ is missing
+%   NonGravForces:buildMex:dataArchive   an archive in a model's folder cannot be opened (the message names it)
 %   NonGravForces:buildMex:numericBuild  gfortran refused a file (its output is in the message)
 %   MATLAB:mex:*                         compiler errors propagate unwrapped
 %
@@ -175,7 +189,7 @@ function report = buildMex(options)
 % See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setupNonGravForces.
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01.
 arguments
     options.Check (1,1) logical = false
     options.Target (1,1) string {mustBeMember(options.Target, ["all","msis","msis21","hwm14","dtm2020","rhs","kernel"])} = "all"
@@ -190,19 +204,26 @@ unit = "buildMex";
 pkgRoot = fileparts(mfilename('fullpath'));                 % +NonGravForces
 root = fileparts(pkgRoot);
 mexDir = fullfile(root, 'mex');
-% The pool is consulted only for a model whose source is not in mex/ (and named by no option or
-% variable): a reader never persists anything and an unset pool is not an error here.
+% The pool is consulted only for a model named by no option or variable; an unset pool is not an
+% error here (the model is then absent). An archive found is extracted into the pool's cache.
 pool = NonGravForces.dataPool(options.Pool, 'Required', false, 'Option', "Pool");
-msisDir = localSourceDir(options.MsisSource, 'NGF_NRLMSISE00', mexDir, pool, 'nrlmsise00', 'nrlmsise-00.c');
-msis21Dir = localSourceDir(options.Msis21Source, 'NGF_NRLMSIS21', mexDir, pool, 'nrlmsis21', 'msis_calc.F90');
-hwm14Dir = localSourceDir(options.Hwm14Source, 'NGF_HWM14', mexDir, pool, 'hwm14', 'hwm14.f90');
-dtm2020Dir = localSourceDir(options.Dtm2020Source, 'NGF_DTM2020', mexDir, pool, 'dtm2020', 'dtm2020_F107_Kp-subr_MCM.f90');
+msis21Names = ["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90";
+msis = localModel(options.MsisSource, 'NGF_NRLMSISE00', pool, 'nrlmsise00', ...
+    ["nrlmsise-00.c" "nrlmsise-00_data.c" "nrlmsise-00.h"], unit);
+msis21 = localModel(options.Msis21Source, 'NGF_NRLMSIS21', pool, 'nrlmsis21', ...
+    ["msis_calc.F90" msis21Names "msis21.parm" "nrlmsis2.1_license..txt"], unit);
+hwm14 = localModel(options.Hwm14Source, 'NGF_HWM14', pool, 'hwm14', ...
+    ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"], unit);
+dtm2020 = localModel(options.Dtm2020Source, 'NGF_DTM2020', pool, 'dtm2020', ...
+    ["dtm2020_F107_Kp-subr_MCM.f90" "DTM_2020_F107_Kp.dat" "LICENSE"], unit);
+msisDir = msis.dir; msis21Dir = msis21.dir; hwm14Dir = hwm14.dir; dtm2020Dir = dtm2020.dir;
+msisInc = string(fileparts(msis.file("nrlmsise-00.h")));
 gjDir = localGjDir(options.GjToolboxSource);
-hwm14Fortran = [string(fullfile(hwm14Dir, 'hwm14.f90')), string(fullfile(mexDir, 'ngfHwm14Shim.F90'))];
+hwm14Fortran = [hwm14.file("hwm14.f90"), string(fullfile(mexDir, 'ngfHwm14Shim.F90'))];
 % NRL's compile order: each file uses the modules of the files before it (readme.txt).
-msis21Fortran = fullfile(msis21Dir, ["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90");
+msis21Fortran = msis21.file(msis21Names);
 % CNES's subroutine file first (the shim calls its external procedures), then the shim.
-dtm2020Fortran = [string(fullfile(dtm2020Dir, 'dtm2020_F107_Kp-subr_MCM.f90')), string(fullfile(mexDir, 'ngfDtm2020Shim.F90'))];
+dtm2020Fortran = [dtm2020.file("dtm2020_F107_Kp-subr_MCM.f90"), string(fullfile(mexDir, 'ngfDtm2020Shim.F90'))];
 % One row per target: everything that differs between them lives here and
 % nothing below branches on the name (rule R1 applied to the build recipe).
 % fortran: compiled first, in order, with fflags, and linked into the gateway; data: copied beside the binary.
@@ -214,26 +235,26 @@ targets = struct( ...
     'output',  {'msisGateway', 'msis21Gateway', 'hwm14Gateway', 'dtm2020Gateway', 'rhsGateway', 'kernelGateway'}, ...
     'outDir',  {fullfile(pkgRoot, '+env', 'private'), fullfile(pkgRoot, '+env', 'private'), fullfile(pkgRoot, '+env', 'private'), ...
                 fullfile(pkgRoot, '+env', 'private'), fullfile(pkgRoot, '+app', 'private'), fullfile(pkgRoot, '+kernel', 'private')}, ...
-    'include', {string(msisDir), string(mexDir), string(mexDir), string(mexDir), [string(mexDir), string(msisDir), gjDir], string(mexDir)}, ...
+    'include', {msisInc, string(mexDir), string(mexDir), string(mexDir), [string(mexDir), msisInc, gjDir], string(mexDir)}, ...
     'sourceDir', {msisDir, msis21Dir, hwm14Dir, dtm2020Dir, gjDir, ""}, ...
     'models',  {"nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", ["nrlmsise00" "nrlmsis21" "hwm14"], strings(1, 0)}, ...
-    'modelDirs', {msisDir, msis21Dir, hwm14Dir, dtm2020Dir, [msisDir msis21Dir hwm14Dir], strings(1, 0)}, ...
+    'modelDirs', {msis.root, msis21.root, hwm14.root, dtm2020.root, [msis.root msis21.root hwm14.root], strings(1, 0)}, ...
     'fortran', {strings(1, 0), [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90'))], hwm14Fortran, dtm2020Fortran, ...
                 [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90')), hwm14Fortran], strings(1, 0)}, ...
     'fflags',  {"", "-DDBLE", "-DDBLE", "-fdefault-real-8", "-DDBLE", ""}, ...
-    'data',    {strings(1, 0), fullfile(msis21Dir, ["msis21.parm" "nrlmsis2.1_license..txt"]), ...
-                fullfile(hwm14Dir, ["hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"]), ...
-                fullfile(dtm2020Dir, ["DTM_2020_F107_Kp.dat" "LICENSE_MCM_DTM.txt"]), strings(1, 0), strings(1, 0)}, ...
-    'sources', {string({fullfile(mexDir, 'ngfMsisGateway.c'), ...
-                        char(fullfile(msisDir, 'nrlmsise-00.c')), ...
-                        char(fullfile(msisDir, 'nrlmsise-00_data.c')), ...
-                        char(fullfile(msisDir, 'nrlmsise-00.h'))}), ...
+    'data',    {strings(1, 0), [msis21.file("msis21.parm") msis21.file("nrlmsis2.1_license..txt")], ...
+                [hwm14.file("hwm123114.bin") hwm14.file("dwm07b104i.dat") hwm14.file("gd2qd.dat")], ...
+                [dtm2020.file("DTM_2020_F107_Kp.dat") dtm2020.file("LICENSE")], strings(1, 0), strings(1, 0)}, ...
+    'dataAs',  {strings(1, 0), ["msis21.parm" "nrlmsis2.1_license..txt"], ["hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"], ...
+                ["DTM_2020_F107_Kp.dat" "LICENSE_MCM_DTM.txt"], strings(1, 0), strings(1, 0)}, ...
+    'sources', {[string(fullfile(mexDir, 'ngfMsisGateway.c')), msis.file("nrlmsise-00.c"), ...
+                 msis.file("nrlmsise-00_data.c"), msis.file("nrlmsise-00.h")], ...
                 string(fullfile(mexDir, 'ngfMsis21Gateway.c')), ...
                 string({fullfile(mexDir, 'ngfHwm14Gateway.c'), fullfile(mexDir, 'ngfHwm14Load.c')}), ...
                 string(fullfile(mexDir, 'ngfDtm2020Gateway.c')), ...
                 string({fullfile(mexDir, 'ngfRhsGateway.c'), fullfile(mexDir, 'ngfRhs.c'), fullfile(mexDir, 'ngfKernel.c'), ...
-                        fullfile(mexDir, 'ngfHwm14Load.c'), char(fullfile(msisDir, 'nrlmsise-00.c')), ...
-                        char(fullfile(msisDir, 'nrlmsise-00_data.c')), fullfile(mexDir, 'ngfRhs.h'), ...
+                        fullfile(mexDir, 'ngfHwm14Load.c'), char(msis.file("nrlmsise-00.c")), ...
+                        char(msis.file("nrlmsise-00_data.c")), fullfile(mexDir, 'ngfRhs.h'), ...
                         fullfile(mexDir, 'ngfKernel.h'), char(fullfile(gjDir, 'gj_native.h'))}), ...
                 string({fullfile(mexDir, 'ngfKernelGateway.c'), ...
                         fullfile(mexDir, 'ngfKernel.c'), ...
@@ -339,8 +360,9 @@ for t = 1:numel(targets)
     inc = cellfun(@(d) ['-I' char(d)], cellstr(tg.include), 'UniformOutput', false);
     args = [{'-silent', '-O', '-DNDEBUG'}, inc, {'-outdir', char(tg.outDir), '-output', tg.output}, csrc, extra];
     mex(args{:});
-    for f = tg.data
-        copyfile(f, tg.outDir, 'f');                         % 'f': NRL ships the parameter file read-only
+    for k = 1:numel(tg.data)
+        % beside the binary under the name its gateway and notices use (CNES's LICENSE as LICENSE_MCM_DTM.txt)
+        copyfile(tg.data(k), fullfile(tg.outDir, tg.dataAs(k)), 'f');   % 'f': NRL ships the parameter file read-only
     end
     clear cleanObj
     writelines(rep.sourceDigest, digestFile);
@@ -349,27 +371,57 @@ for t = 1:numel(targets)
 end
 end
 
-function d = localSourceDir(override, variable, mexDir, pool, id, marker)
-%LOCALSOURCEDIR Where a third-party source is expected: option, environment, mex/<id>, then <pool>/ModelSources/<id>.
+function m = localModel(override, variable, pool, id, names, unit)
+%LOCALMODEL A model's files, found by name below its folder AS DOWNLOADED: option, environment, then <pool>/ModelSources/<id>.
 % Resolution order is fixed and reported, so a machine with two copies cannot be surprised by
-% which one was compiled: buildMex puts the answer in report.sourceDir. mex/<id> wins over the pool
-% only when it holds the source (its marker file); with neither, the answer is mex/<id>, so the
-% refusal names the folder a 0.x installation used.
+% which one was compiled: buildMex puts the answer in report.sourceDir. Below the folder every file
+% is searched by name (the server's sub-folders may or may not have been kept), and every archive in
+% the folder itself is extracted into the pool's cache (poolExtract) and searched as well. A file
+% found more than once is taken from the shallowest folder. An absent file is reported at
+% <root>/<name>, which exists nowhere, so the caller sees it missing below the model's root.
+%   m.root  the model's folder;  m.dir  the folder of names(1) (else root);  m.file(name)  its path.
 if strlength(override) > 0
-    d = override;
-    return
+    root = string(override);
+elseif strlength(string(getenv(variable))) > 0
+    root = string(getenv(variable));
+elseif strlength(pool) > 0
+    root = string(fullfile(pool, 'ModelSources', id));
+else
+    root = string(fullfile('<pool>', 'ModelSources', id));
 end
-env = string(getenv(variable));
-if strlength(env) > 0
-    d = env;
-    return
-end
-d = string(fullfile(mexDir, id));
-if ~isfile(fullfile(d, marker)) && strlength(pool) > 0
-    p = string(fullfile(pool, 'ModelSources', id));
-    if isfile(fullfile(p, marker))
-        d = p;
+names = unique(names, 'stable');                 % the first name is also the marker of m.dir
+where = root;
+if isfolder(root)
+    a = [dir(fullfile(root, '*.tar.gz')); dir(fullfile(root, '*.tgz')); dir(fullfile(root, '*.zip'))];
+    a = a(~[a.isdir]);
+    for k = 1:numel(a)
+        where(end+1) = poolExtract(fullfile(a(k).folder, a(k).name), pool, unit); %#ok<AGROW>
     end
+end
+paths = strings(1, numel(names));
+for k = 1:numel(names)
+    hits = strings(0, 1);
+    for w = where(isfolder(where))
+        d = dir(fullfile(w, '**', names(k)));
+        d = d(~[d.isdir]);
+        for j = 1:numel(d)
+            hits(end+1, 1) = string(fullfile(d(j).folder, d(j).name)); %#ok<AGROW>
+        end
+    end
+    if isempty(hits)
+        paths(k) = string(fullfile(root, names(k)));
+    else
+        depth = arrayfun(@(h) count(h, filesep), hits);
+        hits = sort(hits(depth == min(depth)));
+        paths(k) = hits(1);
+    end
+end
+m.root = root;
+m.file = dictionary(names, paths);
+if isfile(paths(1))
+    m.dir = string(fileparts(paths(1)));
+else
+    m.dir = root;
 end
 end
 

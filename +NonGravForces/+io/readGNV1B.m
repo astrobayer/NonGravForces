@@ -20,7 +20,7 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   referenceSystem trims those rows and warns
 %   (referenceSystem:interpolateEop:*), because UTC before that date is a rate-based
 %   fractional offset it does not model; until 2.1.216 it refused outright. The
-%   shipped eopc04_20.1962-now therefore works read whole, with 3652 of 23562 rows
+%   IERS file eopc04.1962-now (EOP 20 C04) therefore works read whole, with 3652 of 23562 rows
 %   ignored. finals2000A.all and the trimmed C04 agree to 9 mm on the
 %   2020-01-01 arc.
 %

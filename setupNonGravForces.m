@@ -25,7 +25,8 @@ function info = setupNonGravForces(options)
 %   static audit check 16 refuses websave, webread, urlread, urlwrite, matlab.net.http and ftp( in
 %   every other .m file). The model sources (NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020) live in
 %   <pool>/ModelSources/<id> (their licences forbid redistribution, THIRD-PARTY-NOTICES.md), placed
-%   by hand or by NonGravForces.downloadData, and NonGravForces.buildMex compiles them from there.
+%   by hand or by NonGravForces.downloadData AS DOWNLOADED (the NRLMSIS 2.1 tarball stays a tarball),
+%   and NonGravForces.buildMex compiles them from there, extracting an archive into <pool>/cache.
 %   The 0.x download options are REFUSED here with setupNonGravForces:removedOption, naming
 %   downloadData, so a script written for 0.22 cannot silently skip a step it relied on.
 %

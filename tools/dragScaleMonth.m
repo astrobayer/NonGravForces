@@ -67,7 +67,7 @@ function R = dragScaleMonth(options)
 %   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellite   1x1   string  -      "C" (default) or "D"
-%   Days        1xD   double  -      Days of the month; default [] = every day folder present
+%   Days        1xD   double  -      Days of the month; default [] = every day with a Level-1B archive in the pool
 %   Step_s      1x1   double  s      Evaluation grid on the ACT1B epochs; default 10
 %   Preset      1x1   string  -      The reference preset; default "standard"
 %   FluxRecord  1x1   string  -      densityDriverFit's coefficient record for the flux variant; default the
@@ -112,7 +112,7 @@ end
 root = fileparts(fileparts(mfilename('fullpath')));
 monthDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(options.Month, 5));
 if strlength(options.Pool) == 0 || ~isfolder(monthDir)
-    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL month folder %s -> set DATAPOOL or pass 'Pool'", monthDir);
+    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.fetchCatalog row l1b)", monthDir);
 end
 eopFile = fullfile(options.Pool, "EOP", "finals2000A.all");
 swFile = fullfile(options.Pool, "SpaceWeather", "SW-All.csv");
@@ -132,8 +132,7 @@ if swSpan(1) > mjd0 || swSpan(2) < mjd1
         swFile, swSpan(1), swSpan(2), mjd0, mjd1, options.Month);
 end
 fprintf('dragScaleMonth: space weather %s, EOP %s\n', swFile, eopFile);
-dd = dir(fullfile(monthDir, options.Month + "-*"));
-days = string({dd([dd.isdir]).name});
+days = localL1bDays(monthDir, options.Month);      % the day archives as downloaded (DATA_POOL.md section 2)
 if ~isempty(options.Days), days = days(ismember(str2double(extractAfter(days, 8)), options.Days)); end
 
 % The reference row is the preset UNSCALED (the standard preset takes drag.densityScale "combined" since 0.17.0):
@@ -217,7 +216,7 @@ rows = {}; noData = strings(1, 0);
 sDY = zeros(1, nV); sDD = zeros(1, nV); sDrag = zeros(1, nV); nAll = 0;
 for d = days
     td = tic;
-    f = @(p) fullfile(monthDir, d, p + "_" + d + "_" + options.Satellite + "_04.txt");
+    f = @(p) localL1bFile(monthDir, d, options.Satellite, p);      % "" when absent, so isfile below is false
     if ~all(arrayfun(@(p) isfile(f(p)), ["ACT1B" "GNV1B" "SCA1B"])), continue, end
     try
         [epa, am] = NonGravForces.io.readACC1B(f("ACT1B"));
@@ -342,4 +341,30 @@ function q = localShiftedQuery(q, delta)
 %LOCALSHIFTEDQUERY The space-weather query with F10.7 and F10.7A shifted by delta (floored at 1 sfu, as in the fit).
 q.f107 = max(reshape(q.f107, 1, []) + delta, 1);
 q.f107a = max(reshape(q.f107a, 1, []) + delta, 1);
+end
+
+function days = localL1bDays(monthDir, month)
+%LOCALL1BDAYS The days of the month with a Level-1B archive in the pool's year folder, as downloaded
+%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz, docs/DATA_POOL.md section 3); 1xD string.
+a = dir(fullfile(monthDir, "gracefo_1B_" + month + "-*_RL04.ascii.*.tgz"));
+days = strings(1, 0);
+for k = 1:numel(a)
+    days(end+1) = extractBetween(string(a(k).name), "gracefo_1B_", "_RL04"); %#ok<AGROW>
+end
+days = unique(days);
+end
+
+function file = localL1bFile(monthDir, d, sat, product)
+%LOCALL1BFILE One Level-1B file of day d from the day's archives, through gracefoReading.poolFiles (which
+%   extracts them into the pool's cache once); "" when the day has no archive or the archive no such file.
+%   monthDir is <pool>/GRACEFO/L1B/RL04/<yyyy>, so the pool is four levels up.
+pool = fileparts(fileparts(fileparts(fileparts(monthDir))));
+file = "";
+try
+    hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
+catch err
+    if err.identifier == "gracefoReading:poolFiles:Missing", return, end
+    rethrow(err)
+end
+if ~isempty(hit), file = hit(1); end
 end

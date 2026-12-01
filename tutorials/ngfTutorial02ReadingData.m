@@ -280,7 +280,7 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 %
 % The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one
 % folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather,
-% GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>, Swarm, TOLEOS, ...). |NonGravForces.dataPool| resolves its
+% GRACEFO/L1B/RL04/<yyyy>, Swarm, TOLEOS, ...), every file as it was downloaded. |NonGravForces.dataPool| resolves its
 % root - an explicit argument, else the environment variable DATAPOOL, else the preference
 % astrobayer/dataPool - and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
 % written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product

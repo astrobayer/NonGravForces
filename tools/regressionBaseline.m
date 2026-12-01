@@ -57,7 +57,7 @@ function R = regressionBaseline(options)
 %   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
-%   Days        1xD   double  -      Days of the month to use; default [] = every day folder present
+%   Days        1xD   double  -      Days of the month to use; default [] = every day with a Level-1B archive in the pool
 %   Preset      1x1   string  -      Model preset; default "standard"
 %   NBoot       1x1   double  -      Bootstrap replicates over days; default 100
 %   K           1x1   double  -      Tolerance in sigmas; default 3
@@ -121,15 +121,14 @@ refFile = fullfile(root, 'tools', 'baseline_reference.json');
 if strlength(options.Reference) > 0, refFile = options.Reference; end
 monthDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(options.Month, 5));
 if strlength(options.Pool) == 0 || ~isfolder(monthDir)
-    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL month folder %s -> set DATAPOOL or pass 'Pool', and fetch the month with orbitIntegration.fetchData(""gracefoL1b"", ...)", monthDir);
+    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.fetchCatalog row l1b)", monthDir);
 end
 if options.Mode == "compare" && ~isfile(refFile)
     NonGravForces.fail(unit, "dataMissing", "%s does not exist -> run regressionBaseline('Mode', ""freeze"") once to create it", refFile);
 end
 eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
-days = dir(fullfile(monthDir, options.Month + "-*"));
-days = string({days([days.isdir]).name});
+days = localL1bDays(monthDir, options.Month);      % the day archives as downloaded (DATA_POOL.md section 2)
 if ~isempty(options.Days), days = days(ismember(str2double(extractAfter(days, 8)), options.Days)); end
 
 % The standard preset's combined density scale (0.17.0, O-19): Swarm's factor of the month from the pool, the
@@ -231,7 +230,7 @@ acc = timeSeriesPreparation.Arc.empty; orb = struct('epoch', {}, 'r', {}, 'v', {
 thr = cell(1, 0);
 dayS = []; secS = []; qS = [];
 for d = days
-    f = @(p) fullfile(monthDir, d, p + "_" + d + "_" + sat + "_04.txt");
+    f = @(p) localL1bFile(monthDir, d, sat, p);      % "" when absent, so isfile below is false
     if ~all(arrayfun(@(p) isfile(f(p)), [product "GNV1B" "SCA1B"])), continue, end
     try
         [epC, a] = NonGravForces.io.readACC1B(f(product));
@@ -284,4 +283,30 @@ for sat = string(fieldnames(ref))'
 end
 T = cell2table(rows, 'VariableNames', {'satellite', 'quantity', 'sigmas', 'k', 'pass'});
 pass = all(T.pass);
+end
+
+function days = localL1bDays(monthDir, month)
+%LOCALL1BDAYS The days of the month with a Level-1B archive in the pool's year folder, as downloaded
+%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz, docs/DATA_POOL.md section 3); 1xD string.
+a = dir(fullfile(monthDir, "gracefo_1B_" + month + "-*_RL04.ascii.*.tgz"));
+days = strings(1, 0);
+for k = 1:numel(a)
+    days(end+1) = extractBetween(string(a(k).name), "gracefo_1B_", "_RL04"); %#ok<AGROW>
+end
+days = unique(days);
+end
+
+function file = localL1bFile(monthDir, d, sat, product)
+%LOCALL1BFILE One Level-1B file of day d from the day's archives, through gracefoReading.poolFiles (which
+%   extracts them into the pool's cache once); "" when the day has no archive or the archive no such file.
+%   monthDir is <pool>/GRACEFO/L1B/RL04/<yyyy>, so the pool is four levels up.
+pool = fileparts(fileparts(fileparts(fileparts(monthDir))));
+file = "";
+try
+    hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
+catch err
+    if err.identifier == "gracefoReading:poolFiles:Missing", return, end
+    rethrow(err)
+end
+if ~isempty(hit), file = hit(1); end
 end
