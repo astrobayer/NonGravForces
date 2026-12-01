@@ -5,8 +5,9 @@
 #   ModelSources/hwm14       with Check/gfortran.txt
 #   ModelSources/dtm2020     src/libswamif/, data/ and CNES's LICENSE
 #   GRACEFO/L1B/RL04/2020/   the Level-1B day archives of 2020-01 (tools, tutorial 14, drag-month)
-# It deletes nothing: an old unpacked copy beside the new files is never read and can be removed by
-# hand. The run fails if any item failed, naming each with its url.
+# With the label "prune-pool" (or the dispatch input prune) it deletes the old copies the new
+# files replace and moves the TU Graz files of the layout before 2026-11-30 into ITSG/operational;
+# otherwise it lists them (PRUNE below). The run fails if any item failed, naming each with its url.
 #
 # HOW TO RUN. A dispatch needs this file on main; on a pull request the label "sync-pool" runs it
 # from the PR's head branch instead (orbitintegration's pdf.yml pattern). It runs on the
@@ -19,6 +20,11 @@ name: pool sync
 
 on:
   workflow_dispatch:
+    inputs:
+      prune:
+        description: "Also delete the old copies the downloads replace (otherwise only listed)"
+        type: boolean
+        default: false
   pull_request:
     types: [labeled]
 
@@ -27,8 +33,10 @@ permissions:
   pull-requests: read
 
 jobs:
-  local:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool'
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.label.name == 'sync-pool' ||
+      github.event.label.name == 'prune-pool'
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
       timeout-minutes: 120
@@ -60,5 +68,94 @@ jobs:
         [~, txt] = NonGravForces.fetchCatalog('Pool', pool);
         disp(txt);
         assert(~any(bad), 'poolSync:incomplete', '%d item(s) not done, named above', nnz(bad));
+        % PRUNE (the owner, 2026-12-01: "You can delete old files"). Each old copy goes only
+        % when its replacement is verifiably in place; without the label prune-pool (or the
+        % dispatch input prune) it is only listed.
+        %  - ModelSources/nrlmsis21: a loose file that is a member of nrlmsis2.1.tar.gz;
+        %  - ModelSources/hwm14/gfortran.txt when Check/gfortran.txt is there;
+        %  - ModelSources/dtm2020: the flat .f90/.dat when src/libswamif/ and data/ hold them,
+        %    LICENSE_MCM_DTM.txt when LICENSE is there;
+        %  - TU Graz files in the layout before 2026-11-30 (<pool>/<sat>/<product>/<yyyy>/
+        %    and RawData/tests/realdata): MOVED into ITSG/operational/<sat>/<product>/<yyyy>/
+        %    when absent there, deleted when the same file (same size) is there already.
+        prune = "${{ (inputs.prune || github.event.label.name == 'prune-pool') && 'true' || 'false' }}" == "true";
+        if prune, verb = "deleted"; mv = "moved"; else, verb = "WOULD DELETE"; mv = "WOULD MOVE"; end
+        fprintf('\n=== PRUNE (%s) ===\n', verb);
+        ms = fullfile(pool, "ModelSources");
+        drop = strings(1, 0);
+        tarball = fullfile(ms, "nrlmsis21", "nrlmsis2.1.tar.gz");
+        if isfile(tarball)
+            [st, out] = system(sprintf('tar.exe -tzf "%s"', tarball));
+            if st == 0
+                members = string(splitlines(strtrim(out)));
+                [~, base, ext] = fileparts(members); base = base + ext;
+                f = dir(fullfile(ms, "nrlmsis21", '*')); f = f(~[f.isdir]);
+                for k = 1:numel(f)
+                    if f(k).name ~= "nrlmsis2.1.tar.gz" && ismember(string(f(k).name), base)
+                        drop(end + 1) = fullfile(f(k).folder, f(k).name); %#ok<AGROW>
+                    end
+                end
+            else
+                fprintf('left     ModelSources/nrlmsis21 (tar could not list the tarball: %s)\n', out);
+            end
+        end
+        pairs = [ ...
+            "hwm14/gfortran.txt", "hwm14/Check/gfortran.txt"; ...
+            "dtm2020/dtm2020_F107_Kp-subr_MCM.f90", "dtm2020/src/libswamif/dtm2020_F107_Kp-subr_MCM.f90"; ...
+            "dtm2020/DTM_2020_F107_Kp.dat", "dtm2020/data/DTM_2020_F107_Kp.dat"; ...
+            "dtm2020/LICENSE_MCM_DTM.txt", "dtm2020/LICENSE"];
+        for k = 1:size(pairs, 1)
+            if isfile(fullfile(ms, pairs(k, 1))) && isfile(fullfile(ms, pairs(k, 2)))
+                drop(end + 1) = fullfile(ms, pairs(k, 1)); %#ok<AGROW>
+            end
+        end
+        itsg = fullfile(pool, "ITSG", "operational");
+        cand = strings(1, 0);
+        for sat = ["GRACEFO-1" "GRACEFO-2" "GRACE-1" "GRACE-2"]
+            f = dir(fullfile(pool, sat, '**', '*')); f = f(~[f.isdir]);
+            cand = [cand, string(fullfile({f.folder}, {f.name}))]; %#ok<AGROW>
+        end
+        f = dir(fullfile(pool, "RawData", "tests", "realdata", '**', '*')); f = f(~[f.isdir]);
+        cand = [cand, string(fullfile({f.folder}, {f.name}))];
+        nMove = 0;
+        for q = cand
+            [~, n, e] = fileparts(q); n = n + e;
+            t = regexp(n, '^(GRACEFO-[12]|GRACE-[12])_(\w+?)_(\d{4})-\d\d-\d\d\.txt(\.gz)?$', ...
+                'tokens', 'once');
+            if isempty(t), continue, end
+            dst = fullfile(itsg, t{1}, t{2}, t{3}, n);
+            if isfile(dst)
+                if dir(dst).bytes == dir(q).bytes
+                    drop(end + 1) = q; %#ok<AGROW>
+                else
+                    fprintf('left     %s (differs from %s)\n', q, dst);
+                end
+            else
+                nMove = nMove + 1;
+                if prune
+                    if ~isfolder(fileparts(dst)), mkdir(fileparts(dst)); end
+                    movefile(q, dst);
+                end
+            end
+        end
+        fprintf('%s %d TU Graz file(s) into ITSG/operational\n', mv, nMove);
+        for q = drop
+            fprintf('%s %s\n', verb, q);
+            if prune, delete(q); end
+        end
+        if prune      % folders left empty, deepest first
+            for root = [fullfile(pool, ["GRACEFO-1" "GRACEFO-2" "GRACE-1" "GRACE-2"]), ...
+                    fullfile(pool, "RawData")]
+                if ~isfolder(root), continue, end
+                g = dir(fullfile(root, '**'));
+                g = g([g.isdir] & ~ismember({g.name}, {'.', '..'}));
+                [~, o] = sort(cellfun(@numel, {g.folder}), 'descend'); g = g(o);
+                for k = 1:numel(g)
+                    q = fullfile(g(k).folder, g(k).name);
+                    if isfolder(q) && numel(dir(q)) == 2, rmdir(q); end
+                end
+                if numel(dir(root)) == 2, rmdir(root); end
+            end
+        end
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}
