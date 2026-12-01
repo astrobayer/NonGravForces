@@ -285,8 +285,9 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % astrobayer/dataPool - and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
 % written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product
 % the toolbox reads: where to download it, which files, the folder below the pool where it goes,
-% and the licence class this repository has recorded. Nothing in the toolbox downloads anything;
-% |setupNonGravForces| prints this catalogue with [ok] or [missing] per product.
+% and the licence class this repository has recorded. Setup downloads nothing:
+% |setupNonGravForces| prints this catalogue with [ok] or [missing] per product, and
+% |NonGravForces.downloadData|, which nothing calls, fetches what you ask it for.
 p = auxG.provenance;
 fprintf('provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n', p.unit, ...
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));
