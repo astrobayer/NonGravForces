@@ -6,8 +6,10 @@ function [T, report] = fetchCatalog(options)
 %   [T, report] = NonGravForces.fetchCatalog('Pool', p)       % and the message setup prints
 %
 %   THE ONE CATALOGUE OF THIS TOOLBOX'S DATA (docs/DATA_POOL.md sections 4-6, the plan of
-%   2026-11-29: "no toolbox fetches data"). NonGravForces DOWNLOADS NOTHING since 1.0.0: the user
-%   downloads each product and places it in the pool. One row per product: what it is, the folder
+%   2026-11-29). No setup downloads: the user places each product in the pool, by hand or by calling
+%   NonGravForces.downloadData, the one unit that reaches the network and that nothing in the toolbox
+%   calls (owner, 2026-12-01; tNgfDownloadData compares its pins and sources with this table). This
+%   unit reaches no network. One row per product: what it is, the folder
 %   below the pool where it goes, where to download it (a URL, a URL pattern, or the owner's
 %   section 6 for a product another toolbox documents), which files, what to do with them (unpack,
 %   keep compressed, rename), the licence class this repository has RECORDED for it, the toolbox
@@ -53,7 +55,8 @@ function [T, report] = fetchCatalog(options)
 %   report  1xN   char   -    The data catalogue as setupNonGravForces prints it (the plan's D3
 %                             wording): a header naming the pool, or how to set DATAPOOL when 'Pool'
 %                             is ""; then per product "[ok]" with its folder, or "[missing]" (no pool:
-%                             "[no pool]") followed by from / file / then / to lines.
+%                             "[no pool]") followed by from / file / then / to lines; when anything
+%                             is not [ok], a last line naming NonGravForces.downloadData.
 %
 % ERRORS
 %   None raised by the unit itself; an unknown name-value argument is refused by the arguments block
@@ -74,7 +77,7 @@ function [T, report] = fetchCatalog(options)
 %   T(:, ["id" "folder" "from"])
 %   T = NonGravForces.fetchCatalog('Pool', NonGravForces.dataPool("", 'Required', false));
 %
-% See also setupNonGravForces, NonGravForces.dataPool, NonGravForces.buildMex.
+% See also setupNonGravForces, NonGravForces.downloadData, NonGravForces.dataPool, NonGravForces.buildMex.
 %
 % KEYWORDS catalogue data pool download instructions licence model sources
 % Created 2026-11-06 by Claude Opus 5.5 (Anthropic); every data source to the pool 2026-11-08; the downloads removed, a catalogue of where to get each product (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic).
@@ -112,6 +115,9 @@ for k = 1:height(T)
         sprintf('            file  %s\n', T.files(k)) + ...
         sprintf('            then  %s\n', T.unpack(k)) + ...
         sprintf('            to    %s\n', folder);
+end
+if strlength(pool) == 0 || ~all(T.present)
+    txt = txt + sprintf('  Or let NonGravForces.downloadData fetch them (help NonGravForces.downloadData); setup never downloads.\n');
 end
 txt = char(txt);
 end

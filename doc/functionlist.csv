@@ -9,6 +9,7 @@ NonGravForces,provenance,function,L0,WP-00,done,Metadata record that travels wit
 NonGravForces,buildMex,function,L0,WP-05b,done,Build the MEX gateways in mex/ (msis kernel; never committed) or report their state
 NonGravForces,fetchCatalog,function,L0,WP-I1,done,Every product the toolbox reads: where to download it; which files; the folder below the pool; whether it is there
 NonGravForces,dataPool,function,L0,WP-I2,done,The data-pool root: the explicit argument; else DATAPOOL; else the preference astrobayer/dataPool; else a refusal
+NonGravForces,downloadData,function,L0,WP-I3,done,Download the products the toolbox reads into the data pool: model sources; reference data; observations (the one unit that reaches the network)
 io,readACC1B,function,L1,WP-18,done,ACC1B/ACT1B/ACH1B reader over gracefoReading (3xK SRF accelerations + aux)
 io,readSCA1B,function,L1,WP-18,done,SCA1B reader: ICRF->SRF quaternions conjugated once to BODY->GCRS
 io,readGNV1B,function,L1,WP-18,done,GNV1B reader: ITRS state rotated to GCRS via referenceSystem

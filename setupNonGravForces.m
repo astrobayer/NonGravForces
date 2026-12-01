@@ -19,13 +19,15 @@ function info = setupNonGravForces(options)
 %        DATAPOOL. MISSING DATA NEVER MAKE THE SETUP FAIL.
 %   It never adds a dependency to the path itself: each dependency ships its own setup.
 %
-%   NOTHING IS DOWNLOADED, by this function or any other of the toolbox (1.0.0; the static audit
-%   check 16 refuses websave, webread, urlread, urlwrite, matlab.net.http and ftp( in shipped code).
-%   The model sources (NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020) are placed by the user too, in
-%   <pool>/ModelSources/<id> (their licences forbid redistribution, THIRD-PARTY-NOTICES.md), and
-%   NonGravForces.buildMex compiles them from there. The 0.x download options are REFUSED with
-%   setupNonGravForces:removedOption, so a script written for 0.22 cannot silently skip a step it
-%   relied on.
+%   THIS FUNCTION DOWNLOADS NOTHING (1.0.0). The download options it had until 0.22 moved to
+%   NonGravForces.downloadData (owner, 2026-12-01: "Don't make it part of the setup"), the one unit
+%   that reaches the network, which you call yourself and which nothing in the toolbox calls (the
+%   static audit check 16 refuses websave, webread, urlread, urlwrite, matlab.net.http and ftp( in
+%   every other .m file). The model sources (NRLMSISE-00, NRLMSIS 2.1, HWM14, DTM2020) live in
+%   <pool>/ModelSources/<id> (their licences forbid redistribution, THIRD-PARTY-NOTICES.md), placed
+%   by hand or by NonGravForces.downloadData, and NonGravForces.buildMex compiles them from there.
+%   The 0.x download options are REFUSED here with setupNonGravForces:removedOption, naming
+%   downloadData, so a script written for 0.22 cannot silently skip a step it relied on.
 %
 %   THE POOL: 'DataPool', else the DATAPOOL environment variable, else the MATLAB preference
 %   astrobayer/dataPool (NonGravForces.dataPool owns the order; the old READING_DATA_POOL is no
@@ -56,8 +58,9 @@ function info = setupNonGravForces(options)
 %                                    is printed with <pool>.
 %   FetchMsis, Models, FetchData, FetchKernels, FetchGroops, FetchPool, PoolDays, PoolMonths,
 %   SwarmMonths, DensityMonths, Items, Downloader
-%                                    REMOVED in 1.0.0 with every download; any of them raises
-%                                    setupNonGravForces:removedOption.
+%                                    REMOVED from setup in 1.0.0; any of them raises
+%                                    setupNonGravForces:removedOption. NonGravForces.downloadData
+%                                    takes them, with the same meanings (2026-12-01).
 %
 % OUTPUT ARGUMENTS
 %   Name      Size  Type     Units  Description
@@ -75,7 +78,8 @@ function info = setupNonGravForces(options)
 %                                   .report (char: the data catalogue as printed, fetchCatalog's)
 %
 % ERRORS
-%   setupNonGravForces:removedOption   an option of 0.x that downloaded (listed above).
+%   setupNonGravForces:removedOption   an option of 0.x that downloaded (listed above); it belongs to
+%                                      NonGravForces.downloadData now.
 %   None raised for absent dependencies, data or failed builds: absence is REPORTED (rule R4/R5).
 %
 % WARNINGS
@@ -94,7 +98,7 @@ function info = setupNonGravForces(options)
 %   info = setupNonGravForces('Save', false, 'Build', "never");
 %   info.missing
 %
-% See also NonGravForces.dataPool, NonGravForces.fetchCatalog, NonGravForces.dependencyReport,
+% See also NonGravForces.downloadData, NonGravForces.dataPool, NonGravForces.fetchCatalog, NonGravForces.dependencyReport,
 % NonGravForces.buildMex, runNgfTests.
 %
 % KEYWORDS setup install path savepath build dependencies data pool catalogue
@@ -120,9 +124,9 @@ arguments
 end
 removed = setdiff(string(fieldnames(options))', ["Verbose" "Save" "Build" "DataPool"], 'stable');
 if ~isempty(removed)
-    error('setupNonGravForces:removedOption', '%s', "option(s) " + strjoin(removed, ", ") + " were removed in " + ...
-        "NonGravForces 1.0.0 with every download (no toolbox fetches data, docs/DATA_POOL.md section 5) -> drop them; " + ...
-        "setupNonGravForces prints where to download each product and the folder below the pool where it goes");
+    error('setupNonGravForces:removedOption', '%s', "option(s) " + strjoin(removed, ", ") + " were removed from " + ...
+        "setup in NonGravForces 1.0.0 (no setup downloads, docs/DATA_POOL.md section 5) -> pass them to " + ...
+        "NonGravForces.downloadData, which takes them with the same meanings; setupNonGravForces prints what is missing");
 end
 root = fileparts(mfilename('fullpath'));
 addpath(root, fullfile(root,'tests'), fullfile(root,'tools'), fullfile(root,'demos'), fullfile(root,'tutorials'));

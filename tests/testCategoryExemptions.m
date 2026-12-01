@@ -59,5 +59,7 @@ ex.dataPool.reference           = "the resolution order is the contract's own (t
 ex.dataPool.precision           = "no numerical claim";
 ex.dataPool.vectorization       = "one root per call by definition";
 ex.dataPool.speed               = "three getenv calls; there is no algorithm whose cost a ratio could guard";
+ex.downloadData.vectorization   = "one transfer plan per call; there is no batch of inputs whose results could be compared with single calls";
+ex.downloadData.speed           = "its cost is the network's and the provider's, which no test may reach; there is no algorithm whose cost a ratio could guard";
 ex.assemble.reference           = "two sums and a cross product have no authority outside arithmetic; closed forms are asserted under precision";
 end

@@ -23,8 +23,9 @@ function report = buildMex(options)
 %             the NGF_NRLMSISE00 environment variable, mex/nrlmsise00 when it holds
 %             the source (the 0.x setups cloned it there), then
 %             <pool>/ModelSources/nrlmsise00. If none holds the source this refuses
-%             with depMissing. NOTHING IN THIS TOOLBOX FETCHES (1.0.0): the user
-%             places the source, and setupNonGravForces prints where.
+%             with depMissing. A BUILD NEVER FETCHES: the user places the source, by
+%             hand or with NonGravForces.downloadData (2026-12-01), and
+%             setupNonGravForces prints where.
 %     msis21  the UNMODIFIED NRLMSIS 2.1 Fortran of NRL, a bind(C) shim of this
 %             toolbox's own (mex/ngfMsis21Shim.F90) and the C gateway
 %             mex/ngfMsis21Gateway.c, built into +env/private/msis21Gateway with the
@@ -279,7 +280,8 @@ for t = 1:numel(targets)
     if ~isempty(absent)
         hints = arrayfun(@localSourceHint, absent);
         rep.message = "skipped: the source of " + strjoin(absent, ", ") + " is absent -> place it in " + ...
-            "<pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog), or point " + ...
+            "<pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog) or with " + ...
+            "NonGravForces.downloadData('Items', ""<id>""), or point " + ...
             strjoin(hints, "; ") + " at a copy; until then a call that needs the model refuses";
         if options.Target == "all" && ~options.Check
             % Skipped and REPORTED: the user chose the models (the sources placed), and the
@@ -294,14 +296,14 @@ for t = 1:numel(targets)
     if ~rep.sourcesPresent && ~options.Check
         if ~isempty(absent)
             NonGravForces.fail(unit, "depMissing", ...
-                "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog); or point %s at an existing copy", ...
+                "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog), or run NonGravForces.downloadData('Items', ""<id>""); or point %s at an existing copy", ...
                 tg.name, strjoin(absent, ", "), strjoin(missing, ", "), strjoin(absent, ", "), strjoin(arrayfun(@localSourceHint, absent), "; "));
         end
         % Under 'Check' a missing source is REPORTED: "report its state" is what Check is for,
         % and a machine whose user has not placed the models yet must still be able to ask.
         if strlength(tg.sourceDir) > 0 && any(startsWith(missing, tg.sourceDir))
             NonGravForces.fail(unit, "depMissing", ...
-                "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog); or point %s at an existing copy", ...
+                "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.fetchCatalog), or run NonGravForces.downloadData('Items', ""<id>""); or point %s at an existing copy", ...
                 tg.name, tg.sourceDir, strjoin(missing, ", "), localSourceHint(tg.name));
         end
         NonGravForces.fail(unit, "dataMissing", "source file(s) missing: %s -> restore the mex/ folder from the repository", strjoin(missing, ", "));

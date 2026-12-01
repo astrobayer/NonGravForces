@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) by Claude Opus 5.5. Toolbox version 1.0.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData) by Claude Opus 5.5. Toolbox version 1.0.0.
 
 ---
 
@@ -46,10 +46,10 @@ L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, eart
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B, massModel, spaceWeather,
             importCERES, importGroopsGrid, igrfCoefficients, readSwarmDensity, readIMU1B
 L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
-            fetchCatalog, dataPool
+            fetchCatalog, dataPool, downloadData
 ```
 
-66 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
+67 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
 both directions against the files on disk, and this sentence's number against it
 — which it genuinely did not until 2026-09-16, when the sentence said 53 and the
 catalogue held 55; `auditPackage.py` check 5 now compares both this number and
@@ -115,7 +115,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
 - **Style**: `camelCase` functions, `PascalCase` classes, one public unit per
   file, SI with unit-suffixed names at interfaces (`_m`, `_K`, `_W`), radians
   internally, 3×K column layout, no globals, **no `addpath` in package code, no
-  printing from library code** (only `dependencyReport` may print).
+  printing from library code** (only `dependencyReport` and `downloadData` may print; auditPackage check 4).
 - **Help template** (mandatory, CI-enforced): H1 · syntax · description · INPUT
   ARGUMENTS (Name Size Type Units Description) · NAME-VALUE ARGUMENTS with
   defaults · OUTPUT ARGUMENTS · ACCURACY (every approximation named and
@@ -147,9 +147,10 @@ run('...\odeSuite\gjToolboxSetup.m')                % must run, or tNgfIntegrati
 run('...\timeSeriesPreparation\setupTimeSeriesPreparation.m')   % CRN kernel, qc, Arc (ciGate requires it)
 run('...\lsqvce\lsqvce_setup.m')                     % the estimator of app.fitCalibration (ciGate requires it)
 cd('...\NonGravForces'); setupNonGravForces          % adds root, tests/, tools/; registers doc
-% NOTHING DOWNLOADS (1.0.0): setup prints the data catalogue, [ok]/[missing] per product, where
+% SETUP DOWNLOADS NOTHING (1.0.0): it prints the data catalogue, [ok]/[missing] per product, where
 % from and the folder below DATAPOOL. buildMex compiles the four model sources from
 % <pool>/ModelSources/<id> (or mex/<id>, or NGF_*): the gate needs them there.
+NonGravForces.downloadData                           % the ONE unit that downloads (2026-12-01); nothing calls it
 runNgfTests                                          % 'Tier': "fast" (default) | "speed" | "realdata" | "all"
 doc NonGravForces
 ```
@@ -178,7 +179,23 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-11-30, release 1.0.0)
+## 5. Current status (2026-12-01, release 1.0.0 and one unreleased PR)
+
+- **2026-12-01, PR (`NonGravForces.downloadData`, owner: "Move the old download options to a function downloadData. Don't
+  make it part of the setup"):** the twelve download options of setup until 0.22 (FetchMsis, Models, FetchData, FetchKernels,
+  FetchGroops, FetchPool, PoolDays, PoolMonths, SwarmMonths, DensityMonths, Items, Downloader) live in one new L0 unit (67
+  units) with their meanings and defaults (7587 MB, printed first). Model sources go to `<pool>/ModelSources/<id>` (0.x: `mex/`),
+  finals2000A and de440s.bsp through `referenceSystem.downloadData` (one catalogue row each; the Downloader is passed on, so its
+  signature is now referenceSystem's `(url, target, timeout_s)`), de440s checked against the pin on every call. Refuses without a
+  pool; every failure recorded, then one warning `NonGravForces:downloadData:incompleteFetch`. NOTHING CALLS IT: setup,
+  ciGate and the runner are asserted free of it; audit check 16 exempts this one file (fault-injected: another file's
+  `websave` is still flagged, and a missing downloadData.m is a finding), check 4 lets it print. setup's `removedOption` message,
+  fetchCatalog's report and buildMex's refusals name it. 7 tests in `tests/tNgfDownloadData.m`, every one offline (injected
+  Downloader or every setting "never"); the content check fault-injected (accept-all reddens the owners test). O-70 (the shared
+  DATA_POOL.md section 4 names only referenceSystem's download function) and O-71 (tutorial 02's "nothing downloads" sentence,
+  needs a re-recording) opened. No version bump (a MINOR, 1.1.0, is the release PR's). ☑ local ciGate (owner's host, R2026a,
+  worktree, DATAPOOL=E:\DATAPOOL, siblings at origin/main): **393/393, GATE TRUE, predicted 393** (386 + 7); Code Analyzer clean on
+  the package; auditPackage clean, 0 warnings (67 units). CI pending.
 
 - **2026-11-30, PR (the cleanup after the rollout, toolboxInstaller `docs/rollout/CLEANUP_PROMPTS.md`):** the ci-actions
   pin was already v1.6.0 with #158's stopgap dropped (#159). `NonGravForces.dataPool` no longer reads `READING_DATA_POOL`
@@ -1008,7 +1025,7 @@ repository had written down about them.
   under `tests/fixtures/groops/` and committed; neither CI nor the host needs a
   GROOPS installation.
 
-**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-69 with an owner
+**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-71 with an owner
 and a re-entry condition each. This file deliberately does NOT list them: the copy that
 used to live here had drifted to O-15 of 21 and showed two closed items as open, and no
 check compared the two (R1). Read Part H.

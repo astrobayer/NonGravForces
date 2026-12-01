@@ -1,6 +1,7 @@
 classdef tNgfFetchCatalog < NgfTestCase
 %TNGFFETCHCATALOG Tests of NonGravForces.fetchCatalog: the catalogue of every product the toolbox reads.
-%   Since 1.0.0 nothing in the toolbox downloads (the plan of 2026-11-29): the catalogue says where
+%   Since 1.0.0 no setup downloads (the plan of 2026-11-29; NonGravForces.downloadData, which the user
+%   calls, is tested in tNgfDownloadData): the catalogue says where
 %   each product comes from, which files, and the folder below the pool where the user puts it, and
 %   setupNonGravForces prints its report with [ok] or [missing] per product. Every pool these tests
 %   use is a fresh temporary folder; nothing reads the user's pool or preferences.
@@ -119,6 +120,8 @@ classdef tNgfFetchCatalog < NgfTestCase
                 "            file  SW-All.csv"; ...
                 "            then  save as it is"; ...
                 "            to    " + fullfile(pool, "SpaceWeather") + filesep]);
+            % the last line names the one unit that downloads (2026-12-01), which setup never calls
+            tc.verifyEqual(lines(end - 1), "  Or let NonGravForces.downloadData fetch them (help NonGravForces.downloadData); setup never downloads.");
         end
     end
 
