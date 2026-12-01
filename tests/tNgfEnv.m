@@ -3,7 +3,7 @@ classdef tNgfEnv < NgfTestCase
 %
 %   Oracles (none built here): the NRLMSISE-00 DOCUMENTATION §7 table (17
 %   published cases, parsed by this class from whichever release is present in
-%   mex/nrlmsise00 -- the oracle travels with the source, so tracking upstream
+%   the NRLMSISE-00 folder buildMex reports -- the oracle travels with the source, so tracking upstream
 %   cannot silently invalidate it); NRL's msis2.1_test_in.txt and
 %   msis2.1_test_ref_dp.txt (200 cases, read from the NRLMSIS 2.1 package the
 %   msis21 MEX was built from, for the same reason);
@@ -32,7 +32,7 @@ classdef tNgfEnv < NgfTestCase
             % The oracle travels WITH the source: section 7 of the package's own DOCUMENTATION
             % is its published testing output, so whichever NRLMSISE-00 release is present is
             % checked against its own table. Since 2026-09-09 that source is not in this
-            % repository (O-34): it is read from where buildMex found it (option, NGF_NRLMSISE00, mex/,
+            % repository (O-34): it is read from where buildMex found it (option, NGF_NRLMSISE00
             % or <pool>/ModelSources/nrlmsise00 since 1.0.0), never from a path guessed here.
             r00 = NonGravForces.buildMex('Check', true, 'Target', "msis");
             docPath = fullfile(r00.sourceDir, 'DOCUMENTATION');
@@ -480,7 +480,10 @@ classdef tNgfEnv < NgfTestCase
             % surface row (a point on the ellipsoid comes back from the geodetic round trip a nanometre below it,
             % where the unit refuses because HWM14 does not return).
             r21 = NonGravForces.buildMex('Check', true, 'Target', "hwm14");
-            txt = splitlines(string(fileread(fullfile(r21.sourceDir, 'gfortran.txt'))));
+            % as downloaded, gfortran.txt sits in NRL's Check/ folder (DATA_POOL.md section 2, 2026-12-01)
+            g = dir(fullfile(r21.sourceDir, '**', 'gfortran.txt'));
+            tc.assertNotEmpty(g, 'NRL''s Check/gfortran.txt is not below ' + r21.sourceDir);
+            txt = splitlines(string(fileread(fullfile(g(1).folder, g(1).name))));
             % EOP from referenceSystem's PINNED copy, committed to its data/ folder (O-55): a test must not depend
             % on the host's data folder (data/eop/README.md). This line read referenceSystem.dataFolder() until
             % 2026-11-09, which since referenceSystem 3.0 is the pool root (EOP in <pool>/EOP) or, on a host with
@@ -1763,5 +1766,106 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.buildMex('Target', "dtm2020", 'Dtm2020Source', e), 'NonGravForces:buildMex:depMissing');
             tc.verifyErrorId(@() NonGravForces.buildMex('Target', "rhs", 'Msis21Source', e), 'NonGravForces:buildMex:depMissing');
         end
+
+        function buildMexArchiveRobustness(tc)
+            % THE MODEL SOURCES AS DOWNLOADED (docs/DATA_POOL.md section 2, revision of 2026-12-01), in a
+            % temporary pool; under 'Check' nothing is compiled, so the files' content is never read by a
+            % compiler. (1) A stand-in for NRL's nrlmsis2.1.tar.gz (the package's file names, a line each, in
+            % a sub-folder: the archive's inner layout is not assumed) is extracted into
+            % <pool>/cache/NonGravForces/ModelSources/nrlmsis21/nrlmsis2.1.tar.gz/ and read from there; the
+            % product folder still holds the tarball alone. (2) The extraction is REUSED while the archive is
+            % unchanged (an edit to a cached file survives a second call) and REDONE when it changes. (3) A
+            % damaged archive refuses with dataArchive naming it, and leaves no partial cache. (4) HWM14 with
+            % gfortran.txt in Check/ and DTM2020 with src/libswamif/, data/ and LICENSE are found by name; a
+            % DTM2020 copy holding only the 0.x name LICENSE_MCM_DTM.txt is not read. (5) fetchCatalog's [ok]
+            % agrees on all three.
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, 's'));
+            for v = ["NGF_NRLMSIS21" "NGF_HWM14" "NGF_DTM2020"]
+                old = getenv(v);
+                tc.addTeardown(@() setenv(v, old));
+                setenv(v, '');
+            end
+            names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
+                "msis21.parm" "nrlmsis2.1_license..txt"];
+            product = fullfile(pool, "ModelSources", "nrlmsis21");
+            arc = fullfile(product, "nrlmsis2.1.tar.gz");
+            localTarball(arc, names, "! first");
+            cacheDir = string(fullfile(pool, "cache", "NonGravForces", "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"));
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(r1.sourcesPresent, strjoin(r1.sources, ", "));
+            tc.verifyTrue(startsWith(r1.sourceDir, cacheDir), r1.sourceDir);
+            tc.verifyTrue(all(startsWith(r1.sources(contains(r1.sources, "msis_")), cacheDir)), 'the Fortran is read from the cache');
+            tc.verifyEqual(localNames(product), "nrlmsis2.1.tar.gz", 'nothing was written into the product folder');
+            % (2) reuse, then re-extraction
+            cached = r1.sourceDir + filesep + "msis_calc.F90";
+            fid = fopen(cached, 'a'); fprintf(fid, '! edited in the cache\n'); fclose(fid);
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyNotEqual(r2.sourceDigest, r1.sourceDigest, 'an unchanged archive was extracted again (the cache edit is gone)');
+            localTarball(arc, names, "! second, longer: " + string(repmat('x', 1, 4000)));
+            r3 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(contains(string(fileread(cached)), "second"), 'a changed archive was not extracted again');
+            tc.verifyFalse(contains(string(fileread(cached)), "edited in the cache"));
+            tc.verifyNotEqual(r3.sourceDigest, r1.sourceDigest);
+            % (3) a damaged archive
+            fid = fopen(arc, 'w'); fwrite(fid, uint8(1:200)); fclose(fid);
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool), 'NonGravForces:buildMex:dataArchive');
+            try
+                NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            catch err
+                tc.verifyTrue(contains(err.message, "nrlmsis2.1.tar.gz"), err.message);
+            end
+            tc.verifyFalse(isfolder(cacheDir), 'a damaged archive left a partial cache');
+            localTarball(arc, names, "! third");       % every target's model is resolved on every call
+            % (4) HWM14 and DTM2020 as downloaded
+            hwm = fullfile(pool, "ModelSources", "hwm14");
+            localFiles(fullfile(hwm, ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat" "Check/gfortran.txt"]));
+            rh = NonGravForces.buildMex('Check', true, 'Target', "hwm14", 'Pool', pool);
+            tc.verifyTrue(rh.sourcesPresent, strjoin(rh.sources, ", "));
+            tc.verifyEqual(rh.sourceDir, string(hwm));
+            dtm = fullfile(pool, "ModelSources", "dtm2020");
+            localFiles(fullfile(dtm, ["src/libswamif/dtm2020_F107_Kp-subr_MCM.f90" "data/DTM_2020_F107_Kp.dat" "LICENSE_MCM_DTM.txt"]));
+            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'Pool', pool);
+            tc.verifyFalse(rd.sourcesPresent, 'the 0.x name LICENSE_MCM_DTM.txt was accepted for LICENSE');
+            localFiles(fullfile(dtm, "LICENSE"));
+            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'Pool', pool);
+            tc.verifyTrue(rd.sourcesPresent, strjoin(rd.sources, ", "));
+            tc.verifyTrue(any(endsWith(rd.sources, filesep + "LICENSE")), 'CNES''s licence is read under its name LICENSE');
+            % (5) the catalogue's probes say the same (nrlmsis21 by its tarball, whatever its content)
+            T = NonGravForces.fetchCatalog('Pool', pool);
+            tc.verifyTrue(all(T.present(ismember(T.id, ["nrlmsis21" "hwm14" "dtm2020"]))));
+        end
     end
+end
+
+function localTarball(arc, names, text)
+%LOCALTARBALL A .tar.gz holding a sub-folder with one short text file per name.
+stage = string(tempname);
+mkdir(fullfile(stage, "nrlmsis2.1"));
+clean = onCleanup(@() rmdir(stage, 's'));
+for n = names
+    fid = fopen(fullfile(stage, "nrlmsis2.1", n), 'w'); fprintf(fid, '%s %s\n', text, n); fclose(fid);
+end
+if ~isfolder(fileparts(arc)), mkdir(fileparts(arc)); end
+if isfile(arc), delete(arc); end
+tar(char(arc), {'nrlmsis2.1'}, char(stage));
+end
+
+function localFiles(files)
+%LOCALFILES One line per file, its folders created.
+for f = files
+    if ~isfolder(fileparts(f)), mkdir(fileparts(f)); end
+    fid = fopen(f, 'w'); fprintf(fid, '%s\n', f); fclose(fid);
+end
+end
+
+function n = localNames(folder)
+%LOCALNAMES Every file below folder, by its path relative to it.
+d = dir(fullfile(folder, '**', '*'));
+d = d(~[d.isdir]);
+n = strings(1, 0);
+for k = 1:numel(d)
+    n(end+1) = string(extractAfter(string(fullfile(d(k).folder, d(k).name)), strlength(string(folder)) + 1)); %#ok<AGROW>
+end
 end

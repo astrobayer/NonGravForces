@@ -76,10 +76,10 @@ R = struct('case', {}, 'hours', {}, 'day', {}, 'timeRefs', {});
 for c = options.Cases
     parts = split(c);
     sat = parts(1); d = parts(2);
-    dayDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(d, 5), d);
-    f = @(p) fullfile(dayDir, p + "_" + d + "_" + sat + "_04.txt");
+    yearDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(d, 5));
+    f = @(p) localL1bFile(yearDir, d, sat, p);      % from the day's archives as downloaded; "" when absent
     if ~all(arrayfun(@(p) isfile(f(p)), ["ACT1B" "GNV1B" "SCA1B"]))
-        NonGravForces.fail(unit, "dataMissing", "%s: ACT1B, GNV1B or SCA1B missing in %s -> fetch the month into the pool", c, dayDir);
+        NonGravForces.fail(unit, "dataMissing", "%s: ACT1B, GNV1B or SCA1B missing in the day archives of %s in %s -> put the day's archives there as downloaded", c, d, yearDir);
     end
     tc = tic;
     [epa, am, auxA] = NonGravForces.io.readACC1B(f("ACT1B"));
@@ -159,4 +159,19 @@ for c = options.Cases
     end
     R(end + 1) = struct('case', c, 'hours', T, 'day', day, 'timeRefs', refs); %#ok<AGROW>
 end
+end
+
+function file = localL1bFile(monthDir, d, sat, product)
+%LOCALL1BFILE One Level-1B file of day d from the day's archives, through gracefoReading.poolFiles (which
+%   extracts them into the pool's cache once); "" when the day has no archive or the archive no such file.
+%   monthDir is <pool>/GRACEFO/L1B/RL04/<yyyy>, so the pool is four levels up.
+pool = fileparts(fileparts(fileparts(fileparts(monthDir))));
+file = "";
+try
+    hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
+catch err
+    if err.identifier == "gracefoReading:poolFiles:Missing", return, end
+    rethrow(err)
+end
+if ~isempty(hit), file = hit(1); end
 end

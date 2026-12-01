@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 14 - A real month from the data pool</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-30">
+<meta name="DC.date" content="2026-12-01">
 <meta name="DC.source" content="ngfTutorial14RealMonth.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -124,7 +124,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Resolve the pool</h2>
 <p>
-<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the preference astrobayer/dataPool, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/&lt;yyyy-mm-dd&gt;/</tt> for Level-1B days, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
+<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the preference astrobayer/dataPool, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/</tt> for the Level-1B day archives as downloaded, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
 <pre class="codeinput">pool = NonGravForces.dataPool();
 root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
 monthDir = fullfile(pool, <span class="string">"GRACEFO"</span>, <span class="string">"L1B"</span>, <span class="string">"RL04"</span>, <span class="string">"2020"</span>);
@@ -157,7 +157,7 @@ fprintf(<span class="string">'preset standard: density %s x scale %s, thermal %s
 <pre class="codeoutput">preset standard: density msis00 x scale combined, thermal transient
 </pre>
 <h2 id="3">Step 3 - Read the days of both satellites</h2>
-<p>Each day folder holds the products as <tt><a href="PRODUCT">PRODUCT</a><i><a href="yyyy-mm-dd">yyyy-mm-dd</a></i><a href="sat">sat</a>_04.txt</tt>. Per satellite and day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all days, THR1B into an Arc for the mask stage. A day whose files hold no records (<tt>gracefoReading:readL1b:noData</tt>, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped and listed; every other reader error stops the run. A THR1B file without records is a day without firings ([]). This is the loop of <tt>tools/regressionBaseline.m</tt> (its <tt>localReadMonth</tt>), written out.</p>
+<p>Each day is the archive <tt>gracefo_1B_&lt;yyyy-mm-dd&gt;_RL04.ascii.noLRI.tgz</tt> as the server serves it; the archive is never unpacked into the pool. <tt>gracefoReading.poolFiles</tt> extracts it once into the pool's cache and returns the files <tt><a href="PRODUCT">PRODUCT</a><i><a href="yyyy-mm-dd">yyyy-mm-dd</a></i><a href="sat">sat</a>_04.txt</tt> that match a pattern. Per satellite and day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all days, THR1B into an Arc for the mask stage. A day whose files hold no records (<tt>gracefoReading:readL1b:noData</tt>, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped and listed; every other reader error stops the run. A THR1B file without records is a day without firings ([]). This is the loop of <tt>tools/regressionBaseline.m</tt> (its <tt>localReadMonth</tt>), written out.</p>
 <pre class="codeinput">names = {<span class="string">'lin_accl_x'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'lin_accl_z'</span>};
 units = struct(<span class="string">'lin_accl_x'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_z'</span>, <span class="string">'m/s2'</span>);
 data = struct();
@@ -166,8 +166,14 @@ data = struct();
     thr = cell(1, 0); used = strings(1, 0); skipped = strings(1, 0);
     dayS = []; secS = []; qS = [];
     <span class="keyword">for</span> d = days
-        fp = @(p) fullfile(monthDir, d, p + <span class="string">"_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>);
-        <span class="keyword">if</span> ~all(arrayfun(@(p) isfile(fp(p)), [<span class="string">"ACT1B"</span> <span class="string">"GNV1B"</span> <span class="string">"SCA1B"</span> <span class="string">"THR1B"</span>]))
+        <span class="keyword">try</span>
+            files = gracefoReading.poolFiles(<span class="string">"GRACEFO-L1B"</span>, d, <span class="string">'DataPool'</span>, pool, <span class="string">'Pattern'</span>, <span class="string">"*_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>);
+        <span class="keyword">catch</span> err
+            <span class="keyword">if</span> err.identifier ~= <span class="string">"gracefoReading:poolFiles:Missing"</span>, rethrow(err); <span class="keyword">end</span>
+            files = strings(0, 1);
+        <span class="keyword">end</span>
+        fp = @(p) files(endsWith(files, p + <span class="string">"_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>));
+        <span class="keyword">if</span> ~all(arrayfun(@(p) isscalar(fp(p)), [<span class="string">"ACT1B"</span> <span class="string">"GNV1B"</span> <span class="string">"SCA1B"</span> <span class="string">"THR1B"</span>]))
             skipped(end + 1) = d + <span class="string">" (files missing)"</span>; <span class="comment">%#ok&lt;SAGROW&gt;</span>
             <span class="keyword">continue</span>
         <span class="keyword">end</span>
@@ -235,7 +241,7 @@ Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (152 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (248 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
 lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
@@ -249,7 +255,7 @@ Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
 (5.57 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (134 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (215 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
@@ -403,7 +409,7 @@ GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, r
 % |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
 % preference astrobayer/dataPool, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
 % set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
-% |GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/| for Level-1B days, |EOP/finals2000A.all|,
+% |GRACEFO/L1B/RL04/<yyyy>/| for the Level-1B day archives as downloaded, |EOP/finals2000A.all|,
 % |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.
 pool = NonGravForces.dataPool();
 root = fileparts(which('setupNonGravForces'));
@@ -434,7 +440,9 @@ S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback
 fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
 
 %% Step 3 - Read the days of both satellites
-% Each day folder holds the products as |<PRODUCT>_<yyyy-mm-dd>_<sat>_04.txt|. Per satellite and
+% Each day is the archive |gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz| as the server serves it; the
+% archive is never unpacked into the pool. |gracefoReading.poolFiles| extracts it once into the pool's
+% cache and returns the files |<PRODUCT>_<yyyy-mm-dd>_<sat>_04.txt| that match a pattern. Per satellite and
 % day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all
 % days, THR1B into an Arc for the mask stage. A day whose files hold no records
 % (|gracefoReading:readL1b:noData|, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped
@@ -449,8 +457,14 @@ for sat = ["C" "D"]
     thr = cell(1, 0); used = strings(1, 0); skipped = strings(1, 0);
     dayS = []; secS = []; qS = [];
     for d = days
-        fp = @(p) fullfile(monthDir, d, p + "_" + d + "_" + sat + "_04.txt");
-        if ~all(arrayfun(@(p) isfile(fp(p)), ["ACT1B" "GNV1B" "SCA1B" "THR1B"]))
+        try
+            files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
+        catch err
+            if err.identifier ~= "gracefoReading:poolFiles:Missing", rethrow(err); end
+            files = strings(0, 1);
+        end
+        fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
+        if ~all(arrayfun(@(p) isscalar(fp(p)), ["ACT1B" "GNV1B" "SCA1B" "THR1B"]))
             skipped(end + 1) = d + " (files missing)"; %#ok<SAGROW>
             continue
         end

@@ -27,7 +27,7 @@ function ciGate(options)
 % ERRORS
 %   NonGravForces:ciGate:depMissing   a required dependency setup was not found, MICE is absent,
 %                                     gjToolbox's stepper did not build, or a MEX target did not
-%                                     (its model source not in <pool>/ModelSources, mex/ or NGF_*)
+%                                     (its model source not in <pool>/ModelSources or NGF_*)
 %   NonGravForces:ciGate:red          the gate is not GREEN; message lists why
 %   NonGravForces:buildMex:*          no compiler / missing sources (O-14)
 %

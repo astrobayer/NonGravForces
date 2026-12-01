@@ -9,7 +9,7 @@ classdef tNgfDataPool < NgfTestCase
 %   'DataPool', so the user's astrobayer/dataPool and pathdef.m are neither read nor written by them.
 % Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the 2026-11-28 convention by Claude Opus 5.5 (Anthropic);
 % the download-free setup (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); READING_DATA_POOL no longer
-% read (O-65) 2026-11-30 by Claude Opus 5.5 (Anthropic).
+% read (O-65) 2026-11-30 by Claude Opus 5.5 (Anthropic); the Level-1B day archive as downloaded 2026-12-01.
 
     methods (Test, TestTags = {'contract'})
         function dataPoolContract(tc)
@@ -74,6 +74,46 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyFalse(any(isfield(info, ["data" "sources" "plan" "download_MB" "msis" "models"])));
             % an empty pool holds nothing: every product is missing, and setup does not fail for it
             tc.verifyEqual(info.missing, info.catalog.id');
+        end
+
+        function dataPoolArchiveContract(tc)
+            % THE LEVEL-1B DAY AS DOWNLOADED (docs/DATA_POOL.md sections 2 and 3, revision of 2026-12-01):
+            % a day archive gracefo_1B_<day>_RL04.ascii.noLRI.tgz built from the committed excerpts (in a
+            % sub-folder: the readers must not assume the archive's inner layout) in a temporary pool's year
+            % folder. gracefoReading.poolFiles, which the tools and tutorial 14 call, returns its members from
+            % the pool's cache; NonGravForces' readers read them to the same numbers as the excerpts; the
+            % product folder keeps the archive alone; the catalogue reports the product [ok]; and a day
+            % without an archive is refused with gracefoReading's identifier.
+            root = string(fileparts(fileparts(mfilename('fullpath'))));
+            pool = tc.freshPool();
+            year = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020");
+            mkdir(year);
+            stage = string(tempname);
+            mkdir(fullfile(stage, "gracefo_1B_2020-01-01_RL04"));
+            tc.addTeardown(@() rmdir(stage, 's'));
+            members = ["ACT1B" "GNV1B" "SCA1B"] + "_2020-01-01_C_04.txt";
+            for m = members
+                copyfile(fullfile(root, "data", "samples", m), fullfile(stage, "gracefo_1B_2020-01-01_RL04", m));
+            end
+            arc = fullfile(year, "gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz");
+            tar(char(arc), {'gracefo_1B_2020-01-01_RL04'}, char(stage));
+            f = gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-01", 'DataPool', pool, 'Pattern', "ACT1B_*_C_04.txt");
+            tc.assertNumElements(f, 1);
+            tc.verifyTrue(startsWith(f, string(fullfile(pool, "cache")) + filesep), f + " is not in the pool's cache");
+            [ep, a] = NonGravForces.io.readACC1B(f);
+            [ep0, a0] = NonGravForces.io.readACC1B(fullfile(root, "data", "samples", members(1)));
+            tc.verifyEqual(a, a0);
+            tc.verifyEqual(ep.sec, ep0.sec);
+            all3 = gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-01", 'DataPool', pool, 'Pattern', "*_2020-01-01_C_04.txt");
+            [~, n, e] = fileparts(all3);
+            tc.verifyEqual(sort(n(:) + e(:)), sort(members(:)), 'the day''s three members, found below the cache');
+            d = dir(fullfile(year, '**', '*'));
+            tc.verifyEqual(string({d(~[d.isdir]).name}), "gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz", ...
+                'a reader wrote into the product folder');
+            T = NonGravForces.fetchCatalog('Pool', pool);
+            tc.verifyTrue(T.present(T.id == "l1b"));
+            tc.verifyErrorId(@() gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-02", 'DataPool', pool), ...
+                "gracefoReading:poolFiles:Missing");
         end
 
         function setupWithoutPoolContract(tc)

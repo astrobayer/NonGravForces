@@ -35,11 +35,13 @@ Created 2026-10-26 by Claude Opus 5.5 (Anthropic), from tools/fetchData.py of th
 """
 import argparse
 import datetime as dt
+import glob
 import gzip
 import hashlib
 import os
 import re
 import sys
+import tarfile
 
 DAYS = ["2008-01-01", "2020-01-01", "2020-01-02", "2020-01-03"]
 DAILY_WINDOWS = [(dt.date(2007, 9, 1), dt.date(2008, 3, 31)),
@@ -166,6 +168,26 @@ def main():
         report.append(f"{len(b):>10}  {hashlib.sha256(b).hexdigest()}  {os.path.relpath(path, a.pool)}")
         return b
 
+    def read_l1b(day, base):
+        # The Level-1B days stay in the pool as the archives the server serves (docs/DATA_POOL.md
+        # section 2, revision of 2026-12-01): the member is read out of the day's archives by its
+        # base name, wherever it sits inside them; the archive is never unpacked into the pool.
+        pattern = os.path.join(a.pool, "GRACEFO", "L1B", "RL04", day[:4], f"gracefo_1B_{day}_RL04.ascii.*.tgz")
+        for arc in sorted(glob.glob(pattern)):
+            try:
+                with tarfile.open(arc, "r:*") as t:
+                    for m in t.getmembers():
+                        if m.isfile() and os.path.basename(m.name) == base:
+                            b = t.extractfile(m).read()
+                            report.append(f"{len(b):>10}  {hashlib.sha256(b).hexdigest()}  "
+                                          f"{os.path.relpath(arc, a.pool)}:{m.name}")
+                            return b
+            except (tarfile.TarError, OSError) as e:
+                missing.append(f"{arc}: cannot be opened ({e})")
+                return None
+        missing.append(f"{pattern}: no archive holds {base}")
+        return None
+
     def write(rel, text):
         path = os.path.join(a.out, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -201,7 +223,7 @@ def main():
     for day in L1B_DAYS:
         for product, sat, seconds in L1B_CUTS:
             base = f"{product}_{day}_{sat}_04.txt"
-            b = read(os.path.join(a.pool, "GRACEFO", "L1B", "RL04", day[:4], day, base))
+            b = read_l1b(day, base)
             if b is None:
                 continue
             cut = cut_l1b(b, day, seconds)

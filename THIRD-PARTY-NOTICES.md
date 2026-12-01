@@ -25,8 +25,8 @@ the data pool:
 
 Until 0.22 `setupNonGravForces` cloned it into `mex/nrlmsise00`; since 1.0.0 no
 part of the toolbox reaches the network. `NonGravForces.buildMex` looks in
-`'MsisSource'`, then `NGF_NRLMSISE00`, then `mex/nrlmsise00` when it holds the
-source, then `<pool>/ModelSources/nrlmsise00`, and **refuses** if it finds nothing.
+`'MsisSource'`, then `NGF_NRLMSISE00`, then `<pool>/ModelSources/nrlmsise00`
+(`mex/nrlmsise00` is no longer searched, 2026-12-01), and **refuses** if it finds nothing.
 A build that reaches the network is a build nobody can audit. `setupNonGravForces`
 prints the row as `[missing]`, with where to get it, until the source is there.
 
@@ -87,7 +87,9 @@ What this repository does about it:
   `map.nrl.navy.mil`; the URL and the pin are `NonGravForces.fetchCatalog`'s,
   row `nrlmsis21`), check that its SHA-256 is
   `41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a6a8`, and
-  unpack it into `<pool>/ModelSources/nrlmsis21`. `NGF_NRLMSIS21` or
+  place it, as the tarball, in `<pool>/ModelSources/nrlmsis21` (since
+  2026-12-01 nothing is unpacked by hand: `NonGravForces.buildMex` extracts it
+  into `<pool>/cache/NonGravForces`, docs/DATA_POOL.md section 2). `NGF_NRLMSIS21` or
   `buildMex('Msis21Source', ...)` point at a copy held elsewhere. (Until 0.22
   `setupNonGravForces` downloaded and unpacked it into `mex/nrlmsis21`.)
 - **No NRL file is modified.** The seven model files are compiled as shipped
@@ -115,7 +117,7 @@ You obtain seven files and place them in `<pool>/ModelSources/hwm14` (the URLs
 and the SHA-256 pins are `NonGravForces.fetchCatalog`'s, row `hwm14`; until 0.22
 `setupNonGravForces` fetched them into `mex/hwm14` and kept each only if its
 SHA-256 was the pinned one): `hwm14.f90`, `hwm123114.bin`,
-`checkhwm14.f90`, `Check/gfortran.txt` (saved as `gfortran.txt`) and `README.txt`
+`checkhwm14.f90`, `Check/gfortran.txt` (kept in its `Check/` folder, as downloaded) and `README.txt`
 from NRL's supplement (`map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/`);
 and `dwm07b104i.dat` and `gd2qd.dat`, which NRL's server answers with HTTP 403,
 from the `rilma/pyHWM14` repository (MIT-licensed wrapper) at commit
@@ -148,7 +150,9 @@ What this repository does about it:
   `<pool>/ModelSources/dtm2020` (the URL and the SHA-256 pins are
   `NonGravForces.fetchCatalog`'s, row `dtm2020`): `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90`
   (the operational DTM2020 subroutines), `data/DTM_2020_F107_Kp.dat` (the
-  coefficients) and `LICENSE` (saved as `LICENSE_MCM_DTM.txt`). Until 0.22
+  coefficients) and `LICENSE`, each under its own name (with or without the
+  repository's folders; until 2026-12-01 `LICENSE` was renamed `LICENSE_MCM_DTM.txt`
+  in the pool, which is no longer read). Until 0.22
   `setupNonGravForces` fetched them into `mex/dtm2020` and printed the licence
   statement when it did.
 - **No CNES file is modified.** The subroutine file is compiled as shipped
@@ -161,7 +165,7 @@ What this repository does about it:
   `NonGravForces.env.density` refuses `dtm2020` below 150 km, where the MCM copy
   blends towards the Met Office model.
 - **The licence travels with the binary.** `NonGravForces.buildMex` copies
-  `LICENSE_MCM_DTM.txt` beside `dtm2020Gateway.<mexext>` together with the
+  `LICENSE` as `LICENSE_MCM_DTM.txt` beside `dtm2020Gateway.<mexext>` together with the
   coefficient file, and the build digest covers both.
 
 **Model authors:** Sean Bruinsma and Claude Boniface (CNES). Reference: Bruinsma

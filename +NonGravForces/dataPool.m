@@ -16,9 +16,12 @@ function pool = dataPool(explicit, options)
 %     <pool>/IGRF                               igrf14coeffs.txt
 %     <pool>/CERES/EBAF                         CERES EBAF 4.2.1 rsut / rlut / rsdt
 %     <pool>/EarthRadiationPressure             the GROOPS grids
-%     <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>   Level-1B days (owner gracefoReading)
+%     <pool>/GRACEFO/L1B/RL04/<yyyy>            Level-1B day archives, as served (owner gracefoReading)
 %     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations
 %     <pool>/ModelSources/<id>                  the four model sources buildMex compiles (1.0.0)
+%     <pool>/cache/NonGravForces                what buildMex extracts from an archive (safe to delete)
+%   Every file stays as it was downloaded: nothing is unpacked, renamed or sorted (DATA_POOL.md
+%   section 2, revision of 2026-12-01).
 %   No setup downloads (1.0.0): the user places every product, by hand or by calling
 %   NonGravForces.downloadData (2026-12-01); NonGravForces.fetchCatalog says where from. Compiled MEX and the files committed to the repository stay in the toolbox.
 %

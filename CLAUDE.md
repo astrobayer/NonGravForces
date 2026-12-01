@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData) by Claude Opus 5.5. Toolbox version 1.0.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) by Claude Opus 5.5. Toolbox version 1.0.0.
 
 ---
 
@@ -62,8 +62,8 @@ records — A.2 rule, B.4 — follow with N-02c.)
 
 | Toolbox | Owns |
 |---|---|
-| `referenceSystem` ≥ 3.0 (3.0.0; raised from 2.1 by N-02c for `epochTo(..., "gpsNanoseconds")`, from 2.3 on 2026-11-09 for the pool layout `dataFolder` reports, O-55) | time scales, EOP, ITRS↔GCRS with derivatives, geodesy, quaternions, attitude interpolation, Sun/Moon states |
-| `gracefoReading` ≥ 1.1 (1.3.0; raised from 1.0.1 on 2026-10-26 for `readGroopsInstrument` on real GROOPS output, O-19) | L1B ASCII reading, quality flags, GROOPS instrument export/import. The 1.0.1 PATCH minimum of O-12/O-25 was the one exception to VERSIONING.md's MAJOR.MINOR rule; 1.1 contains that fix and ends the exception |
+| `referenceSystem` ≥ 6.0 (raised from 2.1 by N-02c for `epochTo(..., "gpsNanoseconds")`, from 2.3 on 2026-11-09 for the pool layout `dataFolder` reports, O-55, from 3.0 on 2026-12-01: EOP files under their IERS names, `downloadData` as downloaded) | time scales, EOP, ITRS↔GCRS with derivatives, geodesy, quaternions, attitude interpolation, Sun/Moon states |
+| `gracefoReading` ≥ 2.2 (raised from 1.0.1 on 2026-10-26 for `readGroopsInstrument` on real GROOPS output, O-19; from 1.1 on 2026-12-01 for `poolFiles`: the Level-1B day archives as downloaded) | L1B ASCII reading, quality flags, GROOPS instrument export/import. The 1.0.1 PATCH minimum of O-12/O-25 was the one exception to VERSIONING.md's MAJOR.MINOR rule; 1.1 contains that fix and ends the exception |
 | `timeSeriesPreparation` ≥ 1.5 (1.5.0; raised from 1.4 on 2026-10-20 for the ACH1B preset, its X-19) | The L1B CRN kernel (`crnKernel`), and after N-01 the `qc` stage. **Optional for the toolbox, required by `ciGate`**: `sensor.Electrostatic` filters with `crnKernel("ACC")` by DEFAULT (N-04, owner ruling 2026-10-14) and raises `Electrostatic:depMissing` without it. Its version is the `% Version` line of its `Contents.m` |
 | `lsqvce` ≥ **7.0** (since 2026-11-03: `app.fitCalibration` declares a `lsqvce.TaskDefinition`, O-53 closed; 6.35 before, for `R.contributions` / `solveContributions`) | The one least-squares estimator (CONCEPT Q2). **Optional for the toolbox, required by `ciGate`**: `app.fitCalibration` declares kind A (one system, one day, one arc per contiguous run) per axis its day bootstrap solves the fit's per-day contributions and its single-arc bootstrap refits kind B. Version from `lsqvce.util.toolboxVersion` |
 | `gjToolbox` (odeSuite) ≥ 0.4 (0.4.0; raised from 0.1 on 2026-11-18 for the native gradient of P17 S4, `gj_native_gradient`, odeSuite D-238) | Gauss-Jackson integration. **Optional for the toolbox, required by `ciGate`**: `app.DynamicsSource` subclasses `gjToolbox.DynamicsSource` (so it cannot even load without it) and the `buildMex` target `rhs` compiles against `csrc/gj_native.h` (ABI 1). `Model.rhs` is gone — O-4 closed by removal, 2026-09-16 |
@@ -149,7 +149,7 @@ run('...\lsqvce\lsqvce_setup.m')                     % the estimator of app.fitC
 cd('...\NonGravForces'); setupNonGravForces          % adds root, tests/, tools/; registers doc
 % SETUP DOWNLOADS NOTHING (1.0.0): it prints the data catalogue, [ok]/[missing] per product, where
 % from and the folder below DATAPOOL. buildMex compiles the four model sources from
-% <pool>/ModelSources/<id> (or mex/<id>, or NGF_*): the gate needs them there.
+% <pool>/ModelSources/<id> as downloaded (or NGF_*): the gate needs them there.
 NonGravForces.downloadData                           % the ONE unit that downloads (2026-12-01); nothing calls it
 runNgfTests                                          % 'Tier': "fast" (default) | "speed" | "realdata" | "all"
 doc NonGravForces
@@ -179,7 +179,19 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-12-01, release 1.0.0 and one unreleased PR)
+## 5. Current status (2026-12-01, release 1.0.0 and two unreleased PRs)
+
+- **2026-12-01, the data pool as downloaded (owner, all repositories: "The code shall be able to deal with the data download as is. No
+  unzipping or sorting shall be required."; new layout only, no fallback):** `docs/DATA_POOL.md` sections 1-5 the shared revision of
+  2026-12-01, word for word. Level-1B days are the server's archives in `GRACEFO/L1B/RL04/<yyyy>/`; the tools (regressionBaseline,
+  dragScaleMonth, heatCapacityFit, alignmentMonth, dayDiagnosis), tutorial 14 and drag-month.yml take a day's files from
+  `gracefoReading.poolFiles` (gracefoReading >= 2.2), `tools/cutFixtures.py` reads them with `tarfile`. `downloadData` writes every
+  file as served (archives kept; HWM14's `Check/`; DTM2020's `src/libswamif/`, `data/`, `LICENSE`). `buildMex` finds every model
+  file by name below the model's folder and extracts NRL's `nrlmsis2.1.tar.gz` into `<pool>/cache/NonGravForces` (private
+  `poolExtract`: reused while unchanged, tempdir when the pool is read-only, `buildMex:dataArchive` when damaged); `mex/<id>` is no
+  longer searched. referenceSystem >= 6.0 (EOP under the IERS names). Three tests added: predicted fast tier **396** (393 + 3).
+  ◐ written without MATLAB. auditPackage: one finding left, tutorial 14's stale record (O-73, recorded on the runner after O-72:
+  the runner's pool must hold the archives, the NRLMSIS tarball, HWM14's Check/ and CNES's LICENSE). No version bump.
 
 - **2026-12-01, PR #162 (`NonGravForces.downloadData`, owner: "Move the old download options to a function downloadData. Don't
   make it part of the setup"):** the twelve download options of setup until 0.22 (FetchMsis, Models, FetchData, FetchKernels,
@@ -1026,7 +1038,7 @@ repository had written down about them.
   under `tests/fixtures/groops/` and committed; neither CI nor the host needs a
   GROOPS installation.
 
-**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-71 with an owner
+**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-73 with an owner
 and a re-entry condition each. This file deliberately does NOT list them: the copy that
 used to live here had drifted to O-15 of 21 and showed two closed items as open, and no
 check compared the two (R1). Read Part H.
@@ -1104,7 +1116,7 @@ Every one of these was an actual defect found in a predecessor or a dependency.
 - **The full suite exceeds the MATLAB MCP call budget**: run `matlab -batch ciGate` from a
   background shell and read the log; use the MCP session for single classes.
 - **`referenceSystem` trims EOP rows before 1972-01-01 and warns** (since 2.1.216,
-  2026-09-07; it refused outright before, O-10). The whole `eopc04_20.1962-now` may
+  2026-09-07; it refused outright before, O-10). The whole `eopc04.1962-now` (named `eopc04_20.1962-now` until referenceSystem 6.0) may
   now be passed to `readGNV1B`, with 3652 of 23562 rows ignored.
 - **MAS1B samples start at 3599.99 s of the day**, so the first hour has no
   sample; `massModel` holds the nearest value for two sample intervals.

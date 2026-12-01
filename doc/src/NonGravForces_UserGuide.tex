@@ -237,8 +237,9 @@ catalogue points there for them.
 \noindent \textbf{Data go to the pool, never into the toolbox}. The pool is laid out by product and
 shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/}, \texttt{SpaceWeather/},
 \texttt{IGRF/}, \texttt{CERES/EBAF/}, \texttt{EarthRadiationPressure/},
-\texttt{GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/}, \texttt{ITSG/}, \texttt{Swarm/}, \texttt{TOLEOS/},
-\texttt{ModelSources/}. Only the compiled MEX and the committed excerpts under \texttt{data/} live in
+\texttt{GRACEFO/L1B/RL04/<yyyy>/}, \texttt{ITSG/}, \texttt{Swarm/}, \texttt{TOLEOS/},
+\texttt{ModelSources/}. Every file stays as it was downloaded: nothing is unpacked, renamed or sorted
+into day folders (the Level-1B days are the server's archives, which gracefoReading opens). Only the compiled MEX and the committed excerpts under \texttt{data/} live in
 the toolbox.
 
 \noindent \textbf{The model sources.} NRLMSISE-00, NRLMSIS~2.1, HWM14 and DTM2020 carry no right to
@@ -247,8 +248,9 @@ catalogue pins, and place it in \texttt{<pool>/ModelSources/<id>} (\texttt{nrlms
 \texttt{nrlmsis21}, \texttt{hwm14}, \texttt{dtm2020}). \texttt{NonGravForces.buildMex} looks for each in
 its option (\texttt{'MsisSource'}, \texttt{'Msis21Source'}, \texttt{'Hwm14Source'},
 \texttt{'Dtm2020Source'}), then the environment variable (\texttt{NGF\_NRLMSISE00},
-\texttt{NGF\_NRLMSIS21}, \texttt{NGF\_HWM14}, \texttt{NGF\_DTM2020}), then \texttt{mex/<id>} when it
-holds the source, then the pool. Check a copy against the catalogue's pins (\texttt{pin} column) before
+\texttt{NGF\_NRLMSIS21}, \texttt{NGF\_HWM14}, \texttt{NGF\_DTM2020}), then the pool, where each
+stays as downloaded (NRL's \texttt{nrlmsis2.1.tar.gz} is extracted by \texttt{buildMex} into
+\texttt{<pool>/cache/NonGravForces}). Check a copy against the catalogue's pins (\texttt{pin} column) before
 you build it.
 
 \noindent To install without building anything and without writing \texttt{pathdef.m}:

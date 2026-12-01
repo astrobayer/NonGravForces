@@ -35,15 +35,23 @@ function info = downloadData(options)
 %   <pool>/SPICE, never by a second download here, and the kernel is then checked against the pin
 %   this toolbox tested with. GRACE-FO Level-1B is gracefoReading's product; gracefoReading has no
 %   download function, so the day archives are fetched here, from GFZ's ISDC, into the product's own
-%   folder <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd> (members only, the archive not kept).
+%   folder <pool>/GRACEFO/L1B/RL04/<yyyy>/, as the server serves them (gracefo_1B_<yyyy-mm-dd>_RL04.
+%   ascii.noLRI.tgz; gracefoReading.poolFiles opens them).
+%
+%   EVERY FILE IS WRITTEN EXACTLY AS A DOWNLOAD BY HAND GIVES IT (docs/DATA_POOL.md section 2, revision
+%   of 2026-12-01): under its upstream name, in the folder of NonGravForces.fetchCatalog, with the
+%   server's sub-folders where the catalogue lists them (HWM14's Check/gfortran.txt; DTM2020's
+%   src/libswamif/, data/ and LICENSE); nothing is unpacked or renamed. NRL's nrlmsis2.1.tar.gz stays a
+%   tarball; NonGravForces.buildMex extracts it into the pool's cache.
 %
 %   PRESENCE IS DECIDED BY THE EXACT FILE, AND A DOWNLOAD BY ITS CONTENT. Every transfer lands in a
 %   temporary file and replaces nothing until it passes its check: a SHA-256 pin (model sources, CERES,
 %   de440s), the product's first lines (SW-All, IGRF, Dst, F30, ITSG, Swarm, TOLEOS, Level-1B
-%   members), or the GROOPS magic. A status code is not a file: an HTML error page saved under the
+%   archives), or the GROOPS magic. A status code is not a file: an HTML error page saved under the
 %   right name is the failure these checks catch. The present de440s.bsp is hashed on every call,
-%   not only when downloaded. The Level-1B members are cut out of the day archive by this function's
-%   own tar reader (MATLAB's untar takes no member list).
+%   not only when downloaded. A Level-1B archive is kept only when the members this toolbox reads
+%   start with an L1B 'header:'; they are read in a temporary folder by this function's own tar
+%   reader (MATLAB's untar takes no member list) and deleted, the archive itself is what is kept.
 %
 %   EVERY ENTRY IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING (as referenceSystem's
 %   D98): a function that raised on the third of ten files would lose the record of the two that
@@ -144,7 +152,7 @@ function info = downloadData(options)
 %   Raised inside one transfer and CAUGHT into its record, never out of the call:
 %   NonGravForces:downloadData:dataDownload       A transfer failed twice, or a dependency's download
 %                                                 function is not on the path.
-%   NonGravForces:downloadData:dataFile           A file to hash or unpack cannot be opened.
+%   NonGravForces:downloadData:dataFile           A file to hash or an archive to check cannot be opened.
 %
 % WARNINGS
 %   NonGravForces:downloadData:incompleteFetch    At least one record failed or is incomplete; read
@@ -172,7 +180,7 @@ function info = downloadData(options)
 % referenceSystem.downloadData.
 %
 % KEYWORDS download fetch data pool model sources network
-% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5).
+% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); every file written as downloaded (the Level-1B archives kept, nothing unpacked or renamed) 2026-12-01.
 arguments
     options.DataPool (1,1) string = ""
     options.Verbose (1,1) logical = true
@@ -204,17 +212,18 @@ P.MSIS21_SHA256 = "41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a
 hwmNrl = "https://map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/";
 hwmPy = "https://raw.githubusercontent.com/rilma/pyHWM14/115fd958f4d196d6eb89bf6d997b5930355ada98/data/";
 P.HWM14_FILES = struct( ...
-    'name', {"hwm14.f90", "hwm123114.bin", "checkhwm14.f90", "gfortran.txt", "README.txt", "dwm07b104i.dat", "gd2qd.dat"}, ...
+    'name', {"hwm14.f90", "hwm123114.bin", "checkhwm14.f90", "Check/gfortran.txt", "README.txt", "dwm07b104i.dat", "gd2qd.dat"}, ...
     'url',  {hwmNrl + "hwm14.f90", hwmNrl + "hwm123114.bin", hwmNrl + "checkhwm14.f90", hwmNrl + "Check/gfortran.txt", ...
              hwmNrl + "README.txt", hwmPy + "dwm07b104i.dat", hwmPy + "gd2qd.dat"}, ...
     'sha256', {"6bb4e031917b44c93201f0289ada8bf6f6d81eb3f292c89151c6937e2e7bf76e", "6e445f8337c7efc815b7ff7f9f967d8a9a16b469d93df9c46e54930553beb906", ...
                "6a58eaafb065ffa9d34cfba409f865531b8cbe7c1a0ee274ca6c21fcbeb26091", "2b1d4f4f103be3531393c48bf32d034548babfb6c080549884cad9fd3a2c8652", ...
                "14b6e5e48d346ff034e2f6bfd7f26dc550945c9b90ad9661c7710e721ac89b15", "f2b8eff002d55b0f6d49d202c73b7a9cb6685f2c6bb57f1291a2adc7aa07cf4f", ...
                "6bb1f2384e30b409240ee92c32726ed2a3d73eb550c05e0969d1178032319804"});
-% DTM2020 (operational: F10.7 and Kp), CNES, as SWAMI's MCM repository ships it at a pinned commit.
+% DTM2020 (operational: F10.7 and Kp), CNES, as SWAMI's MCM repository ships it at a pinned commit; each file
+% at its path in the repository (name = the path below the base URL).
 dtm = "https://raw.githubusercontent.com/swami-h2020-eu/mcm/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/";
 P.DTM2020_FILES = struct( ...
-    'name', {"dtm2020_F107_Kp-subr_MCM.f90", "DTM_2020_F107_Kp.dat", "LICENSE_MCM_DTM.txt"}, ...
+    'name', {"src/libswamif/dtm2020_F107_Kp-subr_MCM.f90", "data/DTM_2020_F107_Kp.dat", "LICENSE"}, ...
     'url',  {dtm + "src/libswamif/dtm2020_F107_Kp-subr_MCM.f90", dtm + "data/DTM_2020_F107_Kp.dat", dtm + "LICENSE"}, ...
     'sha256', {"1b109af61c85b90177d028e89fa0a6ba1c7208fb6e0f50fb1a793062a1e2f208", "c08f7ca61a3521a736a857850bd6cacd169f9302c356dc8523608b1a1d941588", ...
                "b45cc69494a849efd7232d3e2de85480c8ac6e389c974244a9b882aeab4e5085"});
@@ -280,14 +289,14 @@ say('NonGravForces.downloadData: this selection downloads up to %.0f MB (%.2f GB
 % MODEL SOURCES, into <pool>/ModelSources/<id> (fetchCatalog's folder; buildMex searches it).
 ms = fullfile(pool, "ModelSources");
 msis00 = localFetchMsis(fullfile(ms, "nrlmsise00"), P.MSIS_URL, P.MSIS_COMMIT, modeOf("nrlmsise00"), say);
-msis21 = localFetchArchive("nrlmsis21", fullfile(ms, "nrlmsis21"), "msis_calc.F90", P.MSIS21_URL, P.MSIS21_SHA256, ...
+msis21 = localFetchArchive("nrlmsis21", fullfile(ms, "nrlmsis21"), "nrlmsis2.1.tar.gz", P.MSIS21_URL, P.MSIS21_SHA256, ...
     modeOf("nrlmsis21"), "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
     "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).", dl, P.TIMEOUT_S, say);
 hwm14 = localFetchFiles("hwm14", fullfile(ms, "hwm14"), P.HWM14_FILES, modeOf("hwm14"), dl, P.TIMEOUT_S, say);
 dtm2020 = localFetchFiles("dtm2020", fullfile(ms, "dtm2020"), P.DTM2020_FILES, modeOf("dtm2020"), dl, P.TIMEOUT_S, say);
 if dtm2020.action == "fetched"
     dtm2020.message = "The DTM software is property of CNES, licensed for academic, non-commercial purposes only; it may not be modified " + ...
-        "or redistributed (ModelSources/dtm2020/LICENSE_MCM_DTM.txt). Mention CNES's DTM in any publication of results based on it.";
+        "or redistributed (ModelSources/dtm2020/LICENSE). Mention CNES's DTM in any publication of results based on it.";
     say('NonGravForces.downloadData: %s\n', dtm2020.message);
 end
 msis00.id = "nrlmsise00"; msis21.id = "nrlmsis21"; hwm14.id = "hwm14"; dtm2020.id = "dtm2020";
@@ -554,9 +563,9 @@ for t = 1:size(targets, 1)
         'check', string(targets{t, 5}), 'id', targets{t, 1});
     items = localFetchTargets(items, tg, modeOf, dl, P.TIMEOUT_S, say);
 end
-% GRACE-FO Level-1B, one day archive (~147 MB), members only, into the pool's day folder.
+% GRACE-FO Level-1B, one day archive (~147 MB), kept as served in the pool's year folder.
 url = localL1bUrl(P, P.L1B_DAY);
-items(end+1) = localFetchL1bDay(localL1bDayFolder(pool, P.L1B_DAY), P.L1B_MEMBERS, url, "l1b", "l1b-reference", ...
+items(end+1) = localFetchL1bDay(localL1bArchive(pool, P.L1B_DAY), P.L1B_MEMBERS, url, "l1b", "l1b-reference", ...
     modeOf("l1b-reference"), dl, P.TIMEOUT_S, say);
 end
 
@@ -564,41 +573,43 @@ function url = localL1bUrl(P, ymd)
 url = P.L1B_BASE + "/" + extractBefore(string(ymd), 5) + "/gracefo_1B_" + ymd + "_RL04.ascii.noLRI.tgz";
 end
 
-function rec = localFetchL1bDay(folder, members, url, name, id, mode, dl, timeout, say)
-%LOCALFETCHL1BDAY One Level-1B day archive: fetched when a member is absent, its members cut out and kept
-%   only if each starts with an L1B 'header:', the archive deleted.
-rec = struct('name', name, 'action', "present", 'file', string(folder), 'source', url, 'id', id);
-missing = members(~isfile(fullfile(folder, members)));
-if isempty(missing) && mode ~= "force"
+function rec = localFetchL1bDay(dst, members, url, name, id, mode, dl, timeout, say)
+%LOCALFETCHL1BDAY One Level-1B day archive, kept AS SERVED at dst (DATA_POOL.md section 2): present when the
+%   archive is; a download is kept only if the members this toolbox reads are in it and each starts with
+%   an L1B 'header:' (checked on a temporary copy, which is then deleted).
+rec = struct('name', name, 'action', "present", 'file', string(dst), 'source', url, 'id', id);
+if isfile(dst) && mode ~= "force"
     return
 end
 if mode == "never"
     rec.action = "missing (" + localSettingOf(id) + " never)"; rec.file = "";
     return
 end
-tmp = [tempname '.tgz']; unpack = tempname;
+tmp = [tempname '.tgz']; look = tempname;
 cleanup = onCleanup(@() localQuietDelete(tmp));
 say('NonGravForces.downloadData: fetching GRACE-FO Level-1B %s (about 150 MB) from %s\n', name, url);
 try
     dl(url, tmp, timeout);
-    mkdir(unpack);
-    tarFile = gunzip(tmp, unpack);
-    localTarMembers(tarFile{1}, members, unpack);
-    delete(tarFile{1});
-    got = members(isfile(fullfile(unpack, members)));
-    got = got(arrayfun(@(m) localHeadMatches(fullfile(unpack, m), '^header:'), got));
-    if ~isfolder(folder), mkdir(folder); end
-    for m = got, movefile(fullfile(unpack, m), fullfile(folder, m), 'f'); end
+    mkdir(look);
+    tarFile = gunzip(tmp, look);
+    localTarMembers(tarFile{1}, members, look);
+    got = members(isfile(fullfile(look, members)));
+    got = got(arrayfun(@(m) localHeadMatches(fullfile(look, m), '^header:'), got));
     if numel(got) == numel(members)
+        folder = fileparts(dst);
+        if ~isfolder(folder), mkdir(folder); end
+        movefile(tmp, dst, 'f');
         rec.action = "fetched";
     else
-        rec.action = "incomplete: the archive did not hold readable " + strjoin(setdiff(members, got), ", ");
+        rec.action = "incomplete: the archive did not hold readable " + strjoin(setdiff(members, got), ", ") + ...
+            " -> the reply was discarded; fetch it by hand from " + url;
+        rec.file = "";
     end
 catch err
     rec.action = "failed: " + string(err.message) + " -> fetch it by hand from " + url;
     rec.file = "";
 end
-if isfolder(unpack), rmdir(unpack, 's'); end
+if isfolder(look), rmdir(look, 's'); end
 clear cleanup
 if rec.action ~= "fetched", say('NonGravForces.downloadData: %s %s\n', name, rec.action); end
 end
@@ -807,7 +818,7 @@ for mm = m
     for day = mm:caldays(1):dateshift(mm, 'end', 'month')
         ymd = string(day, 'yyyy-MM-dd');
         members = reshape(P.L1B_MONTH_PRODUCTS' + "_" + ymd + "_" + ["C" "D"] + "_04.txt", 1, []);
-        items(end+1) = localFetchL1bDay(localL1bDayFolder(pool, ymd), members, localL1bUrl(P, ymd), ...
+        items(end+1) = localFetchL1bDay(localL1bArchive(pool, ymd), members, localL1bUrl(P, ymd), ...
             "pool l1b " + ymd, "pool-l1b", mode, dl, P.TIMEOUT_S, say); %#ok<AGROW>
     end
 end
@@ -895,10 +906,12 @@ clear cleanup
 if rec.action ~= "fetched", say('NonGravForces.downloadData: %s %s\n', rec.name, rec.action); end
 end
 
-function rec = localFetchArchive(name, dst, marker, url, sha256, mode, notice, dl, timeout, say)
-%LOCALFETCHARCHIVE A pinned tarball of model source, unpacked into dst after its digest matched.
+function rec = localFetchArchive(name, dst, file, url, sha256, mode, notice, dl, timeout, say)
+%LOCALFETCHARCHIVE A pinned tarball of model source, kept AS DOWNLOADED in dst after its digest matched
+%   (NonGravForces.buildMex extracts it into the pool's cache).
 rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', url, 'message', "");
-here = isfile(fullfile(dst, marker));
+target = fullfile(dst, file);
+here = isfile(target);
 if mode == "never" || (here && mode ~= "force")
     if ~here, rec.action = "missing (FetchMsis never)"; end
     return
@@ -910,25 +923,27 @@ try
     dl(url, tmp, timeout);
     got = localSha256(tmp);
 catch err
-    rec.action = "failed: " + string(err.message) + " -> fetch " + url + " by hand and unpack it into " + dst;
+    rec.action = "failed: " + string(err.message) + " -> fetch " + url + " by hand into " + dst;
     say('NonGravForces.downloadData: %s\n', rec.action);
     return
 end
 if got ~= sha256
     rec.action = "failed: the archive's SHA-256 is " + got + ", the pin is " + sha256 + ...
-        " -> the release changed or the reply is not the archive; nothing was unpacked";
+        " -> the release changed or the reply is not the archive; it was discarded";
     say('NonGravForces.downloadData: %s\n', rec.action);
     return
 end
-if isfolder(dst), rmdir(dst, 's'); end
-untar(tmp, dst);
+if ~isfolder(dst), mkdir(dst); end
+movefile(tmp, target, 'f');
+clear cleanup
 say('NonGravForces.downloadData: %s\n', notice);
 rec.action = "fetched";
 rec.message = notice;
 end
 
 function rec = localFetchFiles(name, dst, files, mode, dl, timeout, say)
-%LOCALFETCHFILES Model source files fetched one by one into dst, each kept only if its SHA-256 is the pin.
+%LOCALFETCHFILES Model source files fetched one by one into dst at their path below the base URL, each kept
+%   only if its SHA-256 is the pin.
 rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', strjoin([files.url], " "), 'message', "");
 here = all(arrayfun(@(f) isfile(fullfile(dst, f.name)), files));
 if mode == "never" || (here && mode ~= "force")
@@ -952,8 +967,9 @@ for f = files
         say('NonGravForces.downloadData: %s\n', rec.action);
         return
     end
-    if ~isfolder(dst), mkdir(dst); end
-    movefile(tmp, fullfile(dst, f.name), 'f');
+    target = fullfile(dst, f.name);          % the server's sub-folder kept (Check/, src/libswamif/, data/)
+    if ~isfolder(fileparts(target)), mkdir(fileparts(target)); end
+    movefile(tmp, target, 'f');
     clear cleanup
 end
 rec.action = "fetched";
@@ -1024,10 +1040,10 @@ function items = localNoItems()
 items = struct('name', {}, 'action', {}, 'file', {}, 'source', {}, 'id', {});
 end
 
-function folder = localL1bDayFolder(pool, ymd)
-%LOCALL1BDAYFOLDER <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>: the one spelling of a Level-1B day folder.
+function file = localL1bArchive(pool, ymd)
+%LOCALL1BARCHIVE <pool>/GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<ymd>_RL04.ascii.noLRI.tgz: the one spelling of a day archive.
 ymd = string(ymd);
-folder = string(fullfile(pool, "GRACEFO", "L1B", "RL04", extractBefore(ymd, 5), ymd));
+file = string(fullfile(pool, "GRACEFO", "L1B", "RL04", extractBefore(ymd, 5), "gracefo_1B_" + ymd + "_RL04.ascii.noLRI.tgz"));
 end
 
 function localSay(verbose, varargin)

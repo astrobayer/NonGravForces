@@ -127,6 +127,41 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyEqual(round(sum(T.count .* T.download_MB)), 7587);
         end
 
+        function downloadDataAsDownloadedPrecision(tc)
+            % EVERY FILE IS WRITTEN AS A DOWNLOAD BY HAND GIVES IT (docs/DATA_POOL.md section 2, revision of
+            % 2026-12-01). The Level-1B reference day, served by an injected Downloader as a .tgz built from
+            % the committed excerpts (GNV1B, SCA1B, MAG1B of GRACE-C 2020-01-01), lands BYTE FOR BYTE as
+            % <pool>/GRACEFO/L1B/RL04/2020/gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz, the only file in the
+            % pool (no member cut out, no day folder); a second call finds it present and asks for nothing;
+            % an archive that lacks a member is discarded and leaves nothing in the pool.
+            root = string(fileparts(fileparts(mfilename('fullpath'))));
+            full = localDayArchive(tc, root, ["GNV1B" "SCA1B" "MAG1B"]);
+            short = localDayArchive(tc, root, ["GNV1B" "SCA1B"]);
+            server = localArchiveServer(full);
+            p = tc.freshPool();
+            args = {'DataPool', p, 'Verbose', false, 'Today', tc.Today, 'Items', "l1b-reference", ...
+                'PoolDays', strings(1, 0), 'PoolMonths', strings(1, 0), 'SwarmMonths', strings(1, 0), ...
+                'DensityMonths', strings(1, 0), 'Downloader', server.get};
+            info = NonGravForces.downloadData(args{:});
+            r = info.items([info.items.id] == "l1b-reference");
+            want = string(fullfile(p, "GRACEFO", "L1B", "RL04", "2020", "gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz"));
+            tc.verifyEqual(r.action, "fetched");
+            tc.verifyEqual(r.file, want);
+            tc.verifyEqual(localBytes(want), localBytes(full), 'the archive was not kept as served');
+            tc.verifyEqual(localListing(p), want, 'something besides the archive was written into the pool');
+            tc.verifyEqual(server.asked(), "https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04/2020/gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz");
+            info = NonGravForces.downloadData(args{:});
+            tc.verifyNumElements(server.asked(), 1, 'a present archive was fetched again');
+            tc.verifyEqual(info.items([info.items.id] == "l1b-reference").action, "present");
+            server.serve(short);
+            q = tc.freshPool();
+            args{2} = q;
+            info = tc.verifyWarning(@() NonGravForces.downloadData(args{:}), "NonGravForces:downloadData:incompleteFetch");
+            r = info.items([info.items.id] == "l1b-reference");
+            tc.verifyTrue(startsWith(r.action, "incomplete:") && contains(r.action, "MAG1B"), r.action);
+            tc.verifyEmpty(localListing(q), 'an incomplete archive was kept');
+        end
+
         function downloadDataOwnersPrecision(tc)
             % ONE OWNER PER PRODUCT, AND A DOWNLOAD JUDGED BY ITS CONTENT, with a Downloader answering from
             % the committed excerpts: finals2000A is asked of referenceSystem.downloadData (which calls the
@@ -301,6 +336,42 @@ classdef tNgfDownloadData < NgfTestCase
             end
         end
     end
+end
+
+function f = localDayArchive(tc, root, products)
+%LOCALDAYARCHIVE A day archive of the committed GRACE-C 2020-01-01 excerpts, in a sub-folder as the server's has.
+stage = string(tempname);
+inner = fullfile(stage, "gracefo_1B_2020-01-01_RL04");
+mkdir(inner);
+tc.addTeardown(@() rmdir(stage, 's'));
+for p = products
+    copyfile(fullfile(root, "data", "samples", p + "_2020-01-01_C_04.txt"), inner);
+end
+f = string(fullfile(stage, "day.tgz"));
+tar(char(f), {'gracefo_1B_2020-01-01_RL04'}, char(stage));
+end
+
+function s = localArchiveServer(file)
+%LOCALARCHIVESERVER A Downloader answering every url with one file; s.serve(f) changes the file, s.asked() the urls.
+src = file;
+asked = strings(0, 1);
+s.get = @get;
+s.asked = @current;
+s.serve = @use;
+    function get(url, target, ~)
+        asked(end+1, 1) = string(url);
+        copyfile(src, target);
+    end
+    function a = current()
+        a = asked;
+    end
+    function use(f)
+        src = f;
+    end
+end
+
+function b = localBytes(file)
+fid = fopen(file, 'r'); b = fread(fid, Inf, '*uint8'); fclose(fid);
 end
 
 function localRefuse(url, ~, ~)

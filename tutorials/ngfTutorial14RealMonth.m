@@ -31,7 +31,7 @@
 % |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
 % preference astrobayer/dataPool, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
 % set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
-% |GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/| for Level-1B days, |EOP/finals2000A.all|,
+% |GRACEFO/L1B/RL04/<yyyy>/| for the Level-1B day archives as downloaded, |EOP/finals2000A.all|,
 % |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.
 pool = NonGravForces.dataPool();
 root = fileparts(which('setupNonGravForces'));
@@ -62,7 +62,9 @@ S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback
 fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
 
 %% Step 3 - Read the days of both satellites
-% Each day folder holds the products as |<PRODUCT>_<yyyy-mm-dd>_<sat>_04.txt|. Per satellite and
+% Each day is the archive |gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz| as the server serves it; the
+% archive is never unpacked into the pool. |gracefoReading.poolFiles| extracts it once into the pool's
+% cache and returns the files |<PRODUCT>_<yyyy-mm-dd>_<sat>_04.txt| that match a pattern. Per satellite and
 % day: ACT1B into an Arc, GNV1B into an orbit struct, SCA1B into one attitude provider over all
 % days, THR1B into an Arc for the mask stage. A day whose files hold no records
 % (|gracefoReading:readL1b:noData|, e.g. GRACE-D in the safe mode of 2020-01-19..21) is skipped
@@ -77,8 +79,14 @@ for sat = ["C" "D"]
     thr = cell(1, 0); used = strings(1, 0); skipped = strings(1, 0);
     dayS = []; secS = []; qS = [];
     for d = days
-        fp = @(p) fullfile(monthDir, d, p + "_" + d + "_" + sat + "_04.txt");
-        if ~all(arrayfun(@(p) isfile(fp(p)), ["ACT1B" "GNV1B" "SCA1B" "THR1B"]))
+        try
+            files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
+        catch err
+            if err.identifier ~= "gracefoReading:poolFiles:Missing", rethrow(err); end
+            files = strings(0, 1);
+        end
+        fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
+        if ~all(arrayfun(@(p) isscalar(fp(p)), ["ACT1B" "GNV1B" "SCA1B" "THR1B"]))
             skipped(end + 1) = d + " (files missing)"; %#ok<SAGROW>
             continue
         end
