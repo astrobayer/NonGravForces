@@ -101,7 +101,10 @@ when its data are absent.
 
 ## 6. This toolbox's products
 
-NonGravForces downloads nothing (1.0.0). `setupNonGravForces` prints the table below with `[ok]` or
+`setupNonGravForces` downloads nothing (1.0.0). The one NonGravForces unit that downloads is
+`NonGravForces.downloadData` (2026-12-01): you call it yourself, it fetches the products below into
+these folders (EOP and `de440s.bsp` through `referenceSystem.downloadData`, their owner's), and
+nothing in the toolbox calls it. `setupNonGravForces` prints the table below with `[ok]` or
 `[missing]` per product (or `[no pool]` and how to set `DATAPOOL`), and for each missing one where to
 download it, which files, what to do with them and the folder below the pool where they go, for example:
 

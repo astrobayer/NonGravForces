@@ -19,8 +19,8 @@ function pool = dataPool(explicit, options)
 %     <pool>/GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>   Level-1B days (owner gracefoReading)
 %     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations
 %     <pool>/ModelSources/<id>                  the four model sources buildMex compiles (1.0.0)
-%   Nothing in the toolbox downloads (1.0.0): the user places every product, NonGravForces.fetchCatalog
-%   says where from. Compiled MEX and the files committed to the repository stay in the toolbox.
+%   No setup downloads (1.0.0): the user places every product, by hand or by calling
+%   NonGravForces.downloadData (2026-12-01); NonGravForces.fetchCatalog says where from. Compiled MEX and the files committed to the repository stay in the toolbox.
 %
 %   THE ROOT IS RESOLVED IN ONE ORDER, here and nowhere else (R1; DATA_POOL.md section 1):
 %     1. explicit, when it is not empty (a caller's 'DataPool' or 'Pool');

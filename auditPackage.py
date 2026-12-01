@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'too
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.join(ROOT, "+NonGravForces")
 TAXONOMY = ("input", "dep", "data", "numeric", "unsupported", "notImplemented")
-PRINT_ALLOWED = {"dependencyReport.m"}
+PRINT_ALLOWED = {"dependencyReport.m", "downloadData.m"}   # downloadData: the size before a transfer, 2026-12-01
 findings = []
 warnings = []
 
@@ -561,15 +561,22 @@ if TUTS:
             note("tutorials: %s has no published page doc/html/tutorials/%s.html -> record it "
                  "(release-checks, what: tutorials)" % (t, t))
 
-# 16. NOTHING SHIPPED REACHES THE NETWORK (1.0.0; D1 of the plan of 2026-11-29: no toolbox
-#     fetches data). The user downloads every product and places it in the pool; setupNonGravForces
-#     prints where from. So no .m file of the repository -- package, setup, tests, tools, demos,
-#     tutorials -- may CALL websave, webread, webwrite, urlread, urlwrite, matlab.net.http or ftp(.
+# 16. ONE UNIT REACHES THE NETWORK (1.0.0, D1 of the plan of 2026-11-29: no setup fetches data;
+#     2026-12-01, owner: the old download options move to NonGravForces.downloadData, "Don't make it
+#     part of the setup"). That unit, +NonGravForces/downloadData.m, is the ONE file allowed to call
+#     the network, and nothing else may: no other .m file of the repository -- package, setup, tests,
+#     tools, demos, tutorials -- may CALL websave, webread, webwrite, urlread, urlwrite,
+#     matlab.net.http or ftp(. That nothing CALLS downloadData (setup, ciGate, the runner) is
+#     tNgfDownloadData/downloadDataContract's.
 #     Comment lines are not calls (a help text may name what is banned); a call inside a string, an
 #     eval, is beyond a static check and is the reviewer's.
 #     WHAT IT DOES NOT CHECK: system('git ...'), curl through system, Java or .NET networking, and
 #     the workflows (a workflow that downloads is a change to CI, reviewed as such).
 NET = re.compile(r"\b(websave|webread|webwrite|urlread|urlwrite)\s*\(|\bmatlab\.net\.http\b|\bftp\s*\(")
+NET_ALLOWED = "+NonGravForces/downloadData.m"
+if not os.path.isfile(os.path.join(ROOT, NET_ALLOWED)):
+    note("check 16: %s, the one file allowed to reach the network, is missing -> restore it or "
+         "remove the exemption" % NET_ALLOWED)
 for dirpath, dirnames, filenames in os.walk(ROOT):
     dirnames[:] = [d for d in dirnames if d not in (".git", "html", "helpsearch-v4_en", "nrlmsise00",
                                                     "hwm14", "nrlmsis21", "dtm2020", "node_modules")]
@@ -578,6 +585,8 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             continue
         fp = os.path.join(dirpath, fn)
         rel = os.path.relpath(fp, ROOT).replace("\\", "/")
+        if rel == NET_ALLOWED:
+            continue
         try:
             lines = open(fp, encoding="utf-8").read().splitlines()
         except (UnicodeDecodeError, OSError):
@@ -587,8 +596,9 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
                 continue
             m = NET.search(line)
             if m:
-                note("%s:%d calls %s -> nothing in NonGravForces downloads (1.0.0): drop the call and "
-                     "list the product in NonGravForces.fetchCatalog, which setup prints" % (rel, i, m.group(0).strip()))
+                note("%s:%d calls %s -> only NonGravForces.downloadData reaches the network: move the "
+                     "download there, and list the product in NonGravForces.fetchCatalog, which setup prints"
+                     % (rel, i, m.group(0).strip()))
 
 for w in warnings:
     print("auditPackage: WARNING", w)

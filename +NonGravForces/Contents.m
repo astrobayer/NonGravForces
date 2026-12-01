@@ -20,6 +20,8 @@
 %   dataPool           - The root of the shared data pool where the user places every
 %                        product: 'DataPool', else DATAPOOL, else the preference
 %                        astrobayer/dataPool
+%   downloadData       - Download the products the toolbox reads into the pool (the one
+%                        unit that reaches the network; setup never calls it)
 %
 % Layers (see doc)
 %   io      - readers over gracefoReading, space weather, mass, CERES, IGRF

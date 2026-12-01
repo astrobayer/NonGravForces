@@ -2,7 +2,8 @@
 
 NonGravForces is MIT licensed (see `LICENSE`). That covers the code written for
 this toolbox. It does not cover the third-party source named below, which the
-user obtains from its provider (NonGravForces downloads nothing since 1.0.0), and
+user obtains from its provider (by hand, or with `NonGravForces.downloadData`, which
+the user calls; setup downloads nothing since 1.0.0), and
 this file records what that source is and what is known about the terms it carries.
 
 ## NRLMSISE-00 — fetched, not redistributed (settled 2026-09-09)
@@ -80,7 +81,8 @@ NRL's terms.** Every other backend (`exponential`, `msis00`) is unaffected.
 
 What this repository does about it:
 
-- **Nothing of NRL's is committed, and nothing is downloaded for you.** You
+- **Nothing of NRL's is committed, and nothing is downloaded unless you call
+  `NonGravForces.downloadData`** (which checks the same pin). You
   obtain NRL's release tarball (`nrlmsis2.1.tar.gz` of 2022-04-04 from
   `map.nrl.navy.mil`; the URL and the pin are `NonGravForces.fetchCatalog`'s,
   row `nrlmsis21`), check that its SHA-256 is
@@ -139,7 +141,8 @@ it. Every other backend is unaffected, and no preset selects `dtm2020`.
 
 What this repository does about it:
 
-- **Nothing of CNES's is committed, and nothing is downloaded for you.** You
+- **Nothing of CNES's is committed, and nothing is downloaded unless you call
+  `NonGravForces.downloadData`** (which checks the same pins). You
   obtain three files of the SWAMI project's repository `swami-h2020-eu/mcm` at
   commit `a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0` and place them in
   `<pool>/ModelSources/dtm2020` (the URL and the SHA-256 pins are
