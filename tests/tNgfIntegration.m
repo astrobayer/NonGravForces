@@ -516,7 +516,7 @@ classdef tNgfIntegration < NgfTestCase
             solV = gjToolbox.propagate(dynV, [120 420], r0, v0, opt);
             solN = gjToolbox.propagate(dynN, [120 420], r0, v0, opt);
             tc.verifyEqual(solN.Diagnostics.ForceEvals.total, solV.Diagnostics.ForceEvals.total, 'the two bindings must cost the same evaluations');
-            drift = norm(solN.Y(1:3, end) - solV.Y(1:3, end));
+            drift = norm(solN.R(end, :) - solV.R(end, :));      % the final position
             tc.verifyBoundAndRecord("propagated arc: native binding vs vectorized binding over 300 s", drift, 1e-6, "m", ...
                 "one model through two stepping kernels; the acceleration differs by 1e-14 relative and the arc is 300 s (measured 0 m)");
         end
