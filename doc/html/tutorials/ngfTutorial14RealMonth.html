@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 14 - A real month from the data pool</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-01">
+<meta name="DC.date" content="2026-12-04">
 <meta name="DC.source" content="ngfTutorial14RealMonth.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -198,7 +198,7 @@ data = struct();
         <span class="keyword">end</span>
         aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
             <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
-        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), a.', aux); <span class="comment">%#ok&lt;SAGROW&gt;</span>
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"j2000Nanoseconds"</span>), a.', aux); <span class="comment">%#ok&lt;SAGROW&gt;</span>
         orb(end + 1) = struct(<span class="string">'epoch'</span>, ep, <span class="string">'r'</span>, r, <span class="string">'v'</span>, v); <span class="comment">%#ok&lt;SAGROW&gt;</span>
         thr{end + 1} = th; <span class="comment">%#ok&lt;SAGROW&gt;</span>
         dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; <span class="comment">%#ok&lt;AGROW&gt;</span>
@@ -244,7 +244,7 @@ Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (248 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (249 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
 lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
@@ -258,7 +258,7 @@ Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
 (5.57 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (215 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (217 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
@@ -492,7 +492,7 @@ for sat = ["C" "D"]
         end
         aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
             "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B");
-        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux); %#ok<SAGROW>
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux); %#ok<SAGROW>
         orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<SAGROW>
         thr{end + 1} = th; %#ok<SAGROW>
         dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>

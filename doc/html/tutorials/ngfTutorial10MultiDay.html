@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 10 - Several days, one scale; does the scale vary?</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-04">
 <meta name="DC.source" content="ngfTutorial10MultiDay.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -143,7 +143,7 @@ dayS = []; secS = []; qS = [];
     [epC, a] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>, <span class="string">"ACT1B_"</span> + day + <span class="string">"_C_04.txt"</span>));
     aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
         <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_"</span> + day + <span class="string">"_C_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
-    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), a.', aux);
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"j2000Nanoseconds"</span>), a.', aux);
     fprintf(<span class="string">'%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n'</span>, day, numel(accs(d).t), numel(ep.sec), size(q, 2));
 <span class="keyword">end</span>
 att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], <span class="string">"GPS"</span>), qS);
@@ -354,7 +354,7 @@ for d = 1:3
     [epC, a] = NonGravForces.io.readACC1B(f('samples', 'multiday', "ACT1B_" + day + "_C_04.txt"));
     aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
         "variableUnits", units, "fileName", "ACT1B_" + day + "_C_04.txt", "product", "ACT1B");
-    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
     fprintf('%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n', day, numel(accs(d).t), numel(ep.sec), size(q, 2));
 end
 att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], "GPS"), qS);
