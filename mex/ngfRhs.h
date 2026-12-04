@@ -86,8 +86,9 @@ typedef struct {
     int eclipse, lunar;
     int erp, nRings, nSectors;
     int thermal; double internalPower;
-    const double *tPanel;                             /* n x nT wall temperatures, K (NGF_THERMAL_TABLE: thermal.model transient,
+    const double *tPanel;                             /* n x thN wall temperatures, K (NGF_THERMAL_TABLE: thermal.model transient,
                                                          integrated once along the reference orbit at prepare), else NULL */
+    double thT0, thDt; int thN;                       /* their own grid thT0 + (0:thN-1) thDt, s from the run epoch (TAI) */
     int shadow, lutResolution; const double *lut;     /* n x 6(res+1)^2 */
     int nChi, nArc; const double *xChi, *wChi, *xArc, *wArc;   /* Gauss-Legendre on [-1, 1] */
     /* geom.flowShadow Method "table" (Options geom.flowShadow): trilinear over (v_y/|v_x|, v_z/|v_x|, s_O),
@@ -160,6 +161,9 @@ void ngfRhsSetBase(ngfRhsContext *ctx, void *baseEntry);
 
 /* The status of the last failed evaluation, in words (which model or table refused). */
 const char *ngfRhsLastError(const ngfRhsContext *ctx);
+
+/* The widest n-by-m block an evaluation accepts (the setup's maxColumns). */
+int ngfRhsMaxColumns(const ngfRhsContext *ctx);
 
 #ifdef __cplusplus
 }

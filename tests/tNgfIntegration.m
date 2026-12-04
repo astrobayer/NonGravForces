@@ -130,11 +130,16 @@ classdef tNgfIntegration < NgfTestCase
             extra = {};
             if M.options.thermal.model == "transient", extra = {'ThermalOrbit', tc.orbitOf(1:numel(tc.ep.sec))}; end
             src = NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, 'TableStep_s', 60, extra{:}, varargin{:});
-            src = src.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
+            % four columns: DynamicsSourceVectorization evaluates a 3x4 block, and since 2026-12-04 a block wider
+            % than the run's MaxColumns is refused (the native block buffers are sized by it)
+            src = src.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 4));
         end
         function [src, M] = sourceFor(tc, name, varargin)
             M = tc.modelFor(tc.optionsFor(name));
             src = tc.preparedFor(M, varargin{:});
+        end
+        function e = slice1(tc, k)
+            e = referenceSystem.daySecondToEpoch([tc.ep.day(k) tc.ep.sec(k)], tc.ep.scale);
         end
         function orb = orbitOf(tc, idx)
             %ORBITOF The sample day's GNV1B (GCRS) over the given records, as 'ThermalOrbit' takes it.
@@ -310,8 +315,61 @@ classdef tNgfIntegration < NgfTestCase
                 "the same parity as the seven configurations: the temperatures are the same numbers, the recoil the same expression");
             tc.verifyBoundAndRecord("native transient thermal recoil vs Model's at the table nodes", worstThermal, 1e-13, "rel", ...
                 "kernel.thermalRecoil and its C port on identical temperatures");
-            tc.verifyBoundAndRecord("native transient table vs Model.accel between the nodes (60 s tables)", worstBetween, 1e-2, "-", ...
-                "the cubic reads the wall temperatures as smooth between nodes; recorded, not claimed (shrink TableStep_s where it matters)");
+            tc.verifyBoundAndRecord("native transient table vs Model.accel between the nodes (60 s tables, 5 s wall temperatures)", worstBetween, 1e-4, "-", ...
+                "the wall temperatures have their own 5 s grid since 2026-12-04 (60 s before: recorded at 1e-2, not claimed); DynamicsSourceThermalEclipseEdge holds the eclipse edge");
+        end
+    end
+
+    methods (Test, TestTags = {'reference', 'extended'})
+        function DynamicsSourceThermalEclipseEdge(tc)
+            % Review MODEL-N-3: an eclipse edge is not smooth in the wall temperatures (the radiator's time constant is
+            % ~44 s), and on the 60 s table grid the cubic was 1.18e-2 off between nodes (thermal 1.6e-10 m/s^2). The
+            % temperatures have their own grid (ThermalStep_s, default 5 s). Fixture: the 30-min multiday excerpt of
+            % 2020-01-01 C, whose records 742..759 cross the eclipse entry; every 1-s epoch of [600, 960] s against
+            % Model.accel along the same orbit. The bound on the thermal recoil is COMPUTED from the table: the cubic
+            % Lagrange remainder at mid-interval, (9/16)/4! |h^4 T''''|, with h^4 T'''' read as the table's own fourth
+            % difference per panel, mapped through the recoil's derivative 4 |F_k| / T_k; times 4, because at a kink the
+            % fourth difference undercounts the remainder (actual / estimate measured 1.37 at 5 s, 0.73 at 2 s).
+            f = @(varargin) fullfile(tc.root, 'data', 'samples', 'multiday', varargin{:});
+            [epL, rL, vL] = NonGravForces.io.readGNV1B(f('GNV1B_2020-01-01_C_04.txt'), 'Eop', tc.eop);
+            [eA, qA] = NonGravForces.io.readSCA1B(f('SCA1B_2020-01-01_C_04.txt'));
+            attL = NonGravForces.geom.AttitudeProvider(eA, qA);
+            M = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+                'Attitude', attL, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            tk = double(epL.sec - epL.sec(1));
+            ii = find(tk >= 470 & tk <= 1100)';           % the orbit the walls are integrated along (covers the tables)
+            orb = struct('epoch', referenceSystem.daySecondToEpoch([epL.day(ii) epL.sec(ii)], epL.scale), 'r', rL(:, ii), 'v', vL(:, ii));
+            [aG, iG] = M.accel(orb.epoch, orb.r, orb.v, [], 'Frame', "gcrs");
+            e1 = referenceSystem.daySecondToEpoch([epL.day(1) epL.sec(1)], epL.scale);
+            tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
+            span = [600 960];
+            src = NonGravForces.app.DynamicsSource(M, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60, 'ThermalOrbit', orb);
+            src = src.prepare(struct('Span', span, 'StencilSpan', span, 'MaxColumns', 1));
+            tc.addTeardown(@() src.release());
+            T = src.tables;
+            tc.verifyEqual(T.thDt, 5, 'the default wall-temperature grid');
+            worst = 0; worstTh = 0; nu = zeros(1, 0);
+            for j = reshape(find(tk(ii) >= span(1) & tk(ii) <= span(2)), 1, [])
+                t = tk(ii(j));
+                d = src.diagnostics(t, orb.r(:, j), orb.v(:, j));
+                a1 = src.accel(t, orb.r(:, j), orb.v(:, j));
+                worst = max(worst, norm(a1 - aG(:, j)) / norm(aG(:, j)));
+                worstTh = max(worstTh, norm(d.rotationBodyToGcrs * d.thermal - iG.thermal(:, j)));
+                nu(end+1) = d.nu; %#ok<AGROW>
+            end
+            tc.assertTrue(any(nu < 0.5) && any(nu > 0.5), 'the span must cross the eclipse edge, or the fixture tests nothing');
+            w = T.thT0 + (0:T.thN-1) * T.thDt;
+            in = w >= span(1) - 3 * T.thDt & w <= span(2) + 3 * T.thDt;
+            tab = T.tPanel(:, in);
+            dT = (9/16) / 24 * max(abs(diff(tab, 4, 2)), [], 2);
+            Fn = squeeze(vecnorm(NonGravForces.kernel.thermalRecoil(tc.macro, tab), 2, 1));
+            dFdT = 4 * Fn ./ tab;                         % F ~ T^4; a panel at 0 K (unlit steady start) has dF/dT = 0
+            dFdT(tab == 0) = 0;
+            bound = 4 * max(sum(dFdT .* dT, 1)) / tc.macro.mass_kg;
+            tc.verifyBoundAndRecord("native wall-temperature table across an eclipse entry, thermal recoil, every 1 s", worstTh, bound, "m/s^2", ...
+                "4x the cubic's remainder estimated from the table's fourth differences; measured 4.4e-13 at 5 s (60 s: 1.6e-10)");
+            tc.verifyBoundAndRecord("native vs Model.accel across an eclipse entry, every 1 s (60 s tables, 5 s wall temperatures)", worst, 1e-4, "-", ...
+                "the repository's bound between nodes for transient walls; measured 3.0e-5 (60 s wall temperatures: 1.18e-2)");
         end
     end
 
@@ -419,6 +477,48 @@ classdef tNgfIntegration < NgfTestCase
             srcM = srcM.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
             tc.verifyEmpty(srcM.NativeGradient);
             srcM.release();
+        end
+    end
+
+    methods (Test, TestTags = {'reference'})
+        function DynamicsSourceNodeParityFast(tc)
+            % The fast tier's native parity (review MODEL-L-7: every other parity test is extended): the standard
+            % preset AS SHIPPED -- combined density scale, transient wall table, flow-shadow table -- against
+            % Model.accel along the same orbit at the table nodes, with the thermal recoil and the density factor
+            % compared on their own through the diagnostics. Then the gradient: Model.partials (transient walls held)
+            % against the native Gr and Gv at a node, and the native refusals of a block wider than MaxColumns and
+            % of a single-precision state.
+            [src, M] = tc.sourceFor("standard");
+            tc.addTeardown(@() src.release());
+            orb = tc.orbitOf(1:numel(tc.ep.sec));
+            [~, iG] = M.accel(orb.epoch, orb.r, orb.v, [], 'Frame', "gcrs");
+            aG = iG.drag + iG.radiation + iG.thermal;
+            worst = 0; worstTh = 0; worstF = 0;
+            for k = [121 181 241 301 361 421]
+                t = double(tc.ep.sec(k) - tc.ep.sec(1));
+                a1 = src.accel(t, tc.r(:, k), tc.v(:, k));
+                worst = max(worst, norm(a1 - aG(:, k)) / norm(aG(:, k)));
+                d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
+                worstTh = max(worstTh, norm(d.rotationBodyToGcrs * d.thermal - iG.thermal(:, k)) / norm(iG.thermal(:, k)));
+                worstF = max(worstF, abs(d.densityScale / iG.densityScale(k) - 1));
+            end
+            tc.verifyBoundAndRecord("fast tier: native vs Model.accel at the table nodes, standard preset as shipped", worst, 1e-13, "-", ...
+                "the same parity as DynamicsSourceReference's seven configurations");
+            tc.verifyBoundAndRecord("fast tier: native transient thermal recoil vs Model's at the table nodes", worstTh, 1e-12, "rel", ...
+                "the temperatures are the same numbers at a node; the recoil rotated to GCRS by each path's own attitude");
+            tc.verifyBoundAndRecord("fast tier: native density scale vs Model's at the table nodes", worstF, 1e-14, "rel", ...
+                "the same factor of the same day");
+            % gradient: Model.partials under transient walls holds the walls (they are a table in time natively)
+            k = 181; t = double(tc.ep.sec(k) - tc.ep.sec(1)); rk = tc.r(:, k); vk = tc.v(:, k);
+            [GrC, GvC] = src.gradient(t, rk, vk);           % the native path of gradient(): the C evaluator's own
+            J = M.partials(tc.slice1(k), rk, vk, [], 'WithRespectTo', ["r" "v"], 'Frame', "gcrs");
+            tc.verifyBoundAndRecord("native Gr vs Model.partials at a node, transient walls", norm(GrC - J(:, 1:3)) / norm(J(:, 1:3)), 1e-6, "rel", ...
+                "one central difference on two implementations at parity 1e-14; the walls held on both (1e-2 when Model.partials re-integrated them)");
+            tc.verifyBoundAndRecord("native Gv vs Model.partials at a node, transient walls", norm(GvC - J(:, 4:6)) / norm(J(:, 4:6)), 1e-6, "rel", "as Gr");
+            % refusals of the native gateway (review MODEL-R-S1 and the input class)
+            tc.verifyErrorId(@() src.accel(t, repmat(rk, 1, 5), repmat(vk, 1, 5)), 'NonGravForces:rhsGateway:inputShape');
+            tc.verifySize(src.accel(t, repmat(rk, 1, 4), repmat(vk, 1, 4)), [3 4]);
+            tc.verifyErrorId(@() src.accel(t, single(rk), single(vk)), 'NonGravForces:rhsGateway:inputClass');
         end
     end
 

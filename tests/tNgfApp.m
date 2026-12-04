@@ -112,7 +112,7 @@ classdef tNgfApp < NgfTestCase
                 max(abs(B1.share - B1.rms_norm / B1.rms_norm(end))), 0, "-", "one division, quoted back");
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function forceBudgetTransientChunks(tc)
             % Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the
             % last temperatures, so the interval across every boundary was held instead of integrated; since then a later
@@ -394,6 +394,76 @@ classdef tNgfApp < NgfTestCase
                 max(abs(T4.rho_kg_m3 - T1.rho_kg_m3) ./ T1.rho_kg_m3), 1e-12, "-", ...
                 "the projection is what the inversion reads, so an orthogonal error can only reach residualPerp");
             tc.verifyTrue(all(T4.residualPerp_m_s2 > T1.residualPerp_m_s2));
+        end
+    end
+    % ---------------------------------------------------------------- review MODEL (2026-12-04)
+    methods (Test, TestTags = {'reference'})
+        function densityInversionComputedAccommodation(tc)
+            % A computed accommodation depends on the densities, so the gas force is NOT linear in them and one
+            % division is biased (review MODEL-N-1: 1.9e-3..1.4e-2 at s = 0.5..2). The inversion iterates
+            % rho <- s rho (Doornbos 2011) until |s - 1| <= 1e-12; the planted truth is the same Model at s times
+            % its densities (Model.accel 'DensityFactor'), so the bound is the iteration's own tolerance. The
+            % walls are transient, so the subtracted thermal recoil is a real term here.
+            idx = 1:12; e = tc.arc(12); rr = tc.r(:, idx); vv = tc.v(:, idx); qq = tc.att.at(e);
+            s = 1.3;
+            for acc = ["sesam" "pilinski2010" "pilinski2011" "walker2014"]
+                o = NgfTestCase.standardUnscaled("thermal.model", "transient").set("drag.alpha", []).set("drag.accommodation", acc);
+                if acc == "walker2014", o = o.set("drag.surfaceMass_amu", 263.3223); end
+                M = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+                [~, ai] = M.accel(e, rr, vv, qq, 'DensityFactor', s * ones(1, 12));
+                [T, info] = NonGravForces.app.densityInversion(M, e, rr, vv, qq, ai.drag + ai.radiation + ai.thermal);
+                tc.verifyBoundAndRecord("densityInversion, computed accommodation " + acc + ", planted scale 1.3", ...
+                    max(abs(T.scale - s)) / s, 1e-12, "-", ...
+                    "the iteration stops at |s - 1| <= 1e-12 and contracts ~1e-2 per step; measured 8e-16..7e-15 (one division: 1.9e-3..4.6e-3)");
+                tc.verifyGreaterThan(info.iterations, 1, acc + ": a computed accommodation must iterate");
+                tc.verifyEqual(T.rho_kg_m3, T.scale .* T.rho_model_kg_m3, acc);
+                % one evaluation allowed: the iteration cannot converge and says so
+                tc.verifyErrorId(@() NonGravForces.app.densityInversion(M, e, rr, vv, qq, ai.drag + ai.radiation + ai.thermal, 'MaxEvaluations', 1), ...
+                    'NonGravForces:densityInversion:numericConvergence');
+            end
+            % a fixed accommodation is linear in the densities: one evaluation, no iteration
+            [~, info0] = NonGravForces.app.densityInversion(tc.Mstd, e, rr, vv, qq, ai.drag);
+            tc.verifyEqual(info0.iterations, 1);
+        end
+    end
+    methods (Test, TestTags = {'precision'})
+        function densityInversionTransientChunks(tc)
+            % A Model WITH thermal recoil and transient walls (the fast preset has neither): the planted scale comes
+            % back through the subtracted thermal term, in one chunk and in chunks of 7 (whose walls carry over with
+            % one lead epoch, as in forceBudget), and in the gcrs frame.
+            [e, rr, vv] = tc.arc(40); qq = tc.att.at(e);
+            Mt = NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled("thermal.model", "transient"), ...
+                'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            [~, ai] = Mt.accel(e, rr, vv, qq);
+            tc.assumeGreaterThan(min(vecnorm(ai.thermal)), 0.01 * max(vecnorm(ai.drag)), 'the thermal term must carry signal or this measures nothing');
+            s = 1.3;
+            a = ai.radiation + ai.thermal + s * ai.drag;
+            T40 = NonGravForces.app.densityInversion(Mt, e, rr, vv, qq, a, 'Chunk', 40);
+            T7 = NonGravForces.app.densityInversion(Mt, e, rr, vv, qq, a, 'Chunk', 7);
+            tc.verifyBoundAndRecord("densityInversion, transient walls, planted scale 1.3, one chunk", max(abs(T40.scale - s)) / s, 1e-13, "-", ...
+                "the thermal recoil is subtracted with its own sign; a sign error or a dropped term moves s by ~|a_T|/|a_D|");
+            tc.verifyBoundAndRecord("densityInversion, transient walls, chunks of 7 vs one chunk", max(abs(T7.scale - T40.scale)) / s, 1e-12, "-", ...
+                "a later chunk starts one epoch early and drops it; a misaligned drop shifts every chunk's arrays by one epoch");
+            [~, aiG] = Mt.accel(e, rr, vv, qq, 'Frame', "gcrs");
+            TG = NonGravForces.app.densityInversion(Mt, e, rr, vv, qq, aiG.radiation + aiG.thermal + s * aiG.drag, 'Frame', "gcrs", 'Chunk', 7);
+            tc.verifyBoundAndRecord("densityInversion, gcrs frame, planted scale 1.3", max(abs(TG.scale - s)) / s, 1e-13, "-", ...
+                "the projection is frame-invariant; the model is evaluated in the frame aMeasured is read in");
+        end
+    end
+    methods (Test, TestTags = {'robustness'})
+        function densityInversionMinDragThreshold(tc)
+            % MinDrag AT the threshold: with MinDrag the median modelled drag, exactly the epochs whose modelled drag
+            % exceeds it are usable (a strict >), so a mis-scaled threshold is seen on both sides.
+            [e, rr, vv, qq, a] = tc.invScene(12, 1);
+            T = NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a);
+            thr = median(T.dragModel_m_s2);
+            T2 = NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a, 'MinDrag', thr);
+            tc.verifyEqual(T2.usable, T.dragModel_m_s2 > thr);
+            tc.verifyTrue(any(T2.usable) && ~all(T2.usable), 'the median must split the arc, or the threshold is not tested');
+            T3 = NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a, 'MinDrag', max(T.dragModel_m_s2));
+            tc.verifyFalse(any(T3.usable), 'an epoch AT the threshold is refused');
+            tc.verifyErrorId(@() NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a, 'MaxEvaluations', 0), ...
+                'NonGravForces:densityInversion:inputRange');
         end
     end
     methods (Test, TestTags = {'speed'})

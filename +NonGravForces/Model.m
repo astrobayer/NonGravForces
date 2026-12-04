@@ -12,9 +12,7 @@ classdef Model
 %   B                = M.budget(epoch, r, v, q)                      % per-effect table
 %
 % METHOD NAME-VALUE ARGUMENTS
-%   Every method takes 'Frame', "body" (default) or "gcrs". These are the rest, and none of them
-%   appeared in this help until 2026-09-18: a caller could pass them, the code validated them, and
-%   the class that is this toolbox's single point of access described them nowhere.
+%   Every method takes 'Frame', "body" (default) or "gcrs". These are the rest.
 %
 %   Method      Name           Size   Type    Units   Description
 %   ------      ----           ----   ----    -----   -----------
@@ -35,6 +33,12 @@ classdef Model
 %                                                     the walls from one call into the next (series
 %                                                     does this between its chunks). Ignored by
 %                                                     thermal.model "none" and "steadyState".
+%   accel       DensityFactor  1xK    double  -       A positive factor per epoch on the density and
+%                                                     every species density, applied after the
+%                                                     Model's own 'DensityScale'; default [] (none).
+%                                                     For app.densityInversion's iteration under a
+%                                                     computed accommodation, where the gas force is
+%                                                     not linear in the density.
 %   series      Quantities     1xQ    string  -       "accel" (default), "torque", or both. Selects
 %                                                     which columns the timetable carries; a torque
 %                                                     column costs the torque reduction, which accel
@@ -53,7 +57,15 @@ classdef Model
 %                                                     refused unless drag.accommodation is
 %                                                     "fixed" (every other model computes its own),
 %                                                     and under finiteDiff when it sits on the edge
-%                                                     of [0, 1].
+%                                                     of [0, 1]. Under thermal.model "transient"
+%                                                     the r and v columns hold the call's own wall
+%                                                     temperatures fixed: the walls carry the
+%                                                     arc's HISTORY, not a function of the state
+%                                                     at that epoch, so d a_k / d x_k has no
+%                                                     thermal part and does not depend on where
+%                                                     the call started (as the native gradient of
+%                                                     app.DynamicsSource, whose temperatures are a
+%                                                     table in time).
 %
 %   The Model owns the packed macro model, the attitude provider, the mass, the
 %   Earth-orientation, space-weather, ephemeris and CERES sources, the resolved
@@ -153,7 +165,13 @@ classdef Model
 %   10-30 % (HANDOVER Part C.4), not anything here. One choice is the Model's: a
 %   transient thermal model starts the walls from the steady state at the first epoch
 %   of each call unless 'T0_K' is given (series carries them across its chunks), so
-%   a short call carries a start-up error that geom.thermalState's time constants set.
+%   a short call carries a start-up error that geom.thermalState's time constants set,
+%   and it is NOT small: on the 30-min 2020-01-01 GRACE-C excerpt (standard preset) a
+%   call started at the steady state differs in its thermal recoil from one integrated
+%   from 300-1200 s earlier by 1.9e-9 to 5.9e-9 m/s^2 at its first epoch -- as large as
+%   the recoil itself (3e-9 to 6e-9) -- and still by 50-75 % of that 600 s later (e-folding
+%   ~1000-1500 s). Start a call a few thousand seconds before the epochs that matter, or
+%   pass 'T0_K'. Model.partials holds the walls for r and v (see the method table).
 %   Cost per epoch is recorded by tools/benchmark.m.
 %
 % ERRORS
@@ -165,7 +183,8 @@ classdef Model
 %                                       drag.densityScale "none", of the other kind, or formed for another drag.density)
 %   NonGravForces:Model:inputMass       no 'Mass' and no mass on the macro model, or 'Mass' not a positive mass / massModel
 %   NonGravForces:Model:inputState      epoch, r, v or q disagree in size, or are not finite, or the attitude
-%                                       provider returned the wrong number of quaternions
+%                                       provider returned the wrong number of quaternions, or 'DensityFactor' is not
+%                                       1xK, finite and positive
 %   NonGravForces:Model:inputAttitude   no q was given and the Model has no attitude provider
 %   NonGravForces:Model:dependEop       evaluated without 'Eop'
 %   NonGravForces:Model:dependWeather   evaluated without 'SpaceWeather' or 'Exponential' for the density backend, or without 'SpaceWeather' for drag.wind hwm14
@@ -269,8 +288,9 @@ classdef Model
                 q double = []
                 nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
                 nv.T0_K double = []
+                nv.DensityFactor double = []
             end
-            st = obj.environment(epoch, r, v, q, nv.T0_K);
+            st = obj.environment(epoch, r, v, q, nv.T0_K, nv.DensityFactor);
             [a, info] = obj.reduceAccel(st, nv.Frame);
             if nargout > 1, info.provenance = localStamp(obj.provenance, "Model.accel"); end
         end
@@ -422,11 +442,17 @@ classdef Model
             names = string.empty(1, 0);
             cols = {};
             scalars = intersect(nv.WithRespectTo, ["cdScale", "crScale", "alpha"], 'stable');
-            if ~isempty(scalars)
-                if method == "analytic"
-                    st = obj.environment(epoch, r, v, q, []);          % one pass for every scalar parameter
-                end
+            transient = obj.options.thermal.model == "transient";
+            stateCols = any(ismember(nv.WithRespectTo, ["r", "v"]));
+            if (~isempty(scalars) && method == "analytic") || (stateCols && transient)
+                st = obj.environment(epoch, r, v, q, []);              % one pass for every scalar parameter
             end
+            % Transient walls: the temperatures at epoch k are the arc's HISTORY up to k, not a function of the
+            % state at k, so the state columns are differenced with the unperturbed call's temperatures held.
+            % Shifting r or v over the whole arc and re-integrating the walls would make column k depend on
+            % where the call started (11 % at an eclipse edge, review MODEL-N-2).
+            Thold = [];
+            if stateCols && transient, Thold = st.Tpanel; end
             for p = nv.WithRespectTo
                 switch p
                     case {"r", "v"}
@@ -436,11 +462,11 @@ classdef Model
                             h = eps^(1/3) * max(scale, 1);      % central differences: truncation ~ h^2, rounding ~ eps/h
                             dp = zeros(3, K); dp(i, :) = h;
                             if p == "r"
-                                aP = obj.accel(epoch, r + dp, v, q, 'Frame', nv.Frame);
-                                aM = obj.accel(epoch, r - dp, v, q, 'Frame', nv.Frame);
+                                aP = obj.accelHeld(epoch, r + dp, v, q, nv.Frame, Thold);
+                                aM = obj.accelHeld(epoch, r - dp, v, q, nv.Frame, Thold);
                             else
-                                aP = obj.accel(epoch, r, v + dp, q, 'Frame', nv.Frame);
-                                aM = obj.accel(epoch, r, v - dp, q, 'Frame', nv.Frame);
+                                aP = obj.accelHeld(epoch, r, v + dp, q, nv.Frame, Thold);
+                                aM = obj.accelHeld(epoch, r, v - dp, q, nv.Frame, Thold);
                             end
                             cols{end+1} = (aP - aM) / (2 * h); %#ok<AGROW>
                             names(end+1) = p + axisName(i); %#ok<AGROW>
@@ -468,11 +494,23 @@ classdef Model
     end
 
     methods (Access = private)
-        function st = environment(obj, epoch, r, v, q, T0)
+        function a = accelHeld(obj, epoch, r, v, q, frame, Thold)
+            %ACCELHELD accel, with the panel temperatures given (Thold, NxK) instead of computed when not empty.
+            a = obj.reduceAccel(obj.environment(epoch, r, v, q, [], [], Thold), frame);
+        end
+
+        function st = environment(obj, epoch, r, v, q, T0, densityFactor, Thold)
             %ENVIRONMENT The one pass every method reduces from: environment, occlusion, per-panel forces.
+            %   densityFactor (1xK, optional) multiplies the density after the Model's scale; Thold (NxK,
+            %   optional) replaces the panel temperatures (Model.partials under transient walls).
+            if nargin < 7, densityFactor = []; end
+            if nargin < 8, Thold = []; end
             K = numel(epoch.sec);
             q = obj.resolveAttitude(epoch, q, K);
             obj.checkState(epoch, r, v, q, K);
+            if ~isempty(densityFactor) && ~(isequal(size(densityFactor), [1 K]) && all(isfinite(densityFactor)) && all(densityFactor > 0))
+                NonGravForces.fail("Model", "inputState", "'DensityFactor' must be 1x%d, finite and positive -> got %s", K, mat2str(size(densityFactor)));
+            end
             o = obj.options;
             if isempty(obj.eop)
                 NonGravForces.fail("Model", "dependEop", "evaluating needs 'Eop' at construction -> the geodetic height and the co-rotation both come from the ITRS rotation, and neither may be guessed");
@@ -494,6 +532,10 @@ classdef Model
             lla = referenceSystem.cartesianToGeodetic(rItrs', 'Ellipsoid', "WGS84")';   % the dependency is Nx3
             % 3. density and composition
             [rho, species, Tgas, fScale] = obj.callDensity(epoch, lla);
+            if ~isempty(densityFactor)
+                rho = rho .* densityFactor;
+                species = species .* densityFactor;   % as the scale: every species alike
+            end
             % 4. radiation sources
             srcArgs = {};
             if ~isempty(obj.ephemeris), srcArgs = [srcArgs, {'Ephemeris', obj.ephemeris}]; end
@@ -517,17 +559,21 @@ classdef Model
                 case "none"
                     Tpanel = zeros(obj.macro.n, K);
                 otherwise
-                    thArgs = {'Exposed', fRad};
-                    if o.thermal.internalPower_W > 0
-                        thArgs = [thArgs, {'InternalPower_W', o.thermal.internalPower_W, 'InternalShare', obj.macro.internalShare}];
-                    end
-                    if o.thermal.model == "transient"
-                        if isempty(T0)
-                            T0 = NonGravForces.geom.thermalState(obj.macro, localFirstEpoch(src), thArgs{1}, fRad(:, 1, :), thArgs{3:end});
+                    if ~isempty(Thold)
+                        Tpanel = Thold;
+                    else
+                        thArgs = {'Exposed', fRad};
+                        if o.thermal.internalPower_W > 0
+                            thArgs = [thArgs, {'InternalPower_W', o.thermal.internalPower_W, 'InternalShare', obj.macro.internalShare}];
                         end
-                        thArgs = [thArgs, {'Model', "transient", 'Epoch', epoch, 'T0_K', T0(:)'}];
+                        if o.thermal.model == "transient"
+                            if isempty(T0)
+                                T0 = NonGravForces.geom.thermalState(obj.macro, localFirstEpoch(src), thArgs{1}, fRad(:, 1, :), thArgs{3:end});
+                            end
+                            thArgs = [thArgs, {'Model', "transient", 'Epoch', epoch, 'T0_K', T0(:)'}];
+                        end
+                        Tpanel = NonGravForces.geom.thermalState(obj.macro, src, thArgs{:});
                     end
-                    Tpanel = NonGravForces.geom.thermalState(obj.macro, src, thArgs{:});
             end
             % 7-8. accommodation and per-panel forces
             [Fdrag, acc] = obj.dragForces(rho, species, Tgas, vrelBody, flow);
