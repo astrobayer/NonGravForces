@@ -169,10 +169,8 @@ data = struct();
         <span class="keyword">try</span>
             files = gracefoReading.poolFiles(<span class="string">"GRACEFO-L1B"</span>, d, <span class="string">'DataPool'</span>, pool, <span class="string">'Pattern'</span>, <span class="string">"*_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>);
         <span class="keyword">catch</span> err
-            <span class="comment">% no archive of the day: gracefoReading &gt;= 3.0 raises poolFiles:missingArchive;</span>
-            <span class="comment">% poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading &lt; 3.0</span>
-            missingIds = [<span class="string">"gracefoReading:poolFiles:missingArchive"</span>, <span class="string">"gracefoReading:poolFiles:Missing"</span>];
-            <span class="keyword">if</span> ~any(err.identifier == missingIds), rethrow(err); <span class="keyword">end</span>
+            <span class="comment">% no archive of the day (gracefoReading &gt;= 3.0; the id was poolFiles:Missing before 3.0)</span>
+            <span class="keyword">if</span> err.identifier ~= <span class="string">"gracefoReading:poolFiles:missingArchive"</span>, rethrow(err); <span class="keyword">end</span>
             files = strings(0, 1);
         <span class="keyword">end</span>
         fp = @(p) files(endsWith(files, p + <span class="string">"_"</span> + d + <span class="string">"_"</span> + sat + <span class="string">"_04.txt"</span>));
@@ -463,10 +461,8 @@ for sat = ["C" "D"]
         try
             files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
         catch err
-            % no archive of the day: gracefoReading >= 3.0 raises poolFiles:missingArchive;
-            % poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading < 3.0
-            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
-            if ~any(err.identifier == missingIds), rethrow(err); end
+            % no archive of the day (gracefoReading >= 3.0; the id was poolFiles:Missing before 3.0)
+            if err.identifier ~= "gracefoReading:poolFiles:missingArchive", rethrow(err); end
             files = strings(0, 1);
         end
         fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
