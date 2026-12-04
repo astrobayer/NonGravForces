@@ -66,8 +66,9 @@ function [T, info] = perRevolution(obs, ref, options)
 % ACCURACY
 %   Each window has app.fitCalibration's accuracy on its own rows. A window is
 %   a short arc: its scale rests on one revolution of signal, so its sigma is
-%   larger than a day's by roughly sqrt(revolutions), and its bootstrap block
-%   length is estimated on fewer rows. The window edges are fixed in time,
+%   larger than a day's by roughly sqrt(revolutions), and its spectral
+%   bootstrap rests on the residual spectrum of fewer rows (coarser frequency
+%   bins: fitCalibration's ACCURACY). The window edges are fixed in time,
 %   not tied to the ascending node; a per-revolution parameter therefore
 %   averages over one revolution whatever its phase.
 %

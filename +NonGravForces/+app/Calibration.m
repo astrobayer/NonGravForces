@@ -123,7 +123,10 @@ classdef Calibration
 %   scale        3x3  double  -      S; for a time-varying scale, S(scaleCurve.tRef)
 %   scaleCurve   1x1  struct  -      .basis ("constant" when the scale is not a curve) .t0
 %                                    .knots .tRef .coef (9xQ) .cov (1x9 cell)
-%   covScale     9x9  double  -      covariance of scale(:), NaN where not estimated
+%   covScale     9x9  double  -      covariance of scale(:): NaN in the rows and columns of an
+%                                    entry not estimated, 0 between estimated entries of different
+%                                    axes (three independent problems); invert propagates the
+%                                    estimated block only, so every entry of S^-1 carries a sigma
 %   bias         1x1  struct  m/s^2  .basis .t0 .knots .jumps .coef (3xP) .cov (1x3 cell)
 %   quadratic    3x1  double  s^2/m  K2 per axis; NaN = not estimated
 %   regressors   1x1  struct  -      .names .units .mean (1xK) .coef (3xK, m/s^2 per unit) .cov
@@ -155,8 +158,9 @@ classdef Calibration
 %                               calibrated arc (derive: same epochs, provenance appended)
 %   inv = invert(obj)           the other convention, first-order covariance
 %   T = summaryTable(obj)       one row per scale entry and bias coefficient, plus one per
-%                               scale-curve coefficient when time-varying and one per estimated
-%                               temperature coefficient (dS_ij_dT)
+%                               scale-curve coefficient when time-varying, one per estimated
+%                               K2 (K2_x, sigma uncertainty.sigmaQuadratic) and one per estimated
+%                               temperature coefficient (dS_ij_dT); sigma NaN where not estimated
 %   save(obj, file)             versioned MAT file (schemaVersion "4"; "1" to "3" files load)
 %   cal = Calibration.load(file)
 %   B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs
@@ -177,6 +181,10 @@ classdef Calibration
 %   `drift` is gammainc(W/2, dof/2, 'upper'), exact for the chi-square law;
 %   the law itself is the large-sample one of the estimate, and holds for the
 %   bootstrap covariance only as well as that covariance is estimated.
+%   MEASURED (review N-003, tNgfFitCalibration/fitCalibrationDriftSizePrecision):
+%   under the null, 0.25 d, 48 seeds, S_xx and S_zz, the test at alpha 0.05
+%   rejected 0.042 with fitCalibration's spectral bootstrap (NBoot 100); with
+%   the moving-block bootstrap it replaced, 0.31 / 0.22.
 %   covScale and the bias covariances are PRECISIONS GIVEN THE FORCE MODEL: they do
 %   not contain the model's own error, which is correlated with the signal and is
 %   absorbed by the scale. Measured on January 2020: the steady-state to transient
@@ -199,7 +207,8 @@ classdef Calibration
 %   NonGravForces:Calibration:unsupportedTimeVarying  invert of a time-varying scale
 %   NonGravForces:Calibration:inputRegressors  apply without the regressor series the calibration
 %                                            carries (or the temperature its scale depends on), or
-%                                            an Arc that lacks one of their columns
+%                                            an Arc that lacks one of their columns, or (interpolateSeries)
+%                                            a series column with fewer than two finite samples
 %   NonGravForces:Calibration:unsupportedTemperatureScale  invert of a temperature-dependent scale,
 %                                            or one combined with a time-varying scale
 %
@@ -373,9 +382,16 @@ classdef Calibration
             Si = inv3(obj.scale);
             fit = struct('scale', Si, 'quadratic', obj.quadratic, 'uncertainty', obj.uncertainty, ...
                 'gates', obj.gates, 'provenance', obj.provenance);
-            % vec(S^-1) = -(S^-T kron S^-1) vec(dS) to first order.
+            % vec(S^-1) = -(S^-T kron S^-1) vec(dS) to first order, over the ESTIMATED entries only:
+            % a held entry has dS = 0 and its NaN rows must not reach the product (review N-010).
             J = -kron(Si.', Si);
-            fit.covScale = J * obj.covScale * J.';
+            e = isfinite(diag(obj.covScale));
+            if any(e)
+                Ce = obj.covScale(e, e); Ce(~isfinite(Ce)) = 0;
+                fit.covScale = J(:, e) * Ce * J(:, e).';
+            else
+                fit.covScale = nan(9);
+            end
             nb = obj.bias;
             nb.coef = -Si * obj.bias.coef;
             % Bias covariance: -S^-1 mixes the axes; with only per-axis covariances held, the
@@ -439,6 +455,16 @@ classdef Calibration
                     vals = [vals; obj.scaleCurve.coef(k, :).']; %#ok<AGROW>
                     sig = [sig; sqrt(diag(obj.scaleCurve.cov{k}))]; %#ok<AGROW>
                 end
+            end
+            % K2 (review N-012): one row per estimated axis, sigma the one the fit carries
+            % (uncertainty.sigmaQuadratic: bootstrap when it ran, else formal), NaN when absent.
+            u = obj.uncertainty;
+            for i = find(isfinite(obj.quadratic))'
+                sg = NaN;
+                if isfield(u, 'sigmaQuadratic') && numel(u.sigmaQuadratic) == 3, sg = u.sigmaQuadratic(i); end
+                names = [names; "K2_" + ax(i)]; %#ok<AGROW>
+                vals = [vals; obj.quadratic(i)]; %#ok<AGROW>
+                sig = [sig; sg]; %#ok<AGROW>
             end
             if obj.isTemperatureDependent()
                 st = obj.scaleTemperature;
@@ -605,17 +631,21 @@ classdef Calibration
             %   2026-10-20). A percentile, not the median: real series come in BURSTS -- MAG1B in pairs
             %   0.5 ms apart once a second, AHK1B's TSU in 0.1 s bursts 4.7 s apart -- whose median
             %   spacing is the burst's, which made every epoch between bursts a "gap".
+            %   A column with fewer than two finite samples defines no line and is refused
+            %   (inputRegressors); interp1 raised a MATLAB identifier there (numerics review R-1).
             tr = double(R.t - R.t(1)) / 1e9; tq = double(t(:) - R.t(1)) / 1e9;
             Z = zeros(numel(tq), numel(col));
             for k = 1:numel(col)
                 z = R.obs(:, col(k)); ok = isfinite(z);
-                Z(:, k) = interp1(tr(ok), z(ok), tq, 'linear', NaN);
-                if nnz(ok) > 1
-                    tk = tr(ok);
-                    span = interp1(tk, tk, tq, 'next', NaN) - interp1(tk, tk, tq, 'previous', NaN);
-                    d = sort(diff(tk));
-                    Z(span > 10 * d(ceil(0.9 * numel(d))), k) = NaN;
+                if nnz(ok) < 2
+                    NonGravForces.fail("Calibration", "inputRegressors", "series %s has %d finite sample(s); a linear interpolation needs two -> pass a series with at least two finite samples, or drop it", ...
+                        string(R.names(col(k))), nnz(ok));
                 end
+                Z(:, k) = interp1(tr(ok), z(ok), tq, 'linear', NaN);
+                tk = tr(ok);
+                span = interp1(tk, tk, tq, 'next', NaN) - interp1(tk, tk, tq, 'previous', NaN);
+                d = sort(diff(tk));
+                Z(span > 10 * d(ceil(0.9 * numel(d))), k) = NaN;
             end
         end
 

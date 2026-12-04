@@ -100,7 +100,8 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyEqual(info.residual.t, obs.t);
             tc.verifySize(info.rows, [numel(obs.t) 3]);
             tc.verifyEqual(sort(string(fieldnames(cal.uncertainty)))', sort(["sigmaScaleFormal" "sigmaScaleBootstrap" ...
-                "inflation" "residualRms" "eiv" "noise" "nBoot" "blockLength" "stopReason"]));
+                "inflation" "sigmaQuadratic" "sigmaQuadraticFormal" "sigmaQuadraticBootstrap" "residualRms" "eiv" "noise" "nBoot" ...
+                "blockLength" "stopReason" "bootstrap"]));
             tc.verifyEqual(sort(string(fieldnames(cal.gates)))', sort(["vif" "cond" "maxAbsCorr" "weightFraction" "vifMax" "verdict"]));
             tc.verifyTrue(all(cal.uncertainty.eiv.lambda > 0 & cal.uncertainty.eiv.lambda <= 1));
             tc.verifyErrorId(@() NonGravForces.app.fitCalibration(5, ref), "NonGravForces:fitCalibration:inputArc");
@@ -203,28 +204,48 @@ classdef tNgfFitCalibration < NgfTestCase
             z = abs(diag(cal.scale) - diag(truth.scale)) ./ sB;
             tc.verifyBoundAndRecord("fitCalibration scale error in bootstrap sigma", max(z), 5, "sigma", "seeded noise, 100 replicates");
             tc.verifyGreaterThan(min(diag(cal.uncertainty.inflation)), 0.5);
-            tc.verifyTrue(all(isfinite(cal.covScale(logical(eye(9))))));
+            % the estimated diagonal entries carry a variance; the held off-diagonals NaN (review N-010:
+            % this line read all nine variances, which held entries satisfied only by being 0)
+            tc.verifyTrue(all(isfinite(diag(cal.covScale([1 5 9], [1 5 9])))));
         end
     end
     methods (Test, TestTags = {'precision', 'extended'})
         function fitCalibrationTimeVaryingPrecision(tc)
             % Coloured noise and a 1 %/day along-track drift (v3 WP-14's case): the recovered slope
             % within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering
-            % the true S_xx(t) at more than 90 % of the fitted epochs.
+            % the true S_xx(t) at more than 90 % of the fitted epochs -- that last criterion on AVERAGE over
+            % 24 seeds (4..27) since the spectral bootstrap (review N-002). It was asserted on seed 4 alone:
+            % a calibrated 2-sigma band misses a single realisation's curve at some epochs in a good
+            % fraction of seeds by construction (expected fraction of epochs outside: 0.046), and seed 4
+            % is such a seed (its curve sits ~2.3 calibrated sigma off at mid-arc, 36 % of epochs
+            % outside). It passed before only because the moving-block sigma of that arc was 1.4x too
+            % large (intercept sigma 4.3e-4 against 3.1e-4; measured on 03aacf0). The MC behind the new
+            % sigma, 96 seeds at 0.5 d with a linear S(t): scatter / mean sigma 0.97 / 1.09 (S_xx
+            % intercept / slope), 0.99 / 0.99 (S_zz).
             D = zeros(3); D(1, 1) = 0.01;
-            [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.5, 'Seed', 4, 'ScaleDrift', D);
-            [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'ScaleBasis', "linear", 'NBoot', 40, 'Seed', 1);
-            g = cal.scaleCurve.coef(1, 2); sg = sqrt(cal.scaleCurve.cov{1}(2, 2));
-            tc.verifyBoundAndRecord("fitCalibration scale drift error in bootstrap sigma", abs(g - D(1, 1)) / sg, 4, "sigma", ...
-                "seeded noise, 40 replicates; the slope of a linear S_xx(t)");
-            tc.verifyEqual(cal.isDriftSignificant(), logical(diag([1 0 0])), ...
-                'the planted 1 %/day drift on S_xx is detected and the undrifted S_zz is not');
-            t = obs.t(info.rows(:, 1));
-            days = double(t - obs.t(1)) / 86400e9;
-            S = squeeze(cal.scaleAt(t)); s = squeeze(cal.scaleSigmaAt(t));
-            cover = mean(abs(squeeze(S(1, 1, :)) - (truth.scale(1, 1) + D(1, 1) * days)) <= 2 * squeeze(s(1, 1, :)));
-            tc.verifyBoundAndRecord("fitCalibration S(t) outside its 2-sigma band, fraction of epochs", 1 - cover, 0.1, "-", ...
-                "the v3 WP-14 criterion: the band covers the truth at more than 90 % of epochs");
+            seeds = 4:27; outside = zeros(size(seeds));
+            for q = 1:numel(seeds)
+                [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.5, 'Seed', seeds(q), 'ScaleDrift', D);
+                [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'ScaleBasis', "linear", 'NBoot', 100, 'Seed', 1);
+                if q == 1
+                    g = cal.scaleCurve.coef(1, 2); sg = sqrt(cal.scaleCurve.cov{1}(2, 2));
+                    tc.verifyBoundAndRecord("fitCalibration scale drift error in bootstrap sigma", abs(g - D(1, 1)) / sg, 4, "sigma", ...
+                        "seed 4, 100 replicates; the slope of a linear S_xx(t)");
+                    tc.verifyEqual(cal.isDriftSignificant(), logical(diag([1 0 0])), ...
+                        'the planted 1 %/day drift on S_xx is detected and the undrifted S_zz is not');
+                end
+                t = obs.t(info.rows(:, 1));
+                days = double(t - obs.t(1)) / 86400e9;
+                S = squeeze(cal.scaleAt(t)); s = squeeze(cal.scaleSigmaAt(t));
+                outside(q) = mean(abs(squeeze(S(1, 1, :)) - (truth.scale(1, 1) + D(1, 1) * days)) > 2 * squeeze(s(1, 1, :)));
+            end
+            % Under a calibrated band the EXPECTED fraction outside is P(|N(0,1)| > 2) = 0.0455 whatever the
+            % correlation between epochs (linearity of expectation); a seed's fraction is 0 or large, so the
+            % mean over seeds is tested against 0.0455 plus 3 of its own standard errors (computed). The
+            % single-seed literal 0.1 it replaces is not a statistic of the band (see above).
+            bound = erfc(2 / sqrt(2)) + 3 * std(outside) / sqrt(numel(seeds));   % P(|N| > 2), no Statistics Toolbox
+            tc.verifyBoundAndRecord("fitCalibration S(t) outside its 2-sigma band, fraction of epochs, mean over 24 seeds", mean(outside), bound, "-", ...
+                "expected 0.0455 for a calibrated band, + 3 standard errors of the mean over seeds 4..27; per seed " + mat2str(outside, 2));
         end
     end
 
@@ -671,6 +692,198 @@ classdef tNgfFitCalibration < NgfTestCase
                 max(abs(c5.regressors.coef - c1.regressors.coef), [], 'all') / max(abs(c1.regressors.coef), [], 'all'), 1e-9, "-", ...
                 "the column is demeaned; only the rounding of the interpolation differs");
             tc.verifyEqual(c5.regressors.mean, c1.regressors.mean + 5, 'AbsTol', 1e-12);
+        end
+    end
+
+    % ===================================================================== numerics review (2026-12-04)
+    methods (Test, TestTags = {'contract'})
+        function fitCalibrationHeldCovarianceContract(tc)
+            % Review N-010: an entry held at its a priori (S_yy by default, the off-diagonals of "diag")
+            % carries NaN in the rows and columns of covScale, never 0 -- a 0 read as "known exactly" in
+            % covScale, scaleSigmaAt and summaryTable. Estimated entries of different axes are 0 apart.
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
+            cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);
+            est = false(9, 1); est([1 9]) = true;                  % S_xx, S_zz
+            C = cal.covScale;
+            tc.verifyTrue(all(isnan(C(~est, :)), 'all') && all(isnan(C(:, ~est)), 'all'), 'held rows and columns are NaN');
+            tc.verifyTrue(all(isfinite(C(est, est)), 'all'));
+            tc.verifyEqual(C(1, 9), 0, 'x and z are independent problems');
+            s = cal.scaleSigmaAt(obs.t(1:2));
+            tc.verifyTrue(all(isnan(s([2 4 5 6 7 8])))); tc.verifyTrue(all(s([1 9]) > 0));
+            T = cal.summaryTable();
+            tc.verifyTrue(isnan(T.sigma(T.parameter == "S_22")), 'summaryTable: the held S_yy has no sigma');
+            % invert propagates the estimated block only: every entry of S^-1 carries a finite sigma
+            inv = cal.invert();
+            tc.verifyTrue(all(isfinite(inv.covScale), 'all'));
+            tc.verifyEqual(inv.covScale(5, 5), 0, 'S^-1_yy depends on the held S_yy alone');
+        end
+        function fitCalibrationFewReplicatesContract(tc)
+            % Review (Low): a bootstrap of fewer than 20 replicates gives a sigma with a relative sampling
+            % error of 1/sqrt(2 (NBoot - 1)) >= 16 %; it warns. One replicate defines no spread and is refused.
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
+            tc.verifyWarning(@() NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 2), "NonGravForces:fitCalibration:fewReplicates");
+            tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 1), "NonGravForces:fitCalibration:inputNBoot");
+            tc.verifyWarningFree(@() NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0));
+        end
+    end
+    methods (Test, TestTags = {'precision'})
+        function fitCalibrationQuadraticSigmaPrecision(tc)
+            % Review N-012: a fitted K2 carries its sigma. The formal one is sqrt(s0^2 Q_kk) of the axis's
+            % own solve (s0^2 = v'v / (n - p), white); the carried one is the bootstrap's when NBoot > 0;
+            % summaryTable lists K2_x..K2_z with it.
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 3, 'Quadratic', [1e3; 0; 2e3]);
+            [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'Quadratic', true, 'NBoot', 0);
+            u = cal.uncertainty;
+            for i = 1:3
+                v = info.residual.obs(info.rows(:, i), i);
+                p = numel(info.names{i});
+                s = sqrt(info.Qxx{i}(end, end) * (v' * v) / (numel(v) - p));
+                tc.verifyBoundAndRecord("fitCalibration formal K2 sigma vs sqrt(s0^2 Q), axis " + i, abs(u.sigmaQuadraticFormal(i) / s - 1), 1e-8, "rel", ...
+                    "two readings of one white-noise covariance; rounding of the residual sum");
+            end
+            tc.verifyEqual(u.sigmaQuadratic, u.sigmaQuadraticFormal, 'NBoot 0 carries the formal sigma');
+            tc.verifyTrue(all(isnan(u.sigmaQuadraticBootstrap)));
+            T = cal.summaryTable();
+            k = find(T.parameter == "K2_z");
+            tc.verifyNumElements(k, 1);
+            tc.verifyEqual([T.value(k), T.sigma(k)], [cal.quadratic(3), u.sigmaQuadratic(3)]);
+            cb = tc.verifyWarning(@() NonGravForces.app.fitCalibration(obs, ref, 'Quadratic', true, 'NBoot', 4, 'Seed', 1), ...
+                "NonGravForces:fitCalibration:fewReplicates");
+            tc.verifyTrue(all(cb.uncertainty.sigmaQuadraticBootstrap > 0));
+            tc.verifyEqual(cb.uncertainty.sigmaQuadratic, cb.uncertainty.sigmaQuadraticBootstrap, 'NBoot > 0 carries the bootstrap sigma');
+            plain = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);
+            tc.verifyTrue(all(isnan(plain.uncertainty.sigmaQuadratic)));
+            tc.verifyFalse(any(startsWith(plain.summaryTable().parameter, "K2_")));
+        end
+    end
+    methods (Test, TestTags = {'precision', 'extended'})
+        function fitCalibrationBootstrapCalibrationPrecision(tc)
+            % Review N-002: the single-arc bootstrap sigma must match the sampling scatter of the estimate.
+            % Monte Carlo over the noise: syntheticPair with fixed truth, seeds 601..696 (96) at 0.25 d and
+            % 601..664 (64) at 1 d, default (red) noise with spikes and the gap; NBoot 100. The statistic is
+            % scatter / mean(bootstrap sigma) of S_xx and S_zz; its nominal sampling error 1/sqrt(2 (n - 1))
+            % is 0.07-0.09, but S_xx's error distribution is heavier-tailed (kurtosis up to 3.4) and its
+            % ratio spread 0.89-1.44 over independent seed sets at 1 d (fitCalibration's ACCURACY; seeds
+            % 401..448 alone read 1.44). These seeds were the review's pre-registered MC set (mc7), not
+            % chosen by their outcome. The moving-block bootstrap it replaced measured 1.65 / 1.58 at
+            % 0.25 d and 0.61 / 0.61 at 1 d (seeds 101..148). Bound: within [1/1.3, 1.3].
+            cases = struct('days', {0.25, 1}, 'seeds', {601:696, 601:664});
+            for c = cases
+                n = numel(c.seeds); e = zeros(n, 2); s = zeros(n, 2);
+                for r = 1:n
+                    [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', c.days, 'Seed', c.seeds(r));
+                    cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0);
+                    e(r, :) = cal.scale([1 9]) - truth.scale([1 9]);
+                    s(r, :) = cal.uncertainty.sigmaScaleBootstrap([1 9]);
+                end
+                ratio = std(e) ./ mean(s);
+                se = 1 / sqrt(2 * (n - 1));
+                for a = 1:2
+                    ax = ["S_xx" "S_zz"];
+                    tc.verifyBoundAndRecord(sprintf("fitCalibration bootstrap sigma calibration, %s at %g d: |log(scatter / mean sigma)|", ax(a), c.days), ...
+                        abs(log(ratio(a))), log(1.3), "-", sprintf("%d seeds, sampling error of the ratio %.2f; ratio %.3f", n, se, ratio(a)));
+                end
+            end
+        end
+        function fitCalibrationDriftSizePrecision(tc)
+            % Review N-003: under the null (no drift planted) the Wald test of a linear S(t) on the
+            % bootstrap covariance must reject at about alpha. 48 seeds (501..548) of 0.25 d, default noise,
+            % NBoot 100, alpha 0.05; S_xx and S_zz pooled (96 tests). With the moving-block bootstrap it
+            % rejected 0.31 / 0.22. Bound: the 0.999 binomial quantile of Bin(96, 0.05) over 96 = 0.135
+            % (computed below, not written), i.e. a size above ~0.14 fails.
+            seeds = 501:548; n = numel(seeds); p = zeros(n, 2);
+            w = warning('off', 'NonGravForces:Calibration:formalDrift');
+            restore = onCleanup(@() warning(w));
+            for r = 1:n
+                [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', seeds(r));
+                cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0, 'ScaleBasis', "linear");
+                d = cal.drift(0.05);
+                p(r, :) = d.pValue([1 9]);
+            end
+            m = 2 * n; k = 0:m;
+            cdf = cumsum(arrayfun(@(j) nchoosek(m, j), k) .* 0.05.^k .* 0.95.^(m - k));
+            kMax = k(find(cdf >= 0.999, 1));
+            tc.verifyBoundAndRecord("fitCalibration drift Wald test size under the null (alpha 0.05), 96 tests", ...
+                mean(p(:) < 0.05), kMax / m, "-", "0.999 quantile of Bin(96, 0.05) / 96; the block bootstrap rejected 0.31 / 0.22");
+        end
+        function fitCalibrationEivPrecision(tc)
+            % Review S-04: plant a model error of known variance in the reference (white at 10 Hz, the
+            % observation built from the true model) and compare the attenuation of S_xx and S_zz with the
+            % EIV bound. Theory (Fuller 1987, 1.1): E[S_est / S] = lambda_true = var(H a) / (var(H a) +
+            % var(H d)), both with the fit's bias columns projected out. The fit reports lambda as a LOWER
+            % bound on the attenuation factor, so lambda_reported <= lambda_true, and the attenuation
+            % itself must agree with lambda_true within the Monte-Carlo error (12 seeds; bound 4 se).
+            seeds = 601:612; n = numel(seeds);
+            q = zeros(n, 2); lamT = zeros(n, 2); lamR = zeros(n, 2);
+            for r = 1:n
+                [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', seeds(r), 'Spikes', 0, 'Gap_s', 0);
+                rs = RandStream("twister", "Seed", seeds(r));
+                d = [2e-7, 0, 1.2e-7] .* randn(rs, size(ref.obs));
+                refE = ref.derive(ref.t, ref.obs + d, "test.modelError");
+                [cal, info] = NonGravForces.app.fitCalibration(obs, refE, 'NBoot', 0);
+                K = truth.kernel;
+                Ha = timeSeriesPreparation.crnApply(ref, K, OutputEpochs = obs.t).obs;
+                Hd = timeSeriesPreparation.crnApply(ref.derive(ref.t, d, "d"), K, OutputEpochs = obs.t).obs;
+                for a = 1:2
+                    j = 2 * a - 1; rows = info.rows(:, j);
+                    tt = double(obs.t(rows) - obs.t(1)) / 86400e9; B = [ones(nnz(rows), 1), tt];
+                    pa = Ha(rows, j) - B * (B \ Ha(rows, j)); pd = Hd(rows, j) - B * (B \ Hd(rows, j));
+                    lamT(r, a) = (pa' * pa) / (pa' * pa + pd' * pd);
+                    q(r, a) = cal.scale(j, j) / truth.scale(j, j);
+                    lamR(r, a) = cal.uncertainty.eiv.lambda(j);
+                end
+            end
+            se = std(q - lamT) / sqrt(n);
+            ax = ["S_xx" "S_zz"];
+            for a = 1:2
+                tc.verifyBoundAndRecord("fitCalibration EIV: |mean attenuation - lambda_true| / se, " + ax(a), ...
+                    abs(mean(q(:, a) - lamT(:, a))) / se(a), 4, "-", sprintf("12 seeds; lambda_true %.4f, attenuation %.4f", mean(lamT(:, a)), mean(q(:, a))));
+                % A bound IN EXPECTATION: with an observation noise far below the model error (here) the
+                % reported lambda equals the true one up to the sampling error of the two variances
+                % (measured per arc up to +0.0023), so the mean over seeds may not exceed it by more
+                % than 4 standard errors of the difference.
+                dl = lamR(:, a) - lamT(:, a);
+                tc.verifyBoundAndRecord("fitCalibration EIV: mean(reported lambda - lambda_true) / se (a lower bound in expectation), " + ax(a), ...
+                    mean(dl) / (std(dl) / sqrt(n)), 4, "-", sprintf("reported %.4f vs true %.4f; worst arc %+.4f", mean(lamR(:, a)), mean(lamT(:, a)), max(dl)));
+            end
+        end
+    end
+    methods (Test, TestTags = {'reference'})
+        function fitCalibrationMultiArcJointReference(tc)
+            % Review L-4: the joint solve of several arcs (common scale, per-day local biases) had tests in
+            % the extended tier only, so a swap of its common and local blocks passed every pull request.
+            % Three noise-free days of 0.05 d: the common scale and each day's bias return to 1e-9.
+            N = 3; obs = timeSeriesPreparation.Arc.empty; ref = obs; b0 = zeros(3, N);
+            for k = 1:N
+                st = int64(7305 * 86400 - 43200 + 18 + (k - 1) * 86400) * int64(1e9);
+                b0(:, k) = [2e-7; -1e-7; 5e-8] + 1e-8 * k * [1; -2; 3];
+                [obs(k), ref(k), truth] = NonGravForces.app.syntheticPair('Days', 0.05, 'Start', st, 'Seed', k, 'Bias', b0(:, k), ...
+                    'BiasDrift', zeros(3, 1), 'NoiseAsd', tc.Quiet, 'Spikes', 0, 'Gap_s', 0);
+            end
+            cal = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'FixCrossTrack', false, 'NBoot', 0);
+            tc.verifyBoundAndRecord("fitCalibration multi-arc (fast) common scale", ...
+                max(abs(cal(1).scale([1 5 9]) - truth.scale([1 5 9]))), 1e-9, "-", "noise-free; rounding of the joint solve");
+            errB = max(abs(cell2mat(arrayfun(@(c) c.bias.coef(:, 1), cal, 'UniformOutput', false)) - b0), [], 'all');
+            tc.verifyBoundAndRecord("fitCalibration multi-arc (fast) per-day biases, relative to the signal", errB / 2e-7, 1e-9, "-", ...
+                "noise-free; rounding of the joint solve");
+        end
+    end
+    methods (Test, TestTags = {'robustness'})
+        function fitCalibrationRegressorOneSampleRobustness(tc)
+            % Review R-1: a regressor with ONE finite sample defines no line; it raised MATLAB's
+            % griddedInterpolant identifier. Refused now, by this unit's identifier (and by Calibration's
+            % in interpolateSeries, apply's path), paired with two samples interpolated exactly.
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
+            nm = {'temp'};
+            mk = @(t, z) timeSeriesPreparation.Arc(t, z, struct("obsNames", {nm}, "variableNames", {nm}, "variableFieldNames", {nm}, ...
+                "variableUnits", struct('temp', 'C'), "fileName", "REG", "product", "REG"));
+            t = obs.t(1) + int64(0:9)' * int64(60e9);
+            one = mk(t, [22; nan(9, 1)]);
+            tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs, ref, 'Regressors', one, 'NBoot', 0), "NonGravForces:fitCalibration:inputRegressors");
+            tc.verifyErrorId(@() NonGravForces.app.Calibration.interpolateSeries(one, 1, obs.t), "NonGravForces:Calibration:inputRegressors");
+            two = mk(t, [22; 22.1; nan(8, 1)]);
+            z = NonGravForces.app.Calibration.interpolateSeries(two, 1, t(1:2));
+            tc.verifyEqual(z, [22; 22.1], 'AbsTol', 1e-12);
         end
     end
 end
