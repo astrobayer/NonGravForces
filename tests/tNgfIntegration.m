@@ -38,7 +38,10 @@ classdef tNgfIntegration < NgfTestCase
             % every other test of this class runs on the committed excerpts (1.0.0, the plan of 2026-11-29).
             pool = NonGravForces.dataPool("", 'Required', false);
             kernel = fullfile(pool, 'SPICE', 'de440s.bsp');
-            if strlength(pool) > 0 && isfile(kernel)
+            % readEphemeris needs the NAIF MICE toolkit; a runner with the kernel in its pool but
+            % without MICE leaves tc.eph empty, so DynamicsSourceReference skips as it does without
+            % the kernel (2026-12-04: C:\DATAPOOL gained de440s.bsp, the runner has no MICE).
+            if strlength(pool) > 0 && isfile(kernel) && exist('cspice_furnsh', 'file') ~= 0
                 tc.eph = referenceSystem.readEphemeris(string(kernel));
             end
             e1 = referenceSystem.daySecondToEpoch([tc.ep.day(1) tc.ep.sec(1)], tc.ep.scale);

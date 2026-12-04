@@ -168,7 +168,7 @@ classdef tNgfIo < NgfTestCase
         function readSCA1BContract(tc)
             [ep, q, aux] = NonGravForces.io.readSCA1B(tc.f.sca);
             tc.verifySize(q, [4 600]); tc.verifySize(ep.sec, [600 1]); tc.verifyEqual(string(ep.scale), "GPS");
-            tc.verifyEqual(aux.frame, "BODY->GCRS"); tc.verifyEqual(aux.convention.quaternion, "scalarFirst");
+            tc.verifyEqual(aux.frame, "BODY->GCRS"); tc.verifyEqual(aux.convention.quaternionOrder, "scalarFirst");
             tc.verifyEqual(aux.convention.product, "hamilton"); tc.verifySize(aux.qualRss, [1 600]); tc.verifySize(aux.scaId, [1 600]);
             tc.verifyTrue(all(q(1, :) >= 0), 'canonical sign q0 >= 0');
             tc.verifyEqual(aux.product, "SCA1B"); tc.verifyEqual(aux.provenance.unit, "io.readSCA1B");

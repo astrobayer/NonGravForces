@@ -198,7 +198,7 @@ classdef tNgfGeometry < NgfTestCase
             [ep, r, v, q] = tc.sampleState();
             [epS] = ep;   % SCA1B and GNV1B share the 1 Hz epochs of the sample
             ap = NonGravForces.geom.AttitudeProvider(epS, q);
-            tc.verifyEqual(ap.nodeCount, 600); tc.verifyEqual(ap.method, "slerp"); tc.verifyEqual(ap.scale, "GPS"); tc.verifyEqual(ap.convention.quaternion, "scalarFirst");
+            tc.verifyEqual(ap.nodeCount, 600); tc.verifyEqual(ap.method, "slerp"); tc.verifyEqual(ap.scale, "GPS"); tc.verifyEqual(ap.convention.quaternionOrder, "scalarFirst");
             tc.verifyEqual(ap.span, [58849, 58849 + 599/86400]);
             epQ = referenceSystem.daySecondToEpoch([58849*ones(3, 1) [0; 10.5; 599]], "GPS");
             [qi, info] = ap.at(epQ); tc.verifySize(qi, [4 3]); tc.verifyEqual(qi(:, [1 3]), q(:, [1 600])); tc.verifyFalse(info.converted);
