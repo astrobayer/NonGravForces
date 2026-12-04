@@ -364,7 +364,7 @@ attribution per axis: resolved / resolved / resolved
 
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial09Calibration_04.png" alt=""> <h2 id="10">Step 10 - A declared noise law</h2>
-<p>The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an <tt>lsqvce.Noise</tt> object (lsqvce &gt;= 7.0; the struct of lsqvce 6 is refused): <tt>lsqvce.Noise.arma(ar, sigma)</tt> is a known whitening filter with AR coefficients [1 a1 ... ap], <tt>lsqvce.Noise.white(sigma)</tt> white noise, <tt>lsqvce.Noise.psd(f, S)</tt> a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (<tt>diagnostics.rawReference</tt>), which gives the same calibration as the Model itself would and skips a second Model evaluation.</p>
+<p>The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an <tt>lsqvce.Noise</tt> object (lsqvce &gt;= 8.0; the struct of lsqvce 6 is refused): <tt>lsqvce.Noise.arma(ar, sigma)</tt> is a known whitening filter with AR coefficients [1 a1 ... ap], <tt>lsqvce.Noise.white(sigma)</tt> white noise, <tt>lsqvce.Noise.psd(f, S)</tt> a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (<tt>diagnostics.rawReference</tt>), which gives the same calibration as the Model itself would and skips a second Model evaluation.</p>
 <pre class="codeinput">law = lsqvce.Noise.arma([1 -0.5], 1);
 resN = NonGravForces.app.calibrate(acc, resR.diagnostics.rawReference, <span class="string">'Thrusters'</span>, thr, <span class="keyword">...</span>
     <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0, <span class="string">'Noise'</span>, law});
@@ -638,7 +638,7 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 
 %% Step 10 - A declared noise law
 % The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be
-% declared for every axis with an |lsqvce.Noise| object (lsqvce >= 7.0; the struct of lsqvce 6 is
+% declared for every axis with an |lsqvce.Noise| object (lsqvce >= 8.0; the struct of lsqvce 6 is
 % refused): |lsqvce.Noise.arma(ar, sigma)| is a known whitening filter with AR coefficients
 % [1 a1 ... ap], |lsqvce.Noise.white(sigma)| white noise, |lsqvce.Noise.psd(f, S)| a measured
 % spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that

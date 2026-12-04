@@ -202,6 +202,9 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyEqual(ap.span, [58849, 58849 + 599/86400]);
             epQ = referenceSystem.daySecondToEpoch([58849*ones(3, 1) [0; 10.5; 599]], "GPS");
             [qi, info] = ap.at(epQ); tc.verifySize(qi, [4 3]); tc.verifyEqual(qi(:, [1 3]), q(:, [1 600])); tc.verifyFalse(info.converted);
+            % info IS interpolateQuaternions' diagnostics, read by NAME: referenceSystem 7.0 swapped its second and
+            % third outputs, and the positional call took the convention struct for info until 2026-12-04 unseen.
+            tc.verifyEqual(info.nodeCount, 600); tc.verifyEqual(info.interpolationMethod, "slerp"); tc.verifyFalse(isfield(info, 'quaternionOrder'));
             tc.verifyErrorId(@() NonGravForces.geom.AttitudeProvider(epS, q(1:3, :)), 'NonGravForces:AttitudeProvider:inputNodes');
             tc.verifyErrorId(@() NonGravForces.geom.AttitudeProvider(struct('x', 1), q), 'NonGravForces:AttitudeProvider:inputNodes');
             tc.verifyErrorId(@() ap.at(struct('x', 1)), 'NonGravForces:AttitudeProvider:inputEpoch');
@@ -836,11 +839,12 @@ classdef tNgfGeometry < NgfTestCase
         function attitudeProviderSpeed(tc)
             % at() over referenceSystem.interpolateQuaternions called directly for 5000 queries: the wrapper adds a
             % scale check and a struct field. Measured 2026-09-07: 5.6 in a cold probe (the three-output call of the
-            % dependency computes its diagnostics); bound 8, recorded per run.
+            % dependency computes its diagnostics); bound 8, recorded per run. Since 2026-12-04 the wrapper calls the two-output form
+            % (referenceSystem 7.0 put info second), the baseline the one-output form.
             [ep, ~, ~, q] = tc.sampleState(); ap = NonGravForces.geom.AttitudeProvider(ep, q);
             epQ = referenceSystem.daySecondToEpoch([58849*ones(5000, 1), linspace(0, 599, 5000)'], "GPS");
             ratio = tc.speedRatio(@() ap.at(epQ), @() referenceSystem.interpolateQuaternions(q, ep, epQ));
-            tc.verifyBoundAndRecord("AttitudeProvider.at / interpolateQuaternions time ratio", ratio, 8, "-", "three-output form of the dependency");
+            tc.verifyBoundAndRecord("AttitudeProvider.at / interpolateQuaternions time ratio", ratio, 8, "-", "two-output form of the dependency (info)");
         end
     end
 end

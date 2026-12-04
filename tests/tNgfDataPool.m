@@ -112,16 +112,9 @@ classdef tNgfDataPool < NgfTestCase
                 'a reader wrote into the product folder');
             T = NonGravForces.fetchCatalog('Pool', pool);
             tc.verifyTrue(T.present(T.id == "l1b"));
-            % gracefoReading >= 3.0 raises poolFiles:missingArchive; poolFiles:Missing, its name before 3.0,
-            % is still accepted for gracefoReading < 3.0
-            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
-            try
-                gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-02", 'DataPool', pool);
-                tc.verifyFail('a day without an archive was not refused');
-            catch err
-                tc.verifyTrue(ismember(string(err.identifier), missingIds), ...
-                    "a day without an archive raised " + err.identifier + ", not " + strjoin(missingIds, " or "));
-            end
+            % a day without an archive is refused (gracefoReading >= 3.0; poolFiles:Missing before 3.0)
+            tc.verifyError(@() gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-02", 'DataPool', pool), ...
+                'gracefoReading:poolFiles:missingArchive');
         end
 
         function setupWithoutPoolContract(tc)

@@ -58,6 +58,8 @@ function [events, aux] = readTHR1B(files, options)
 % ERRORS
 %   NonGravForces:readTHR1B:dataProduct     a file is not a THR1B product
 %   NonGravForces:readTHR1B:dataSatellite   the files mix satellites
+%                                           (files under their L1B names are refused before that, by
+%                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readTHR1B:dataEmpty       no record survives TimeRange
 %   NonGravForces:readTHR1B:dataColumn      no on_time_* variable in the header
 %   NonGravForces:readTHR1B:dataTimeRef     time_ref is not 'G' (GPS) for every record

@@ -5,7 +5,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Gravity', gravitySource)
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Parameters', ["cdScale" "crScale"])
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % thermal.model transient
-%   sol = gjToolbox.propagate(src, [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5, 'Binding', "native"))
+%   sol = gjToolbox.propagate(gjToolbox.Dynamics(src, 'Binding', "native"), [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5))
 %
 %   WHAT IT IS. NonGravForces computes forces; gjToolbox integrates. This class is
 %   the seam, and it is the interface gjToolbox froze (gjToolbox.DynamicsSource):
@@ -162,6 +162,11 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               outside Swarm's bracket, hwm14 below the ellipsoid
 %   NonGravForces:rhsGateway:numericModel       native evaluation failed otherwise (e.g. the gravity entry)
 %   gjToolbox:dynamics:notPrepared              accel() before prepare()
+%   gjToolbox:plan:restartInStartup             (gjToolbox >= 0.11) the arc starts within the startup's
+%                                               reach of a declared restart (a 3-hour UTC driver-bin edge)
+%                                               -> move the start away from the edge
+%   gjToolbox:plan:restartSpacing               (gjToolbox >= 0.10) a declared restart lies too close to
+%                                               the arc's end -> move the end away from the edge
 %
 % REFERENCES
 %   gjToolbox.DynamicsSource (the frozen interface) and csrc/gj_native.h (ABI 1);

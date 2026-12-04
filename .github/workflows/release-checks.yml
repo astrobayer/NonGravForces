@@ -93,7 +93,7 @@ jobs:
                 assert(R.pass, "releaseChecks:baseline", "the regression baseline did not pass");
                 out = "";
             case "benchmark"
-                if ~gjToolbox.nativeStepper("available")
+                if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(char(fullfile(ws, "odeSuite"))).Stale   % gjToolbox >= 0.11: a stale kernel refuses "run"
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
                 for target = ["msis" "rhs" "kernel"]
@@ -127,7 +127,7 @@ jobs:
                 dayDiagnosis();   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
                 out = "";
             case "tutorials"
-                if ~gjToolbox.nativeStepper("available")
+                if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(char(fullfile(ws, "odeSuite"))).Stale   % gjToolbox >= 0.11: a stale kernel refuses "run"
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
                 for target = ["msis" "rhs" "kernel"]

@@ -139,7 +139,9 @@ classdef AttitudeProvider
             if converted
                 epoch = referenceSystem.convertTimeScale(epoch, obj.scale);
             end
-            [q, ~, info] = referenceSystem.interpolateQuaternions(obj.qNodes, obj.epochNodes, epoch, 'Method', obj.method);
+            % referenceSystem 7.0 (D138) put info SECOND: [q, info, convention]. The three-output form this line had
+            % before 2026-12-04 then took the convention struct for info, silently (nothing read its fields).
+            [q, info] = referenceSystem.interpolateQuaternions(obj.qNodes, obj.epochNodes, epoch, 'Method', obj.method);
             info.converted = converted;
         end
     end

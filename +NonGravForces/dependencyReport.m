@@ -76,7 +76,13 @@ spec = { ...
 % It rose from 3.0 to 6.0 on 2026-12-01 (the data pool as downloaded): 6.0.0 keeps the EOP files under
 % their IERS names (eopc04.1962-now, no longer eopc04_20.1962-now) and writes every file of
 % referenceSystem.downloadData, which NonGravForces.downloadData calls for EOP and SPICE, as downloaded.
-  "referenceSystem", true,  "6.0", "setupReferenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
+% It rose from 6.0 to 8.0 on 2026-12-04, past two MAJOR releases that delete old names rather than alias
+% them: 7.0 (D138) brought j2000NanosecondsToEpoch and epochTo's "j2000Nanoseconds" (app.calibrate,
+% app.attributeRevolutions) and put interpolateQuaternions' info SECOND (geom.AttitudeProvider.at); 8.0
+% renamed downloadData's manifest column Status to State (NonGravForces.downloadData) and dataFolder to
+% dataPool (the EXAMPLE of io.readGNV1B, whose second output keeps .EOP). The 6.0 stated until then had been
+% wrong since #168 (2026-12-04), which ported D138 without raising it.
+  "referenceSystem", true,  "8.0", "setupReferenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
 % gracefoReading's minimum rose from 1.0.1 to 1.1 on 2026-10-26 (O-19): tNgfModel/modelGroopsReference
 % reads TU Graz's GROOPS output with readGroopsInstrument, which reads the real GROOPS dialect (comment
 % header, column legend, .gz) only since 1.1.0. 1.1 is MAJOR.MINOR again, so the PATCH exception of
@@ -85,7 +91,11 @@ spec = { ...
 % Level-1B days stay in the pool as the archives the server serves, and the tools, tutorial 14 and
 % tNgfDataPool take a day's files from gracefoReading.poolFiles, which extracts them into the pool's
 % cache and is new in 2.2.0.
-  "gracefoReading",  true,  "2.2", "setupGraceFOReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
+% It rose from 2.2 to 3.0 on 2026-12-04: 3.0.0 names a day without an archive poolFiles:missingArchive (the
+% five month tools and tNgfDataPool now accept that id alone), and io.readSCA1B reads checkQuaternionNorm's
+% stats.numRecords (2.6.0; stats.n is deprecated). 2.4-2.5 also tag fractional times exactly (<= 60 ns, THR1B,
+% MAS1B, MAG1B, IMU1B) and refuse L1B files of mixed products or satellites before l1bLoad sees them.
+  "gracefoReading",  true,  "3.0", "setupGraceFOReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
 % gjToolbox stays OPTIONAL: the toolbox computes forces without an integrator. It is required by
 % exactly one unit, app.DynamicsSource, which subclasses gjToolbox.DynamicsSource and therefore
 % cannot even load without it, and by the buildMex target "rhs", which compiles against its
@@ -95,7 +105,12 @@ spec = { ...
 % versionInfo("string") returns a SENTENCE -- "Gauss-Jackson Toolbox 0.1.0 (2026-09-06)" -- and this
 % column had been printing it as a version since 2026-09-08. Nothing noticed until the minimum became
 % comparable on 2026-09-17 and the sentence could not be ranked. .Version is the version.
-  "gjToolbox",       false, "0.4", "gjToolboxSetup",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
+% 0.11 since 2026-12-04: app.DynamicsSource declares every 3-hour UTC driver-bin edge a "restart", and
+% before 0.11.0 (D-302) the native engine evaluated the closing node of a segment AT the edge, i.e. with the
+% next bin's drivers -- an O(h) error on every arc that crosses an edge (odeSuite measured 14.8 m on its
+% fixture). 0.11 also refuses a restart inside the startup's reach (D-299, restartInStartup) instead of
+% integrating across it as if the force were smooth.
+  "gjToolbox",       false, "0.11", "gjToolboxSetup",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
 % MICE is NAIF's compiled MATLAB toolkit and is NOT a repository anyone can check out: it ships as
 % platform-specific MEX and sites manage it centrally, which is why referenceSystem DETECTS it and
 % never adds it to the path. It is listed here because since 2026-09-16 the suite evaluates
@@ -115,9 +130,10 @@ spec = { ...
 % wrote above: app.fitCalibration solves through lsqvce.fit (CONCEPT Q2: the one estimator,
 % called by each application; the toolbox's own QR is retired with N-02c). Optional for the
 % toolbox -- only the calibration estimator calls it -- and the minimum is the version read and
-% gated when N-02b was written, raised to 7.0 on 2026-11-03 (lsqvce.TaskDefinition, O-53). Its
+% gated when N-02b was written, raised to 7.0 on 2026-11-03 (lsqvce.TaskDefinition, O-53), to 8.0 on
+% 2026-12-04 (WP-192: lsqvce.Options' group Noise is NoiseEstimation, which 'Noise' "estimate" sets). Its
 % version is read by its own util.toolboxVersion.
-  "lsqvce",          false, "7.0",  "lsqvce_setup", "least squares: app.fitCalibration (N-02b)", @() string(lsqvce.util.toolboxVersion()); ...
+  "lsqvce",          false, "8.0",  "lsqvce_setup", "least squares: app.fitCalibration (N-02b)", @() string(lsqvce.util.toolboxVersion()); ...
   "mice",            false, "N0067", "(on the MATLAB path)", "SPICE kernels for sun.source rs.de440", @() string(cspice_tkvrsn('TOOLKIT'))};
 n = size(spec,1);
 deps = repmat(struct('name',"",'required',false,'present',false,'version',"",'minimum',"", ...

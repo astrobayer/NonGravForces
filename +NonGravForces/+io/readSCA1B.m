@@ -65,6 +65,8 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 % ERRORS
 %   NonGravForces:readSCA1B:dataProduct      a file is not an SCA1B product
 %   NonGravForces:readSCA1B:dataSatellite    the files mix GRACE-C and GRACE-D
+%                                            (files under their L1B names are refused before that, by
+%                                            gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readSCA1B:dataEmpty        no record survives the filters
 %   NonGravForces:readSCA1B:dataColumn       a quaternion column is missing
 %   NonGravForces:readSCA1B:dataQuaternion   a file quaternion is not of unit norm
@@ -96,7 +98,7 @@ iR = l1bColumns(unit, raw, "qual_rss", false);
 [ok, stats] = gracefoReading.checkQuaternionNorm(obs, raw);
 if ~all(ok)
     NonGravForces.fail(unit, "dataQuaternion", "%d of %d quaternions deviate from unit norm by up to %.2e (tolerance %.1e) -> the file is corrupt or not SCA1B; re-download it", ...
-        stats.numViolations, stats.n, stats.maxDeviation, stats.tolerance);
+        stats.numViolations, stats.numRecords, stats.maxDeviation, stats.tolerance);
 end
 q_icrf2srf = obs(:, iQ)';
 [q_body2gcrs, convention] = referenceSystem.invertQuaternion(q_icrf2srf);

@@ -43,6 +43,8 @@ function [epoch, obs, raw, common] = l1bLoad(unit, files, expectedProducts, opti
 % ERRORS
 %   NonGravForces:<unit>:dataProduct     a file is not one of expectedProducts
 %   NonGravForces:<unit>:dataSatellite   files of different satellites
+%                                        (files under their L1B names are refused before that, by
+%                                        gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:<unit>:dataEmpty       no record left after TimeRange / QualityBitMask,
 %                                        for any number of files
 %   gracefoReading:*, MATLAB:validators:mustBeFile   propagated unwrapped

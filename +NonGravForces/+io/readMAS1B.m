@@ -55,6 +55,8 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 % ERRORS
 %   NonGravForces:readMAS1B:dataProduct     a file is not a MAS1B product
 %   NonGravForces:readMAS1B:dataSatellite   the files mix satellites
+%                                           (files under their L1B names are refused before that, by
+%                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readMAS1B:dataEmpty       no record survives TimeRange
 %   NonGravForces:readMAS1B:dataColumn      gas_mass_tnk1 or gas_mass_tnk2 missing
 %                                           from the header

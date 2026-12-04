@@ -914,9 +914,9 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item thermalState transient / steady time ratio (600 epochs): measured 1.4345e+00, bound 20 --- \emph{RK4 substeps}
 \end{itemize}
-\item[attitudeProviderSpeed] {\small\emph{speed \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}} --- at() over referenceSystem.interpolateQuaternions called directly for 5000 queries: the wrapper adds a scale check and a struct field. Measured 2026-09-07: 5.6 in a cold probe (the three-output call of the dependency computes its diagnostics); bound 8, recorded per run.
+\item[attitudeProviderSpeed] {\small\emph{speed \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}} --- at() over referenceSystem.interpolateQuaternions called directly for 5000 queries: the wrapper adds a scale check and a struct field. Measured 2026-09-07: 5.6 in a cold probe (the three-output call of the dependency computes its diagnostics); bound 8, recorded per run. Since 2026-12-04 the wrapper calls the two-output form (referenceSystem 7.0 put info second), the baseline the one-output form.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item AttitudeProvider.at / interpolateQuaternions time ratio: measured 1.0035e+00, bound 8 --- \emph{three-output form of the dependency}
+\item AttitudeProvider.at / interpolateQuaternions time ratio: measured 1.0035e+00, bound 8 --- \emph{two-output form of the dependency (info)}
 \end{itemize}
 \end{description}
 

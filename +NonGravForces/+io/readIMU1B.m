@@ -59,6 +59,8 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 % ERRORS
 %   NonGravForces:readIMU1B:dataProduct     a file is not an IMU1B product
 %   NonGravForces:readIMU1B:dataSatellite   the files mix GRACE-C and GRACE-D
+%                                           (files under their L1B names are refused before that, by
+%                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readIMU1B:dataEmpty       no record survives the filters
 %   NonGravForces:readIMU1B:dataColumn      FiltAng or gyro_id is missing
 %   NonGravForces:readIMU1B:dataTimeRef     a record is not tagged in GPS time (time_ref ~= "G")

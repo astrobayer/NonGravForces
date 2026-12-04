@@ -34,8 +34,8 @@
 %             the integrator entry DynamicsSource
 %
 % Dependencies (called by qualified name, never copied or wrapped)
-%   referenceSystem >= 6.0   time, frames, ephemerides, attitude kinematics, the data pool
-%   gracefoReading  >= 2.2   GRACE-FO Level-1B reading (poolFiles: the day archives in the pool)
-%   gjToolbox (odeSuite)     orbit integration (optional, for app.DynamicsSource)
+%   referenceSystem >= 8.0   time, frames, ephemerides, attitude kinematics, the data pool
+%   gracefoReading  >= 3.0   GRACE-FO Level-1B reading (poolFiles: the day archives in the pool)
+%   gjToolbox >= 0.11        orbit integration (optional, for app.DynamicsSource)
 %   timeSeriesPreparation >= 1.5  the L1B CRN filter, mask/QC stages (optional; app.calibrate)
-%   lsqvce >= 7.0            the least-squares estimator (optional; app.fitCalibration)
+%   lsqvce >= 8.0            the least-squares estimator (optional; app.fitCalibration)

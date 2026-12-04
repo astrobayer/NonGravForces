@@ -73,6 +73,8 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % ERRORS
 %   NonGravForces:readMAG1B:dataProduct     a file is not a MAG1B product
 %   NonGravForces:readMAG1B:dataSatellite   the files mix satellites
+%                                           (files under their L1B names are refused before that, by
+%                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readMAG1B:dataEmpty       no record survives TimeRange
 %   NonGravForces:readMAG1B:dataColumn      a MfvX/Y/Z_RAW or torque column is missing
 %   NonGravForces:readMAG1B:dataTimeRef     time_ref is not 'G' for every record

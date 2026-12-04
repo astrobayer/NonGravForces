@@ -2674,7 +2674,7 @@ attribution per axis: resolved / resolved / resolved
 
 \subsection*{Step 10 - A declared noise law}
 
-The default 'Noise' is ``white'', made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an \texttt{lsqvce.Noise} object (lsqvce \textgreater{}= 7.0; the struct of lsqvce 6 is refused): \texttt{lsqvce.Noise.arma(ar, sigma)} is a known whitening filter with AR coefficients [1 a1 ... ap], \texttt{lsqvce.Noise.white(sigma)} white noise, \texttt{lsqvce.Noise.psd(f, S)} a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (\texttt{diagnostics.rawReference}), which gives the same calibration as the Model itself would and skips a second Model evaluation.
+The default 'Noise' is ``white'', made honest by the bootstrap. Alternatively a noise LAW can be declared for every axis with an \texttt{lsqvce.Noise} object (lsqvce \textgreater{}= 8.0; the struct of lsqvce 6 is refused): \texttt{lsqvce.Noise.arma(ar, sigma)} is a known whitening filter with AR coefficients [1 a1 ... ap], \texttt{lsqvce.Noise.white(sigma)} white noise, \texttt{lsqvce.Noise.psd(f, S)} a measured spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that law. The reference is handed back as the Arc the previous call fitted (\texttt{diagnostics.rawReference}), which gives the same calibration as the Model itself would and skips a second Model evaluation.
 
 \begin{lstlisting}[style=tutcode]
 law = lsqvce.Noise.arma([1 -0.5], 1);

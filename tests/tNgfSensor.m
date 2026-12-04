@@ -401,9 +401,14 @@ classdef tNgfSensor < NgfTestCase
             tc.verifyEqual(numel(s2.kernel), 707);
             % THE DEPENDENCY IS REFUSED BY NAME WHEN IT IS ABSENT, provoked rather than assumed: the
             % package is taken off the path for this call only and the path is put back whatever happens.
-            tspRoot = fileparts(fileparts(which('timeSeriesPreparation.crnKernel')));
+            % EVERY copy goes: a host whose saved path holds a second clone (timeSeriesPreparation's setup
+            % calls savepath since its 1.7.0) resolved the package again after one rmpath (2026-12-04).
             saved = path; restore = onCleanup(@() path(saved));
-            rmpath(tspRoot);
+            for k = 1:10
+                hit = which('timeSeriesPreparation.crnKernel');
+                if isempty(hit), break, end
+                rmpath(fileparts(fileparts(hit)));
+            end
             tc.assertEmpty(which('timeSeriesPreparation.crnKernel'), 'the package must be off the path for this check');
             tc.verifyErrorId(@() E(zeros(3, 1), eye(3), zeros(3, 1)), 'NonGravForces:Electrostatic:depMissing');
             tc.verifyClass(E(zeros(3, 1), eye(3), zeros(3, 1), []), 'NonGravForces.sensor.Electrostatic');
