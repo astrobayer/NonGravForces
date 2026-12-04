@@ -151,6 +151,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %                                                pointSource)
 %   NonGravForces:earthRadiance:inputShape       r not 3xK or epoch not an epoch struct
 %   NonGravForces:earthRadiance:numericNaN       NaN/Inf in r
+%   NonGravForces:earthRadiance:inputNotReal     r complex
 %   NonGravForces:earthRadiance:inputRange       |r| <= R (inside the Earth, or below the reference level
 %                                                of ceres or ceresClimatology)
 %   NonGravForces:earthRadiance:inputCeres       ceres without a usable 'Ceres' or 'RotationItrsToGcrs',
@@ -192,6 +193,9 @@ end
 K = numel(epoch.day);
 if ~(ismatrix(r) && isequal(size(r), [3 K]))
     NonGravForces.fail(unit, "inputShape", "r must be 3x%d for %d epochs, got %s -> one column per epoch", K, K, mat2str(size(r)));
+end
+if ~isreal(r)
+    NonGravForces.fail(unit, "inputNotReal", "r is complex -> pass real positions (complex tiles were returned until 2026-12-04)");
 end
 if any(~isfinite(r(:)))
     NonGravForces.fail(unit, "numericNaN", "r contains NaN/Inf -> screen the positions");

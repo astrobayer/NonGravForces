@@ -143,10 +143,16 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                                           LocalSolarTime_h malformed
 %   NonGravForces:density:inputExponential  "exponential" without a complete
 %                                           Exponential struct
-%   NonGravForces:density:numericNaN        NaN in lla or in the drivers
+%   NonGravForces:density:numericNaN        NaN in lla or in the drivers, or a non-finite
+%                                           density, species density or temperature from a
+%                                           model backend (a NaN density would silently zero
+%                                           the drag)
 %   NonGravForces:density:depMissing        the backend's MEX is not built (e.g. its model source not placed in <pool>/ModelSources)
 %   NonGravForces:density:inputOption       LocalSolarTime_h given to msis21, which forms local time itself
-%   NonGravForces:density:inputRange        dtm2020 below 150 km
+%   NonGravForces:density:inputRange        |latitude| > pi/2 (degrees passed as radians);
+%                                           msis00 or msis21 below 0 km, dtm2020 below
+%                                           150 km; a driver outside its physical range
+%                                           (f107, f107a, f107bar <= 0; ap, kp3, kp24 < 0)
 %   NonGravForces:dtm2020Gateway:*          path, coefficient file and screening errors of the gateway, unwrapped
 %   NonGravForces:msis21Gateway:*           path, parameter file and screening errors of the gateway, unwrapped
 %   NonGravForces:spaceWeather:*            from sw.query, unwrapped
@@ -191,6 +197,16 @@ if ~(ismatrix(lla) && size(lla, 1) == 3 && size(lla, 2) == K && isreal(lla))
 end
 if any(~isfinite(lla(:)))
     NonGravForces.fail(unit, "numericNaN", "lla contains NaN/Inf at column %d -> screen the positions first; a NaN density would silently zero the drag", find(any(~isfinite(lla), 1), 1));
+end
+if any(abs(lla(1, :)) > pi / 2)
+    % degrees passed as radians were accepted until 2026-12-04: lat 60 gave msis00 +43 % (numerics review)
+    NonGravForces.fail(unit, "inputRange", "latitude %.4g rad at column %d is outside [-pi/2, pi/2] -> lla is in radians (deg2rad)", ...
+        lla(1, find(abs(lla(1, :)) > pi / 2, 1)), find(abs(lla(1, :)) > pi / 2, 1));
+end
+if any(model == ["msis00" "msis21"]) && any(lla(3, :) < 0)
+    % the published test cases start at 0 km; below the ellipsoid the model extrapolates (msis00 accepted -1 km)
+    NonGravForces.fail(unit, "inputRange", "%s below 0 km (%.3f km at column %d) is outside the model -> check the height (metres above the ellipsoid)", ...
+        model, min(lla(3, :)) / 1e3, find(lla(3, :) < 0, 1));
 end
 info.backend = model;
 switch model
@@ -294,6 +310,11 @@ switch model
         info.anomalousOxygen = false;
         info.dtmInput = in;
 end
+if model ~= "exponential" && (any(~isfinite(rho)) || any(~isfinite(species(:))) || any(~isfinite(T(:))))
+    % the NaN policy: a non-finite density silently zeroes the drag, so a backend that returns one is refused
+    NonGravForces.fail(unit, "numericNaN", "%s returned a non-finite density, species density or temperature at column %d -> check the drivers and the position", ...
+        model, find(~isfinite(rho) | any(~isfinite(species), 1) | any(~isfinite(T), 1), 1));
+end
 info.provenance = NonGravForces.provenance("env.density", 'Options', struct('model', model, 'anomalousOxygen', options.AnomalousOxygen, 'lstOverride', ~isempty(options.LocalSolarTime_h)));
 end
 
@@ -325,6 +346,9 @@ end
 if any(~isfinite([drv.f107 drv.f107bar drv.kp3 drv.kp24]))
     NonGravForces.fail(unit, "numericNaN", "a DTM2020 driver is NaN/Inf -> spaceWeather never returns NaN; check the caller's Drivers");
 end
+if any([drv.f107 drv.f107bar] <= 0) || any([drv.kp3 drv.kp24] < 0)
+    NonGravForces.fail(unit, "inputRange", "a DTM2020 driver is outside its physical range (f107, f107bar > 0 sfu; kp3, kp24 >= 0) -> check the caller's Drivers");
+end
 end
 
 function drv = localDrivers(unit, epoch, sw, drivers, K)
@@ -354,6 +378,10 @@ else
 end
 if any(~isfinite([f107(:); f107a(:); ap(:)]))
     NonGravForces.fail(unit, "numericNaN", "a driver is NaN/Inf -> spaceWeather never returns NaN; check the caller's Drivers");
+end
+if any([f107(:); f107a(:)] <= 0) || any(ap(:) < 0)
+    % f107 = -150 gave msis00 NaN and msis21 Inf without an error until 2026-12-04 (numerics review)
+    NonGravForces.fail(unit, "inputRange", "a driver is outside its physical range (f107, f107a > 0 sfu; ap >= 0) -> check the caller's Drivers");
 end
 drv = struct('f107', f107, 'f107a', f107a, 'ap', ap, 'source', src);
 end

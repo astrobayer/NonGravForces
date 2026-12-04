@@ -379,7 +379,9 @@ static double ngfBodyShadow(int model, const double *r, const double *rs, const 
     }
 }
 
-/* env.eclipseFactor localSolaars (Robertson 2015, eqs 3.80-3.86, Table 3.2) */
+/* env.eclipseFactor localSolaars (Robertson 2015, eqs 3.80-3.86, Table 3.2) with the exact spheroid map of
+   eq. 3.85 (numerics review N-001, 2026-12-04); the spin axis is the GCRS z axis, eclipseFactor's default
+   'SpinAxis'. e (the ecliptic normal, which the map stretched until 2026-12-04) is no longer used. */
 static double ngfSolaars(const double *r, const double *rs, const double *e, double aE, double bE)
 {
     static const double T[8][5] = {
@@ -391,8 +393,9 @@ static double ngfSolaars(const double *r, const double *rs, const double *e, dou
         {2,  0.002047,   6.409,      0,         0},
         {1,  61.98,     -0.1629,     27.87,    -0.02217},
         {1,  6.413,     -0.0002593, -0.01479,  -0.1318}};
-    double nrs = norm3(rs), Rh[3], rR, rEv[3], rEperp, rEpar2, sO, rE, rRc, a[8], num, nu;
+    double nrs = norm3(rs), Rh[3], rR, rEv[3], sd, rEz, ab2, bp2, rE, rRc, a[8], num, nu;
     int k;
+    (void)e;
     for (k = 0; k < 3; k++) {
         Rh[k] = rs[k] / nrs;
     }
@@ -400,10 +403,11 @@ static double ngfSolaars(const double *r, const double *rs, const double *e, dou
     for (k = 0; k < 3; k++) {
         rEv[k] = r[k] + rR * Rh[k];
     }
-    rEperp = dot3(e, rEv);
-    rEpar2 = fmax(0.0, (rEv[0] * rEv[0] + rEv[1] * rEv[1] + rEv[2] * rEv[2]) - rEperp * rEperp);
-    sO = aE / bE;
-    rE = sqrt(sO * sO * rEperp * rEperp + rEpar2) / 1e6;   /* the normal component stretched by a/b (2026-10-31) */
+    sd = Rh[2];                                /* p.Rhat with p = GCRS z (MATLAB's sum(p .* Rhat) is exact here) */
+    rEz = rEv[2];                              /* p.rEvec */
+    ab2 = (aE - bE) * (aE + bE);               /* a^2 - b^2 */
+    bp2 = bE * bE + ab2 * (sd * sd);           /* b_p^2, the silhouette's semi-minor axis squared */
+    rE = sqrt((rEv[0] * rEv[0] + rEv[1] * rEv[1] + rEv[2] * rEv[2]) + ab2 * (rEz * rEz) / bp2) / 1e6;
     rRc = fmin(45.0, fmax(2.0, rR / 1e6));
     for (k = 0; k < 8; k++) {
         const double *b = T[k] + 1;

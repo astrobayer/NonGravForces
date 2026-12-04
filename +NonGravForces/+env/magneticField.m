@@ -15,8 +15,11 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   Condon-Shortley phase). THE TIME IS THE COEFFICIENTS': pass the struct
 %   io.igrfCoefficients(file, 'Epoch', t) returns, whose g and h already follow
 %   the model's own time rule. Over one day the secular variation moves the
-%   field by less than 0.05 nT, so one coefficient set per day is exact to far
-%   below the model's own error; a longer arc takes one set per day.
+%   field by up to about 0.6 nT (IGRF-14 at 2020.0, a 2 x 4 deg grid: 0.43 nT
+%   at 490 km, median 0.14 nT, 0.61 nT on the reference sphere; measured by
+%   tNgfEnv/magneticFieldOneDaySecularVariationPrecision), so one coefficient set per
+%   day is exact to far below the model's own error (tens of nT); a longer
+%   arc takes one set per day.
 %
 %   THE POLES ARE ORDINARY POINTS. The east component contains m P_n^m / sin(theta);
 %   the functions are evaluated as sin^m(theta) T_n^m(cos theta) with T a
@@ -31,7 +34,9 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   ----    ----  ----    -----  -----------
 %   coeff   1x1   struct  nT     io.igrfCoefficients result evaluated at an epoch (.g, .h
 %                                (nMax+1)x(nMax+1), indexed [n+1, m+1]; .nMax; .year)
-%   rItrs   3xK   double  m      Positions, Earth-fixed (ITRS), geocentric, |r| > 0
+%   rItrs   3xK   double  m      Positions, Earth-fixed (ITRS), geocentric, |r| >= 3480 km
+%                                (the core-mantle boundary, below which the internal-field
+%                                expansion is not valid)
 %
 % NAME-VALUE ARGUMENTS
 %   Name       Size     Type    Units  Description
@@ -59,7 +64,8 @@ function [B, info] = magneticField(coeff, rItrs, options)
 % ERRORS
 %   NonGravForces:magneticField:inputCoefficients  coeff has no g/h at an epoch (pass 'Epoch' to io.igrfCoefficients)
 %   NonGravForces:magneticField:inputShape         rItrs not 3xK, or Rotation not 3x3 or 3x3xK
-%   NonGravForces:magneticField:inputRange         |r| = 0, or MaxDegree outside 1..nMax
+%   NonGravForces:magneticField:inputRange         |r| < 3480 km (inside the core, where the field's
+%                                                  sources are), or MaxDegree outside 1..nMax
 %   NonGravForces:magneticField:numericNaN         NaN/Inf in rItrs, the coefficients or Rotation
 %
 % REFERENCES
@@ -101,8 +107,11 @@ if ~(isscalar(N) && N == round(N) && N >= 1 && N <= coeff.nMax && N <= size(coef
     NonGravForces.fail(unit, "inputRange", "MaxDegree must be an integer in 1..%d -> got %s", coeff.nMax, mat2str(N));
 end
 rad = vecnorm(rItrs);
-if any(rad == 0)
-    NonGravForces.fail(unit, "inputRange", "a position is the geocentre (column %d) -> the field is not defined there", find(rad == 0, 1));
+rCore = 3480e3;                                             % core-mantle boundary radius [m]
+if any(rad < rCore)
+    % the expansion converges only outside the sources (the core); at r = 1 m it returned 1e94 T (numerics review)
+    NonGravForces.fail(unit, "inputRange", "|r| = %.0f m at column %d is inside the core (%.0f m), where the internal-field expansion is not valid -> check the position units (metres, ITRS)", ...
+        rad(find(rad < rCore, 1)), find(rad < rCore, 1), rCore);
 end
 a = 6371.2e3;                                               % IGRF reference radius [m]
 x = rItrs(3, :) ./ rad;                                     % cos(theta)
