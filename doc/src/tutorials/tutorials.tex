@@ -2199,7 +2199,7 @@ max |y - (bias + S a)| = 0.0e+00 m/s^2
 
 \subsection*{Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset}
 
-The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -\textgreater{} INERTIAL, skew(omega) = R' Rdot (the \texttt{Electrostatic} help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as \texttt{tests/tNgfSensor.m} does. \texttt{referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")} returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -\textgreater{} accelerometer vector, \texttt{macro.proofMassOffset} (JPL D-56935 Table 4).
+The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -\textgreater{} INERTIAL, skew(omega) = R' Rdot (the \texttt{Electrostatic} help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as \texttt{tests/tNgfSensor.m} does. \texttt{referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")} returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -\textgreater{} accelerometer vector, \texttt{macro.proofMassOffset} (JPL D-56935 Table 4).
 
 \begin{lstlisting}[style=tutcode]
 qk = att.at(e);
@@ -2213,7 +2213,7 @@ w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
 wd = zeros(3, K);
 wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
 wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
-wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference");
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation");
 fprintf('mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n', mean(w, 2), 2 * pi / (94 * 60));
 fprintf('max |omega + referenceSystem''s| / max |omega| = %.1e\n', max(abs(w + wRef), [], 'all') / max(abs(w), [], 'all'));
 dr = macro.proofMassOffset;

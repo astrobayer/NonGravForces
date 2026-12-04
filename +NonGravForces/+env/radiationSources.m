@@ -178,9 +178,9 @@ switch options.sun.source
         if ~(isstruct(nv.Ephemeris) && ~isempty(nv.Ephemeris))
             NonGravForces.fail(unit, "depKernel", "sun.source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setupNonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
         end
-        [rs, vs] = referenceSystem.geocentricBodyState("sun", epoch, 'Source', "mice", 'Ephemeris', nv.Ephemeris);
+        [rs, vs] = referenceSystem.geocentricBodyState("sun", epoch, 'Ephemeris', nv.Ephemeris);
         eclNormal = cross(rs, vs, 1); eclNormal = eclNormal ./ vecnorm(eclNormal);
-        if options.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Source', "mice", 'Ephemeris', nv.Ephemeris); else, rm = []; end
+        if options.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Ephemeris', nv.Ephemeris); else, rm = []; end
 end
 end
 % --- shadow and solar pressure

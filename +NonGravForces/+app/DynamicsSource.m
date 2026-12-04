@@ -458,10 +458,10 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 if isempty(M.ephemeris)
                     NonGravForces.fail(unit, "depMissing", "sun.source rs.de440 needs the Model's 'Ephemeris' -> pass referenceSystem.readEphemeris(files) at construction");
                 end
-                [rs, vs] = referenceSystem.geocentricBodyState("sun", epTab, 'Source', "mice", 'Ephemeris', M.ephemeris);
+                [rs, vs] = referenceSystem.geocentricBodyState("sun", epTab, 'Ephemeris', M.ephemeris);
                 rm = [];
                 if o.srp.lunarEclipse
-                    rm = referenceSystem.geocentricBodyState("moon", epTab, 'Source', "mice", 'Ephemeris', M.ephemeris);
+                    rm = referenceSystem.geocentricBodyState("moon", epTab, 'Ephemeris', M.ephemeris);
                 end
             else
                 [rs, vs] = referenceSystem.geocentricBodyState("sun", epTab);

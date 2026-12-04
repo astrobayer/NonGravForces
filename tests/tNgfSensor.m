@@ -165,7 +165,7 @@ classdef tNgfSensor < NgfTestCase
             Rdot = zeros(3, 3, K);
             Rdot(:, :, 2:K-1) = (R(:, :, 3:K) - R(:, :, 1:K-2)) / (2 * dt);
             Rdot(:, :, 1) = Rdot(:, :, 2); Rdot(:, :, K) = Rdot(:, :, K-1);
-            wRefBody = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference");
+            wRefBody = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation");
             rel = wRefBody(:, idx) ./ w(:, idx);
             tc.verifyBoundAndRecord("|referenceSystem omega| vs the sensor's, same magnitude", ...
                 max(abs(abs(wRefBody(:, idx)) - abs(w(:, idx))), [], 'all') / max(max(abs(w(:, idx)), [], 'all'), realmin), ...
