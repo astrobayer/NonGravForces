@@ -181,6 +181,15 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-12-01, release 1.0.0 and two unreleased PRs)
 
+- **2026-12-05, the numerics review of 1.0.0 fixed (owner: "Go ahead and fix all of the findings"):** every finding of the
+  review of 03aacf0 (9 High, 26 Medium, 26 Low; suspected S-02, S-06, S-07 open in O-75). Results move: SOLAARS-CF on the exact silhouette along the
+  spin axis (precise; +-1.2 s per edge), transient walls linearly forced (standard and precise; up to 1.06 K, 6.3e-11
+  m/s^2), the single-arc bootstrap spectral (sigma calibrated 0.85-1.25, drift test size 0.04), densityInversion iterated
+  under a computed accommodation, Model.partials with held walls, DynamicsSource 'ThermalStep_s' 5 s, AtomInterferometer
+  exact taps, DragFree prewarped. Guards everywhere else (leap seconds, non-convex plates, negative species, malformed
+  files). HANDOVER Part I 2026-12-05 and O-75 (baseline re-freeze, tutorials 04/09/12/13, alignmentMonth). ☑ local gate
+  (owner's host, R2026a): **Tier all 592/592, fast 435/435, both as predicted**; Code Analyzer 0; audit clean. No version bump.
+
 - **2026-12-04, the shared convention amended and gracefoReading's renamed error id accepted (one PR):** `docs/DATA_POOL.md`
   sections 1-5 the shared text of 2026-12-04 (Level-1B sets with ACX2, Level-1A `<noLRI|LRI|ACX2>`, four download functions incl.
   `gracefoReading.downloadL1b`/`downloadL1a`). The five tools, tutorial 14 and tNgfDataPool accept
@@ -426,7 +435,8 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   baseline to re-freeze; native path through 'ThermalOrbit'). **standard keeps srp.eclipse "conical"** (leave as is).
   ☑ CI 41247178221: 511/511, predicted 511, Code Analyzer clean; merged.
 - **2026-10-31, PR #129 (solaarsCF):** the oblateness mapping was INVERTED -- the in-ecliptic part of rE was stretched by
-  a/b instead of the component along the ecliptic normal (the projected spin axis); on GRACE-FO's polar orbit that
+  a/b instead of the component along the ecliptic normal (which is NOT the projected spin axis either: corrected
+  2026-12-04, N-001, to the exact silhouette along the spin axis); on GRACE-FO's polar orbit that
   widened the modelled shadow by ~8 s per edge and skewed it at larger beta, the size and asymmetry ACT1B showed
   (alignment run 41187770368). Fixed in `env.eclipseFactor` and `mex/ngfRhs.c`; new bound in
   `tNgfEnv/eclipseFactorMetamorphic` (the same atmospheric limb height above a and above b). predicted gate 511 (☑ below).

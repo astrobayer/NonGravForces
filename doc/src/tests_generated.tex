@@ -3,7 +3,7 @@
 % DO NOT EDIT: auditPackage.py compares this file by content and refuses a stale one.
 % Regenerate with: python tools/buildDocs.py
 
-\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 535 test methods in 26 classes, 529 recorded bounds, toolbox version 1.0.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
+\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 578 test methods in 26 classes, 582 recorded bounds, toolbox version 1.0.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
 
 \subsection{\texttt{tNgfApp}}
 \noindent Tests of the application layer (LP-7): app.forceBudget, app.densityInversion.
@@ -20,7 +20,7 @@
 \item forceBudget maxima under chunking: measured 0.0000e+00, bound 0 m/s\textasciicircum{}2 --- \emph{a maximum of maxima is exact whatever the grouping}
 \item forceBudget share vs rms\_norm ratio: measured 0.0000e+00, bound 0 --- \emph{one division, quoted back}
 \end{itemize}
-\item[forceBudgetTransientChunks] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the last temperatures, so the interval across every boundary was held instead of integrated; since then a later chunk is evaluated from one epoch early and drops it. Chunked and unchunked then integrate the same intervals from the same states, and differ by the rounding of the overlap epoch evaluated in another batch.
+\item[forceBudgetTransientChunks] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}forceBudget}}} --- Transient walls carry their temperatures from chunk to chunk. Until 2026-10-31 the next chunk STARTED at the last temperatures, so the interval across every boundary was held instead of integrated; since then a later chunk is evaluated from one epoch early and drops it. Chunked and unchunked then integrate the same intervals from the same states, and differ by the rounding of the overlap epoch evaluated in another batch.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item forceBudget, transient walls, chunks of 7 vs one chunk: measured 0.0000e+00, bound 1e-12 --- \emph{the boundary intervals are integrated as in one call; a held step would show at \textasciitilde{}1e-4 relative in the thermal row}
 \item Model.series, transient walls, chunks of 7 vs 8640: measured 0.0000e+00, bound 1e-12 --- \emph{as above, for series' own chunking}
@@ -71,6 +71,15 @@
 \item a radiation error along the drag direction moves rho by exactly its size: measured 2.2204e-16, bound 1e-12 --- \emph{nothing separates the two along that direction, which is why residualPerp is reported beside every value}
 \item an error across the drag direction leaves rho untouched: measured 1.1375e-16, bound 1e-12 --- \emph{the projection is what the inversion reads, so an orthogonal error can only reach residualPerp}
 \end{itemize}
+\item[densityInversionComputedAccommodation] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}} --- fast tier: SESAM, the model whose single division was furthest off (4.6e-3 at s = 1.3)
+\item[densityInversionComputedAccommodationAll] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}} --- the other three computed accommodations (each builds its own Model, so they ride in the extended tier)
+\item[densityInversionTransientChunks] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}} --- A Model WITH thermal recoil and transient walls (the fast preset has neither): the planted scale comes back through the subtracted thermal term, in one chunk and in chunks of 7 (whose walls carry over with one lead epoch, as in forceBudget), and in the gcrs frame.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item densityInversion, transient walls, planted scale 1.3, one chunk: measured ---, bound 1e-13 --- \emph{the thermal recoil is subtracted with its own sign; a sign error or a dropped term moves s by \textasciitilde{}\textbar{}a\_T\textbar{}/\textbar{}a\_D\textbar{}}
+\item densityInversion, transient walls, chunks of 7 vs one chunk: measured ---, bound 1e-12 --- \emph{a later chunk starts one epoch early and drops it; a misaligned drop shifts every chunk's arrays by one epoch}
+\item densityInversion, gcrs frame, planted scale 1.3: measured ---, bound 1e-13 --- \emph{the projection is frame-invariant; the model is evaluated in the frame aMeasured is read in}
+\end{itemize}
+\item[densityInversionMinDragThreshold] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}} --- MinDrag AT the threshold: with MinDrag the median modelled drag, exactly the epochs whose modelled drag exceeds it are usable (a strict \textgreater{}), so a mis-scaled threshold is seen on both sides.
 \item[densityInversionSpeed] {\small\emph{speed \textperiodcentered\ \texttt{app.\allowbreak{}densityInversion}}} --- The cost is Model.accel and nothing else; the inversion itself is a division per epoch. So chunking must cost what the extra Model.accel calls cost and no more.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item densityInversion, 4 chunks / 1 chunk over 20 epochs: measured 1.5966e+00, bound 4.0 --- \emph{four Model.accel calls instead of one; the divisions are free by comparison}
@@ -107,6 +116,15 @@
 \item[attitudeQualityPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- The residual is orthogonal to every column of the design, to rounding: the projection is exact however ill-conditioned the fit (condition numbers in the thousands on a nominal arc).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 1e-12 --- \emph{an orthogonal projection by economy QR}
+\end{itemize}
+\item[attitudeQualityOrbitPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- L-005 coverage in the FAST tier of the 'Orbit' and cpr branches (until 2026-12-04 only extended tests ran them). A uniform rotation R = R0 expm(skew(w0) t) (so skew(omega) = R' Rdot = skew(w0)) with three gyros of exact linear angles plus, on gyro 1, a planted 1 cpr rate (1e-8 rad/s, period 1000 s): omega = w0 to rounding, residuals of gyros 2 and 3 zero, the planted amplitude recovered in Q.gyro(1).cpr(1). With 'Orbit' on a circular orbit the nominal frame of that orbit, given as the attitude, reads angles 0, and a planted 1e-3 rad pitch about body y is recovered as a constant.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item attitudeQuality omega of a uniform rotation: measured ---, bound 1e-14 rad/s --- \emph{rotation vector of R\_k' R\_k+1, exact}
+\item attitudeQuality residual of exact linear gyros: measured ---, bound 1e-15 rad/s --- \emph{the fit absorbs axis, scale and bias}
+\item attitudeQuality planted 1 cpr rate recovered: measured ---, bound 1e-3 --- \emph{mean-rate sinc 1.6e-6, 8 Hz interpolation \textasciitilde{}1e-4}
+\item attitudeQuality nominal frame against itself: measured ---, bound 1e-12 rad --- \emph{rotation round trip}
+\item attitudeQuality planted pitch recovered: measured ---, bound 1e-12 rad --- \emph{rotation vector of a constant offset}
+\item attitudeQuality period from the circular orbit: measured ---, bound 1e-12 --- \emph{vis-viva semi-major axis}
 \end{itemize}
 \item[attitudeQualityVectorization] {\small\emph{vectorization, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- The gyros are processed one at a time: passing only gyro 2's records gives gyro 2's result bitwise.
 \item[attitudeQualityRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{geom.\allowbreak{}attitudeQuality}}} --- A gyro reset (a jump larger than the threshold) splits that gyro's series: no interval spans it, and every other interval keeps its rate.
@@ -188,6 +206,10 @@
 \item Calibration.apply on the truth vs the filtered model: measured 1.3235e-21, bound cond(truth.scale) * tc.chainBound(truth, ref, 8) m/s\textasciicircum{}2 --- \emph{bound cond(S) 8 Nf eps sum\textbar{}F\textbar{} max\textbar{}raw\textbar{}}
 \item Calibration.basis pspline vs closed form: measured 4.9960e-16, bound 1e3 * eps --- \emph{Cox-de Boor against the per-segment cubic, values \textless{}= 2/3}
 \end{itemize}
+\item[syntheticPairNoisePsdReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}syntheticPair}}} --- Review L-008: the planted noise has the ONE-SIDED PSD NoiseAsd\textasciicircum{}2 (1 + (NoiseCorner/f)\textasciicircum{}2), red below the corner. Oracle: the observation minus its noise-free chain (crnApply of S m plus dcGain b, as syntheticPairReference) is the filtered noise; its Hann-windowed periodogram -- computed by fft here, no Signal Processing -- averaged over a band, against the target times \textbar{}H(f)\textbar{}\textasciicircum{}2 of the kernel's taps (their DTFT, summed here), in two bands: 0.6-1.6 mHz, where the red term is 10-70x the white floor, and 15-25 mHz, where it is below 0.11. The two sampling errors are computed from the bins averaged (Hann: about 2/M relative variance of a mean of M bins, three axes pooled); the bound is 4 of ...
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item \emph{(computed label)}: measured ---, bound 4 * se
+\end{itemize}
 \item[syntheticPairPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}syntheticPair}}} --- The spike table is the truth: the run with spikes minus the run without (same Seed, so the same noise and gap) is the CRN filter of the 1 s boxcars the table lists.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item syntheticPair spikes vs crnApply(boxcars): measured 2.0142e-22, bound tc.chainBound(truth, ref, 4) m/s\textasciicircum{}2 --- \emph{two runs, each one Nf-term dot product}
@@ -223,6 +245,10 @@
 \end{itemize}
 \item[syntheticPairRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}syntheticPair}}} --- NaN exactly where the 140.7 s window leaves the arc or meets the gap, nowhere else.
 \item[calibrationRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}Calibration}}}
+\item[calibrationInvertHeldEntriesPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}Calibration}}} --- Review N-010: covScale is NaN in the rows and columns of an entry not estimated, and invert propagates the ESTIMATED block only (a held entry has dS = 0). Oracle: the Jacobian of vec(inv(S)) by central differences of MATLAB's inv over each estimated entry, independent of the class's closed form -kron(S\textasciicircum{}-T, S\textasciicircum{}-1); truncation h\textasciicircum{}2 \textbar{}S\textasciicircum{}-1\textbar{}\textasciicircum{}3, here \textasciitilde{}1e-12 relative.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item Calibration.invert covScale with held entries vs finite-difference Jacobian: measured ---, bound 1e-8 rel --- \emph{central differences, h = 1e-6}
+\end{itemize}
 \item[syntheticPairMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{app.\allowbreak{}syntheticPair}}} --- The Seed is the only randomness: the same Seed is bitwise the same arcs, another is not.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item syntheticPair bias offset -\textgreater{} dcGain * offset: measured 7.7093e-22, bound tc.chainBound(tr1, r1, 4) m/s\textasciicircum{}2 --- \emph{two runs}
@@ -564,11 +590,25 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item radiationSources / earthRadiance time ratio (600 epochs): measured 3.6482e+00, bound 6
 \end{itemize}
+\item[eclipseFactorSolaarsSilhouetteReference] {\small\emph{reference \textperiodcentered\ \texttt{env.\allowbreak{}eclipseFactor}}} --- Numerics review N-001 (2026-12-04): SOLAARS-CF is fitted for a sphere of radius a, and the WGS84 spheroid must be mapped onto it so that a point ON its true shadow boundary gets rE = a. Until 2026-12-04 the ECLIPTIC NORMAL was stretched by a/b, 8.5 km off on the boundary. Oracle, independent of the closed form in eclipseFactor: for each direction u perpendicular to the Sun direction s the limb radius is found by BISECTION on whether the line q + t s meets the spheroid (the discriminant of the quadratic in t); Sun longitudes 0..180 deg in the ecliptic around the GCRS z axis, and an oblique axis.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item SOLAARS-CF rE on the exact spheroid silhouette - a: measured ---, bound 1 m --- \emph{exact map; bisection to \textasciitilde{}1e-9 m. A spin axis 0.11 deg off moves rE 41 m, the old ecliptic-normal map 8.5 km}
+\item SOLAARS-CF 50 \% crossing vs the exact silhouette, polar 490 km, beta 0: measured ---, bound 1e-3 s --- \emph{same fit on the same rE to \textasciitilde{}1e-9 m (2.8 km/s); the ecliptic-normal map of 2026-10-31 was 1.20 s off at both seasons}
+\end{itemize}
+\item[eclipseFactorConicalSphericalCapsPrecision] {\small\emph{precision \textperiodcentered\ \texttt{env.\allowbreak{}eclipseFactor}}} --- The conical formula overlaps PLANAR discs (Montenbruck \& Gill). Against the overlap of the two SPHERICAL caps -- the uniform solar disc per steradian outside the Earth's cap, integrated in polar coordinates about the Sun's centre (integral, RelTol 1e-13) -- it is high by 2.2e-4 in nu at the half-disc point at 490 km (numerics review 2026-12), about 2 ms per edge. The help states that size.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item conical (planar discs) vs spherical-cap overlap at 490 km: measured ---, bound 3e-4 --- \emph{the planar-disc approximation the help quantifies (2.2e-4 at the half-disc point)}
+\end{itemize}
+\item[magneticFieldOneDaySecularVariationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{env.\allowbreak{}magneticField}}} --- The help's claim on the time rule: one coefficient set per day. The secular variation over one day, from the model's own coefficients at t and t + 1 d, at 490 km and on the reference sphere: 0.43 and 0.61 nT at 2020.0 (numerics review 2026-12; the help said "\textless{} 0.05 nT" until then).
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item IGRF-14 one-day secular variation, largest \textbar{}dB\textbar{} at 0 and 490 km: measured ---, bound 1 nT --- \emph{the help's 'up to about 0.6 nT'; the model's own error is tens of nT}
+\end{itemize}
 \item[densityScaleContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}densityScale}}}
 \item[densityScaleReference] {\small\emph{reference \textperiodcentered\ \texttt{env.\allowbreak{}densityScale}}} --- Oracle: an INDEPENDENT density model. CNES's DTM2020 (fitted to accelerometer densities, among them Swarm A's) against NRLMSISE-00 at Swarm A's own positions must show the same ratio ESA's POD densities show, to the 10-30 \% both are uncertain by; the month gave 0.53 (DTM2020) against 0.49 (Swarm).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item Swarm A / msis00 vs DTM2020 / msis00 on 2020-01-01, \textbar{}log\textbar{}: measured 2.0377e-02, bound log(1.3) --- \emph{two independent sources of the same ratio}
 \end{itemize}
+\item[densityScaleDayFactorReference] {\small\emph{reference \textperiodcentered\ \texttt{env.\allowbreak{}densityScale}}} --- Numerics review L-004: the daily factor and the heights the bracket carries, recomputed here from the reader and the density model on 2020-01-02 for each satellite: every 10th valid record of the day, starting at the day's FIRST valid one; factor = sum(rho\_Swarm) / sum(rho\_msis00), height = mean height of the records used; the lower bracket end is the mean of A and C, the upper B's.
 \item[densityScalePrecision] {\small\emph{precision \textperiodcentered\ \texttt{env.\allowbreak{}densityScale}}} --- At the bracket's own heights the interpolation returns the bracket's factors: an identity up to exp(log(x)) rounding, a few ulp.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item densityScale.at at the bracket heights / bracket factors - 1: measured 2.2204e-16, bound 8 * eps --- \emph{exp(log(x)) round trip}
@@ -654,10 +694,10 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item fitCalibration scale error in bootstrap sigma: measured 3.1104e+00, bound 5 sigma --- \emph{seeded noise, 100 replicates}
 \end{itemize}
-\item[fitCalibrationTimeVaryingPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise and a 1 \%/day along-track drift (v3 WP-14's case): the recovered slope within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering the true S\_xx(t) at more than 90 \% of the fitted epochs.
+\item[fitCalibrationTimeVaryingPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Coloured noise and a 1 \%/day along-track drift (v3 WP-14's case): the recovered slope within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering the true S\_xx(t) at more than 90 \% of the fitted epochs -- that last criterion on AVERAGE over 24 seeds (4..27) since the spectral bootstrap (review N-002). It was asserted on seed 4 alone: a calibrated 2-sigma band misses a single realisation's curve at some epochs in a good fraction of seeds by construction (expected fraction of epochs outside: 0.046), and seed 4 is such a seed (its curve sits \textasciitilde{}2.3 calibrated sigma off at mid-arc, 36 \% of epochs outside). It passed before only because the moving-block sigma of that ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item fitCalibration scale drift error in bootstrap sigma: measured 1.0221e+00, bound 4 sigma --- \emph{seeded noise, 40 replicates; the slope of a linear S\_xx(t)}
-\item fitCalibration S(t) outside its 2-sigma band, fraction of epochs: measured 0.0000e+00, bound 0.1 --- \emph{the v3 WP-14 criterion: the band covers the truth at more than 90 \% of epochs}
+\item fitCalibration scale drift error in bootstrap sigma: measured 1.0221e+00, bound 4 sigma --- \emph{seed 4, 100 replicates; the slope of a linear S\_xx(t)}
+\item fitCalibration S(t) outside its 2-sigma band, fraction of epochs, mean over 24 seeds: measured ---, bound bound
 \end{itemize}
 \item[fitCalibrationRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Spikes and a gap: the fit runs over the windows the filter left, nothing else.
 \item[fitCalibrationTimeVaryingRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Knotted scale bases over a gap and spikes: every curve finite where it is evaluated, and a cubic B-spline curve on an arc shorter than its knot spacing still solves.
@@ -717,6 +757,31 @@
 \item fitCalibration regressor x10 -\textgreater{} coefficient / 10: measured 2.7802e-14, bound 1e-9 --- \emph{a rescaled column in an equilibrated solve; rounding only}
 \item fitCalibration regressor + 5 -\textgreater{} same coefficients: measured 1.6481e-14, bound 1e-9 --- \emph{the column is demeaned; only the rounding of the interpolation differs}
 \end{itemize}
+\item[fitCalibrationHeldCovarianceContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review N-010: an entry held at its a priori (S\_yy by default, the off-diagonals of "diag") carries NaN in the rows and columns of covScale, never 0 -- a 0 read as "known exactly" in covScale, scaleSigmaAt and summaryTable. Estimated entries of different axes are 0 apart.
+\item[fitCalibrationFewReplicatesContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review (Low): a bootstrap of fewer than 20 replicates gives a sigma with a relative sampling error of 1/sqrt(2 (NBoot - 1)) \textgreater{}= 16 \%; it warns. One replicate defines no spread and is refused.
+\item[fitCalibrationQuadraticSigmaPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review N-012: a fitted K2 carries its sigma. The formal one is sqrt(s0\textasciicircum{}2 Q\_kk) of the axis's own solve (s0\textasciicircum{}2 = v'v / (n - p), white); the carried one is the bootstrap's when NBoot \textgreater{} 0; summaryTable lists K2\_x..K2\_z with it.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item \emph{(computed label)}: measured ---, bound 1e-8 rel --- \emph{two readings of one white-noise covariance; rounding of the residual sum}
+\end{itemize}
+\item[fitCalibrationBootstrapCalibrationPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review N-002: the single-arc bootstrap sigma must match the sampling scatter of the estimate. Monte Carlo over the noise: syntheticPair with fixed truth, seeds 601..696 (96) at 0.25 d and 601..664 (64) at 1 d, default (red) noise with spikes and the gap; NBoot 100. The statistic is scatter / mean(bootstrap sigma) of S\_xx and S\_zz; its nominal sampling error 1/sqrt(2 (n - 1)) is 0.07-0.09, but S\_xx's error distribution is heavier-tailed (kurtosis up to 3.4) and its ratio spread 0.89-1.44 over independent seed sets at 1 d (fitCalibration's ACCURACY; seeds 401..448 alone read 1.44). These seeds were the review's pre-registered MC set (mc7), not chosen by their outcome. The moving-block ...
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item \emph{(computed label)}: measured ---, bound log(1.3)
+\end{itemize}
+\item[fitCalibrationDriftSizePrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review N-003: under the null (no drift planted) the Wald test of a linear S(t) on the bootstrap covariance must reject at about alpha. 48 seeds (501..548) of 0.25 d, default noise, NBoot 100, alpha 0.05; S\_xx and S\_zz pooled (96 tests). With the moving-block bootstrap it rejected 0.31 / 0.22. Bound: the 0.999 binomial quantile of Bin(96, 0.05) over 96 = 0.135 (computed below, not written), i.e. a size above \textasciitilde{}0.14 fails.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item fitCalibration drift Wald test size under the null (alpha 0.05), 96 tests: measured ---, bound kMax / m --- \emph{0.999 quantile of Bin(96, 0.05) / 96; the block bootstrap rejected 0.31 / 0.22}
+\end{itemize}
+\item[fitCalibrationEivPrecision] {\small\emph{precision, extended \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review S-04: plant a model error of known variance in the reference (white at 10 Hz, the observation built from the true model) and compare the attenuation of S\_xx and S\_zz with the EIV bound. Theory (Fuller 1987, 1.1): E[S\_est / S] = lambda\_true = var(H a) / (var(H a) + var(H d)), both with the fit's bias columns projected out. The fit reports lambda as a LOWER bound on the attenuation factor, so lambda\_reported \textless{}= lambda\_true, and the attenuation itself must agree with lambda\_true within the Monte-Carlo error (12 seeds; bound 4 se).
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item \emph{(computed label)}: measured ---, bound 4
+\item \emph{(computed label)}: measured ---, bound 4
+\end{itemize}
+\item[fitCalibrationMultiArcJointReference] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review L-4: the joint solve of several arcs (common scale, per-day local biases) had tests in the extended tier only, so a swap of its common and local blocks passed every pull request. Three noise-free days of 0.05 d: the common scale and each day's bias return to 1e-9.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item fitCalibration multi-arc (fast) common scale: measured ---, bound 1e-9 --- \emph{noise-free; rounding of the joint solve}
+\item fitCalibration multi-arc (fast) per-day biases, relative to the signal: measured ---, bound 1e-9 --- \emph{noise-free; rounding of the joint solve}
+\end{itemize}
+\item[fitCalibrationRegressorOneSampleRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review R-1: a regressor with ONE finite sample defines no line; it raised MATLAB's griddedInterpolant identifier. Refused now, by this unit's identifier (and by Calibration's in interpolateSeries, apply's path), paired with two samples interpolated exactly.
 \end{description}
 
 \subsection{\texttt{tNgfGeom}}
@@ -766,6 +831,7 @@
 \item[graceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- Note 2's non-operating array closes by construction (the printed 0.72/0.05/0.30 would sum to 1.07).
 \item[graceMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- A and B are one table (R-5 Sec. I.5.3.3): everything but the name is identical.
 \item[graceMetamorphicAcrossDocuments] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- R-5 Sec. I.5.3.5 and JPL D-56935 Table 5 print the same surface table. The two factories transcribe them independently, so this compares two transcriptions of one fact; the geometry, mass and origin differ by document and are NOT compared.
+\item[macroModelNonConvexRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}} --- A dart (concave quadrilateral (0,0) (1,0.4) (2,0) (1,2), area 1.6, centroid (1, 0.8) by the shoelace formula) is accepted with its TRUE centroid: the fan from the first corner has one negatively oriented triangle, and unsigned fan areas (used until 2026-12-04) put the centroid at y = 0.578, 0.22 m off, so the 5 cm centroid check refused a correct plate. An L (six corners) is accepted. A bow-tie (two edges cross) and a polygon with a corner on a non-adjacent edge are refused (inputVertices), with the same panel built as a simple polygon accepted beside each.
 \end{description}
 
 \subsection{\texttt{tNgfGeometry}}
@@ -814,9 +880,9 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item flowShadow table at its nodes vs Method lut there: measured 0.0000e+00, bound 1e-10 --- \emph{node coordinates rebuilt from v/\textbar{}v\textbar{} carry a few ulp, times a slope below 1e2 per unit of tan}
 \end{itemize}
-\item[flowShadowPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Without occlusion the directional integrals ARE Sentman's incident coefficients (number flux, normal and tangential momentum): an identity of kinetic theory, so the comparison measures the quadrature alone. Measured 2026-09-15 at the default [12 16]: worst 1.6e-6 in coefficient units over s = 1..15 and incidence 0..180 deg (a ram plate's coefficient is \textasciitilde{}2). Bound 5e-6. On two plates that cannot see each other every ratio is exactly 1.
+\item[flowShadowPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- Without occlusion the directional integrals ARE Sentman's incident coefficients (number flux, normal and tangential momentum): an identity of kinetic theory, so the comparison measures the quadrature alone. The maximum over a dense grid (s in steps of 0.25 over 1..15, incidence in steps of 0.5 deg; 20577 cases, 2026-12-04) is 3.21e-6 in coefficient units, in Cp\_inc at s = 8.25 and 7 deg (a ram plate's coefficient is \textasciitilde{}2); the grid here holds that corner (s 6..10 by 0.25, incidence 0..15 by 1 deg) besides the coarse sweep, and measured 3.2e-6 (the 1.6e-6 claimed until 2026-12-04 came from s \{1 2 5 8 15\} x 9 angles, which records 2.3e-7). Bound 5e-6. On two plates that cannot see each other ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item flowShadow integrals vs Sentman incident closed forms: measured 2.2656e-07, bound 5e-6 --- \emph{measured 1.6e-6 on 2026-09-15 at [12 16]; [8 16] gives 3e-4}
+\item flowShadow integrals vs Sentman incident closed forms: measured 2.2656e-07, bound 5e-6 --- \emph{dense-grid maximum 3.21e-6 at s 8.25, 7 deg (2026-12-04); [8 16] gives 3e-4}
 \end{itemize}
 \item[boxWingPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}boxWing}}} --- Polygon corners reproduce the face areas exactly (products of two edge lengths, bitwise).
 \item[selfShadowPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- Analytic two-plate case: a unit square half covered by a parallel unit square shifted by 1/2 has exposed fraction exactly 1/2 for a beam along +z; with an even sample count the grid straddles the edge exactly.
@@ -824,9 +890,9 @@
 \item selfShadow two plates half covered: measured 3.3307e-16, bound 1e-12 --- \emph{edge on a grid line: exact}
 \item selfShadow two plates, odd grid: measured 1.2821e-02, bound 1/39 + 1e-12 --- \emph{one straddling row}
 \end{itemize}
-\item[thermalStatePrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}} --- Transient against the linearised relaxation of a 1 K excursion on the Front plate (constant source): T - Ts = exp(-t/tau), tau = C/(4 eps sigma Ts\textasciicircum{}3). The nonlinearity of T\textasciicircum{}4 for 1 K at 300 K is \textasciitilde{}1 \%; RK4 with dt \textless{}= tau/10 adds \textless{} 1e-5. Bound 5e-2 K (measured see last\_run). Untouched plates stay exactly.
+\item[thermalStatePrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}} --- Transient against the linearised relaxation of a 1 K excursion on the Front plate (constant source): T - Ts = exp(-t/tau), tau = C/(4 eps sigma Ts\textasciicircum{}3). The nonlinearity of T\textasciicircum{}4 for 1 K at 300 K is \textasciitilde{}1 \%; RK4 with dt \textless{}= tau/10 adds \textless{} 1e-5. Bound 2e-3 K (measured 1.1e-3; 5e-3 until 2026-12-04). Untouched plates stay exactly.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item transient vs linearised relaxation (1 K): measured 1.1063e-03, bound 5e-3 K --- \emph{T\textasciicircum{}4 nonlinearity of a 1 K step; measured 1.1e-3}
+\item transient vs linearised relaxation (1 K): measured 1.1063e-03, bound 2e-3 K --- \emph{T\textasciicircum{}4 nonlinearity of a 1 K step; measured 1.1e-3}
 \item transient: steady plates stay put: measured 0.0000e+00, bound 1e-12 K --- \emph{fixed point of RK4}
 \end{itemize}
 \item[attitudeProviderPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}} --- A slerp query exactly at a node returns the node bitwise (referenceSystem reproduces nodes to 1e-16 and the node value is the input), and the nominal attitude round-trips through its rotation matrix to 1e-15.
@@ -918,6 +984,27 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item AttitudeProvider.at / interpolateQuaternions time ratio: measured 1.0035e+00, bound 8 --- \emph{two-output form of the dependency (info)}
 \end{itemize}
+\item[selfShadowNonConvexPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- R-002: non-convex plates. (1) An L-shaped occluder (0.75 m\textasciicircum{}2) 0.5 m over a 3 m square, beam +z: f = 1 - 0.75/9 exactly where the L's edges fall on grid lines (60 samples, 0.05 m); the half-plane test returned its convex kernel, 0.9722. (2) A long L (1.75 m\textasciicircum{}2, its corner mean OUTSIDE it) as the SAMPLED plate under two squares, and (3) a dart (a concave quadrilateral, which the bilinear map folds) under a square over its notch: the exact fraction from base MATLAB's polyshape (independent polygon clipping), within 2/m. Ear-clipped sampling; with the corner-mean fan or the bilinear map the long L reads 0.20 off. (4) A regular hexagon (convex, the fan from the corner mean) under a 0.6 m ...
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item selfShadow L-shaped occluder over a 3 m square: measured ---, bound 1e-12 --- \emph{crossing number; edges on grid lines: exact (convex-only test: 5.6e-2)}
+\item selfShadow sampled long-L plate under two squares: measured ---, bound 2 / 40 --- \emph{ear-clipped triangles; \textasciitilde{}2/m at a shadow edge}
+\item selfShadow sampled dart plate under a square: measured ---, bound 2 / 40 --- \emph{concave quadrilateral, ear-clipped; \textasciitilde{}2/m}
+\item selfShadow sampled hexagon plate under a square: measured ---, bound 2 / 40 --- \emph{fan from the corner mean; \textasciitilde{}2/m}
+\end{itemize}
+\item[thermalStateForcingPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}} --- N-007: the flux is linear in time between epochs and read at every RK4 stage time. Oracle: ode45 (RelTol 1e-12) on C dT/dt = alpha E(t) - eps sigma T\textasciicircum{}4 with the CONTINUOUS forcing the epochs sample. The bound is computed: linear interpolation misses a forcing by at most dt\textasciicircum{}2/8 max\textbar{}q''\textbar{}, and the wall passes a flux error on with gain 1/(4 eps sigma T\textasciicircum{}3) at most (its linearised low-pass), so err \textless{}= dt\textasciicircum{}2 max\textbar{}q''\textbar{} / (8 * 4 eps sigma Tmin\textasciicircum{}3). The zero-order hold used until 2026-12-04 missed by 0.142 K at dt = 10 s (a dt/2 = 5 s lag); this bound is \textasciitilde{}6e-4 K. The order is measured: dt 10 s against 5 s gives 4 (second order).
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item thermalState transient vs ode45, continuous forcing, dt 10 s: measured ---, bound bound K --- \emph{linear forcing between epochs; computed bound dt\textasciicircum{}2 max\textbar{}q'\textbar{}/8 / (4 eps sigma Tmin\textasciicircum{}3); zero-order hold: 0.142 K}
+\item thermalState transient error order (dt 10 s / 5 s), minus 4: measured ---, bound 0.5 --- \emph{second order in the epoch spacing; measured 4.00}
+\end{itemize}
+\item[attitudeProviderInterpolationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{geom.\allowbreak{}AttitudeProvider}}} --- S-08, the help's "a GRACE-FO attitude turning at the orbital rate is linear to 1e-7 rad over 1 s", measured on a synthetic attitude of that kind: a uniform turn about body y at the orbital rate plus pointing wobbles of 1 deg at 1 and 2 cpr (GRACE-FO's offsets are \textasciitilde{}1 deg, attitudeProviderReference). Slerp between 1 Hz nodes against the exact attitude at the mid-points: the angle of R\_true' R\_slerp. Bound 1e-7 rad (the claim).
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item AttitudeProvider slerp between 1 Hz nodes, orbital turn + 1 deg wobble: measured ---, bound 1e-7 rad --- \emph{the help's claim; a uniform turn is slerp-exact, the wobble's angular acceleration x dt\textasciicircum{}2/8}
+\end{itemize}
+\item[flowShadowTableFastReference] {\small\emph{reference \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- L-005/L-012: Method "table" against Method lut in the FAST tier (every other table test is extended). A coarse quadrature [4 6] and a coarse self-shadow table (their own cache entry) keep it fast: the table tabulates whatever Method lut computes, so the interpolation error is a property of the grid. Points: random over the cone about +x and -x, ASYMMETRIC in yaw and pitch (a swapped look-up reads the other angle), and points in the outermost cells in yaw, pitch and s\_O, where a frozen edge cell holds its node value across the cell. One point outside the cone exercises the exact fallback.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item flowShadow table vs Method lut, random cone points (fast tier): measured ---, bound 4e-3 --- \emph{trilinear at 0.5 deg and 0.5 in s\_O; measured 1.1e-3 (2026-12-04); a yaw/pitch swap reads 1.8e-1}
+\item flowShadow table vs Method lut, outermost cells (fast tier): measured ---, bound 1.5e-3 --- \emph{trilinear in the edge cells; measured 3.8e-4 (2026-12-04); a frozen edge cell (any axis) reads 2.6e-3 to 3.2e-3}
+\end{itemize}
 \end{description}
 
 \subsection{\texttt{tNgfIntegration}}
@@ -929,13 +1016,18 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native evaluator vs Model.accel at the table nodes (7 configurations): measured 1.1398e-15, bound 1e-13 --- \emph{accumulated rounding of two implementations of one expression set, written in the same association order where it decides the digits; measured 2.504e-14 on 2026-09-16}
 \item native evaluator vs Model.accel between the table nodes (60 s tables): measured 8.1162e-11, bound 1e-9 --- \emph{the cubic tables' interpolation error, not the model's: measured 8.124e-11 at 60 s spacing, and it falls as the fourth power of the step}
-\item native evaluator vs Model.accel between the table nodes, transient walls (60 s tables): measured 2.7676e-05, bound 1e-4 --- \emph{the wall-temperature table's cubic between nodes; measured 1.564e-05 (CI 41152904075); shrink TableStep\_s where it matters}
+\item native evaluator vs Model.accel between the table nodes, transient walls (60 s tables): measured 2.7676e-05, bound 1e-4 --- \emph{the wall-temperature table's cubic between nodes; measured 1.564e-05 on its 60 s grid (CI 41152904075), 2.303e-11 on the 5 s grid of 2026-12-04 (ThermalStep\_s)}
 \end{itemize}
 \item[DynamicsSourceThermalTableReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- thermal.model transient on the native path (2026-10-30, the owner's ruling that standard goes transient and stays integrable): prepare integrates the walls ONCE along 'ThermalOrbit' with Model.accel, and the C reads the temperatures by time. On that orbit and at a table node (an orbit epoch) the native path and Model.accel of the SAME orbit evaluate the same temperatures, so they are again two implementations of one expression set; the thermal recoil is compared on its own through the diagnostics, so a parity carried by the drag cannot pass for one of the walls.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item native transient table vs Model.accel at the table nodes, on the reference orbit: measured 8.9358e-16, bound 1e-13 --- \emph{the same parity as the seven configurations: the temperatures are the same numbers, the recoil the same expression}
 \item native transient thermal recoil vs Model's at the table nodes: measured 1.5161e-16, bound 1e-13 rel --- \emph{kernel.thermalRecoil and its C port on identical temperatures}
-\item native transient table vs Model.accel between the nodes (60 s tables): measured 1.1598e-05, bound 1e-2 --- \emph{the cubic reads the wall temperatures as smooth between nodes; recorded, not claimed (shrink TableStep\_s where it matters)}
+\item native transient table vs Model.accel between the nodes (60 s tables, 5 s wall temperatures): measured ---, bound 1e-4 --- \emph{the wall temperatures have their own 5 s grid since 2026-12-04 (60 s before: recorded at 1e-2, not claimed); DynamicsSourceThermalEclipseEdge holds the eclipse edge}
+\end{itemize}
+\item[DynamicsSourceThermalEclipseEdge] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- Review MODEL-N-3: an eclipse edge is not smooth in the wall temperatures (the radiator's time constant is \textasciitilde{}44 s), and on the 60 s table grid the cubic was 1.18e-2 off between nodes (thermal 1.6e-10 m/s\textasciicircum{}2). The temperatures have their own grid (ThermalStep\_s, default 5 s). Fixture: the 30-min multiday excerpt of 2020-01-01 C, whose records 742..759 cross the eclipse entry; every 1-s epoch of [600, 960] s against Model.accel along the same orbit. The bound on the thermal recoil is COMPUTED from the table: the cubic Lagrange remainder at mid-interval, (9/16)/4! \textbar{}h\textasciicircum{}4 T''''\textbar{}, with h\textasciicircum{}4 T'''' read as the table's own fourth difference per panel, mapped through the recoil's derivative 4 \textbar{}F\_k\textbar{} / ...
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item native wall-temperature table across an eclipse entry, thermal recoil, every 1 s: measured ---, bound bound m/s\textasciicircum{}2 --- \emph{4x the cubic's remainder estimated from the table's fourth differences; measured 4.4e-13 at 5 s (60 s: 1.6e-10)}
+\item native vs Model.accel across an eclipse entry, every 1 s (60 s tables, 5 s wall temperatures): measured ---, bound 1e-4 --- \emph{the repository's bound between nodes for transient walls; measured 3.0e-5 (60 s wall temperatures: 1.18e-2)}
 \end{itemize}
 \item[DynamicsSourceDensityScaleReference] {\small\emph{reference, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- drag.densityScale on the native path (2026-10-29, O-19): the daily table against Model.accel at the table nodes, for Swarm's bracket (interpolated in height in C), the driver scale (one factor per day) and a combined scale forced onto its fallback (MinRecords above any day's count). The factor itself is compared through the diagnostics, so a parity that holds only because the drag is small against the radiation cannot pass for one that holds on the scale.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
@@ -954,6 +1046,14 @@
 \item native Gr vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{one difference scheme on the same native acceleration; the step differs by the norm's rounding}
 \item native Gv vs MATLAB central differences: measured ---, bound 1e-9 rel --- \emph{as Gr}
 \item native Gp vs Model.partials: measured ---, bound 1e-12 rel --- \emph{the unscaled drag and radiation sums: the native path's parity with Model.accel}
+\end{itemize}
+\item[DynamicsSourceNodeParityFast] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The fast tier's native parity (review MODEL-L-7: every other parity test is extended): the standard preset AS SHIPPED -- combined density scale, transient wall table, flow-shadow table -- against Model.accel along the same orbit at the table nodes, with the thermal recoil and the density factor compared on their own through the diagnostics. Then the gradient: Model.partials (transient walls held) against the native Gr and Gv at a node, and the native refusals of a block wider than MaxColumns and of a single-precision state. the walls integrated along records 1..481 only: the tables of Span [120 420] plus 30 s end at 480 s
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item fast tier: native vs Model.accel at the table nodes, standard preset as shipped: measured ---, bound 1e-13 --- \emph{the same parity as DynamicsSourceReference's seven configurations}
+\item fast tier: native transient thermal recoil vs Model's at the table nodes: measured ---, bound 1e-12 rel --- \emph{the temperatures are the same numbers at a node; the recoil rotated to GCRS by each path's own attitude}
+\item fast tier: native density scale vs Model's at the table nodes: measured ---, bound 1e-14 rel --- \emph{the same factor of the same day: Swarm's bracket (combined) and the driver's day factor}
+\item native Gr vs Model.partials at a node, transient walls: measured ---, bound 1e-6 rel --- \emph{one central difference on two implementations at parity 1e-14; the walls held on both (1e-2 when Model.partials re-integrated them)}
+\item native Gv vs Model.partials at a node, transient walls: measured ---, bound 1e-6 rel --- \emph{as Gr}
 \end{itemize}
 \item[DynamicsSourceVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- An n-by-m block equals m single-column calls, BITWISE: the evaluator loops over columns and carries nothing between them, which is what makes the integrator's ensembles trustworthy.
 \item[DynamicsSourceRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
@@ -1213,6 +1313,15 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item readSwarmDensity / fileread+splitlines time ratio: measured 4.0613e+00, bound 20 --- \emph{first run}
 \end{itemize}
+\item[spaceWeatherLeapSecondRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- R-001: inside the leap second 2016-12-31 23:59:60 the UTC second of the day is in [86400, 86401). It belongs to the LAST interval of the day; it used to be given slot 9 / hour 25, and sub2ind failed the whole query batch with a foreign identifier.
+\item[spaceWeatherEmptyFileRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- R-006: a file holding its header and no record is refused as empty, by the unit's own raise point (a header-only SW-All surfaced MATLAB:validators:mustBeNonempty from inside a conversion).
+\item[importGroopsGridShortFileRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}importGroopsGrid}}} --- R-010: an empty file passed the marker check ([] \textasciitilde{}= 'B' is empty, i.e. false) and a file cut inside its header failed with MATLAB:badsize\_mx / badsubscript. R-011: node epochs out of order were accepted, and TimeRange then returned grids that do not cover the range.
+\item[readSwarmDensityTruncatedRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- R-008: a last line cut by an interrupted download was read (textscan fills NaN). R-009: a header-only reply (a period without data) was refused as dataColumn, not dataEmpty.
+\item[massModelInputRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}massModel}}} --- A vector Anchor\_kg was silently cut to its first value; now it is refused (one mass).
+\item[l1bEpochOrderRobustness] {\small\emph{robustness \textperiodcentered\ no unit}} --- The same file twice gave K = 1200 records with only gracefoReading's timeNotMonotonic warning; every L1B reader now refuses an epoch not later than the one before it (l1bLoad).
+\item[readMAG1BNonFiniteRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readMAG1B}}} --- max omits NaN, so a component that did not parse passed the 100 microtesla range check.
+\item[spaceWeatherDstBaseMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- L-009: the WDC base value (columns 17-20) is in units of 100 nT, Dst = 100 base + hourly. Every committed month has base 0, so a factor of 10 instead of 100 went undetected. A record rewritten with base -1 (or +1) and every hourly value raised (lowered) by 100 holds the same Dst.
+\item[importGroopsGridFractionalNodesReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}importGroopsGrid}}} --- L-010: every node of the other fixtures is an integer MJD, so a dropped or sign-flipped day fraction went undetected. Nodes 58000.25 + 30 k are exact in binary: the reader must return them bitwise, and TimeRange must select by them (58030.2 lies in the FIRST month).
 \end{description}
 
 \subsection{\texttt{tNgfKernel}}
@@ -1234,6 +1343,11 @@
 \item d(drag)/d(densityScale) vs Richardson: measured 2.8201e-11, bound 1e-9 --- \emph{measured 2e-11}
 \item d(radiation)/d(pressureScale) vs Richardson: measured 1.0756e-11, bound 1e-9 --- \emph{measured 8e-11}
 \item d(thermal)/d(temperature) vs Richardson: measured 2.2264e-11, bound 1e-9 --- \emph{measured 2e-11}
+\end{itemize}
+\item[partialsBranchesReference] {\small\emph{reference \textperiodcentered\ \texttt{kernel.\allowbreak{}partials}}} --- The branches partialsReference leaves out (numerics review L-002, 2026-12-04): maxwell, a flow shadow whose number, normal and tangential ratios differ from each other, from plate to plate and from SPECIES TO SPECIES (uniform ratios cannot see an index shift or a swapped pair), a plain fraction, a two-state surface with and without the flow shadow, and constantCd. Oracle: Richardson-extrapolated central differences of dragPanelForce itself, with the shadow and the accommodation held fixed exactly as partials holds them.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item d(drag)/d(speed) vs Richardson, seven untested branches: measured ---, bound 1e-9 --- \emph{species-varying flow ratios, fraction, two-state, maxwell, constantCd; review measured 6e-13 to 1.5e-12}
+\item d(drag)/d(alpha) vs Richardson, flow / fraction / maxwell: measured ---, bound 1e-9 --- \emph{the re-emitted part scales with the NUMBER ratio, the tangential with its own; truncation of the difference at h = 1e-4}
 \end{itemize}
 \item[gsiCoefficientsReference] {\small\emph{reference \textperiodcentered\ \texttt{kernel.\allowbreak{}gsiCoefficients}}} --- kinetic-theory integration (Simpson, no erf) vs the closed forms; oracle error \textless{} 1e-10
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
@@ -1290,6 +1404,17 @@
 \item hyperthermal Ctau - 2 g l: measured 5.6419e-05, bound 1e-4 --- \emph{P/sqrt(pi) l = 5.6e-5 at s = 1e4; measured 5.64e-5}
 \item static-gas pressure limit Cp s\textasciicircum{}2/2 - 1/2: measured 1.0081e-03, bound 2 * s0 --- \emph{first-order term in s (bulk drift), oracle 0.501 at s = 1e-3}
 \item head-on s = 8 example value: measured 0.0000e+00, bound 1e-15 --- \emph{closed form in the help text}
+\end{itemize}
+\item[gsiCoefficientsLeewardPrecision] {\small\emph{precision \textperiodcentered\ \texttt{kernel.\allowbreak{}gsiCoefficients}}} --- The leeward incident normal coefficient is a difference of two terms that cancel to exp(-s\textasciicircum{}2) of their size, so its RELATIVE error is not 1e-15 (numerics review N-2, 2026-12-04; HANDOVER O-20). Oracle: at gamma = -1 it is e\textasciicircum{}\{-s\textasciicircum{}2\}/(s sqrt(pi)) [(S - 1) + S/(2 s\textasciicircum{}2)], S the asymptotic series of s sqrt(pi) erfcx(s) summed to its smallest term (truncation far below 1e-30 here).
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item leeward incident Cp, gamma = -1, s = 7.5/10/15: relative error: measured ---, bound 1e-10 --- \emph{cancellation of two terms to exp(-s\textasciicircum{}2) of their size; review measured 2.5e-11 at s = 15 (the help states it)}
+\item leeward incident Cp, gamma = -1: its absolute size: measured ---, bound 1e-28 --- \emph{the relative error sits on a coefficient below 1e-29, so the force is unaffected}
+\end{itemize}
+\item[dragPanelForceShadowAssemblyPrecision] {\small\emph{precision \textperiodcentered\ \texttt{kernel.\allowbreak{}dragPanelForce}}} --- (1) THE ASSEMBLY under a flow shadow whose number (fN), normal (fP) and tangential (fT) ratios differ from each other and from species to species (numerics review L-003: with uniform ratios a swapped fP/fN pair passed). Oracle: the force built here plate by plate and species by species from gsiCoefficients' parts, F\_k = (1/2) U\textasciicircum{}2 A\_k sum\_j rho\_j [(fP Cp\_inc + fN Cp\_re)(-n\_k) + fT Ctau t\_k].
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item flow-shadow force with species-varying fN \textasciitilde{}= fP \textasciitilde{}= fT vs the hand assembly: measured ---, bound 1e-13 --- \emph{the same parts summed in another order: rounding only}
+\item info.Cp under a plain fraction vs the unshadowed Cp times the fraction: measured ---, bound 1e-15 --- \emph{one reassociation}
+\item force rebuilt from info.Cp/Ctau, fraction and constantCd beam shadow: measured ---, bound 1e-14 --- \emph{the reported coefficients carry the shadow, so they rebuild the force to rounding}
 \end{itemize}
 \item[accommodationPrecision] {\small\emph{precision \textperiodcentered\ \texttt{kernel.\allowbreak{}accommodation}}} --- The published forms at the points where they are exact: K x = 1 gives 1/2, and a gas whose mean molecular mass equals the substrate's gives alpha\_s = 3/4 (mu = 1). Bounds are rounding of one product and one quotient.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
@@ -1582,6 +1707,19 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item scaled drag / (factor x unscaled drag) - 1: measured 2.2078e-16, bound 1e-12 --- \emph{linear in the densities; a few products' rounding}
 \end{itemize}
+\item[modelGcrsPerEffect] {\small\emph{precision \textperiodcentered\ \texttt{Model}}} --- 'Frame' "gcrs" is each body-frame effect rotated by its own epoch's attitude: R(q) * info.drag, and so on for radiation, thermal and the total. Bitwise, because Model rotates with the same pagemtimes of the same R; an effect rotated into another's slot (review MODEL-L-7) is caught here and nowhere else.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item gcrs effects vs R(q) times the body effects: measured ---, bound 0 m/s\textasciicircum{}2 --- \emph{the same rotation of the same arrays, effect by effect}
+\end{itemize}
+\item[modelDensityFactorContract] {\small\emph{contract \textperiodcentered\ \texttt{Model}}} --- 'DensityFactor' multiplies the density and every species density after the Model's scale (the hook of densityInversion's iteration). With a fixed accommodation the drag is linear in it; radiation and thermal recoil do not read the density at all.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item DensityFactor 1.3: drag / (1.3 x drag) - 1: measured ---, bound 1e-14 --- \emph{linear in the species densities; a few products' rounding}
+\end{itemize}
+\item[modelPartialsTransientCallStart] {\small\emph{precision \textperiodcentered\ \texttt{Model}}} --- Under transient walls the temperature at epoch k is the arc's history, not a function of the state at k, so d a\_k / d r\_k must not depend on where the call started (review MODEL-N-2: 11 \% at an eclipse edge when the whole arc was shifted through the walls' integration). Same epoch, two call starts. The bound is \textasciitilde{}6x the central difference's own truncation (1.6e-7, by h/4): the step h = eps\textasciicircum{}(1/3) x the call's median \textbar{}r\textbar{} differs between the two calls.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item partials at one epoch, transient walls, call starting there vs 29 epochs earlier (r): measured ---, bound 1e-6 rel --- \emph{the walls held: no thermal part, no history}
+\item partials at one epoch, transient walls, call starting there vs 29 epochs earlier (v): measured ---, bound 1e-6 rel --- \emph{as for r}
+\end{itemize}
 \end{description}
 
 \subsection{\texttt{tNgfRevolutions}}
@@ -1690,6 +1828,11 @@
 \item Coriolis phase for a GRACE-like rate and 1 mm/s atom velocity: measured 8.8550e+00, bound 100 rad --- \emph{2 k\_eff T\textasciicircum{}2 \textbar{}omega x v\_at\textbar{} = 8.86 rad = 1.41 fringes; ceiling 100}
 \item Coriolis phase as an equivalent acceleration: measured 7.3333e+00, bound 100 --- \emph{in units of a 3e-7 m/s\textasciicircum{}2 drag: 7.3, so the rotation term is not a correction to the measurement but a term larger than it}
 \end{itemize}
+\item[AtomInterferometerSensitivityReference] {\small\emph{reference \textperiodcentered\ \texttt{sensor.\allowbreak{}AtomInterferometer}}} --- KERNEL'S TRANSFER FUNCTION against the continuous one. A triangular sensitivity of half-width T has the gain sinc\textasciicircum{}2(f T) (sinc(x) = sin(pi x)/(pi x)); a cosine centred on an interior sample comes out of the symmetric kernel scaled by exactly the discrete gain, so weighted(i0) / a(i0) IS that gain. Numerics review N-011 (2026-12-04): the taps 1 - \textbar{}k\textbar{}/(h + 1) had half-width T + 1/fs, 2.1e-2 (T = 0.5 s) and 4.2e-2 (T = 1 s) off at 0.25 Hz. The cell-integrated triangle leaves the grid's own error, computed independently (Python, exact integral of the triangle over each cell): 4.11e-5 at 0.05 Hz and 1.026e-3 at 0.25 Hz for T fs = 5 and 10; the bounds sit 20 \% above those.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item AtomInterferometer gain vs sinc\textasciicircum{}2(f T) at 0.05 Hz: measured ---, bound 5e-5 --- \emph{cell-integrated triangle on a 10 Hz grid, T = 0.5, 1, 0.35 s; Python 4.11e-5 at T fs = 5, 10}
+\item AtomInterferometer gain vs sinc\textasciicircum{}2(f T) at 0.25 Hz: measured ---, bound 1.25e-3 --- \emph{cell-integrated triangle on a 10 Hz grid, T = 0.5, 1, 0.35 s; Python 1.026e-3 at T fs = 5, 10}
+\end{itemize}
 \item[AtomInterferometerPrecision] {\small\emph{precision \textperiodcentered\ \texttt{sensor.\allowbreak{}AtomInterferometer}}} --- The two parameters enter linearly, so central differences with a LARGE step are exact and the only error is cancellation -- the lesson from the Electrostatic partials.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item AtomInterferometer partials vs central differences: measured 7.4584e-14, bound 1e-10 --- \emph{both parameters are exactly linear, so a large step leaves only rounding}
@@ -1720,8 +1863,13 @@
 \item[DragFreeReference] {\small\emph{reference \textperiodcentered\ \texttt{sensor.\allowbreak{}DragFree}}} --- ORACLE IS THE FREQUENCY RESPONSE, derived on the unit circle from the same difference-equation coefficients but evaluated analytically -- a different route through the same definition, which is what a reference for a filter can be. A steady-state sinusoid in must come out scaled by exactly \textbar{}S(f)\textbar{}.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item DragFree rejection vs the analytic \textbar{}S(f)\textbar{}, three decades: measured 6.2793e-16, bound 1e-6 --- \emph{an integer number of periods after 60 time constants; what is left is the residue of the transient, not a modelling difference}
-\item DragFree gain at the bandwidth is 1/sqrt(2) for one section: measured 1.1633e-04, bound 1e-3 --- \emph{the bilinear transform warps the corner slightly; 1e-3 is that warping at f\_c = fs/100, not a slack bound}
+\item DragFree gain at the bandwidth is 1/sqrt(2) for one section: measured 1.1633e-04, bound 1e-3 --- \emph{prewarped since 2026-12-04, so rounding only (1.16e-4 before, the unwarped corner at f\_c = fs/100); DragFreePrewarpReference holds the tight bound}
 \item a constant drag is rejected to nothing: measured 0.0000e+00, bound 1e-12 --- \emph{the loop has all the time in the world against a constant; what remains is the decayed transient}
+\end{itemize}
+\item[DragFreePrewarpReference] {\small\emph{reference \textperiodcentered\ \texttt{sensor.\allowbreak{}DragFree}}} --- CORNER IS WHERE THE HELP SAYS IT IS at any f\_c \textless{} fs/2, not only for f\_c \textless{}\textless{} fs (numerics review N-5, 2026-12-04: without prewarping \textbar{}S(f\_c)\textbar{} was 1.67e-2 above 1/sqrt(2) at f\_c = fs/10 and 0.38 at 0.45 fs). Oracle: the warped analog magnitude \textbar{}r\textbar{}\textasciicircum{}n / (1 + r\textasciicircum{}2)\textasciicircum{}(n/2), r = tan(pi f dt) / tan(pi f\_c dt), evaluated here, and a sinusoid at f\_c through the difference equation itself.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item DragFree \textbar{}S\textbar{} vs the prewarped analog magnitude, f\_c up to 0.45 fs: measured ---, bound 1e-14 --- \emph{the bilinear transform with a prewarped corner IS the warped analog response; rounding only}
+\item DragFree steady-state gain at f\_c = fs/10 vs 1/sqrt(2): measured ---, bound 1e-6 --- \emph{an integer number of periods long after the transient; the difference equation, not the formula}
 \end{itemize}
 \item[DragFreePrecision] {\small\emph{precision \textperiodcentered\ \texttt{sensor.\allowbreak{}DragFree}}} --- Both parameters are linear, so a large step makes the central difference exact.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small

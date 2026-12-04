@@ -756,6 +756,7 @@ aux & 1x1 & struct & - & .angular\_rad\_s2 (3xK, ang\_accl\_*), .residual\_m\_s2
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataEmpty}] no record survives TimeRange/QualityBitMask
+\item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataColumn}] lin\_accl\_* or ang\_accl\_* missing from the header
 \item[\texttt{gracefoReading:\allowbreak{}*}] propagated unwrapped (missing file, malformed record, column mismatch)
 \end{description}
@@ -830,6 +831,7 @@ aux & 1x1 & struct & - & .frame "BODY-\textgreater{}GCRS", .convention (referenc
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataEmpty}] no record survives the filters
+\item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataColumn}] a quaternion column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataQuaternion}] a file quaternion is not of unit norm
 \item[\texttt{gracefoReading:\allowbreak{}*, referenceSystem:\allowbreak{}*}] propagated unwrapped
@@ -910,6 +912,7 @@ aux & 1x1 & struct & - & .frame ("GCRS"\textbar{}"ITRS"), .sigma\_r\_m (3xK, xpo
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataEmpty}] no record survives the filters
+\item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataColumn}] a position/velocity column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataFrame}] coord\_ref is not 'E' for every record
 \item[\texttt{referenceSystem:\allowbreak{}*, gracefoReading:\allowbreak{}*}] propagated unwrapped (a pre-1972 EOP series is trimmed with a warning, not refused; see the note above)
@@ -983,6 +986,7 @@ aux & 1x1 & struct & - & .epoch (GPS epoch struct of ALL K records), .thruster (
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataEmpty}] no record survives TimeRange
+\item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataColumn}] no on\_time\_* variable in the header
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataTimeRef}] time\_ref is not 'G' (GPS) for every record
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}depMissing}] timeSeriesPreparation (the event table's owner) not on the path
@@ -1058,6 +1062,7 @@ aux & 1x1 & struct & - & .prodFlagBits, .qualflgBits, .product, .satellite, .fil
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataEmpty}] no record survives TimeRange
+\item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataColumn}] gas\_mass\_tnk1 or gas\_mass\_tnk2 missing from the header
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataMissing}] no record has a usable total (both tank columns and mass\_tnk absent)
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataRange}] a total is \textgreater{}= 100 kg or \textless{}= 0 kg
@@ -1134,9 +1139,10 @@ aux & 1x1 & struct & - & .epoch (the epoch struct again), .calibration (.magFiel
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataEmpty}] no record survives TimeRange
+\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataColumn}] a MfvX/Y/Z\_RAW or torque column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataTimeRef}] time\_ref is not 'G' for every record
-\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataRange}] \textbar{}B\textbar{} above 100 microtesla or a branch current above 1 A -- an Earth field at 490 km reaches about 50 microtesla and the measured currents reach 55 mA, so either bound means the columns were misread
+\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataRange}] \textbar{}B\textbar{} above 100 microtesla or a branch current above 1 A -- an Earth field at 490 km reaches about 50 microtesla and the measured currents reach 55 mA, so either bound means the columns were misread; or a non-finite field or current value
 \item[\texttt{gracefoReading:\allowbreak{}*}] propagated unwrapped
 \end{description}
 
@@ -1184,7 +1190,7 @@ satellite & 1x1 & string & - & "C" or "D". \\
 Mode & 1x1 & string & - & "constant" (default) or "mas1b". \\
 Epoch & 1x1 & struct & - & referenceSystem epoch struct of the MAS1B samples (mas1b only; strictly increasing). \\
 GasMass\_\allowbreak{}kg & 1xN & double & kg & Tank total at those epochs (mas1b only; finite; readMAS1B's tank.total\_kg). \\
-Anchor\_\allowbreak{}kg & 1x1 & double & kg & Mass at the anchor (constant: the value; mas1b: the mass at the first sample). Default: the handbook constant. \\
+Anchor\_\allowbreak{}kg & 1x1 & double & kg & Mass at the anchor (constant: the value; mas1b: the mass at the first sample). Default: the handbook constant. One value: a vector is refused (inputAnchor), it was silently cut to its first element until 2026-12-04. \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1207,8 +1213,8 @@ mass & 1x1 & struct & - & .kind ("constant"\textbar{}"mas1b"), .satellite, .valu
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputMas1b}] Mode "mas1b" without Epoch/GasMass\_kg, mismatched lengths, non-finite gas mass, or non-increasing epochs
-\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputAnchor}] Anchor\_kg not finite or \textless{}= 500 kg
-\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputEpoch}] (from .at) query epoch further than two sample intervals beyond the series, or not an epoch struct
+\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputAnchor}] Anchor\_kg not one value, not finite or \textless{}= 500 kg
+\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputEpoch}] (from .at) query epoch further than two median sample intervals (at most 2 h) beyond the series, or not an epoch struct
 \item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}numericRange}] (from .at) a resulting mass \textless{}= 500 kg
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped (scale conversion)
 \end{description}
@@ -1281,8 +1287,9 @@ sw & 1x1 & struct & - & .format ("celestrak"\textbar{}"jb2008"\textbar{}"dst"\te
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputFiles}] wrong number of files for the family
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputFormat}] a file cannot be opened, its content matches no known family, or not the requested one
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataColumn}] a required column is missing
+\item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataEmpty}] a file holds its header but no data record
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataMalformed}] a record does not parse (bad date, DTC row without 24 values, JD and YYYY/DDD disagree, a WDC Dst record not 120 columns, a CLS cont\_day that disagrees with its date, a day twice)
-\item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputEpoch}] (query) not an epoch struct
+\item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputEpoch}] (query) not an epoch struct, or a second of the day not finite, negative or \textgreater{}= 86401
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataRange}] (query) a needed day is not in the table
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataMissing}] (query) a needed value is empty
 \item[\texttt{MATLAB:\allowbreak{}validators:\allowbreak{}mustBeFile}] a file does not exist
@@ -1424,7 +1431,7 @@ aux & 1x1 & struct & - & .file, .bytes, .ellipsoid (.a, .b), .pointCount, .gridC
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}inputFile}] the file does not exist or cannot be opened
-\item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}dataFormat}] not a GROOPS binary, the solid angles do not match the axes, the payload does not fill the file, or the node, column and grid counts disagree
+\item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}dataFormat}] not a GROOPS binary (empty, or no 'B' marker), a header cut short (a count larger than the bytes left), the solid angles do not match the axes, the payload does not fill the file, the node, column and grid counts disagree, or the time nodes are not strictly increasing
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}unsupportedType}] a GROOPS type this reader does not serve
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}inputRange}] 'TimeRange' not two increasing finite MJD, given for a file that carries no time, or covered by no grid of the file
 \end{description}
@@ -1523,7 +1530,7 @@ aux & 1x1 & struct & - & .file, .generation, .numCoefficients, .validFrom, .vali
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more HAPI CSV files of ONE dataset (SW\_OPER\_DNS\textless{}A\textbar{}B\textbar{}C\textgreater{}POD\_2\_, CH\_OPER\_DNS\_ACC\_2\_, GR\_OPER\_DNS\textless{}1\textbar{}2\textgreater{}ACC\_2\_, GF\_OPER\_DNS\textless{}1\textbar{}2\textgreater{}ACC\_2\_); concatenated and sorted by time, duplicates of an epoch kept once. \\
+files & 1xF & string & - & One or more HAPI CSV files of ONE dataset (SW\_OPER\_DNS\textless{}A\textbar{}B\textbar{}C\textgreater{}POD\_2\_, CH\_OPER\_DNS\_ACC\_2\_, GR\_OPER\_DNS\textless{}1\textbar{}2\textgreater{}ACC\_2\_, GF\_OPER\_DNS\textless{}1\textbar{}2\textgreater{}ACC\_2\_); concatenated and sorted by time. An epoch present twice with IDENTICAL values (the same file twice, overlapping requests) is kept once; twice with DIFFERENT values it is refused (dataDuplicate): which of the two is right cannot be decided here. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -1567,10 +1574,11 @@ aux & 1x1 & struct & - & .rhoOrbitMean (1xK kg/m\textasciicircum{}3, the product
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}inputRange}] TimeRange is not [mjd0 mjd1] with mjd0 \textless{}= mjd1
 \item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataFormat}] no HAPI JSON header, an undecodable one, or a status other than 1200 (OK)
-\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataColumn}] the first parameter is not Timestamp, a required parameter is missing from the header, or a data line does not have the header's columns
+\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataColumn}] the first parameter is not Timestamp, a required parameter is missing from the header, or a data line does not have the header's columns (a line cut short by an interrupted download included)
 \item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataUnits}] a parameter's units are not the ones converted here
 \item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataSatellite}] the files are of different datasets, or of a dataset this reader does not know
-\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataEmpty}] no record survives TimeRange
+\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataEmpty}] no record in the files (a header-only reply for a period without data) or none survives TimeRange
+\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}dataDuplicate}] one epoch twice with different values
 \end{description}
 
 \subsection{\texttt{NonGravForces.io.readIMU1B}}
@@ -1643,6 +1651,7 @@ aux & 1x1 & struct & - & .gyroId (1xK), .gyros (sorted ids present), .timeRef (1
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataEmpty}] no record survives the filters
+\item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataOrder}] an epoch not later than the one before it (a file twice, files out of order)
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataColumn}] FiltAng or gyro\_id is missing
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataTimeRef}] a record is not tagged in GPS time (time\_ref \textasciitilde{}= "G")
 \item[\texttt{gracefoReading:\allowbreak{}*, referenceSystem:\allowbreak{}*}] propagated unwrapped
@@ -1727,10 +1736,10 @@ info & 1x1 & struct & - & .backend, .drivers (struct actually used: f107 f107a a
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputShape}] lla not 3xK or K differs from epoch
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputDrivers}] no sw and no Drivers; sw not of the celestrak family; Drivers or LocalSolarTime\_h malformed
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputExponential}] "exponential" without a complete Exponential struct
-\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}numericNaN}] NaN in lla or in the drivers
+\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}numericNaN}] NaN in lla or in the drivers, or a non-finite density, species density or temperature from a model backend (a NaN density would silently zero the drag)
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}depMissing}] the backend's MEX is not built (e.g. its model source not placed in \textless{}pool\textgreater{}/ModelSources)
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputOption}] LocalSolarTime\_h given to msis21, which forms local time itself
-\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputRange}] dtm2020 below 150 km
+\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputRange}] \textbar{}latitude\textbar{} \textgreater{} pi/2 (degrees passed as radians); msis00 or msis21 below 0 km, dtm2020 below 150 km; a driver outside its physical range (f107, f107a, f107bar \textless{}= 0; ap, kp3, kp24 \textless{} 0)
 \item[\texttt{NonGravForces:\allowbreak{}dtm2020Gateway:\allowbreak{}*}] path, coefficient file and screening errors of the gateway, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}msis21Gateway:\allowbreak{}*}] path, parameter file and screening errors of the gateway, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}*}] from sw.query, unwrapped
@@ -1809,7 +1818,7 @@ S & 1x1 & struct & - & .kind "swarm" ("combined" with 'Fallback'), .fallback (th
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}dataDay}] S.at at an epoch whose day has no factor (no file covers it, or fewer than MinRecords records) and no 'Fallback' was given
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputFallback}] 'Fallback' is not an env.densityDriverScale result, or was formed for another density model
 \item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}*}] propagated from the fallback on a day without Swarm
-\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputRange}] S.at at a height further outside the bracket than its width, or h not 1xK
+\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputRange}] S.at at a height further outside the bracket than its width, h not 1xK, or h not finite
 \item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}*, NonGravForces:\allowbreak{}density:\allowbreak{}*}] propagated unwrapped
 \end{description}
 
@@ -1932,6 +1941,7 @@ v\_\allowbreak{}gcrs & 3xK & double & m/\allowbreak{}s & Satellite velocity, GCR
 \endlastfoot
 Eop & 1x1 & struct & - & referenceSystem.readEop result, or a file path; required by "corotation" and "hwm14" (no default: the rotation cannot be guessed, rule R5) \\
 Wind\_\allowbreak{}m\_\allowbreak{}s & 3xK & double & m/\allowbreak{}s & Air velocity in GCRS to subtract in addition, default [] (none) \\
+Rotation & 1x2 & cell & - & \{R, Rdot\}, 3x3xK each, from referenceSystem.rotationItrsToGcrs(epoch, 'Eop', Eop) for these epochs; given, the rotation is not computed again (a caller that needs R itself, such as Model, computes it once). Default \{\} (computed here) \\
 SpaceWeather & 1x1 & struct & - & io.spaceWeather (celestrak family): the current 3-hour ap at each epoch. "hwm14" only. \\
 Ap & 1x1\textbar{}\allowbreak{}1xK & double & 2 nT & The current 3-hour ap, given instead of SpaceWeather. "hwm14" only. \\
 Disturbed & 1x1 & logical & - & "hwm14": add DWM07 (default true, which needs an ap source); false: quiet-time winds only \\
@@ -1964,6 +1974,7 @@ info & 1x1 & struct & - & .model, .corotation\_m\_s (3xK, the term removed), .hw
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRange}] "hwm14" at a position below the ellipsoid (the model does not return there)
 \item[\texttt{NonGravForces:\allowbreak{}hwm14Gateway:\allowbreak{}*}] the gateway's refusals, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}numericNaN}] NaN/Inf in r, v or the supplied wind
+\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRotation}] 'Rotation' not \{R, Rdot\} with R and Rdot 3x3xK
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
 \end{description}
 
@@ -1974,7 +1985,8 @@ info & 1x1 & struct & - & .model, .corotation\_m\_s (3xK, the term removed), .hw
 \begin{lstlisting}
 nu = NonGravForces.env.eclipseFactor(r, r_sun)                       % conical
 [nu, info] = NonGravForces.env.eclipseFactor(r, r_sun, 'Model', "cylindrical")
-[nu, info] = NonGravForces.env.eclipseFactor(r, r_sun, 'Model', "solaarsCF", 'EclipticNormal', e)
+[nu, info] = NonGravForces.env.eclipseFactor(r, r_sun, 'Model', "solaarsCF")
+[nu, info] = NonGravForces.env.eclipseFactor(r, r_sun, 'Model', "solaarsCF", 'SpinAxis', p)
 [nu, info] = NonGravForces.env.eclipseFactor(r, r_sun, 'Moon', r_moon)  % Earth x Moon factor
 \end{lstlisting}
 
@@ -2012,7 +2024,8 @@ r\_\allowbreak{}sun & 3xK\textbar{}\allowbreak{}3x1 & double & m & Earth -\textg
 \endlastfoot
 Model & 1x1 & string & - & "conical" (default) \textbar{} "cylindrical" \textbar{} "solaarsCF" \\
 Moon & 3xK\textbar{}\allowbreak{}3x1 & double & m & Earth -\textgreater{} Moon vector; adds the lunar factor. Default [] (no lunar shadow). \\
-EclipticNormal & 3xK\textbar{}\allowbreak{}3x1 & double & - & Unit normal of the ecliptic in the frame of r (e.g. r\_sun x v\_sun normalised, as radiationSources measures it). Required for solaarsCF, ignored otherwise. Default []. \\
+SpinAxis & 3xK\textbar{}\allowbreak{}3x1 & double & - & Unit vector of the Earth's spin axis in the frame of r; solaarsCF only. Default [0;0;1], the GCRS z axis (0.11 deg from the CIP in 2020; its effect on rE in ACCURACY). \\
+EclipticNormal & 3xK\textbar{}\allowbreak{}3x1 & double & - & NO LONGER USED (since 2026-12-04, solaarsCF maps the oblateness along the spin axis). Accepted for compatibility and checked to be a finite real unit 3xK / 3x1. Default []. \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -2030,14 +2043,16 @@ EclipticNormal & 3xK\textbar{}\allowbreak{}3x1 & double & - & Unit normal of the
 \bottomrule
 \endlastfoot
 nu & 1xK & double & - & Fraction of the solar radiation, in [0, 1]. \\
-info & 1x1 & struct & - & .model, .earth (1xK Earth factor), .moon (1xK or []), .radiusEarth\_m, .radiusMoon\_m, .radiusSun\_m, .solaars (struct rR\_Mm, rE\_Mm 1xK, oblatenessScale, clampedCount; solaarsCF only), .provenance. \\
+info & 1x1 & struct & - & .model, .earth (1xK Earth factor), .moon (1xK or []), .radiusEarth\_m, .radiusMoon\_m, .radiusSun\_m, .solaars (struct rR\_Mm, rE\_Mm 1xK, oblatenessScale 1xK = a/b\_p, the apparent flattening seen from the Sun, clampedCount; solaarsCF only), .provenance. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputShape}] r not 3xK; r\_sun, Moon or EclipticNormal not 3xK / 3x1
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputNotReal}] a complex r, r\_sun, Moon, SpinAxis or EclipticNormal
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}numericNaN}] NaN/Inf in a position
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputEclipticNormal}] solaarsCF without EclipticNormal, or not unit
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputEclipticNormal}] EclipticNormal given and not unit
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputSpinAxis}] SpinAxis not unit (solaarsCF)
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
 \end{description}
 
@@ -2114,6 +2129,7 @@ tiles & 1x1 & struct & - & .backend, .grid, .radius\_m, .M (tiles, 0 for pointSo
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputGrid}] grid not two positive integers (every backend but pointSource)
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputShape}] r not 3xK or epoch not an epoch struct
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}numericNaN}] NaN/Inf in r
+\item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputNotReal}] r complex
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputRange}] \textbar{}r\textbar{} \textless{}= R (inside the Earth, or below the reference level of ceres or ceresClimatology)
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputCeres}] ceres without a usable 'Ceres' or 'RotationItrsToGcrs', 'Ceres' given to another backend, or 'RotationItrsToGcrs' given to knocke or pointSource
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}dataRange}] an epoch outside the months the 'Ceres' struct holds, or outside the nodes of the 'Climatology' grids
@@ -2145,7 +2161,7 @@ B = NonGravForces.env.magneticField(coeff, rItrs, 'Rotation', M)          % e.g.
 \bottomrule
 \endlastfoot
 coeff & 1x1 & struct & nT & io.igrfCoefficients result evaluated at an epoch (.g, .h (nMax+1)x(nMax+1), indexed [n+1, m+1]; .nMax; .year) \\
-rItrs & 3xK & double & m & Positions, Earth-fixed (ITRS), geocentric, \textbar{}r\textbar{} \textgreater{} 0 \\
+rItrs & 3xK & double & m & Positions, Earth-fixed (ITRS), geocentric, \textbar{}r\textbar{} \textgreater{}= 3480 km (the core-mantle boundary, below which the internal-field expansion is not valid) \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -2188,7 +2204,7 @@ info & 1x1 & struct & - & .itrs\_T (3xK Earth-fixed), .northEastDown\_T (3xK, ge
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputCoefficients}] coeff has no g/h at an epoch (pass 'Epoch' to io.igrfCoefficients)
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputShape}] rItrs not 3xK, or Rotation not 3x3 or 3x3xK
-\item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputRange}] \textbar{}r\textbar{} = 0, or MaxDegree outside 1..nMax
+\item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputRange}] \textbar{}r\textbar{} \textless{} 3480 km (inside the core, where the field's sources are), or MaxDegree outside 1..nMax
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}numericNaN}] NaN/Inf in rItrs, the coefficients or Rotation
 \end{description}
 
@@ -2239,7 +2255,7 @@ options & 1x1 & NonGravForces.\allowbreak{}Options & - & srp.*, erp.*, sun.sourc
 Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result; required for sun.source "rs.de440". Default []. \\
 Sun & 3xK & double & m & Caller-supplied Earth -\textgreater{} Sun vector (GCRS) that REPLACES the ephemeris (info.sunSource "caller"): for tests and external ephemerides. Default []. \\
 Moon & 3xK & double & m & Caller-supplied Earth -\textgreater{} Moon vector, used with 'Sun' when srp.lunarEclipse is true. Default []. \\
-EclipticNormal & 3xK & double & - & Caller-supplied unit ecliptic normal, needed with 'Sun' when srp.eclipse is solaarsCF (the ephemeris path measures it as r\_sun x v\_sun). Default []. \\
+EclipticNormal & 3xK & double & - & NO LONGER USED (since 2026-12-04: solaarsCF maps the Earth's oblateness along the spin axis, GCRS z, not the ecliptic normal; eclipseFactor). Accepted for compatibility and passed on, where it is checked to be a unit 3xK. Default []. \\
 Ceres & 1x1 & struct & - & io.importCERES result; erp.backend ceres only. Default []. \\
 Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results; erp.backend ceresClimatology only. Default []. \\
 RotationItrsToGcrs & 3x3xK & double & - & ITRS-\textgreater{}GCRS rotation; erp.backend ceres and ceresClimatology only. Default []. \\
@@ -2265,7 +2281,7 @@ info & 1x1 & struct & - & .sunSource (Options value or "caller"), .sunDistance\_
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputShape}] epoch not an epoch struct, r not 3xK, q not 4xK, or K differs from epoch; a caller 'Sun' not a finite 3xK, or given without 'EclipticNormal' (solaarsCF) or without 'Moon' (srp.lunarEclipse)
+\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputShape}] epoch not an epoch struct, r not 3xK, q not 4xK, or K differs from epoch; a caller 'Sun' not a finite 3xK, or given without 'Moon' (srp.lunarEclipse)
 \item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}numericNaN}] NaN/Inf in r or q
 \item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}depKernel}] sun.source rs.de440 without 'Ephemeris'
 \item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputCeres}] 'Ceres', 'Climatology' or 'RotationItrsToGcrs' given with erp.backend none
@@ -2326,7 +2342,7 @@ and OPTIONALLY (added 2026-09-07, LP-4)
 \end{lstlisting}
 NAME-VALUE 'Mass\_kg' (added 2026-09-15, LP-C F10): the spacecraft mass a Model divides by when it is given no 'Mass' of its own; NaN (the default) means unknown, and a Model built on such a macro model refuses to guess.
 
-Validation at construction is the ONLY validation: kernels trust the packed arrays. Energy closure \textbar{}a+s+d-1\textbar{} \textless{}= 1e-6 in both bands, unit normals to 1e-5 (the handbook prints sin/cos 50 deg to six digits, whose norm is 1 - 7.3e-7, measured): the packed N holds the normals RENORMALISED to unit length (decided 2026-09-07, HANDOVER O-2: the printed digits are a truncation of a unit vector, so one renormalisation here restores the authority's intent and no kernel renormalises), while panels(k).normal keeps the value as given; positive areas, finite centroids or all-NaN. Vertices, when given: planar to 1 mm about the normal, polygon area within 5 \% of area\_m2 (the polygons are derived from exterior dimensions, the areas are the printed authority), and wound counter-clockwise (a clockwise polygon is refused, never flipped), and a finite centroid\_m within 5 cm of the polygon's area centroid (R1).
+Validation at construction is the ONLY validation: kernels trust the packed arrays. Energy closure \textbar{}a+s+d-1\textbar{} \textless{}= 1e-6 in both bands, unit normals to 1e-5 (the handbook prints sin/cos 50 deg to six digits, whose norm is 1 - 7.3e-7, measured): the packed N holds the normals RENORMALISED to unit length (decided 2026-09-07, HANDOVER O-2: the printed digits are a truncation of a unit vector, so one renormalisation here restores the authority's intent and no kernel renormalises), while panels(k).normal keeps the value as given; positive areas, finite centroids or all-NaN. Vertices, when given: planar to 1 mm about the normal, polygon area within 5 \% of area\_m2 (the polygons are derived from exterior dimensions, the areas are the printed authority), wound counter-clockwise (a clockwise polygon is refused, never flipped), simple (no two edges cross or touch; convex or not: geom.selfShadow handles both since 2026-12-04), and a finite centroid\_m within 5 cm of the polygon's area centroid (R1).
 
 
 \subsubsection*{PROPERTIES (read-only)}
@@ -2379,7 +2395,7 @@ Mass\_\allowbreak{}kg & 1x1 & double & kg & Spacecraft mass; default NaN (a Mode
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputPanels}] missing field; an area not finite and positive; a heatCapacity\_J\_m2K \textless{}= 0; internalShare or Mass\_kg invalid
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputEnergy}] a+s+d \textasciitilde{}= 1 in a band
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputNormal}] non-unit normal
-\item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputVertices}] vertices not 3xV, not planar, area off by \textgreater{} 5 \%, wound clockwise, or centroid\_m \textgreater{} 5 cm from the polygon centroid
+\item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputVertices}] vertices not 3xV, not planar, area off by \textgreater{} 5 \%, wound clockwise, self-intersecting, or centroid\_m \textgreater{} 5 cm from the polygon centroid
 \end{description}
 
 \subsection{\texttt{NonGravForces.geom.graceFO}}
@@ -2539,7 +2555,7 @@ mm = NonGravForces.geom.boxWing([Lx Ly Lz], optics, 'Array', arr, 'Name', "MySat
 \endfoot
 \bottomrule
 \endlastfoot
-dims & 1x3 & double & m & [Lx Ly Lz] edge lengths of the bus, positive \\
+dims & 1x3 & double & m & [Lx Ly Lz] edge lengths of the bus, in [1e-3, 1e3] m \\
 optics & 1x1 & struct & - & .bus and (if 'Array' is given) .array, each with fields vis (1x3 [abs spec diff], sums to 1) and ir (1x3 [emis spec diff], sums to 1) \\
 \end{longtable}
 
@@ -2582,7 +2598,7 @@ mm & 1x1 & NonGravForces.\allowbreak{}geom.\allowbreak{}MacroModel &  & 6 + P pl
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputDims}] dims not three positive finite lengths
+\item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputDims}] dims not three finite lengths in [1e-3, 1e3] m
 \item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputOptics}] optics lacks .bus.vis/.bus.ir (or .array.vis/.array.ir when arrays are given), or a vis/ir triple does not have three elements
 \item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputArray}] an array entry lacks area\_m2/normal/centroid\_m, its area is not a positive scalar, or its normal is not 3-element unit (1e-5)
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}*}] from the constructor: inputEnergy when a vis/ir triple does not sum to 1, inputPanels for a non-positive HeatCapacity\_J\_m2K or Mass\_kg
@@ -2614,7 +2630,7 @@ f = NonGravForces.geom.selfShadow(macro, dir_body, 'Method', "lut", 'Lut', lut) 
 \bottomrule
 \endlastfoot
 macro & 1x1 & NonGravForces.\allowbreak{}geom.\allowbreak{}MacroModel & - & With vertices on every plate (hasVertices) \\
-dir\_\allowbreak{}body & 3xK & double & - & Unit directions from the body, body frame; [] with Method "lut" returns only the table \\
+dir\_\allowbreak{}body & 3xK & double & - & Unit directions from the body, body frame; [] (0x0) with Method "lut" returns only the table; a 3x0 list returns an N x 0 (or 1 x 0) f \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -2816,7 +2832,8 @@ info & 1x1 & struct & - & .model, .absorbed\_W\_m2 (NxK q\_abs), .internal\_W\_m
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputMacro}] not a MacroModel; transient with a NaN or non-positive heat capacity
-\item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputSources}] src lacks dir/P/band or its sizes disagree
+\item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputSources}] src lacks dir/P/band, its sizes disagree, or a band is not "vis" \textbar{} "ir"
+\item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputRange}] a source pressure src.P \textless{} 0
 \item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputShape}] Exposed not NxKxM in [0,1]; transient with T0\_K not N finite values \textgreater{}= 0, or Epoch not an epoch struct of K strictly increasing entries
 \item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}inputInternal}] InternalPower\_W \textgreater{} 0 without a share summing to 1
 \item[\texttt{NonGravForces:\allowbreak{}thermalState:\allowbreak{}numericNaN}] NaN/Inf in the sources or the result
@@ -2968,7 +2985,7 @@ report & 1x1 & struct & - & .nadirAngle\_deg (1xK, body +Z vs -r/\textbar{}r\tex
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}checkAttitudeSense:\allowbreak{}inputShape}] q not 4xK, r or v not 3xK, or NaN/Inf
+\item[\texttt{NonGravForces:\allowbreak{}checkAttitudeSense:\allowbreak{}inputShape}] q not 4xK, r or v not 3xK, K = 0 (no epoch; until 2026-12-04 a 1x0 ok was returned), or NaN/Inf
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
 \end{description}
 
@@ -3133,6 +3150,7 @@ info & 1x1 & struct & - & .model, .CD, .CL (same size as Cp), .CpIncident and .C
 \item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}inputCd}] constantCd without a positive Cd
 \item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}inputSpecular}] maxwell without a SpecularFraction in [0, 1]
 \item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}numericNaN}] NaN or Inf in an input
+\item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}numericComplex}] a complex input (erfc would raise MATLAB:erfc:notFullReal)
 \end{description}
 
 \subsection{\texttt{NonGravForces.kernel.accommodation}}
@@ -3246,9 +3264,9 @@ info & 1x1 & struct & - & .K, .pressureO\_Pa (walker2014, sesam), .meanMass\_amu
 \endlastfoot
 macro & 1x1 & MacroModel &  & Panel model (areas A, normals N in body frame) \\
 rho & 1xK & double & kg/\allowbreak{}m\textasciicircum{}3 & Total mass density (env.density); used by constantCd and reported for the species-sum check \\
-species & 8xK & double & 1/\allowbreak{}m\textasciicircum{}3 & Number densities in const.speciesName order (env.density); may be [] for constantCd \\
+species & 8xK & double & 1/\allowbreak{}m\textasciicircum{}3 & Number densities in const.speciesName order (env.density), \textgreater{}= 0; may be [] for constantCd \\
 T\_\allowbreak{}K & 1xK & double & K & Gas kinetic temperature at the satellite (density's T(2,:)); may be [] for constantCd \\
-vrel\_\allowbreak{}body & 3xK & double & m/\allowbreak{}s & Satellite velocity relative to the gas, body frame, \textbar{}v\textbar{} \textgreater{} 0 \\
+vrel\_\allowbreak{}body & 3xK & double & m/\allowbreak{}s & Satellite velocity relative to the gas, body frame, 1e-3 \textless{}= \textbar{}v\textbar{} \textless{}= 299792458 (below and above, the closed forms overflow: 1/(2 s\textasciicircum{}2) at \textbar{}v\textbar{} \textless{} \textasciitilde{}1e-151, (1/2)\textbar{}v\textbar{}\textasciicircum{}2 at \textbar{}v\textbar{} \textgreater{} \textasciitilde{}1e154, NaN without this limit; measured 2026-12-04) \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -3288,15 +3306,15 @@ Shadow & NxK & double\textbar{}\allowbreak{}struct & - & Self-shadowing: a geom.
 \bottomrule
 \endlastfoot
 F & 3xNxK & double & N & Force on each plate, body frame \\
-info & 1x1 & struct & - & .gamma (NxK), .theta\_rad (NxK), .speed\_m\_s (1xK), .speedRatio (8xK, NaN for constantCd), .Cp .Ctau (NxK, mass-weighted mixture coefficients per unit rho, shadowing included), .rhoSpecies\_kg\_m3 (1xK, sum of n\_j m\_j), .model, .shadow ("none" \textbar{} "fraction" \textbar{} "flow"), .provenance \\
+info & 1x1 & struct & - & .gamma (NxK), .theta\_rad (NxK), .speed\_m\_s (1xK), .speedRatio (8xK, NaN for constantCd), .Cp .Ctau (NxK, mass-weighted mixture coefficients per unit rho, shadowing included in every form: the flow ratios, the plain NxK fraction and constantCd's beam fraction alike, so F = (1/2)\textbar{}v\textbar{}\textasciicircum{}2 A rhoSpecies [Cp (-n) + Ctau t]), .rhoSpecies\_kg\_m3 (1xK, sum of n\_j m\_j), .model, .shadow ("none" \textbar{} "fraction" \textbar{} "flow"), .provenance \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputMacro}] macro is not a NonGravForces.geom.MacroModel
 \item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputModel}] 'Model' missing or not in the set, or its required options absent
-\item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputShape}] rho, species, T\_K, vrel\_body, Alpha or Shadow with the wrong shape
-\item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputRange}] \textbar{}v\textbar{} = 0, rho \textless{} 0, T\_K \textless{}= 0, Tw \textless{}= 0, a fraction or a number/normal ratio outside [0, 1] (the tangential ratio is signed and need only be finite), or an accommodation struct's alpha/coverage/alphaSubstrate outside [0, 1]
+\item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputShape}] rho, species, T\_K, vrel\_body, Alpha, Tw\_K or Shadow with the wrong shape
+\item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}inputRange}] \textbar{}v\textbar{} outside [1e-3, 299792458] m/s, rho \textless{} 0, a species density \textless{} 0 (sentman/maxwell), T\_K \textless{}= 0, Tw \textless{}= 0, a fraction or a number/normal ratio outside [0, 1] (the tangential ratio is signed and need only be finite), or an accommodation struct's alpha/coverage/alphaSubstrate outside [0, 1]
 \item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}numericNaN}] NaN/Inf in an input
 \item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}*}] propagated from the coefficient model (e.g. inputCd, inputSpecular)
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}*}] propagated when a numeric Alpha is validated
@@ -3368,9 +3386,10 @@ info & 1x1 & struct & - & .absorbed\_W\_m2 (NxK, a P c gamma f summed over sourc
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}inputMacro}] macro is not a MacroModel
 \item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}inputSources}] src lacks .dir/.P/.band, shapes disagree, band not vis\textbar{}ir, or a direction is not a unit vector (1e-9)
-\item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}inputShape}] Shadow not NxKxM
+\item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}inputShape}] Shadow not NxKxM (a fourth dimension included)
 \item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}inputRange}] P \textless{} 0 or Shadow outside [0, 1]
 \item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}numericNaN}] NaN/Inf in src or Shadow
+\item[\texttt{NonGravForces:\allowbreak{}radiationPanelForce:\allowbreak{}numericComplex}] src.dir, src.P or Shadow is complex
 \end{description}
 
 \subsection{\texttt{NonGravForces.kernel.thermalRecoil}}
@@ -3423,6 +3442,7 @@ info & 1x1 & struct & - & .emitted\_W\_m2 (NxK, eps sigma T\textasciicircum{}4),
 \item[\texttt{NonGravForces:\allowbreak{}thermalRecoil:\allowbreak{}inputShape}] T\_K is not NxK
 \item[\texttt{NonGravForces:\allowbreak{}thermalRecoil:\allowbreak{}inputRange}] a negative temperature
 \item[\texttt{NonGravForces:\allowbreak{}thermalRecoil:\allowbreak{}numericNaN}] NaN/Inf in T\_K
+\item[\texttt{NonGravForces:\allowbreak{}thermalRecoil:\allowbreak{}numericComplex}] T\_K is complex
 \end{description}
 
 \subsection{\texttt{NonGravForces.kernel.assemble}}
@@ -3493,6 +3513,7 @@ info & 1x1 & struct & - & .lever\_m (3xN, c\_k - r\_cm), .N, .K, .provenance \\
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}inputMacro}] macro is not a MacroModel
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}inputShape}] Fk not 3xNxK with N = macro.n, or CentreOfMass not 3x1
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}numericNaN}] NaN/Inf in Fk or CentreOfMass, or non-finite panel centroids
+\item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}numericComplex}] Fk or CentreOfMass is complex
 \end{description}
 
 \subsection{\texttt{NonGravForces.kernel.bodyTorques}}
@@ -3683,7 +3704,7 @@ info & 1x1 & struct & - & .what, .wrt, .unit (the parameter's unit as a string),
 \bottomrule
 \endlastfoot
 macro & 1x1 & MacroModel & - & Panel model: areas, unit normals, centroids, optics \\
-gas & 1x1 & struct & - & .rho 1x1 kg/m\textasciicircum{}3 total mass density (used by constantCd) .species 8x1 1/m\textasciicircum{}3 number densities in const.speciesName order, or [] for constantCd .T\_K 1x1 K gas kinetic temperature (density's T(2)). READ ONLY by sentman and maxwell: constantCd neither reads nor validates it, so the NaN that env.density("exponential") returns by design is legal .vrel\_body 3x1 m/s satellite velocity relative to the gas, body frame, \textbar{}v\textbar{} \textgreater{} 0 .shadow Nx1 self-shadow fraction of each plate for the gas stream in [0,1], or [] for all 1 \\
+gas & 1x1 & struct & - & .rho 1x1 kg/m\textasciicircum{}3 total mass density (used by constantCd) .species 8x1 1/m\textasciicircum{}3 number densities in const.speciesName order, \textgreater{}= 0, or [] for constantCd .T\_K 1x1 K gas kinetic temperature (density's T(2)). READ ONLY by sentman and maxwell: constantCd neither reads nor validates it, so the NaN that env.density("exponential") returns by design is legal .vrel\_body 3x1 m/s satellite velocity relative to the gas, body frame, 1e-3 \textless{}= \textbar{}v\textbar{} \textless{}= 299792458 (kernel.dragPanelForce) .shadow Nx1 self-shadow fraction of each plate for the gas stream in [0,1], or [] for all 1 \\
 src & 1x1 & struct & - & .dir 3xM unit vectors satellite -\textgreater{} source, body frame .P Mx1 Pa radiation pressure (the eclipse factor is already inside the Sun's) .band 1xM string "vis" \textbar{} "ir" .shadow NxM per plate and source in [0,1], or [] for all 1 M = 0 is legal and gives no radiation force \\
 Tpanel\_\allowbreak{}K & Nx1 & double & K & Plate temperatures (geom.thermalState), \textgreater{}= 0, or [] for no thermal recoil (Options.thermal.model == "none") \\
 \end{longtable}
@@ -3728,7 +3749,7 @@ CentreOfMass & 3x1 & double & m & Torque reference point, default macro.centreOf
 \endlastfoot
 F & 3x3 & double & N & Total force, body frame; columns drag \textbar{} radiation \textbar{} thermal \\
 tau & 3x3 & double & N m & Torque about CentreOfMass, same column order \\
-info & 1x1 & struct & - & .Fk 3xNx3 per-panel forces, pages in the same order .gamma Nx1 n.v of the gas stream, .theta\_rad Nx1 .speedRatio 8x1 per species (NaN for constantCd) .Cp .Ctau Nx1 mixture coefficients per unit rho .absorbed\_W\_m2 Nx1 (before CrScale), .emitted\_W\_m2 Nx1 .model, .backend "mex", .kernelVersion, .provenance \\
+info & 1x1 & struct & - & .Fk 3xNx3 per-panel forces, pages in the same order .gamma Nx1 n.v of the gas stream, .theta\_rad Nx1 .speedRatio 8x1 per species (NaN for constantCd) .Cp .Ctau Nx1 mixture coefficients per unit rho, the gas shadow fraction included (as kernel.dragPanelForce's info) .absorbed\_W\_m2 Nx1 (before CrScale), .emitted\_W\_m2 Nx1 .model, .backend "mex", .kernelVersion, .provenance \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -3738,8 +3759,9 @@ info & 1x1 & struct & - & .Fk 3xNx3 per-panel forces, pages in the same order .g
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputModel}] 'Model' missing, unknown, or missing its required options
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputShape}] a field of gas or src, Tpanel\_K or CentreOfMass has the wrong shape
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputSources}] src lacks dir/P/band, a band is not vis\textbar{}ir, or a direction is not a unit vector
-\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputRange}] \textbar{}v\textbar{} = 0, rho \textless{} 0, T \textless{}= 0 (sentman/maxwell), alpha outside [0,1], Tw\_K \textless{}= 0, P \textless{} 0, Tpanel\_K \textless{} 0, a shadow outside [0,1]
-\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}numericNaN}] NaN or Inf in an input the model reads, or a non-finite CentreOfMass or panel centroid (no torque can be formed)
+\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputRange}] \textbar{}v\textbar{} outside [1e-3, 299792458] m/s, rho \textless{} 0, a species density \textless{} 0, T \textless{}= 0 (sentman/maxwell), alpha outside [0,1], Tw\_K \textless{}= 0, P \textless{} 0, Tpanel\_K \textless{} 0, a shadow outside [0,1]
+\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}numericNaN}] NaN or Inf in an input the model reads (Alpha, Tw\_K, SpecularFraction and Cd included), or a non-finite CentreOfMass or panel centroid (no torque can be formed)
+\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}numericComplex}] a complex input
 \item[\texttt{NonGravForces:\allowbreak{}kernelGateway:\allowbreak{}*}] raised by the C gateway; reaching one means a contract above let something through
 \end{description}
 
@@ -3761,7 +3783,7 @@ B                = M.budget(epoch, r, v, q)                      % per-effect ta
 \end{lstlisting}
 
 \subsubsection*{METHOD NAME-VALUE ARGUMENTS}
-Every method takes 'Frame', "body" (default) or "gcrs". These are the rest, and none of them appeared in this help until 2026-09-18: a caller could pass them, the code validated them, and the class that is this toolbox's single point of access described them nowhere.
+Every method takes 'Frame', "body" (default) or "gcrs". These are the rest.
 
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{1.80cm}>{\footnotesize\raggedright\arraybackslash}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{4.60cm}@{}}
 \toprule
@@ -3779,9 +3801,10 @@ Every method takes 'Frame', "body" (default) or "gcrs". These are the rest, and 
 torque, evaluate & B\_\allowbreak{}body & 3xK & double & T & Magnetic field at the satellite, BODY frame. Required by the magnetic torque and by nothing else; default [] and the term is omitted. Get it from env.magneticField, rotated to the body. \\
 torque, evaluate & Dipole\_\allowbreak{}Am2 & 3x1 & double & A m\textasciicircum{}2 & Residual magnetic dipole of the spacecraft, body frame; default []. The torque is m x B, so BOTH of these are needed or neither is: one alone leaves the term out silently. torques.magnetic must also be true. \\
 accel, evaluate & T0\_\allowbreak{}K & Nx1 & double & K & Initial panel temperatures for a TRANSIENT thermal model (the standard preset), one per panel; default [] and the steady state at the call's FIRST epoch is the start, so pass the last column of info.temperature\_K to carry the walls from one call into the next (series does this between its chunks). Ignored by thermal.model "none" and "steadyState". \\
+accel & DensityFactor & 1xK & double & - & A positive factor per epoch on the density and every species density, applied after the Model's own 'DensityScale'; default [] (none). For app.densityInversion's iteration under a computed accommodation, where the gas force is not linear in the density. \\
 series & Quantities & 1xQ & string & - & "accel" (default), "torque", or both. Selects which columns the timetable carries; a torque column costs the torque reduction, which accel alone does not pay for. \\
 partials & Method & 1x1 & string & - & "" (default: the Options' partials.method), "analytic" or "finiteDiff". analytic uses kernel.partials' closed forms; finiteDiff is a central difference in the parameter, for cross-checking the analytic form. A complex step is NOT offered and is refused by name: MATLAB's erf, erfc and every norm in the chain discard the imaginary part (measured 2026-09-08). \\
-partials & WithRespectTo & 1xP & string & - & Any of "r", "v" (default ["r" "v"]), "cdScale", "crScale", "alpha". alpha is refused unless drag.accommodation is "fixed" (every other model computes its own), and under finiteDiff when it sits on the edge of [0, 1]. \\
+partials & WithRespectTo & 1xP & string & - & Any of "r", "v" (default ["r" "v"]), "cdScale", "crScale", "alpha". alpha is refused unless drag.accommodation is "fixed" (every other model computes its own), and under finiteDiff when it sits on the edge of [0, 1]. Under thermal.model "transient" the r and v columns hold the call's own wall temperatures fixed: the walls carry the arc's HISTORY, not a function of the state at that epoch, so d a\_k / d x\_k has no thermal part and does not depend on where the call started (as the native gradient of app.DynamicsSource, whose temperatures are a table in time). \\
 \end{longtable}
 The Model owns the packed macro model, the attitude provider, the mass, the Earth-orientation, space-weather, ephemeris and CERES sources, the resolved Options and the self-shadow table. It computes forces and torques and nothing else: time, frames and attitude kinematics are referenceSystem, reading is gracefoReading, integration is gjToolbox (through app.DynamicsSource).
 
@@ -3883,7 +3906,7 @@ info & 1x1 & struct & .method .frame .stateStep .analytic .K .provenance \\
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputMacro}] macro is not a MacroModel
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputOptions}] options is not an Options object, or its choices contradict each other (alpha beside a non-fixed accommodation, maxwell without a specular fraction, walker2014 without a surface mass, internal power without shares, geom.flowShadow table beside selfShadow raycast, a 'DensityScale' with drag.densityScale "none", of the other kind, or formed for another drag.density)
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputMass}] no 'Mass' and no mass on the macro model, or 'Mass' not a positive mass / massModel
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputState}] epoch, r, v or q disagree in size, or are not finite, or the attitude provider returned the wrong number of quaternions
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputState}] epoch, r, v or q disagree in size, or are not finite, or the attitude provider returned the wrong number of quaternions, or 'DensityFactor' is not 1xK, finite and positive
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputAttitude}] no q was given and the Model has no attitude provider
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependEop}] evaluated without 'Eop'
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependWeather}] evaluated without 'SpaceWeather' or 'Exponential' for the density backend, or without 'SpaceWeather' for drag.wind hwm14
@@ -4290,14 +4313,16 @@ Native & 1x1 & logical & - & Publish the compiled entry (default true) \\
 Gravity & 1x1 & object & - & Another gjToolbox.DynamicsSource added before this one; default [] \\
 Margin\_\allowbreak{}s & 1x1 & double & s & Table margin beyond the stencil span (default 3600) \\
 TableStep\_\allowbreak{}s & 1x1 & double & s & Table spacing (default 60) \\
+ThermalStep\_\allowbreak{}s & 1x1 & double & s & thermal.model transient: the largest spacing of the wall-temperature table, which has its OWN grid (default 5): TableStep\_s / ceil( TableStep\_s / ThermalStep\_s), so its nodes include the time tables' nodes. Ignored by the other thermal models \\
 ThermalOrbit & 1x1 & struct & - & thermal.model transient only, and required by it: the reference orbit (.epoch, a referenceSystem epoch struct with K increasing entries; .r and .v, 3xK in GCRS, m and m/s; e.g. the three outputs of io.readGNV1B packed into a struct) along which prepare() integrates the wall temperatures; it must cover the tables' span and should start well before it (the walls start from the steady state at its first epoch). Default struct() \\
 \end{longtable}
 
 \subsubsection*{PROPERTIES (beyond the interface's)}
 \begin{lstlisting}
 model, epoch, attitudeSource, alongVelocity, parameters, native, gravity, margin_s,
-tableStep_s, thermalOrbit, tables (the prepared tables: .nT, .nb, .breakpoints, .handle,
-.tPanel, .scale, ...), StateSize (3), ParameterRule, Vectorized (true)
+tableStep_s, thermalStep_s, thermalOrbit, tables (the prepared tables: .nT, .nb, .breakpoints,
+.handle, .tPanel and its grid .thT0 .thDt .thN, .scale, ...), StateSize (3), ParameterRule,
+Vectorized (true)
 \end{lstlisting}
 
 \subsubsection*{METHODS}
@@ -4315,7 +4340,7 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputModel}] model is not a scalar NonGravForces.Model; its options cannot be served (raycast; a non-slerp attitude provider; transient thermal without 'ThermalOrbit' or with 'Native' false); the Model lacks what its options need (Eop, the attitude provider, SpaceWeather, Ceres, DensityScale, Exponential); 'Parameters' outside cdScale/crScale; 'Margin\_s' \textless{} 0 or 'TableStep\_s' \textless{}= 0; accel() given a non-scalar t or mismatched R, V; diagnostics() without Native
+\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputModel}] model is not a scalar NonGravForces.Model; its options cannot be served (raycast; a non-slerp attitude provider; transient thermal without 'ThermalOrbit' or with 'Native' false); the Model lacks what its options need (Eop, the attitude provider, SpaceWeather, Ceres, DensityScale, Exponential); 'Parameters' outside cdScale/crScale; 'Margin\_s' \textless{} 0, 'TableStep\_s' or 'ThermalStep\_s' \textless{}= 0; accel() given a non-scalar t or mismatched R, V; diagnostics() without Native
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}unsupportedOption}] erp.backend ceresClimatology or drag.density dtm2020, which have no native evaluator; use Model.accel or series instead
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputEpoch}] no 'Epoch' (or a zoned one), or a context Epoch that disagrees
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputGravity}] 'Gravity' is not a gjToolbox.DynamicsSource, or (Native) publishes no NativeEntry
@@ -4323,6 +4348,8 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}dataRange}] the attitude nodes or 'ThermalOrbit' do not cover the tables' span (span plus the margin); a space-weather file that does not cover it raises io.spaceWeather's own error
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}dataRange}] native evaluation outside its domain: t outside the tables, a UTC day without a density scale, a height too far outside Swarm's bracket, hwm14 below the ellipsoid
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}numericModel}] native evaluation failed otherwise (e.g. the gravity entry)
+\item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputShape}] accel() given more columns than the run's 'MaxColumns' (the native block buffers are sized by it)
+\item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputClass}] accel() given t, R or V that are not real double (single, say)
 \item[\texttt{gjToolbox:\allowbreak{}dynamics:\allowbreak{}notPrepared}] accel() before prepare()
 \item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartInStartup}] (gjToolbox \textgreater{}= 0.11) the arc starts within the startup's reach of a declared restart (a 3-hour UTC driver-bin edge) -\textgreater{} move the start away from the edge
 \item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartSpacing}] (gjToolbox \textgreater{}= 0.10) a declared restart lies too close to the arc's end -\textgreater{} move the end away from the edge
@@ -4374,7 +4401,7 @@ q & 4xK & double & - & BODY-\textgreater{}GCRS quaternions, or [] to take them f
 \bottomrule
 \endlastfoot
 Frame & 1x1 & string & - & "body" (default) or "gcrs" \\
-Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the first model's Options.series.chunk; rounded to an integer. For a The result does not depend on it beyond the rounding named under ACCURACY, transient walls included \\
+Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the first model's Options.series.chunk; rounded to an integer. The result does not depend on it beyond the rounding named under ACCURACY, transient walls included \\
 Labels & 1xM & string & - & One label per model, default the model's preset name with an index appended when two share it \\
 \end{longtable}
 
@@ -4451,7 +4478,8 @@ aMeasured & 3xK & double & m/\allowbreak{}s\textasciicircum{}2 & Calibrated non-
 \endlastfoot
 Frame & 1x1 & string & - & "body" (default) or "gcrs"; aMeasured is read in it \\
 Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the model's Options.series.chunk; rounded to an integer. Changes the result by rounding only, transient walls included (see ACCURACY) \\
-MinDrag & 1x1 & double & m/\allowbreak{}s\textasciicircum{}2 & Below this modelled drag magnitude the epoch is marked unusable instead of dividing by it; default 1e-12 \\
+MinDrag & 1x1 & double & m/\allowbreak{}s\textasciicircum{}2 & At or below this modelled drag magnitude the epoch is marked unusable instead of dividing by it; default 1e-12 \\
+MaxEvaluations & 1x1 & double & - & Model evaluations per chunk the iteration of a computed accommodation may take, \textgreater{}= 1; default 50 (about six are needed) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -4468,16 +4496,17 @@ MinDrag & 1x1 & double & m/\allowbreak{}s\textasciicircum{}2 & Below this modell
 \endfoot
 \bottomrule
 \endlastfoot
-T & Kx7 & timetable & - & .rho\_kg\_m3 inverted density, .rho\_model\_kg\_m3 the backend's own, .scale their ratio, .dragProjected\_m\_s2 the measurement along u, .dragModel\_m\_s2 the model along u, .residualPerp\_m\_s2 the norm of what is left across u, .usable logical (false where the modelled drag is below MinDrag, where rho\_model is zero, or where the epoch was not finite). rho is NaN wherever usable is false \\
-info & 1x1 & struct & - & .K .chunks .chunkSize .frame .usable (count) .minDrag .provenance \\
+T & Kx7 & timetable & - & .rho\_kg\_m3 inverted density, .rho\_model\_kg\_m3 the model's density (the backend's times the Model's own 'DensityScale', if any), .scale their ratio, .dragProjected\_m\_s2 the measurement along u and .dragModel\_m\_s2 the model along u at rho\_model (their ratio is .scale for a fixed accommodation; a computed one iterates from it, see above), .residualPerp\_m\_s2 the norm of what is left across u at the inverted density, .usable logical (false where the modelled drag is below MinDrag, where rho\_model is zero, or where the epoch was not finite). rho is NaN wherever usable is false \\
+info & 1x1 & struct & - & .K .chunks .chunkSize .frame .usable (count) .minDrag .iterations (the most model evaluations any chunk took; 1 without iteration) .provenance \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}inputModel}] model is not a NonGravForces.Model
 \item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}inputShape}] r, v, q or aMeasured do not match the epoch count
-\item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}inputRange}] Chunk \textless{} 1, or MinDrag \textless{} 0, or not finite
+\item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}inputRange}] Chunk \textless{} 1, or MinDrag \textless{} 0, or MaxEvaluations \textless{} 1, or not finite
 \item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}numericNaN}] aMeasured contains NaN or Inf
+\item[\texttt{NonGravForces:\allowbreak{}densityInversion:\allowbreak{}numericConvergence}] a computed accommodation's iteration did not reach \textbar{}s - 1\textbar{} \textless{}= 1e-12 in MaxEvaluations evaluations
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}*}] propagated from the evaluation
 \end{description}
 
@@ -4520,7 +4549,7 @@ ScaleDrift & 3x3 & double & 1/\allowbreak{}day & True linear drift of S, so S(t)
 Bias & 3x1 & double & m/\allowbreak{}s\textasciicircum{}2 & True bias at Start; default [2e-7; -1e-7; 5e-8] \\
 BiasDrift & 3x1 & double & m/\allowbreak{}s\textasciicircum{}2/\allowbreak{}day & True linear bias drift; default [1e-9; 0; -5e-10] \\
 Quadratic & 3x1 & double & s\textasciicircum{}2/\allowbreak{}m & True K2 per axis; default zeros \\
-NoiseAsd & 3x1 & double & m/\allowbreak{}s\textasciicircum{}2/\allowbreak{}rtHz & White noise floor per axis; default [1e-10; 1e-9; 1e-10] \\
+NoiseAsd & 3x1 & double & m/\allowbreak{}s\textasciicircum{}2/\allowbreak{}rtHz & White noise floor per axis, a ONE-SIDED amplitude spectral density (the variance is the integral of its square over 0..fs/2, synthTimeSeries' convention); default [1e-10; 1e-9; 1e-10] \\
 NoiseCorner & 1x1 & double & Hz & 1/f corner of the noise; default 5e-3 \\
 Spikes & 1x1 & double & - & Number of planted 1 s spikes; default 3 \\
 SpikeAmplitude & 1x1 & double & m/\allowbreak{}s\textasciicircum{}2 & Their amplitude; default 5e-8 \\
@@ -4585,7 +4614,10 @@ None.
 scale        3x3  double  -      S; for a time-varying scale, S(scaleCurve.tRef)
 scaleCurve   1x1  struct  -      .basis ("constant" when the scale is not a curve) .t0
                                  .knots .tRef .coef (9xQ) .cov (1x9 cell)
-covScale     9x9  double  -      covariance of scale(:), NaN where not estimated
+covScale     9x9  double  -      covariance of scale(:): NaN in the rows and columns of an
+                                 entry not estimated, 0 between estimated entries of different
+                                 axes (three independent problems); invert propagates the
+                                 estimated block only, so every entry of S^-1 carries a sigma
 bias         1x1  struct  m/s^2  .basis .t0 .knots .jumps .coef (3xP) .cov (1x3 cell)
 quadratic    3x1  double  s^2/m  K2 per axis; NaN = not estimated
 regressors   1x1  struct  -      .names .units .mean (1xK) .coef (3xK, m/s^2 per unit) .cov
@@ -4619,8 +4651,9 @@ out = apply(obj, arc)       arc: timeSeriesPreparation.Arc with 3 columns in m/s
                             calibrated arc (derive: same epochs, provenance appended)
 inv = invert(obj)           the other convention, first-order covariance
 T = summaryTable(obj)       one row per scale entry and bias coefficient, plus one per
-                            scale-curve coefficient when time-varying and one per estimated
-                            temperature coefficient (dS_ij_dT)
+                            scale-curve coefficient when time-varying, one per estimated
+                            K2 (K2_x, sigma uncertainty.sigmaQuadratic) and one per estimated
+                            temperature coefficient (dS_ij_dT); sigma NaN where not estimated
 save(obj, file)             versioned MAT file (schemaVersion "4"; "1" to "3" files load)
 cal = Calibration.load(file)
 B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs
@@ -4652,7 +4685,7 @@ cal & 1x1 & NonGravForces.app.Calibration \\
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}dataSchema}] load: not a calibration file, or no schemaVersion
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}numericSingular}] invert/apply: S is singular to working precision (at some epoch, for a time-varying scale)
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}unsupportedTimeVarying}] invert of a time-varying scale
-\item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputRegressors}] apply without the regressor series the calibration carries (or the temperature its scale depends on), or an Arc that lacks one of their columns
+\item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputRegressors}] apply without the regressor series the calibration carries (or the temperature its scale depends on), or an Arc that lacks one of their columns, or (interpolateSeries) a series column with fewer than two finite samples
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}unsupportedTemperatureScale}] invert of a temperature-dependent scale, or one combined with a time-varying scale
 \end{description}
 
@@ -4719,7 +4752,7 @@ FixCrossTrack & 1x1 & logical & - & Hold S\_yy at its a-priori value; default tr
 ScaleApriori & 3x3 & double & - & Values of the entries not estimated; default eye(3) \\
 Quadratic & 1x1 & logical & - & Estimate K2 per axis; default false \\
 Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate" \textbar{} one lsqvce.Noise law (lsqvce \textgreater{}= 8.0) \\
-NBoot & 1x1 & double & - & Bootstrap replicates, 0 for none; default 200 \\
+NBoot & 1x1 & double & - & Bootstrap replicates, 0 for none, 1 refused; below 20 it warns (fewReplicates); default 200 \\
 Seed & 1x1 & double & - & Bootstrap seed; default 0 \\
 VifMax & 1x1 & double & - & VIF gate for a row with several model columns; default 10 \\
 MinWeightFraction & 1x1 & double & - & Minimum-data gate of observability; default 0.5 \\
@@ -4741,13 +4774,14 @@ Robust & 1x1 & string & - & lsqvce M-estimation: "none" (default) \textbar{} "hu
 \endfoot
 \bottomrule
 \endlastfoot
-cal & 1xN & NonGravForces.\allowbreak{}app.\allowbreak{}Calibration & - & One per arc. Convention "observation"; scaleCurve when 'ScaleBasis' is not "constant"; covScale and bias cov from the bootstrap when NBoot \textgreater{} 0, else formal; .uncertainty (.sigmaScaleFormal, .sigmaScaleBootstrap, .inflation 3x3, .residualRms 1x3 m/s\textasciicircum{}2, .eiv, .noise, .nBoot, .stopReason); .gates (.vif, .cond, .maxAbsCorr, .weightFraction, .vifMax, .verdict) \\
+cal & 1xN & NonGravForces.\allowbreak{}app.\allowbreak{}Calibration & - & One per arc. Convention "observation"; scaleCurve when 'ScaleBasis' is not "constant"; covScale and bias cov from the bootstrap when NBoot \textgreater{} 0, else formal; .uncertainty (.sigmaScaleFormal, .sigmaScaleBootstrap, .inflation 3x3, .sigmaQuadratic 3x1 s\textasciicircum{}2/m (the K2 sigma carried: bootstrap when NBoot \textgreater{} 0, else formal; NaN without 'Quadratic'), .sigmaQuadraticFormal, .sigmaQuadraticBootstrap, .residualRms 1x3 m/s\textasciicircum{}2, .eiv, .noise, .nBoot, .blockLength, .stopReason); covScale NaN in the rows and columns of a held entry; .gates (.vif, .cond, .maxAbsCorr, .weightFraction, .vifMax, .verdict) \\
 info & 1x1 & struct & - & .residual (Arc at obs epochs, NaN where not fitted) .names (1x3 cell of column names) .rows (Nx3 logical) .Qxx (1x3 cell, the unit-weight cofactor of each axis, in the unscaled parameters) .results (1x3 cell of lsqvce.Results) .observability (1x3 cell) .prediction (Arc at obs epochs: the fitted observation, fixed scale entries included, at EVERY row whose design is finite, fitted or not; NaN elsewhere). With several arcs in common mode: .mode "common", .residual (1xN cell of Arc), .rows (1xN cell), .names, .Qxx and .results per axis; in perArc mode: .mode, .arcs (1xN cell of single-arc infos) \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}depMissing}] lsqvce \textgreater{}= 8.0 (lsqvce.Options' NoiseEstimation) or timeSeriesPreparation is not on the path
+\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputNBoot}] 'NBoot' 1: one replicate has no spread
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputNoise}] 'Noise' neither "white", "estimate" nor one lsqvce.Noise (a v6 covariance struct)
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputArc}] obs or ref not a three-axis Arc in m/s2; one obs arc with several refs; several obs arcs with neither one ref nor one per arc, or not in time order, or overlapping
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputScale}] a mask that is neither "diag", "full" nor 3x3, or a non-finite 'ScaleApriori'
@@ -4756,7 +4790,7 @@ info & 1x1 & struct & - & .residual (Arc at obs epochs, NaN where not fitted) .n
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputJumps}] 'Jumps' not int64
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputScaleBasis}] a knotted scale basis finer than the knotted bias basis
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputSpan}] 'Span' not an increasing int64 pair
-\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputRegressors}] 'Regressors' not an Arc (or one per arc), or a series with no finite value or no variation on the arc
+\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputRegressors}] 'Regressors' not an Arc (or one per arc), a series with fewer than two finite samples, or one with no finite value or no variation on the arc
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}unsupportedMultiArc}] common mode with a knotted bias, 'Jumps' or a time-varying scale
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputScaleTemperature}] 'ScaleTemperature' names no column of 'Regressors'
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}unsupportedScaleTemperature}] 'ScaleTemperature' beside a time-varying scale
@@ -4770,6 +4804,7 @@ info & 1x1 & struct & - & .residual (Arc at obs epochs, NaN where not fitted) .n
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}knotsBelowFilterSpan}] knot spacing below the kernel span Tf: the filtered basis columns are nearly dependent
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}fewArcs}] a bootstrap over fewer than 10 days
+\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}fewReplicates}] 2 to 19 replicates: the sigma is known to worse than 1/sqrt(2 (NBoot - 1)) = 16 \%
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}jumpOutsideFit}] a jump whose step is constant over the fitted rows; it is dropped from the bias
 \end{description}
 
