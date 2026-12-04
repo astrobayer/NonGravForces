@@ -131,6 +131,27 @@ classdef tNgfMex < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, bads, Tp, args{:}), 'NonGravForces:singleEpoch:inputSources');
             bads = src; bads.P(1) = -1;
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, bads, Tp, args{:}), 'NonGravForces:singleEpoch:inputRange');
+            % 2026-12-04 (numerics review R-003, R-2, R-4): refused in MATLAB with this unit's own
+            % identifiers before the C is reached -- a negative species density (the C skipped it
+            % silently), a speed outside [1e-3, c] m/s (NaN from the closed forms), a NaN/Inf option
+            % (it reached the gateway's backstop), and a complex input.
+            bad = gas; bad.species(2) = -bad.species(2);
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, bad, src, Tp, args{:}), 'NonGravForces:singleEpoch:inputRange');
+            for U = [1e-300 9e-4 1e9]
+                bad = gas; bad.vrel_body = U * gas.vrel_body / norm(gas.vrel_body);
+                tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, bad, src, Tp, args{:}), 'NonGravForces:singleEpoch:inputRange');
+            end
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, 'Model', "sentman", 'Alpha', NaN, 'Tw_K', 300), 'NonGravForces:singleEpoch:numericNaN');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', Inf), 'NonGravForces:singleEpoch:numericNaN');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, 'Model', "maxwell", 'Alpha', 0.85, 'Tw_K', 300, 'SpecularFraction', NaN), 'NonGravForces:singleEpoch:numericNaN');
+            gc = gas; gc.T_K = NaN;                       % constantCd neither reads nor screens T
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gc, src, Tp, 'Model', "constantCd", 'Cd', Inf), 'NonGravForces:singleEpoch:numericNaN');
+            tc.verifyTrue(all(isfinite(NonGravForces.kernel.singleEpoch(tc.mm, gc, src, Tp, 'Model', "constantCd", 'Cd', 2.2)), 'all'));
+            bad = gas; bad.rho = bad.rho + 1e-20i;
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, bad, src, Tp, args{:}), 'NonGravForces:singleEpoch:numericComplex');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', [0; 0; 1i]), 'NonGravForces:singleEpoch:numericComplex');
+            ok = gas; ok.vrel_body = 1.01e-3 * gas.vrel_body / norm(gas.vrel_body);
+            tc.verifyTrue(all(isfinite(NonGravForces.kernel.singleEpoch(tc.mm, ok, src, Tp, args{:})), 'all'), 'just inside the speed domain');
         end
         function singleEpochGatewayContract(tc)
             % The gas-surface model reaches the C as a code, and only three codes exist. The gateway

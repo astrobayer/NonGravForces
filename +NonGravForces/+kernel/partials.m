@@ -17,7 +17,10 @@ function [dF, info] = partials(what, wrt, macro, options)
 %   PARAMETERS
 %     "drag" / "alpha"          the energy accommodation coefficient. Only the
 %                               re-emitted normal momentum depends on it, so the
-%                               tangential derivative is identically zero.
+%                               tangential derivative is identically zero. For a
+%                               pilinski2010 struct it is the derivative at the
+%                               model's alpha with n_O and T held fixed (the
+%                               model's own dependence on them is not included).
 %     "drag" / "densityScale"   a multiplicative scale on every species number
 %                               density. The force is linear in it, so the
 %                               derivative is the force (this is the sensitivity
@@ -72,7 +75,11 @@ function [dF, info] = partials(what, wrt, macro, options)
 % ACCURACY
 %   Closed forms differentiated term by term; rounding only, 1e-15 relative.
 %   Verified against Richardson-extrapolated central differences of the force
-%   itself: measured 2026-09-08, worst 3e-10 relative over the test grid. A
+%   itself: measured 2026-09-08, worst 3e-10 relative over the test grid, and
+%   2026-12-04 on the branches that grid left out (maxwell, a flow shadow with
+%   number/normal/tangential ratios that differ by plate and species, a plain
+%   fraction shadow, a two-state surface, constantCd): d/dspeed 1.3e-12 relative,
+%   d/dalpha 2.7e-12 (tests/tNgfKernel/partialsBranchesReference). A
 %   complex-step verifier is NOT possible on this path and the toolbox does not
 %   pretend otherwise: MATLAB's erf and erfc raise MATLAB:erf:notFullReal on a
 %   complex argument and abs/vecnorm discard the imaginary part, so no complex
@@ -232,7 +239,7 @@ else
     alphaA = acc.alpha; coverage = []; alphaS = [];
 end
 if wrt == "alpha" && ~isempty(coverage)
-    NonGravForces.fail(unit, "unsupportedWrt", "alpha is not a parameter of a two-state surface (walker2014 computes its coverage and substrate coefficient) -> differentiate a fixed or pilinski2010 accommodation");
+    NonGravForces.fail(unit, "unsupportedWrt", "alpha is not a parameter of a two-state surface (walker2014 and sesam compute their coverage and substrate coefficient) -> differentiate a one-coefficient accommodation (fixed, or pilinski2010 taken as a fixed alpha: the derivative is with respect to alpha itself, its n_O and T dependence is not part of it)");
 end
 % the self-shadowing: flow ratios scale the parts, a plain fraction scales the whole force (the factors are
 % INPUTS here, held fixed, exactly as dragPanelForce takes them)

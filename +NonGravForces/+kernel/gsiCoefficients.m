@@ -90,9 +90,18 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %                                    .dCp_ds, .dCtau_ds, .dCpIncident_ds, .dCpReemitted_ds, all the size of Cp.
 %
 % ACCURACY
-%   Closed forms evaluated once per array (erfc and exp): rounding only, 1e-15
-%   relative (Z = erfc(-gamma s) keeps leeward plates positive where
-%   1 + erf(gamma s) cancels to 0 or below; measured 2026-09-07). Agreement with the numerical kinetic-theory integration in
+%   Closed forms evaluated once per array (erfc and exp). On windward and
+%   edge-on plates (gamma >= 0) rounding only, 1e-15 relative (edge-on measured
+%   1.0e-15 for Cp and 5.5e-16 for Ctau against the analytic limit, 2026-12-04).
+%   On LEEWARD plates (gamma < 0) the incident normal coefficient is a difference
+%   of two terms that cancel to exp(-gamma^2 s^2) of their size, so its RELATIVE
+%   error grows with s: measured 2026-12-04 at gamma = -1 against the asymptotic
+%   series of s sqrt(pi) erfcx(s) (summed to its smallest term) 2.0e-12 at
+%   s = 7.5, 3.1e-12 at s = 10 and 2.5e-11 at s = 15. Its ABSOLUTE size is then
+%   below 1e-29 (4e-30 at s = 7.5 to 7e-105 at s = 15), so the force on such a
+%   plate is exact to far below any other error in the chain (HANDOVER O-20).
+%   Z = erfc(-gamma s) keeps leeward plates positive where 1 + erf(gamma s)
+%   cancels to 0 or below (measured 2026-09-07). Agreement with the numerical kinetic-theory integration in
 %   tools/pyxcheck/sentman_check.py is measured by the reference test (the
 %   oracle's own Simpson error is below 1e-10). The model error is the gas-
 %   surface interaction itself: Sentman with alpha = 0.85 agrees with GRACE/
@@ -134,6 +143,7 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %   NonGravForces:gsiCoefficients:inputCd            constantCd without a positive Cd
 %   NonGravForces:gsiCoefficients:inputSpecular      maxwell without a SpecularFraction in [0, 1]
 %   NonGravForces:gsiCoefficients:numericNaN         NaN or Inf in an input
+%   NonGravForces:gsiCoefficients:numericComplex     a complex input (erfc would raise MATLAB:erfc:notFullReal)
 %
 % REFERENCES
 %   Sentman L.H. (1961) Free molecule flow theory and its application to the
@@ -170,6 +180,9 @@ unit = "gsiCoefficients";
 if any(model == ["cll","schamberg"])
     NonGravForces.fail(unit, "unsupportedModel", ...
         "model %s has no closed flat-plate form and no oracle in this toolbox (HANDOVER O-17) -> use sentman, maxwell or constantCd", model);
+end
+if ~(isreal(s) && isreal(theta) && isreal(alpha) && isreal(Tw_K) && isreal(Tinf_K) && isreal(options.Cd) && isreal(options.SpecularFraction))
+    NonGravForces.fail(unit, "numericComplex", "an input is complex -> pass real speed ratios, angles, coefficients and temperatures");
 end
 if any(~isfinite(theta(:)))
     NonGravForces.fail(unit, "numericNaN", "theta contains NaN/Inf -> screen the geometry");

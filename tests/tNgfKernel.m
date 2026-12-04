@@ -28,7 +28,29 @@ classdef tNgfKernel < NgfTestCase
             tc.c = NonGravForces.const();
         end
     end
+    methods (TestMethodSetup)
+        function seedRandom(tc)
+            % Every rand/randn of this class draws from a fixed seed, and the caller's stream is put
+            % back afterwards, so a failure reproduces. The vectorization tests drew from the
+            % unseeded global stream until 2026-12-04 (numerics review).
+            old = rng;
+            rng(20261204, 'twister');
+            tc.addTeardown(@() rng(old));
+        end
+    end
     methods
+        function t = tangentialDirections(tc, v)
+            %TANGENTIALDIRECTIONS 3xNxK unit tangential stream direction per plate, written out here
+            % from its definition t = (-u + gamma n)/|n x u| (0 where |n x u| = 0) as a test oracle.
+            K = size(v, 2); N = tc.mm.n; t = zeros(3, N, K);
+            for k = 1:K
+                u = v(:, k) / norm(v(:, k));
+                for p = 1:N
+                    n = tc.mm.N(:, p); l = norm(cross(n, u));
+                    if l > 0, t(:, p, k) = (-u + (n' * u) * n) / l; end
+                end
+            end
+        end
         function sph = sphere(~, n, vis)
             % unit sphere of n tangent plates on a Fibonacci lattice, equal areas 4 pi / n
             k = (0:n-1)'; z = 1 - 2 * (k + 0.5) / n; phi = k * pi * (3 - sqrt(5));
@@ -110,6 +132,8 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() g("sentman", 8, 0, 0.85, 0, 1000), 'NonGravForces:gsiCoefficients:inputRange');
             tc.verifyErrorId(@() g("sentman", NaN, 0, 0.85, 300, 1000), 'NonGravForces:gsiCoefficients:numericNaN');
             tc.verifyErrorId(@() g("sentman", 8, NaN, 0.85, 300, 1000), 'NonGravForces:gsiCoefficients:numericNaN');
+            tc.verifyErrorId(@() g("sentman", 8 + 1i, 0, 0.85, 300, 1000), 'NonGravForces:gsiCoefficients:numericComplex');
+            tc.verifyErrorId(@() g("constantCd", [], 0, [], [], [], 'Cd', 2.2 + 1i), 'NonGravForces:gsiCoefficients:numericComplex');
         end
         function accommodationContract(tc)
             sp = zeros(8, 4); T = 900 * ones(1, 4);
@@ -206,6 +230,26 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', -1), 'NonGravForces:dragPanelForce:inputRange');
             tc.verifyErrorId(@() d(tc.mm, rho, sp, [T(1:2) NaN], v, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300), 'NonGravForces:dragPanelForce:numericNaN');
             tc.verifyErrorId(@() d(tc.mm, rho, [], [], v, 'Model', "constantCd"), 'NonGravForces:gsiCoefficients:inputCd');
+            % 2026-12-04 (numerics review R-003, R-4): a negative species density is refused in a batch
+            % AND alone -- it gave opposite drag signs by batch size -- and so is a speed outside the
+            % [1e-3, c] m/s domain, where the closed forms overflow to NaN; a Tw_K of the wrong length
+            % or NaN is refused by name. Each paired with a call just inside the domain.
+            spn = sp; spn(2, 2) = -spn(2, 2);
+            ka = {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            tc.verifyErrorId(@() d(tc.mm, rho, spn, T, v, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() d(tc.mm, rho(2), spn(:, 2), T(2), v(:, 2), ka{:}), 'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() NonGravForces.kernel.partials("drag", "speed", tc.mm, 'Rho', rho, 'Species', spn, 'T_K', T, 'Vrel_body', v, ka{:}), ...
+                'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 1e-300, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 9e-4, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 1e160, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
+            tc.verifyErrorId(@() d(tc.mm, rho, [], [], v ./ vecnorm(v) * 1e-300, 'Model', "constantCd", 'Cd', 2.2), 'NonGravForces:dragPanelForce:inputRange');
+            Fslow = d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 1.01e-3, ka{:});
+            Ffast = d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 2.9e8, ka{:});
+            tc.verifyTrue(all(isfinite(Fslow(:))) && all(isfinite(Ffast(:))), 'the edges of the speed domain give finite forces');
+            tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', [300 300]), 'NonGravForces:dragPanelForce:inputShape');
+            tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', NaN), 'NonGravForces:dragPanelForce:numericNaN');
+            tc.verifySize(d(tc.mm, rho, sp, T, v, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', [300 310 320]), [3 tc.mm.n 3]);
         end
         function radiationPanelForceContract(tc)
             d = [0.3; -0.4; sqrt(0.75)]; src = struct('dir', cat(2, reshape(repmat(d, 1, 2), 3, 1, 2), reshape(repmat(-d, 1, 2), 3, 1, 2)), 'P', [4.56e-6 4.5e-6; 1e-7 1.1e-7], 'band', ["vis" "ir"]);
@@ -223,6 +267,14 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() r(tc.mm, src, 'Shadow', 2 * ones(tc.mm.n, 2, 2)), 'NonGravForces:radiationPanelForce:inputRange');
             bad = src; bad.P(1) = NaN;
             tc.verifyErrorId(@() r(tc.mm, bad), 'NonGravForces:radiationPanelForce:numericNaN');
+            % 2026-12-04 (numerics review): a complex input returned a complex force silently, and a
+            % 4-D Shadow had its first page used silently. Both refused by name.
+            bad = src; bad.P(1) = bad.P(1) + 1e-7i;
+            tc.verifyErrorId(@() r(tc.mm, bad), 'NonGravForces:radiationPanelForce:numericComplex');
+            bad = src; bad.dir(1) = bad.dir(1) + 1e-12i;
+            tc.verifyErrorId(@() r(tc.mm, bad), 'NonGravForces:radiationPanelForce:numericComplex');
+            tc.verifyErrorId(@() r(tc.mm, src, 'Shadow', ones(tc.mm.n, 2, 2) + 0.1i), 'NonGravForces:radiationPanelForce:numericComplex');
+            tc.verifyErrorId(@() r(tc.mm, src, 'Shadow', ones(tc.mm.n, 2, 2, 2)), 'NonGravForces:radiationPanelForce:inputShape');
         end
         function thermalRecoilContract(tc)
             T = 280 + 20 * rand(tc.mm.n, 4);
@@ -232,6 +284,7 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() t(struct(), T), 'NonGravForces:thermalRecoil:inputMacro');
             tc.verifyErrorId(@() t(tc.mm, T(1:3, :)), 'NonGravForces:thermalRecoil:inputShape');
             tc.verifyErrorId(@() t(tc.mm, -T), 'NonGravForces:thermalRecoil:inputRange');
+            tc.verifyErrorId(@() t(tc.mm, T + 1i), 'NonGravForces:thermalRecoil:numericComplex');
             T(2, 3) = NaN; tc.verifyErrorId(@() t(tc.mm, T), 'NonGravForces:thermalRecoil:numericNaN');
         end
         function assembleContract(tc)
@@ -243,6 +296,8 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() a(Fk, struct()), 'NonGravForces:assemble:inputMacro');
             tc.verifyErrorId(@() a(Fk(:, 1:3, :), tc.mm), 'NonGravForces:assemble:inputShape');
             tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass', [1 2 3]), 'NonGravForces:assemble:inputShape');
+            tc.verifyErrorId(@() a(Fk + 1e-9i, tc.mm), 'NonGravForces:assemble:numericComplex');
+            tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass', [0; 0; 1i]), 'NonGravForces:assemble:numericComplex');
             Fk(1) = Inf; tc.verifyErrorId(@() a(Fk, tc.mm), 'NonGravForces:assemble:numericNaN');
         end
         function bodyTorquesContract(tc)
@@ -293,6 +348,51 @@ classdef tNgfKernel < NgfTestCase
             dT = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Temperature_K', Tp);
             ft = @(d) NonGravForces.kernel.thermalRecoil(tc.mm, Tp + d);
             tc.verifyBoundAndRecord("d(thermal)/d(temperature) vs Richardson", rel(dT, rich(ft, 1e-3)), 1e-9, "-", "measured 2e-11");
+        end
+        function partialsBranchesReference(tc)
+            % The branches partialsReference leaves out (numerics review L-002, 2026-12-04): maxwell, a
+            % flow shadow whose number, normal and tangential ratios differ from each other, from
+            % plate to plate and from SPECIES TO SPECIES (uniform ratios cannot see an index shift or
+            % a swapped pair), a plain fraction, a two-state surface with and without the flow
+            % shadow, and constantCd. Oracle: Richardson-extrapolated central differences of
+            % dragPanelForce itself, with the shadow and the accommodation held fixed exactly as
+            % partials holds them.
+            [rho, sp, T] = tc.gas(3); N = tc.mm.n;
+            vb = 7600 * [1 0.99 0.98; 0.02 0.05 0.1; -0.01 0 0.02]; vb = vb ./ vecnorm(vb) * 7600;
+            rich = @(f, h) (4 * (f(h) - f(-h)) / (2 * h) - (f(2*h) - f(-2*h)) / (4 * h)) / 3;
+            rel = @(a, b) max(abs(a(:) - b(:))) / max(abs(b(:)));
+            j3 = reshape(1:8, 1, 1, 8); pl = (1:N)'; ep = 0.01 * (1:3);
+            G = struct('kind', "flow", 'beam', 0.6 + 0.03 * pl + ep, ...
+                'number', 0.25 + 0.06 * j3 + 0.01 * pl + ep, 'normal', 0.90 - 0.05 * j3 + 0.004 * pl + ep, ...
+                'tangential', 0.40 + 0.07 * j3 - 0.015 * pl - ep);
+            f = 0.3 + 0.05 * pl + 0.1 * ep;
+            two = struct('model', "walker2014", 'alpha', ones(1, 3), 'coverage', [0.3 0.6 0.9], 'alphaSubstrate', [0.2 0.25 0.3]);
+            cfg = {{'Model', "maxwell", 'Alpha', 0.85, 'Tw_K', 300, 'SpecularFraction', 0.2}, ...
+                   {'Model', "maxwell", 'Alpha', 0.85, 'Tw_K', 300, 'SpecularFraction', 0.2, 'Shadow', G}, ...
+                   {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300, 'Shadow', G}, ...
+                   {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300, 'Shadow', f}, ...
+                   {'Model', "sentman", 'Alpha', two, 'Tw_K', 300}, ...
+                   {'Model', "sentman", 'Alpha', two, 'Tw_K', 300, 'Shadow', G}, ...
+                   {'Model', "constantCd", 'Cd', 2.3, 'Shadow', G}};
+            U0 = vecnorm(vb); base = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb};
+            worstU = 0;
+            for i = 1:numel(cfg)
+                a = cfg{i};
+                dU = NonGravForces.kernel.partials("drag", "speed", tc.mm, base{:}, a{:});
+                fu = @(d) NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, vb .* ((U0 + d) ./ U0), a{:});
+                worstU = max(worstU, rel(dU, rich(fu, 1)));
+            end
+            tc.verifyBoundAndRecord("d(drag)/d(speed) vs Richardson, seven untested branches", worstU, 1e-9, "-", ...
+                "species-varying flow ratios, fraction, two-state, maxwell, constantCd; review measured 6e-13 to 1.5e-12");
+            worstA = 0;
+            for i = [1 2 3 4]
+                a = cfg{i};
+                dA = NonGravForces.kernel.partials("drag", "alpha", tc.mm, base{:}, a{:});
+                fa = @(d) NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, vb, a{1:2}, 'Alpha', 0.85 + d, a{5:end});
+                worstA = max(worstA, rel(dA, rich(fa, 1e-4)));
+            end
+            tc.verifyBoundAndRecord("d(drag)/d(alpha) vs Richardson, flow / fraction / maxwell", worstA, 1e-9, "-", ...
+                "the re-emitted part scales with the NUMBER ratio, the tangential with its own; truncation of the difference at h = 1e-4");
         end
         function gsiCoefficientsReference(tc)
             % kinetic-theory integration (Simpson, no erf) vs the closed forms; oracle error < 1e-10
@@ -477,6 +577,85 @@ classdef tNgfKernel < NgfTestCase
             % head-on at s = 8, alpha = 1, Tw = 300, Tinf = 1000: 2 + 1/64 + sqrt(pi) sqrt(0.6/64)/... = 2.136977 (help example)
             Cp8 = NonGravForces.kernel.gsiCoefficients("sentman", 8, 0, 1, 300, 1000);
             tc.verifyBoundAndRecord("head-on s = 8 example value", abs(Cp8 - (2 + 1 / 64 + sqrt(pi) * sqrt(0.5 * 0.6 / 64))), 1e-15, "-", "closed form in the help text");
+        end
+        function gsiCoefficientsLeewardPrecision(tc)
+            % The leeward incident normal coefficient is a difference of two terms that cancel to
+            % exp(-s^2) of their size, so its RELATIVE error is not 1e-15 (numerics review N-2,
+            % 2026-12-04; HANDOVER O-20). Oracle: at gamma = -1 it is
+            % e^{-s^2}/(s sqrt(pi)) [(S - 1) + S/(2 s^2)], S the asymptotic series of
+            % s sqrt(pi) erfcx(s) summed to its smallest term (truncation far below 1e-30 here).
+            worstRel = 0; worstAbs = 0;
+            for s = [7.5 10 15]
+                n = 0:60; term = (-1).^n .* [1 cumprod(2 * (1:60) - 1)] ./ (2 * s^2).^n;
+                [~, imin] = min(abs(term)); term = term(1:imin - 1);
+                want = exp(-s^2) / (s * sqrt(pi)) * (sum(term(2:end)) + sum(term) / (2 * s^2));
+                [~, ~, gi] = NonGravForces.kernel.gsiCoefficients("sentman", s, pi, 1, 300, 1000);
+                worstRel = max(worstRel, abs(gi.CpIncident - want) / want);
+                worstAbs = max(worstAbs, abs(gi.CpIncident));
+            end
+            tc.verifyBoundAndRecord("leeward incident Cp, gamma = -1, s = 7.5/10/15: relative error", worstRel, 1e-10, "-", ...
+                "cancellation of two terms to exp(-s^2) of their size; review measured 2.5e-11 at s = 15 (the help states it)");
+            tc.verifyBoundAndRecord("leeward incident Cp, gamma = -1: its absolute size", worstAbs, 1e-28, "-", ...
+                "the relative error sits on a coefficient below 1e-29, so the force is unaffected");
+        end
+        function dragPanelForceShadowAssemblyPrecision(tc)
+            % (1) THE ASSEMBLY under a flow shadow whose number (fN), normal (fP) and tangential (fT)
+            % ratios differ from each other and from species to species (numerics review L-003: with
+            % uniform ratios a swapped fP/fN pair passed). Oracle: the force built here plate by plate
+            % and species by species from gsiCoefficients' parts,
+            %   F_k = (1/2) U^2 A_k sum_j rho_j [(fP Cp_inc + fN Cp_re)(-n_k) + fT Ctau t_k].
+            [rho, sp, T] = tc.gas(3); N = tc.mm.n; K = 3;
+            v = [7600 7600 7500; 10 -30 0; -5 0 20];
+            j3 = reshape(1:8, 1, 1, 8); pl = (1:N)'; ep = 0.01 * (1:K);
+            fN = 0.30 + 0.05 * j3 + 0.010 * pl + ep;
+            fP = 0.95 - 0.06 * j3 + 0.005 * pl + ep;
+            fT = 0.50 + 0.04 * j3 - 0.020 * pl - ep;
+            S = struct('kind', "flow", 'beam', 0.7 * ones(N, K), 'number', fN, 'normal', fP, 'tangential', fT);
+            ka = {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            F = NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, v, ka{:}, 'Shadow', S);
+            mass = tc.c.speciesMass / tc.c.NA; tdir = tc.tangentialDirections(v);
+            W = zeros(3, N, K);
+            for k = 1:K
+                U = norm(v(:, k)); u = v(:, k) / U;
+                for p = 1:N
+                    n = tc.mm.N(:, p); th = atan2(norm(cross(n, u)), n' * u);
+                    acc = zeros(3, 1);
+                    for j = 1:8
+                        rj = sp(j, k) * mass(j);
+                        if rj == 0, continue; end
+                        s = U / sqrt(2 * tc.c.kB * T(k) / mass(j));
+                        [~, Ct, gi] = NonGravForces.kernel.gsiCoefficients("sentman", s, th, 0.85, 300, T(k));
+                        acc = acc + rj * ((fP(p, k, j) * gi.CpIncident + fN(p, k, j) * gi.CpReemitted) * (-n) + fT(p, k, j) * Ct * tdir(:, p, k));
+                    end
+                    W(:, p, k) = 0.5 * U^2 * tc.mm.A(p) * acc;
+                end
+            end
+            tc.verifyBoundAndRecord("flow-shadow force with species-varying fN ~= fP ~= fT vs the hand assembly", ...
+                max(abs(F - W), [], 'all') / max(abs(W), [], 'all'), 1e-13, "-", ...
+                "the same parts summed in another order: rounding only");
+            % (2) info.Cp / info.Ctau INCLUDE every form of shadow (review N-1: a plain fraction was
+            % left out of them until 2026-12-04, the flow ratios were not), so the force is
+            % (1/2) U^2 A rhoSpecies [Cp (-n) + Ctau t] whatever the shadow.
+            f = 0.2 + 0.07 * pl + 0.1 * ep;
+            [~, i0] = NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, v, ka{:});
+            [Ff, i1] = NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, v, ka{:}, 'Shadow', f);
+            tc.verifyBoundAndRecord("info.Cp under a plain fraction vs the unshadowed Cp times the fraction", ...
+                max(abs(i1.Cp - i0.Cp .* f), [], 'all') / max(abs(i0.Cp), [], 'all'), 1e-15, "-", "one reassociation");
+            [Fc, ic] = NonGravForces.kernel.dragPanelForce(tc.mm, rho, [], [], v, 'Model', "constantCd", 'Cd', 2.3, 'Shadow', S);
+            worst = 0;
+            for pair = {{Ff, i1}, {Fc, ic}}
+                Fx = pair{1}{1}; ix = pair{1}{2};
+                R = zeros(3, N, K);
+                for k = 1:K
+                    for p = 1:N
+                        R(:, p, k) = 0.5 * norm(v(:, k))^2 * tc.mm.A(p) * ix.rhoSpecies_kg_m3(k) * ...
+                            (ix.Cp(p, k) * (-tc.mm.N(:, p)) + ix.Ctau(p, k) * tdir(:, p, k));
+                    end
+                end
+                worst = max(worst, max(abs(Fx - R), [], 'all') / max(abs(Fx), [], 'all'));
+            end
+            tc.verifyBoundAndRecord("force rebuilt from info.Cp/Ctau, fraction and constantCd beam shadow", worst, 1e-14, "-", ...
+                "the reported coefficients carry the shadow, so they rebuild the force to rounding");
         end
         function accommodationPrecision(tc)
             % The published forms at the points where they are exact: K x = 1 gives 1/2, and a gas whose mean molecular mass

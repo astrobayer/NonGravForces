@@ -53,9 +53,10 @@ function [F, info] = radiationPanelForce(macro, src, options)
 %   NonGravForces:radiationPanelForce:inputMacro    macro is not a MacroModel
 %   NonGravForces:radiationPanelForce:inputSources  src lacks .dir/.P/.band, shapes disagree, band not vis|ir,
 %                                                   or a direction is not a unit vector (1e-9)
-%   NonGravForces:radiationPanelForce:inputShape    Shadow not NxKxM
+%   NonGravForces:radiationPanelForce:inputShape    Shadow not NxKxM (a fourth dimension included)
 %   NonGravForces:radiationPanelForce:inputRange    P < 0 or Shadow outside [0, 1]
 %   NonGravForces:radiationPanelForce:numericNaN    NaN/Inf in src or Shadow
+%   NonGravForces:radiationPanelForce:numericComplex  src.dir, src.P or Shadow is complex
 %
 % REFERENCES
 %   Wöske F. (2019) PhD thesis, Univ. Bremen, eqs 5.2-5.8; Montenbruck O., Gill E.
@@ -92,6 +93,9 @@ M = size(d, 2); K = size(d, 3);
 if ~isequal(size(P), [M K]) || ~isequal(size(band), [1 M]) || ~all(band == "vis" | band == "ir")
     NonGravForces.fail(unit, "inputSources", "src.P must be MxK = %dx%d and src.band 1xM of vis|ir -> got P %s, band %s", M, K, mat2str(size(P)), mat2str(size(band)));
 end
+if ~isreal(d) || ~isreal(P)
+    NonGravForces.fail(unit, "numericComplex", "src.dir or src.P is complex -> pass a real source list (a complex input would return a complex force silently)");
+end
 if any(~isfinite(d(:))) || any(~isfinite(P(:)))
     NonGravForces.fail(unit, "numericNaN", "src.dir or src.P contain NaN/Inf -> screen the source list");
 end
@@ -106,8 +110,11 @@ if isempty(options.Shadow)
     fShadow = ones(N, K, M);
 else
     fShadow = options.Shadow;
-    if ~isequal(size(fShadow, 1:3), [N K M])
+    if ndims(fShadow) > 3 || ~isequal(size(fShadow, 1:3), [N K M])
         NonGravForces.fail(unit, "inputShape", "Shadow must be NxKxM = %dx%dx%d -> got %s", N, K, M, mat2str(size(fShadow)));
+    end
+    if ~isreal(fShadow)
+        NonGravForces.fail(unit, "numericComplex", "Shadow is complex -> pass the real selfShadow fractions");
     end
     if any(~isfinite(fShadow(:)))
         NonGravForces.fail(unit, "numericNaN", "Shadow contains NaN/Inf -> check the selfShadow output");

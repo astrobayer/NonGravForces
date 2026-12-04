@@ -30,9 +30,15 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   ONE: THE PHASE IS AN AVERAGE, NOT A SAMPLE. The pulse sequence responds to
 %   a(t) through a triangular sensitivity of half-width T about the mirror pulse,
 %   so a varying acceleration enters weighted, not sampled. This class applies
-%   that weighting as a normalised triangular kernel on the given sample grid.
-%   The weights sum to one, so a constant acceleration reproduces k_eff a T^2
-%   exactly -- which is the identity the reference test asserts.
+%   that weighting on the given sample grid: the tap of each sample is the area
+%   of the triangle inside that sample's cell of width 1/fs, normalised to unit
+%   sum. A constant acceleration therefore reproduces k_eff a T^2 exactly --
+%   which is the identity the reference test asserts -- and the gain at a
+%   frequency f is the continuous sinc^2(f T) to within the grid: measured
+%   2026-12-04 at T = 0.5 s and 1 s on a 10 Hz grid, 4.1e-5 relative at 0.05 Hz
+%   and 1.0e-3 at 0.25 Hz (the taps 1 - |k|/(h + 1) used until then had half-
+%   width T + 1/fs and were 2.1e-2 and 4.2e-2 off at 0.25 Hz). A triangle that
+%   fits inside one cell (T <= 1/(2 fs)) is the sample itself.
 %
 %   TWO: DEAD TIME. The instrument is blind between cycles. A measurement exists
 %   only once per cycle time, and `y.mask` is true only on those epochs and only
@@ -184,7 +190,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
             gain = (1 + obj.gainError) * obj.kEff * obj.T_s^2;
             phase = obj.phaseBias + gain * (aw + cor);
             mask = valid & obj.cycleMask(K);
-            wrapped = mod(phase + pi, 2 * pi) - pi;          % what an instrument returns: (-pi, pi]
+            wrapped = mod(phase + pi, 2 * pi) - pi;          % what an instrument returns: [-pi, pi)
             fringe = round((phase - wrapped) / (2 * pi));    % and the integer that was lost
             y = struct('value', phase, 'mask', mask, 'frame', "beam", 'epoch', [], 'info', struct());
             if isfield(dyn, 'epoch'), y.epoch = dyn.epoch; end
@@ -253,16 +259,23 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 
         function [out, valid] = weight(obj, x)
             %WEIGHT The triangular sensitivity of the pulse sequence, normalised to unit sum.
-            % Half-width T on the sample grid. The normalisation is what makes a constant
-            % acceleration give back exactly k_eff a T^2 rather than that times a kernel sum.
+            % Half-width T, integrated over each sample's cell [(k - 1/2), (k + 1/2)]/fs: the tap of
+            % sample k is the area of the triangle inside its cell. Until 2026-12-04 the taps were
+            % 1 - |k|/(h + 1), a triangle of half-width T + 1/fs, 2.1e-2 off sinc^2(f T) at 0.25 Hz
+            % (T = 0.5 s, 10 Hz); the cell integral is 1.0e-3 off there, half of what the sampled
+            % 1 - |k|/h leaves (2.1e-3), and it needs no integer T fs. The normalisation is what
+            % makes a constant acceleration give back exactly k_eff a T^2.
             K = numel(x);
-            h = floor(obj.T_s * obj.sampleRate);
+            T = obj.T_s * obj.sampleRate;          % half-width in samples, not necessarily an integer
+            h = ceil(T + 0.5) - 1;                 % the last cell the triangle reaches into
             valid = true(1, K);
             if h < 1
-                out = x;                       % the window is shorter than one sample: it IS a sample
+                out = x;                       % the triangle lies inside one sample's cell: it IS a sample
                 return
             end
-            ker = 1 - abs(-h:h) / (h + 1);
+            k = -h:h;
+            lo = max(min(k - 0.5, T), -T); hi = max(min(k + 0.5, T), -T);   % each cell clipped to [-T, T]
+            ker = triArea(hi, T) - triArea(lo, T);
             ker = ker / sum(ker);
             out = conv(x, ker, 'same');
             if K <= 2 * h
@@ -279,4 +292,9 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
             m(1:step:K) = true;
         end
     end
+end
+
+function F = triArea(t, T)
+%TRIAREA Antiderivative of the unit triangle max(0, 1 - |t|/T) on [-T, T], zero at t = 0.
+F = t - sign(t) .* t.^2 / (2 * T);
 end
