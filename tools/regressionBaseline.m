@@ -255,7 +255,7 @@ for d = days
         end
     end
     thr{end + 1} = th; %#ok<AGROW>
-    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', struct("obsNames", {names}, ...
+    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', struct("obsNames", {names}, ...
         "variableNames", {names}, "variableFieldNames", {names}, "variableUnits", units, "fileName", product + "_" + d + "_" + sat + "_04.txt", "product", product)); %#ok<AGROW>
     orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<AGROW>
     dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>

@@ -50,7 +50,7 @@ for d = 1:3
     [epC, a] = NonGravForces.io.readACC1B(f('samples', 'multiday', "ACT1B_" + day + "_C_04.txt"));
     aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
         "variableUnits", units, "fileName", "ACT1B_" + day + "_C_04.txt", "product", "ACT1B");
-    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
     fprintf('%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n', day, numel(accs(d).t), numel(ep.sec), size(q, 2));
 end
 att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], "GPS"), qS);

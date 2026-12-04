@@ -32,7 +32,7 @@ classdef tNgfCalibrate < NgfTestCase
             units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
             aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
                 "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
-            tc.acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+            tc.acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
             tc.Mfast = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, ...
                 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
@@ -144,7 +144,7 @@ classdef tNgfCalibrate < NgfTestCase
                 [epC, a] = NonGravForces.io.readACC1B(f('data', 'samples', 'multiday', "ACT1B_" + day + "_C_04.txt"));
                 aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
                     "variableUnits", units, "fileName", "ACT1B_" + day + "_C_04.txt", "product", "ACT1B");
-                accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+                accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
             end
             attP = NonGravForces.geom.AttitudeProvider(epA, qA);
             M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), 'Attitude', attP, ...
@@ -169,7 +169,7 @@ classdef tNgfCalibrate < NgfTestCase
             % wobble, so the constancy check cannot tell it dead (found writing this test).
             f = @(varargin) fullfile(tc.root, 'data', 'samples', 'multiday', varargin{:});
             [epM, fld] = NonGravForces.io.readMAG1B(f('MAG1B_2020-01-01_C_04.txt'));
-            tM = referenceSystem.epochTo(epM, "gpsNanoseconds");
+            tM = referenceSystem.epochTo(epM, "j2000Nanoseconds");
             [tA, hk, hkAux] = gracefoReading.readL1b(f('AHK1B_2020-01-01_C_04.txt'), 'TimeFormat', "gpsns");
             nms = string(hkAux.obsNames);
             tsu = hk(:, nms == "TSU_Y+"); ok = isfinite(tsu);
@@ -186,7 +186,7 @@ classdef tNgfCalibrate < NgfTestCase
             [epC, a] = NonGravForces.io.readACC1B(f('ACT1B_2020-01-01_C_04.txt'));
             names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
             units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
-            accR = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', struct("obsNames", {names}, ...
+            accR = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', struct("obsNames", {names}, ...
                 "variableNames", {names}, "variableFieldNames", {names}, "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B"));
             M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), 'Attitude', attP, ...
                 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
@@ -231,7 +231,7 @@ classdef tNgfCalibrate < NgfTestCase
             tc.verifyLessThan(min(rad) / max(rad), 0.5, 'the arc must reach the umbra, or it measures a sunlit arc');
             % the observation: the 10 Hz Model, CRN-filtered at the whole seconds, as ACT1B is formed
             K = timeSeriesPreparation.crnKernel("ACC");
-            tns = referenceSystem.epochTo(ep10, "gpsNanoseconds");
+            tns = referenceSystem.epochTo(ep10, "j2000Nanoseconds");
             names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
             units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
             mk = @(t, X, prod) timeSeriesPreparation.Arc(t, X, struct("obsNames", {names}, "variableNames", {names}, ...

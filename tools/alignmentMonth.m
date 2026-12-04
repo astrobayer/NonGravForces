@@ -241,7 +241,7 @@ function F = localFilteredModel(M, acc, K, orb, att)
 % through the CRN kernel onto the ACT1B epochs -- the construction of app.calibrate's localModelReference.
 ep = orb.epoch;
 if string(ep.scale) ~= "GPS", ep = referenceSystem.convertTimeScale(ep, "GPS"); end
-tOrb = referenceSystem.epochTo(ep, "gpsNanoseconds");
+tOrb = referenceSystem.epochTo(ep, "j2000Nanoseconds");
 step = int64(round(1e9 / K.fs));
 half = int64(K.Nh) * step;
 t0 = acc.t(1);
@@ -313,7 +313,7 @@ for d = days
         continue
     end
     if isempty(a), continue, end
-    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', struct("obsNames", {names}, ...
+    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', struct("obsNames", {names}, ...
         "variableNames", {names}, "variableFieldNames", {names}, "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B")); %#ok<AGROW>
     orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<AGROW>
     dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>

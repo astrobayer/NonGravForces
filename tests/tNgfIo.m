@@ -345,7 +345,7 @@ classdef tNgfIo < NgfTestCase
             err = max(abs(a.' - S), [], 'all') / max(abs(a), [], 'all');
             tc.verifyBoundAndRecord("ACH1B = ACU + ACS + ACM + AC0 (120 real records), relative to the largest value", err, 4 * 5e-16 + 4 * eps, "-", ...
                 "four 16-digit printed terms and their sum: 4 x 5e-16 printing plus 4 eps of summation");
-            tc.verifyEqual(referenceSystem.epochTo(ep, "gpsNanoseconds"), int64(631108800 + (0:119)') * int64(1e9));
+            tc.verifyEqual(referenceSystem.epochTo(ep, "j2000Nanoseconds"), int64(631108800 + (0:119)') * int64(1e9));
         end
         function readACC1BReference(tc)
             % Oracle: the file text itself, parsed independently (regexp tokens of the first data record).

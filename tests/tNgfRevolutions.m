@@ -131,7 +131,7 @@ classdef tNgfRevolutions < NgfTestCase
             t = 0:10:3 * P;
             r = R * (cos(n * t) .* e1 + sin(n * t) .* e2); v = R * n * (-sin(n * t) .* e1 + cos(n * t) .* e2);
             ep = referenceSystem.daySecondToEpoch([repmat(day, numel(t), 1), sec0 + t(:)], "GPS");
-            tns = referenceSystem.epochTo(ep, "gpsNanoseconds");
+            tns = referenceSystem.epochTo(ep, "j2000Nanoseconds");
             T3 = tc.revTable(0.9 + 1e-3 * (1:3)');
             T3.t0 = tns(1) + int64(0:2)' * int64(round(P * 1e9)); T3.t1 = T3.t0 + int64(round(P * 1e9)); T3.tMid = T3.t0 + int64(round(P * 5e8));
             [~, i3] = NonGravForces.app.attributeRevolutions(T3, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'NBoot', 100);

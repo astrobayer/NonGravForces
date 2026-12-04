@@ -111,7 +111,7 @@ for sat = ["C" "D"]
         end
         aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
             "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B");
-        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux); %#ok<SAGROW>
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux); %#ok<SAGROW>
         orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<SAGROW>
         thr{end + 1} = th; %#ok<SAGROW>
         dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>

@@ -67,7 +67,7 @@ spec = { ...
 % dependency table that names a toolbox nothing calls is a table that will be believed, so the row
 % is gone rather than kept as a courtesy. If a future unit needs variance components, it comes back.
 % referenceSystem's minimum rose from 2.1 to 2.3 on 2026-10-15 (N-02c): app.calibrate converts the
-% int64 GPS nanoseconds of timeSeriesPreparation.Arc with epochTo(..., "gpsNanoseconds"), which
+% int64 GPS nanoseconds of timeSeriesPreparation.Arc with epochTo(..., "j2000Nanoseconds"), which
 % 2.3.0 introduced (its #26). The rest of the toolbox would still run on 2.1.
 % It rose from 2.3 to 3.0 on 2026-11-09 (O-55): 3.0.0 (its #39) is the referenceSystem of the shared
 % data pool, whose layout setupNonGravForces writes (<pool>/EOP, <pool>/SPICE), and the EXAMPLE of
