@@ -82,7 +82,10 @@ for sat = ["C" "D"]
         try
             files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
         catch err
-            if err.identifier ~= "gracefoReading:poolFiles:Missing", rethrow(err); end
+            % no archive of the day: gracefoReading >= 3.0 raises poolFiles:missingArchive;
+            % poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading < 3.0
+            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
+            if ~any(err.identifier == missingIds), rethrow(err); end
             files = strings(0, 1);
         end
         fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));

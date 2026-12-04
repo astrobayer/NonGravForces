@@ -287,7 +287,7 @@ end
 
 function days = localL1bDays(monthDir, month)
 %LOCALL1BDAYS The days of the month with a Level-1B archive in the pool's year folder, as downloaded
-%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz, docs/DATA_POOL.md section 3); 1xD string.
+%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX|ACX2>.tgz, docs/DATA_POOL.md section 3); 1xD string.
 a = dir(fullfile(monthDir, "gracefo_1B_" + month + "-*_RL04.ascii.*.tgz"));
 days = strings(1, 0);
 for k = 1:numel(a)
@@ -305,7 +305,10 @@ file = "";
 try
     hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
 catch err
-    if err.identifier == "gracefoReading:poolFiles:Missing", return, end
+    % no archive of day d: gracefoReading >= 3.0 raises poolFiles:missingArchive; poolFiles:Missing, its
+    % name before 3.0, is still accepted for gracefoReading < 3.0
+    missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
+    if any(err.identifier == missingIds), return, end
     rethrow(err)
 end
 if ~isempty(hit), file = hit(1); end

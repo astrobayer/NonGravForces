@@ -33,10 +33,11 @@ function info = downloadData(options)
 %   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). finals2000A.all and de440s.bsp are
 %   referenceSystem's products: they are fetched by referenceSystem.downloadData into <pool>/EOP and
 %   <pool>/SPICE, never by a second download here, and the kernel is then checked against the pin
-%   this toolbox tested with. GRACE-FO Level-1B is gracefoReading's product; gracefoReading has no
-%   download function, so the day archives are fetched here, from GFZ's ISDC, into the product's own
-%   folder <pool>/GRACEFO/L1B/RL04/<yyyy>/, as the server serves them (gracefo_1B_<yyyy-mm-dd>_RL04.
-%   ascii.noLRI.tgz; gracefoReading.poolFiles opens them).
+%   this toolbox tested with. GRACE-FO Level-1B is gracefoReading's product; the day archives are
+%   fetched here, from GFZ's ISDC, into the product's own folder <pool>/GRACEFO/L1B/RL04/<yyyy>/, as
+%   the server serves them (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz; gracefoReading.poolFiles
+%   opens them). DATA_POOL.md section 4 also names gracefoReading.downloadL1b, which writes the same
+%   archives into the same folder; this unit does not call it.
 %
 %   EVERY FILE IS WRITTEN EXACTLY AS A DOWNLOAD BY HAND GIVES IT (docs/DATA_POOL.md section 2, revision
 %   of 2026-12-01): under its upstream name, in the folder of NonGravForces.fetchCatalog, with the

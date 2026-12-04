@@ -181,6 +181,12 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-12-01, release 1.0.0 and two unreleased PRs)
 
+- **2026-12-04, the shared convention amended and gracefoReading's renamed error id accepted (one PR):** `docs/DATA_POOL.md`
+  sections 1-5 the shared text of 2026-12-04 (Level-1B sets with ACX2, Level-1A `<noLRI|LRI|ACX2>`, four download functions incl.
+  `gracefoReading.downloadL1b`/`downloadL1a`). The five tools, tutorial 14 and tNgfDataPool accept
+  `gracefoReading:poolFiles:missingArchive` (gracefoReading >= 3.0) and the old `...:Missing` (< 3.0). Test count unchanged (396).
+  ◐ written without MATLAB. auditPackage: one finding, tutorial 14's record (O-74). No version bump.
+
 - **2026-12-01, the data pool as downloaded (owner, all repositories: "The code shall be able to deal with the data download as is. No
   unzipping or sorting shall be required."; new layout only, no fallback):** `docs/DATA_POOL.md` sections 1-5 the shared revision of
   2026-12-01, word for word. Level-1B days are the server's archives in `GRACEFO/L1B/RL04/<yyyy>/`; the tools (regressionBaseline,
@@ -1038,7 +1044,7 @@ repository had written down about them.
   under `tests/fixtures/groops/` and committed; neither CI nor the host needs a
   GROOPS installation.
 
-**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-73 with an owner
+**Obligations**: `HANDOVER.md` Part H holds them, currently O-1 to O-74 with an owner
 and a re-entry condition each. This file deliberately does NOT list them: the copy that
 used to live here had drifted to O-15 of 21 and showed two closed items as open, and no
 check compared the two (R1). Read Part H.
