@@ -16,7 +16,7 @@ function mm = boxWing(dims, optics, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   dims     1x3   double  m      [Lx Ly Lz] edge lengths of the bus, positive
+%   dims     1x3   double  m      [Lx Ly Lz] edge lengths of the bus, in [1e-3, 1e3] m
 %   optics   1x1   struct  -      .bus and (if 'Array' is given) .array, each with
 %                                 fields vis (1x3 [abs spec diff], sums to 1) and
 %                                 ir (1x3 [emis spec diff], sums to 1)
@@ -42,7 +42,7 @@ function mm = boxWing(dims, optics, options)
 %   model with arrays cannot be ray cast (selfShadow refuses); the bus alone can.
 %
 % ERRORS
-%   NonGravForces:boxWing:inputDims     dims not three positive finite lengths
+%   NonGravForces:boxWing:inputDims     dims not three finite lengths in [1e-3, 1e3] m
 %   NonGravForces:boxWing:inputOptics   optics lacks .bus.vis/.bus.ir (or .array.vis/.array.ir when arrays
 %                                       are given), or a vis/ir triple does not have three elements
 %   NonGravForces:boxWing:inputArray    an array entry lacks area_m2/normal/centroid_m, its area is not a
@@ -70,8 +70,10 @@ arguments
     options.HeatCapacity_J_m2K (1,2) double = [NaN NaN]
 end
 unit = "boxWing";
-if any(~isfinite(dims)) || any(dims <= 0)
-    NonGravForces.fail(unit, "inputDims", "dims must be three positive finite lengths, got %s -> [Lx Ly Lz] in metres", mat2str(dims));
+if any(~isfinite(dims)) || any(dims < 1e-3) || any(dims > 1e3)
+    % physical edge lengths only: until 2026-12-04 any positive value passed, a 1e-300 m edge included,
+    % whose face areas (1e-300 m^2 and below) are no spacecraft's and underflow in products
+    NonGravForces.fail(unit, "inputDims", "dims must be three finite lengths in [1e-3, 1e3] m (a spacecraft bus), got %s -> [Lx Ly Lz] in metres", mat2str(dims));
 end
 if ~(isfield(optics, 'bus') && all(isfield(optics.bus, ["vis","ir"])))
     NonGravForces.fail(unit, "inputOptics", "optics needs .bus.vis and .bus.ir ([abs spec diff], [emis spec diff]) -> see the help");

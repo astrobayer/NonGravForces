@@ -26,7 +26,10 @@ function [T, info] = thermalState(macro, src, options)
 %                (geom.graceFO carries Wöske Table 6.1 stacks), integrated
 %                across the epochs from 'T0_K' by classical RK4 with substeps
 %                chosen from the linearised time constant (dt <= tau/10); the
-%                sources are held constant over each epoch interval.
+%                absorbed flux is interpolated LINEARLY in time between
+%                consecutive epochs and evaluated at every RK4 stage time
+%                (until 2026-12-04 it was held at the earlier epoch's value,
+%                a zero-order hold that delayed the walls by dt/2).
 %
 %   This unit defaults to steadyState; the standard and precise presets' Models
 %   ask for "transient" since 2026-10-31 (Options thermal.model; Model.accel takes
@@ -70,7 +73,14 @@ function [T, info] = thermalState(macro, src, options)
 %   eclipses. Transient: RK4 with dt <= tau/10 has a relative step error
 %   below 1e-5 per interval (tested against the linearised exponential
 %   relaxation to 1e-3 for a 1 K excursion and against the steady state for
-%   t >> tau); the heat capacities are educated guesses (graceFO help), which
+%   t >> tau). The forcing between epochs is linear in time: against ode45
+%   (RelTol 1e-12) with the continuous flux 0.6 + 0.4 sin(2 pi t / 5640 s) of
+%   the solar constant on the front plate, sampled every 10 s, the walls
+%   differ by 3.1e-4 K (the zero-order hold used until then: 0.142 K,
+%   a 5.0 s lag); the error is second order in the epoch spacing (measured in
+%   tests/tNgfGeometry.m thermalStateForcingPrecision). An eclipse edge
+%   falling between two epochs is smeared over that interval, not shifted.
+%   The heat capacities are educated guesses (graceFO help), which
 %   is the dominant uncertainty, not the integration. Against ACT1B (21 days of
 %   2020-01, C and D, run 41140282748) the transient walls lower the z residual
 %   rms from 3.25 to 2.28 nm/s^2 relative to steadyState; a fit of the capacities
@@ -78,7 +88,8 @@ function [T, info] = thermalState(macro, src, options)
 %
 % ERRORS
 %   NonGravForces:thermalState:inputMacro      not a MacroModel; transient with a NaN or non-positive heat capacity
-%   NonGravForces:thermalState:inputSources    src lacks dir/P/band or its sizes disagree
+%   NonGravForces:thermalState:inputSources    src lacks dir/P/band, its sizes disagree, or a band is not "vis" | "ir"
+%   NonGravForces:thermalState:inputRange      a source pressure src.P < 0
 %   NonGravForces:thermalState:inputShape      Exposed not NxKxM in [0,1]; transient with T0_K not N finite values
 %                                              >= 0, or Epoch not an epoch struct of K strictly increasing entries
 %   NonGravForces:thermalState:inputInternal   InternalPower_W > 0 without a share summing to 1
@@ -114,8 +125,14 @@ end
 if ~all(isfield(src, ["dir","P","band"])) || ndims(src.dir) > 3 || size(src.dir, 1) ~= 3 || ~isequal(size(src.P), [size(src.dir, 2), size(src.dir, 3)]) || numel(src.band) ~= size(src.dir, 2)
     NonGravForces.fail(unit, "inputSources", "src must be env.radiationSources output (.dir 3xMxK, .P MxK, .band 1xM) -> build it there");
 end
+if ~all(string(src.band) == "vis" | string(src.band) == "ir")
+    NonGravForces.fail(unit, "inputSources", "src.band must hold ""vis"" or ""ir"" per source (case-sensitive) -> got %s", strjoin(unique(string(src.band(~(string(src.band) == "vis" | string(src.band) == "ir")))), ", "));
+end
 if any(~isfinite(src.dir(:))) || any(~isfinite(src.P(:)))
     NonGravForces.fail(unit, "numericNaN", "src contains NaN/Inf -> screen the source list");
+end
+if any(src.P(:) < 0)
+    NonGravForces.fail(unit, "inputRange", "src.P must be >= 0 (a radiation pressure) -> check the source list; min %.3g Pa", min(src.P(:)));
 end
 N = macro.n; M = size(src.dir, 2); K = size(src.dir, 3);
 c = referenceSystem.iersConstants().speedOfLight;
@@ -173,17 +190,23 @@ switch options.Model
         substeps = zeros(1, max(K - 1, 0));
         for k = 1:K-1
             dt = t(k + 1) - t(k);
-            qk = q(:, k);                                          % sources held over the interval
+            % The flux is LINEAR in time between the two epochs and read at every RK4 stage time. Until
+            % 2026-12-04 q(:, k) was held over the interval (zero-order hold), which delayed the response
+            % by dt/2: 5 s at the presets' 10 s cadence (numerics review N-007). In difference form, so a
+            % constant flux is read back bitwise (frac * 0 = 0).
+            qk = q(:, k); dq = q(:, k + 1) - qk;
             Tk = T(:, k);
-            % linearised time constant tau = C / (4 eps sigma T^3) at the larger of the current and the steady temperature
-            Tref = max(Tk, (max(qk, 0) ./ (epsIR * sigma)).^(1/4));
+            % linearised time constant tau = C / (4 eps sigma T^3) at the larger of the current and the
+            % steady temperature of the larger flux of the interval
+            Tref = max(Tk, (max(max(qk, qk + dq), 0) ./ (epsIR * sigma)).^(1/4));
             tau = Cw ./ (4 * epsIR * sigma .* max(Tref, 1).^3);
             n = max(1, ceil(dt / (min(tau) / 10)));
             substeps(k) = n;
             h = dt / n;
-            f = @(Tv) (qk - epsIR * sigma .* Tv.^4) ./ Cw;
+            f = @(Tv, frac) ((qk + frac * dq) - epsIR * sigma .* Tv.^4) ./ Cw;
             for i = 1:n
-                k1 = f(Tk); k2 = f(Tk + h/2 * k1); k3 = f(Tk + h/2 * k2); k4 = f(Tk + h * k3);
+                a0 = (i - 1) / n; aH = (i - 0.5) / n; a1 = i / n;     % stage times as fractions of dt
+                k1 = f(Tk, a0); k2 = f(Tk + h/2 * k1, aH); k3 = f(Tk + h/2 * k2, aH); k4 = f(Tk + h * k3, a1);
                 Tk = Tk + h / 6 * (k1 + 2*k2 + 2*k3 + k4);
             end
             T(:, k + 1) = max(0, Tk);

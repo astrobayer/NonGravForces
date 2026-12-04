@@ -48,7 +48,8 @@ function [ok, report] = checkAttitudeSense(q_body2gcrs, r, v, options)
 %   the arithmetic.
 %
 % ERRORS
-%   NonGravForces:checkAttitudeSense:inputShape   q not 4xK, r or v not 3xK, or NaN/Inf
+%   NonGravForces:checkAttitudeSense:inputShape   q not 4xK, r or v not 3xK, K = 0 (no epoch; until
+%                                                 2026-12-04 a 1x0 ok was returned), or NaN/Inf
 %   referenceSystem:*                             propagated unwrapped
 %
 % REFERENCES
@@ -74,6 +75,9 @@ unit = "checkAttitudeSense";
 K = size(q_body2gcrs, 2);
 if ~(ismatrix(q_body2gcrs) && size(q_body2gcrs, 1) == 4 && isequal(size(r), [3 K]) && isequal(size(v), [3 K]))
     NonGravForces.fail(unit, "inputShape", "q must be 4xK, r and v 3xK with the same K -> got q %s, r %s, v %s", mat2str(size(q_body2gcrs)), mat2str(size(r)), mat2str(size(v)));
+end
+if K == 0
+    NonGravForces.fail(unit, "inputShape", "q, r and v hold no epoch: a sense check of nothing has no verdict -> pass at least one epoch");
 end
 if any(~isfinite([q_body2gcrs(:); r(:); v(:)]))
     NonGravForces.fail(unit, "inputShape", "q, r or v contain NaN/Inf -> screen the inputs");
