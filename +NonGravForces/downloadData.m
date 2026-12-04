@@ -702,7 +702,7 @@ if isempty(row)
 end
 rec.source = row.Url(1);
 rec.file = row.Path(1);
-status = row.Status(1);
+status = row.State(1);           % referenceSystem 8.0 renamed the manifest column Status to State
 if startsWith(status, "FAILED")
     rec.action = "failed: " + strtrim(extractAfter(status, "FAILED |")) + " -> fetch it by hand from " + row.Url(1);
     rec.file = "";

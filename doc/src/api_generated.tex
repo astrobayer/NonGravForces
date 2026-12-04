@@ -753,7 +753,8 @@ aux & 1x1 & struct & - & .angular\_rad\_s2 (3xK, ang\_accl\_*), .residual\_m\_s2
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataProduct}] a file is not an ACC1B/ACT1B/ACH1B product
-\item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D
+\item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataEmpty}] no record survives TimeRange/QualityBitMask
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataColumn}] lin\_accl\_* or ang\_accl\_* missing from the header
 \item[\texttt{gracefoReading:\allowbreak{}*}] propagated unwrapped (missing file, malformed record, column mismatch)
@@ -826,7 +827,8 @@ aux & 1x1 & struct & - & .frame "BODY-\textgreater{}GCRS", .convention (referenc
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataProduct}] a file is not an SCA1B product
-\item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D
+\item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataEmpty}] no record survives the filters
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataColumn}] a quaternion column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataQuaternion}] a file quaternion is not of unit norm
@@ -905,7 +907,8 @@ aux & 1x1 & struct & - & .frame ("GCRS"\textbar{}"ITRS"), .sigma\_r\_m (3xK, xpo
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}inputEop}] Frame "GCRS" without a usable Eop
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataProduct}] a file is not a GNV1B product
-\item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataSatellite}] the files mix satellites
+\item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataEmpty}] no record survives the filters
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataColumn}] a position/velocity column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataFrame}] coord\_ref is not 'E' for every record
@@ -977,7 +980,8 @@ aux & 1x1 & struct & - & .epoch (GPS epoch struct of ALL K records), .thruster (
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataProduct}] a file is not a THR1B product
-\item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataSatellite}] the files mix satellites
+\item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataEmpty}] no record survives TimeRange
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataColumn}] no on\_time\_* variable in the header
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataTimeRef}] time\_ref is not 'G' (GPS) for every record
@@ -1051,7 +1055,8 @@ aux & 1x1 & struct & - & .prodFlagBits, .qualflgBits, .product, .satellite, .fil
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataProduct}] a file is not a MAS1B product
-\item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataSatellite}] the files mix satellites
+\item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataEmpty}] no record survives TimeRange
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataColumn}] gas\_mass\_tnk1 or gas\_mass\_tnk2 missing from the header
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataMissing}] no record has a usable total (both tank columns and mass\_tnk absent)
@@ -1126,7 +1131,8 @@ aux & 1x1 & struct & - & .epoch (the epoch struct again), .calibration (.magFiel
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataProduct}] a file is not a MAG1B product
-\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataSatellite}] the files mix satellites
+\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataEmpty}] no record survives TimeRange
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataColumn}] a MfvX/Y/Z\_RAW or torque column is missing
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataTimeRef}] time\_ref is not 'G' for every record
@@ -1634,7 +1640,8 @@ aux & 1x1 & struct & - & .gyroId (1xK), .gyros (sorted ids present), .timeRef (1
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataProduct}] a file is not an IMU1B product
-\item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D
+\item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
+\item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataEmpty}] no record survives the filters
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataColumn}] FiltAng or gyro\_id is missing
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataTimeRef}] a record is not tagged in GPS time (time\_ref \textasciitilde{}= "G")
@@ -4241,7 +4248,7 @@ src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai)
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Gravity', gravitySource)
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Parameters', ["cdScale" "crScale"])
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % thermal.model transient
-sol = gjToolbox.propagate(src, [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5, 'Binding', "native"))
+sol = gjToolbox.propagate(gjToolbox.Dynamics(src, 'Binding', "native"), [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5))
 \end{lstlisting}
 
 \subsubsection*{CONSTRUCTOR ARGUMENTS}
@@ -4317,6 +4324,8 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}dataRange}] native evaluation outside its domain: t outside the tables, a UTC day without a density scale, a height too far outside Swarm's bracket, hwm14 below the ellipsoid
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}numericModel}] native evaluation failed otherwise (e.g. the gravity entry)
 \item[\texttt{gjToolbox:\allowbreak{}dynamics:\allowbreak{}notPrepared}] accel() before prepare()
+\item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartInStartup}] (gjToolbox \textgreater{}= 0.11) the arc starts within the startup's reach of a declared restart (a 3-hour UTC driver-bin edge) -\textgreater{} move the start away from the edge
+\item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartSpacing}] (gjToolbox \textgreater{}= 0.10) a declared restart lies too close to the arc's end -\textgreater{} move the end away from the edge
 \end{description}
 
 \subsection{\texttt{NonGravForces.app.forceBudget}}
@@ -4709,7 +4718,7 @@ Span & 1x2 & int64 & ns & [first last] epoch the bias and scale bases must cover
 FixCrossTrack & 1x1 & logical & - & Hold S\_yy at its a-priori value; default true \\
 ScaleApriori & 3x3 & double & - & Values of the entries not estimated; default eye(3) \\
 Quadratic & 1x1 & logical & - & Estimate K2 per axis; default false \\
-Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate" \textbar{} one lsqvce.Noise law (lsqvce \textgreater{}= 7.0) \\
+Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate" \textbar{} one lsqvce.Noise law (lsqvce \textgreater{}= 8.0) \\
 NBoot & 1x1 & double & - & Bootstrap replicates, 0 for none; default 200 \\
 Seed & 1x1 & double & - & Bootstrap seed; default 0 \\
 VifMax & 1x1 & double & - & VIF gate for a row with several model columns; default 10 \\
@@ -4738,7 +4747,7 @@ info & 1x1 & struct & - & .residual (Arc at obs epochs, NaN where not fitted) .n
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}depMissing}] lsqvce \textgreater{}= 7.0 (lsqvce.TaskDefinition) or timeSeriesPreparation is not on the path
+\item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}depMissing}] lsqvce \textgreater{}= 8.0 (lsqvce.Options' NoiseEstimation) or timeSeriesPreparation is not on the path
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputNoise}] 'Noise' neither "white", "estimate" nor one lsqvce.Noise (a v6 covariance struct)
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputArc}] obs or ref not a three-axis Arc in m/s2; one obs arc with several refs; several obs arcs with neither one ref nor one per arc, or not in time order, or overlapping
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}inputScale}] a mask that is neither "diag", "full" nor 3x3, or a non-finite 'ScaleApriori'

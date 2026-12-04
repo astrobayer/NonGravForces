@@ -78,6 +78,8 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   NonGravForces:readGNV1B:inputEop        Frame "GCRS" without a usable Eop
 %   NonGravForces:readGNV1B:dataProduct     a file is not a GNV1B product
 %   NonGravForces:readGNV1B:dataSatellite   the files mix satellites
+%                                           (files under their L1B names are refused before that, by
+%                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readGNV1B:dataEmpty       no record survives the filters
 %   NonGravForces:readGNV1B:dataColumn      a position/velocity column is missing
 %   NonGravForces:readGNV1B:dataFrame       coord_ref is not 'E' for every record
@@ -89,7 +91,7 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   JPL D-56935, GNV1B format; IERS Conventions (2010) Ch. 5 via referenceSystem.
 %
 % EXAMPLE
-%   [~, loc] = referenceSystem.dataFolder();                  % loc.EOP = <pool>/EOP
+%   [~, loc] = referenceSystem.dataPool();                    % loc.EOP = <pool>/EOP
 %   eop = referenceSystem.readEop(fullfile(loc.EOP, 'finals2000A.all'));
 %   f = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'data', 'samples', 'GNV1B_2020-01-01_C_04.txt');
 %   [ep, r, v, aux] = NonGravForces.io.readGNV1B(f, 'Eop', eop);   % GCRS

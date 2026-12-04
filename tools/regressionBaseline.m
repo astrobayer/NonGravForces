@@ -305,10 +305,8 @@ file = "";
 try
     hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
 catch err
-    % no archive of day d: gracefoReading >= 3.0 raises poolFiles:missingArchive; poolFiles:Missing, its
-    % name before 3.0, is still accepted for gracefoReading < 3.0
-    missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
-    if any(err.identifier == missingIds), return, end
+    % no archive of day d (gracefoReading >= 3.0; its id before 3.0 was poolFiles:Missing)
+    if err.identifier == "gracefoReading:poolFiles:missingArchive", return, end
     rethrow(err)
 end
 if ~isempty(hit), file = hit(1); end

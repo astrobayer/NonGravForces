@@ -26,7 +26,7 @@ function ciGate(options)
 %
 % ERRORS
 %   NonGravForces:ciGate:depMissing   a required dependency setup was not found, MICE is absent,
-%                                     gjToolbox's stepper did not build, or a MEX target did not
+%                                     gjToolbox's stepper did not build or stayed stale, or a MEX target did not
 %                                     (its model source not in <pool>/ModelSources or NGF_*)
 %   NonGravForces:ciGate:red          the gate is not GREEN; message lists why
 %   NonGravForces:buildMex:*          no compiler / missing sources (O-14)
@@ -111,8 +111,12 @@ end
 % rightly), so the gate builds it -- with the DEPENDENCY'S OWN build task, never a recipe copied
 % here (R1), which also smoke-tests the gateway it just built. The owner's host usually has it
 % already and this is then a no-op.
-if ~gjToolbox.nativeStepper("available")
-    odeRoot = char(fullfile(options.DependencyRoot, "odeSuite"));
+% "available" says only that a binary EXISTS. Since gjToolbox 0.11.0 (D-302) the stepper's "run" takes the
+% breakpoint sides as a seventh argument and a kernel built from older csrc refuses it (gjToolbox:native:usage);
+% gjToolboxSetup rebuilds a stale one but only WARNS when that fails. So the gate also asks the dependency's
+% own staleness test (gjToolboxBuild.mexState, D-241: the gateway older than a csrc source) and rebuilds.
+odeRoot = char(fullfile(options.DependencyRoot, "odeSuite"));
+if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(odeRoot).Stale
     fprintf("ciGate: building gjToolbox's native stepping kernel in %s\n", odeRoot);
     back = pwd;
     try
@@ -123,9 +127,9 @@ if ~gjToolbox.nativeStepper("available")
         cd(back);
         rethrow(err);
     end
-    if ~gjToolbox.nativeStepper("available")
+    if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(odeRoot).Stale
         error("NonGravForces:ciGate:depMissing", ...
-            "gjToolbox's native stepping kernel is still not available after buildtool mex in %s -> the native binding cannot be gated without it", odeRoot);
+            "gjToolbox's native stepping kernel is still missing or older than its csrc after buildtool mex in %s -> the native binding cannot be gated without a current one", odeRoot);
     end
 end
 % NOTHING IS FETCHED (1.0.0, the plan of 2026-11-29): the fast tier reads only committed excerpts. The

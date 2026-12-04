@@ -250,7 +250,7 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 
 %% Step 10 - A declared noise law
 % The default 'Noise' is "white", made honest by the bootstrap. Alternatively a noise LAW can be
-% declared for every axis with an |lsqvce.Noise| object (lsqvce >= 7.0; the struct of lsqvce 6 is
+% declared for every axis with an |lsqvce.Noise| object (lsqvce >= 8.0; the struct of lsqvce 6 is
 % refused): |lsqvce.Noise.arma(ar, sigma)| is a known whitening filter with AR coefficients
 % [1 a1 ... ap], |lsqvce.Noise.white(sigma)| white noise, |lsqvce.Noise.psd(f, S)| a measured
 % spectrum. Here an AR(1) law, without a bootstrap, so the sigmas are the formal ones under that

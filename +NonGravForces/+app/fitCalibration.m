@@ -86,7 +86,7 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   uncertainty is a bootstrap over DAYS: timeSeriesPreparation.bootstrap on
 %   the day index with block length 1 -- days are independent where the
 %   samples of one day are not. A replicate is the weighted sum of the drawn
-%   days' reduced normal equations (lsqvce >= 6.35, now >= 7.0: R.contributions and
+%   days' reduced normal equations (lsqvce >= 6.35, now >= 8.0: R.contributions and
 %   lsqvce.solveContributions, a day drawn twice counted twice), so the data
 %   pass is paid once and a replicate costs O(N p^2). Under "white" noise and
 %   no 'Robust' that IS the joint refit of the drawn days; an estimated noise
@@ -104,8 +104,9 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   lsqvce.fit: the covariance the Calibration carries is the BOOTSTRAP one
 %   when NBoot > 0, and uncertainty.inflation reports bootstrap/formal sigma.
 %   "estimate" hands the noise to lsqvce's joint variance-component estimator
-%   (Estimate "noise", the law of each axis estimated, AR whitener); an
-%   lsqvce.Noise law (lsqvce >= 7.0) is declared for every axis as given (e.g.
+%   (Estimate "noise", the law of each axis estimated, AR whitener through
+%   lsqvce 8's option group NoiseEstimation, called Noise in 7.x); an
+%   lsqvce.Noise law (lsqvce >= 8.0) is declared for every axis as given (e.g.
 %   lsqvce.Noise.arma(ar, sigma) from timeSeriesPreparation.noise's AR fit).
 %   Since 2026-11-03 the fit is declared as a lsqvce.TaskDefinition (one
 %   system, the axis's commons, day-scoped bias locals, one stream "acc");
@@ -174,7 +175,7 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   ScaleApriori       3x3   double  -      Values of the entries not estimated; default eye(3)
 %   Quadratic          1x1   logical -      Estimate K2 per axis; default false
 %   Noise              1x1   string  -      "white" (default) | "estimate" | one
-%                                           lsqvce.Noise law (lsqvce >= 7.0)
+%                                           lsqvce.Noise law (lsqvce >= 8.0)
 %   NBoot              1x1   double  -      Bootstrap replicates, 0 for none; default 200
 %   Seed               1x1   double  -      Bootstrap seed; default 0
 %   VifMax             1x1   double  -      VIF gate for a row with several model columns;
@@ -225,7 +226,7 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   unfiltered (its help names that approximation).
 %
 % ERRORS
-%   NonGravForces:fitCalibration:depMissing        lsqvce >= 7.0 (lsqvce.TaskDefinition) or
+%   NonGravForces:fitCalibration:depMissing        lsqvce >= 8.0 (lsqvce.Options' NoiseEstimation) or
 %                                                  timeSeriesPreparation is not on the path
 %   NonGravForces:fitCalibration:inputNoise        'Noise' neither "white", "estimate" nor one
 %                                                  lsqvce.Noise (a v6 covariance struct)
@@ -306,8 +307,10 @@ arguments
     options.Robust (1,1) string {mustBeMember(options.Robust, ["none" "huber" "igg3" "bisquare"])} = "none"
 end
 unit = "fitCalibration";
-if isempty(which('lsqvce.TaskDefinition')) || isempty(which('timeSeriesPreparation.crnApply'))
-    NonGravForces.fail(unit, "depMissing", "the estimate goes through lsqvce.fit on a lsqvce.TaskDefinition (lsqvce >= 7.0) and the filter through timeSeriesPreparation.crnApply -> run lsqvce_setup (7.0 or later) and setupTimeSeriesPreparation");
+% lsqvce 8.0 is probed by what it introduced: Options' group NoiseEstimation (7.x called it Noise, and
+% lsqvce.TaskDefinition alone resolves on 7.x too, so probing it would pass a version this unit refuses).
+if isempty(which('lsqvce.Options.noiseEstimationDefaults')) || isempty(which('timeSeriesPreparation.crnApply'))
+    NonGravForces.fail(unit, "depMissing", "the estimate goes through lsqvce.fit on a lsqvce.TaskDefinition with lsqvce 8's Options (lsqvce >= 8.0) and the filter through timeSeriesPreparation.crnApply -> run lsqvce_setup (8.0 or later) and setupTimeSeriesPreparation");
 end
 if ~(isa(options.Noise, 'lsqvce.Noise') && isscalar(options.Noise)) && ...
         ~((isstring(options.Noise) || ischar(options.Noise)) && any(string(options.Noise) == ["white" "estimate"]))
@@ -341,7 +344,7 @@ K = localKernel(options.Kernel, unit);
 % The knots span the USABLE epochs, the first and the last observation epoch that carries a finite
 % value (B-splines: widened by half a kernel, below). Spanning the whole arc instead put a hat
 % or a B-spline whose support lies outside every fitted window, a zero column the solve rightly
-% refused (lsqvce:qr:singularR, CI run 38690853810); spanning less would leave the curve
+% refused (lsqvce:qr:singularR, since lsqvce 8 lsqvce:QRSystem:*, CI run 38690853810); spanning less would leave the curve
 % undefined where a window looks.
 t1 = obs.t(1);
 live = find(obs.weights > 0 & ~obs.filled & any(isfinite(obs.obs), 2));
@@ -1023,7 +1026,7 @@ function o = localFitOptions(noise, robust)
 %LOCALFITOPTIONS One GLS solve under the declared law, or lsqvce's joint VCE with an AR whitener.
 if ~isa(noise, 'lsqvce.Noise') && noise == "estimate"
     o = lsqvce.Options(Estimate = "noise", Pool = "stream", ArcFactors = false, Robust = robust, Verbose = false);
-    o.Noise = struct('Whitener', "ar");
+    o.NoiseEstimation = struct('Whitener', "ar");    % lsqvce 8.0 (WP-192): the group was Options.Noise in 7.x
 else
     o = lsqvce.Options(Robust = robust, Verbose = false);
 end
