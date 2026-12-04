@@ -1586,6 +1586,174 @@ classdef tNgfIo < NgfTestCase
         end
     end
 
+    % ============================================== numerics review of 1.0.0, group IO (2026-12-04)
+    % Each test fails on 03aacf0 (origin/main before the fixes) and was fault-injected after them.
+    % Shifted copies of the committed excerpts stand in for 2016-12, the last leap second: every value
+    % is a real record, only its date label moves by 1095 days (2019-12-31 -> 2016-12-31, MJD 57753).
+    methods (Test, TestTags = {'robustness'})
+        function spaceWeatherLeapSecondRobustness(tc)
+            % R-001: inside the leap second 2016-12-31 23:59:60 the UTC second of the day is in
+            % [86400, 86401). It belongs to the LAST interval of the day; it used to be given slot 9 /
+            % hour 25, and sub2ind failed the whole query batch with a foreign identifier.
+            leap = referenceSystem.daySecondToEpoch([57753 86400.5], "UTC");
+            last = referenceSystem.daySecondToEpoch([57753 86399.5], "UTC");
+            % celestrak: every field of the leap second equals 23:59:59.5's (slot 8)
+            sc = NonGravForces.io.spaceWeather(localShiftedCopy(tc.tmp, tc.f.sw, "celestrak", -1095));
+            dL = sc.query(leap); dE = sc.query(last);
+            for fn = string(fieldnames(dE))'
+                tc.verifyEqual(dL.(fn), dE.(fn), "celestrak field " + fn);
+            end
+            row = find(sc.mjd == 57753);
+            tc.verifyEqual(dL.kp, sc.index.kp3h(row, 8)); tc.verifyEqual(dL.apHistory(2), sc.index.ap3h(row, 8));
+            % the realistic trigger: a 1 Hz GPS arc across 2017-01-01 holds GPS 57754 17.5 s = 23:59:60.5 UTC
+            arc = sc.query(referenceSystem.daySecondToEpoch([57754 + zeros(5, 1), (15.5:1:19.5)'], "GPS"));
+            tc.verifySize(arc.kp, [1 5]);
+            tc.verifyEqual(arc.kp(3), dL.kp); tc.verifyEqual(arc.apHistory(:, 3), dL.apHistory);
+            % jb2008: DTC hour 24
+            sj = NonGravForces.io.spaceWeather([localShiftedCopy(tc.tmp, tc.f.solfsmy, "solfsmy", -1095), ...
+                localShiftedCopy(tc.tmp, tc.f.dtc, "dtc", -1095)]);
+            jL = sj.query(leap);
+            tc.verifyEqual(jL.dtc, sj.index.dtc(sj.mjd == 57753, 24));
+            tc.verifyEqual(jL, sj.query(last));
+            % Dst: Kyoto's hour 24, [23, 24) UT extended by the leap second (dst1912 relabelled 1612)
+            [dstFiles] = tc.dstF30Fixtures();
+            sd = NonGravForces.io.spaceWeather(tc.editedCopy(dstFiles(3), 'dst1612.for.request', ...
+                @(L) replaceBetween(L(strlength(L) > 0), 4, 5, "16")));
+            tc.verifyEqual(sd.query(leap).dst, sd.index.dst(sd.mjd == 57753, 24));
+            % a second of the day that no epoch can hold is refused by name (R-007)
+            for s = [NaN -1 86401 Inf]
+                bad = struct('day', 57753, 'sec', s, 'scale', "UTC");
+                tc.verifyErrorId(@() sc.query(bad), 'NonGravForces:spaceWeather:inputEpoch');
+                tc.verifyErrorId(@() sd.query(bad), 'NonGravForces:spaceWeather:inputEpoch');
+            end
+        end
+        function spaceWeatherEmptyFileRobustness(tc)
+            % R-006: a file holding its header and no record is refused as empty, by the unit's own raise
+            % point (a header-only SW-All surfaced MATLAB:validators:mustBeNonempty from inside a conversion).
+            L = splitlines(string(fileread(tc.f.sw)));
+            h = localWriteText(tc.tmp, "SW_header.csv", L(1) + newline);
+            tc.verifyErrorId(@() NonGravForces.io.spaceWeather(h), 'NonGravForces:spaceWeather:dataEmpty');
+            S = splitlines(string(fileread(tc.f.solfsmy)));
+            hs = localWriteText(tc.tmp, "SOLFSMY_header.TXT", strjoin(S(startsWith(S, "#")), newline) + newline);
+            tc.verifyErrorId(@() NonGravForces.io.spaceWeather([string(hs) string(tc.f.dtc)]), 'NonGravForces:spaceWeather:dataEmpty');
+            [~, clsAdj] = tc.dstF30Fixtures();
+            C = splitlines(string(fileread(clsAdj)));
+            hc = localWriteText(tc.tmp, "cls_header.txt", strjoin(C(startsWith(C, "#")), newline) + newline);
+            tc.verifyErrorId(@() NonGravForces.io.spaceWeather(hc), 'NonGravForces:spaceWeather:dataEmpty');
+            % beside each refusal, the file with its records reads
+            tc.verifyEqual(NonGravForces.io.spaceWeather(tc.f.sw).format, "celestrak");
+        end
+        function importGroopsGridShortFileRobustness(tc)
+            % R-010: an empty file passed the marker check ([] ~= 'B' is empty, i.e. false) and a file cut
+            % inside its header failed with MATLAB:badsize_mx / badsubscript. R-011: node epochs out of
+            % order were accepted, and TimeRange then returned grids that do not cover the range.
+            d = tc.tmp;
+            w = @(name, b) localWriteBytes(d, name, b);
+            tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w('e.dat', uint8([]))), 'NonGravForces:importGroopsGrid:dataFormat');
+            tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w('b.dat', uint8('B'))), 'NonGravForces:importGroopsGrid:dataFormat');
+            f = tNgfIo.groopsFixture(d, 'whole.dat', "griddedDataTimeSeries");
+            fi = fopen(f); b = fread(fi, inf, '*uint8'); fclose(fi);
+            for n = [9 17 40 100 200 numel(b) - 3 * 8 * 32 - 8]   % inside counts, strings, vectors, nodes
+                tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w(sprintf('c%d.dat', n), b(1:n))), ...
+                    'NonGravForces:importGroopsGrid:dataFormat');
+            end
+            lon = -157.5:45:157.5; lat = 67.5:-45:-67.5;
+            for nodes = {[58000 58060 58030 58090], [58000 58030 58030 58090]}
+                nm = tNgfIo.writeGroopsGrid(d, 'nm.dat', "griddedDataTimeSeries", lon, lat, zeros(4, 8, 3), nodes{1});
+                tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(nm), 'NonGravForces:importGroopsGrid:dataFormat');
+            end
+            tc.verifyEqual(NonGravForces.io.importGroopsGrid(f).mjd, 58000 + (0:3) * 30, 'the whole file reads');
+        end
+        function readSwarmDensityTruncatedRobustness(tc)
+            % R-008: a last line cut by an interrupted download was read (textscan fills NaN).
+            % R-009: a header-only reply (a period without data) was refused as dataColumn, not dataEmpty.
+            L = splitlines(string(fileread(tc.f.swA)));
+            H = L(startsWith(L, "#")); D = L(~startsWith(L, "#") & strlength(L) > 0);
+            cut = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_cut.csv", strjoin([H; D(1:5); extractBefore(D(6), 40)], newline));
+            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(cut), 'NonGravForces:readSwarmDensity:dataColumn');
+            head = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_empty.csv", strjoin(H, newline) + newline);
+            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(head), 'NonGravForces:readSwarmDensity:dataEmpty');
+            % a header-only file beside one with records adds nothing and takes nothing away
+            [e1, l1, r1] = NonGravForces.io.readSwarmDensity([string(head) string(tc.f.swA)]);
+            [e0, l0, r0] = NonGravForces.io.readSwarmDensity(tc.f.swA);
+            tc.verifyEqual({e1.day, e1.sec, l1, r1}, {e0.day, e0.sec, l0, r0});
+            % Duplicates: identical records are kept once (readSwarmDensityMetamorphic); one epoch twice
+            % with DIFFERENT values is refused, since which one is right cannot be decided here.
+            p = split(D(3), ","); p(6) = "1.0e-13";
+            other = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_other.csv", strjoin([H; D(1:2); strjoin(p, ","); D(4:5)], newline));
+            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity([string(tc.f.swA) string(other)]), 'NonGravForces:readSwarmDensity:dataDuplicate');
+            same = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_same.csv", strjoin([H; D(1:5)], newline));
+            [~, ~, r2] = NonGravForces.io.readSwarmDensity([string(same) string(tc.f.swA)]);
+            tc.verifyEqual(r2, r0, 'an overlap of identical records is kept once');
+        end
+        function massModelInputRobustness(tc)
+            % A vector Anchor_kg was silently cut to its first value; now it is refused (one mass).
+            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Anchor_kg', [601 700]), 'NonGravForces:massModel:inputAnchor');
+            tc.verifyEqual(NonGravForces.io.massModel("C", 'Anchor_kg', 601.5).value_kg, 601.5);
+            % The hold beyond the ends is two median intervals, AT MOST 2 h: three samples with an 11-day gap
+            % have a median interval of 5.5 d and were held 11 days past their end.
+            ep = referenceSystem.daySecondToEpoch([58849 3600; 58849 7200; 58860 3600], "GPS");
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', ep, 'GasMass_kg', [30.0 29.999 29.99]);
+            tc.verifyEqual(m.at(referenceSystem.daySecondToEpoch([58860 3600 + 1.9 * 3600], "GPS")), 601.214 - 0.01, 'AbsTol', 1e-12);
+            tc.verifyErrorId(@() m.at(referenceSystem.daySecondToEpoch([58860 3600 + 2.1 * 3600], "GPS")), 'NonGravForces:massModel:inputEpoch');
+            tc.verifyErrorId(@() m.at(referenceSystem.daySecondToEpoch([58861 3600], "GPS")), 'NonGravForces:massModel:inputEpoch');
+            % the interior gap is bridged linearly (documented): halfway through it, half the loss
+            tc.verifyEqual(m.at(referenceSystem.daySecondToEpoch([58854 48600], "GPS")), 601.214 - 0.001 - 0.009 / 2, 'AbsTol', 1e-9);
+        end
+        function l1bEpochOrderRobustness(tc)
+            % The same file twice gave K = 1200 records with only gracefoReading's timeNotMonotonic warning;
+            % every L1B reader now refuses an epoch not later than the one before it (l1bLoad).
+            S = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data', 'samples', 'multiday');
+            sca = string(fullfile(S, ["SCA1B_2020-01-01_C_04.txt" "SCA1B_2020-01-02_C_04.txt"]));
+            tc.verifyWarningFree(@() NonGravForces.io.readSCA1B(sca), 'two days in order read');
+            w = warning('off', 'gracefoReading:readL1bMulti:timeNotMonotonic');
+            restore = onCleanup(@() warning(w));
+            tc.verifyErrorId(@() NonGravForces.io.readACC1B([string(tc.f.act) string(tc.f.act)]), 'NonGravForces:readACC1B:dataOrder');
+            tc.verifyErrorId(@() NonGravForces.io.readSCA1B(fliplr(sca)), 'NonGravForces:readSCA1B:dataOrder');
+            tc.verifyErrorId(@() NonGravForces.io.readMAS1B([string(tc.f.mas) string(tc.f.mas)]), 'NonGravForces:readMAS1B:dataOrder');
+        end
+        function readMAG1BNonFiniteRobustness(tc)
+            % max omits NaN, so a component that did not parse passed the 100 microtesla range check.
+            folder = fullfile(tc.tmp, 'magnan'); mkdir(folder);
+            lines = splitlines(string(fileread(tc.f.mag)));
+            k = find(startsWith(lines, "# End of YAML header"), 1) + 7;
+            parts = split(strtrim(lines(k))); parts(5) = "NaN"; lines(k) = strjoin(parts, " ");
+            bad = fullfile(folder, 'MAG1B_2020-01-01_C_04.txt'); writelines(lines, bad);
+            tc.verifyErrorId(@() NonGravForces.io.readMAG1B(bad), 'NonGravForces:readMAG1B:dataRange');
+        end
+    end
+    methods (Test, TestTags = {'metamorphic'})
+        function spaceWeatherDstBaseMetamorphic(tc)
+            % L-009: the WDC base value (columns 17-20) is in units of 100 nT, Dst = 100 base + hourly. Every
+            % committed month has base 0, so a factor of 10 instead of 100 went undetected. A record rewritten
+            % with base -1 (or +1) and every hourly value raised (lowered) by 100 holds the same Dst.
+            [dstFiles] = tc.dstF30Fixtures();
+            ref = NonGravForces.io.spaceWeather(dstFiles(4));
+            for base = [-1 1]
+                e = tc.editedCopy(dstFiles(4), sprintf('dst2001_base%d.for.request', base), @(L) localRebase(L, "DST2001*04", base));
+                s = NonGravForces.io.spaceWeather(e);
+                tc.verifyEqual(s.index.dst, ref.index.dst, sprintf('base %+d, hourly values shifted by %d', base, -100 * base));
+                tc.verifyNotEqual(string(fileread(e)), string(fileread(dstFiles(4))), 'the record was rewritten');
+            end
+        end
+    end
+    methods (Test, TestTags = {'reference'})
+        function importGroopsGridFractionalNodesReference(tc)
+            % L-010: every node of the other fixtures is an integer MJD, so a dropped or sign-flipped day
+            % fraction went undetected. Nodes 58000.25 + 30 k are exact in binary: the reader must return
+            % them bitwise, and TimeRange must select by them (58030.2 lies in the FIRST month).
+            lon = -157.5:45:157.5; lat = 67.5:-45:-67.5;
+            nodes = 58000.25 + (0:3) * 30;
+            f = tNgfIo.writeGroopsGrid(tc.tmp, 'frac.dat', "griddedDataTimeSeries", lon, lat, reshape(1:96, 4, 8, 3), nodes);
+            g = NonGravForces.io.importGroopsGrid(f);
+            tc.verifyEqual(g.mjd, nodes);
+            [~, a1] = NonGravForces.io.importGroopsGrid(f, 'TimeRange', [58030.1 58030.2]);
+            tc.verifyEqual(a1.gridsRead, 1);
+            [~, a2] = NonGravForces.io.importGroopsGrid(f, 'TimeRange', [58030.3 58030.4]);
+            tc.verifyEqual(a2.gridsRead, 2);
+        end
+    end
+
 end
 
 % ------------------------------------------------------------------------- local helpers
@@ -1618,4 +1786,50 @@ end
 function p = localWriteText(folder, name, text)
 p = fullfile(folder, name);
 fid = fopen(p, 'w'); fprintf(fid, '%s', text); fclose(fid);
+end
+function p = localWriteBytes(folder, name, b)
+p = fullfile(folder, name);
+fid = fopen(p, 'w'); fwrite(fid, b, 'uint8'); fclose(fid);
+end
+function p = localShiftedCopy(folder, src, kind, shiftDays)
+%LOCALSHIFTEDCOPY A copy of a space-weather excerpt with every date label moved by shiftDays; values unchanged.
+L = splitlines(string(fileread(src)));
+shift = @(y, doy) datetime(y, 1, 1) + caldays(doy - 1 + shiftDays);
+for k = 1:numel(L)
+    l = L(k);
+    switch kind
+        case "celestrak"
+            t = regexp(l, '^(\d{4})-(\d{2})-(\d{2})(,.*)$', 'tokens', 'once');
+            if isempty(t), continue; end
+            d = datetime(str2double(t(1)), str2double(t(2)), str2double(t(3))) + caldays(shiftDays);
+            L(k) = string(char(d, 'yyyy-MM-dd')) + t(4);
+        case "solfsmy"
+            t = regexp(l, '^\s*(\d{4})\s+(\d{1,3})\s+(\S+)(.*)$', 'tokens', 'once');
+            if startsWith(l, "#") || isempty(t), continue; end
+            d = shift(str2double(t(1)), str2double(t(2)));
+            mjd = days(d - datetime(1858, 11, 17));
+            L(k) = sprintf('  %4d %03d   %9.1f', year(d), day(d, 'dayofyear'), mjd + 2400001) + t(4);
+        case "dtc"
+            t = regexp(l, '^DTC\s+(\d{4})\s+(\d{1,3})(.*)$', 'tokens', 'once');
+            if isempty(t), continue; end
+            d = shift(str2double(t(1)), str2double(t(2)));
+            L(k) = sprintf('DTC %4d %3d', year(d), day(d, 'dayofyear')) + t(3);
+    end
+end
+[~, name, ext] = fileparts(src);
+p = fullfile(folder, "shifted_" + name + ext);
+fid = fopen(p, 'w'); fprintf(fid, '%s\n', L); fclose(fid);
+end
+function L = localRebase(L, record, base)
+%LOCALREBASE Rewrite a WDC Dst record with the base value `base` (columns 17-20, units of 100 nT) and
+%   every hourly value (columns 21-116, I4; 9999 kept) shifted by -100 base, so that Dst is unchanged.
+k = find(startsWith(L, record), 1);
+c = char(L(k));
+c(17:20) = sprintf('%4d', base);
+for h = 1:24
+    cols = 20 + 4 * (h - 1) + (1:4);
+    v = str2double(c(cols));
+    if v ~= 9999, c(cols) = sprintf('%4d', v - 100 * base); end
+end
+L(k) = string(c);
 end

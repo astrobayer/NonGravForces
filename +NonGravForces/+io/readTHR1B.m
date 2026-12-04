@@ -61,6 +61,8 @@ function [events, aux] = readTHR1B(files, options)
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readTHR1B:dataEmpty       no record survives TimeRange
+%   NonGravForces:readTHR1B:dataOrder       an epoch not later than the one before it (a file twice,
+%                                           files out of order)
 %   NonGravForces:readTHR1B:dataColumn      no on_time_* variable in the header
 %   NonGravForces:readTHR1B:dataTimeRef     time_ref is not 'G' (GPS) for every record
 %   NonGravForces:readTHR1B:depMissing      timeSeriesPreparation (the event table's owner) not on the path

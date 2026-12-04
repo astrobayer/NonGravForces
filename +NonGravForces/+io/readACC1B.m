@@ -68,6 +68,8 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readACC1B:dataEmpty       no record survives TimeRange/QualityBitMask
+%   NonGravForces:readACC1B:dataOrder       an epoch not later than the one before it (a file twice,
+%                                           files out of order)
 %   NonGravForces:readACC1B:dataColumn      lin_accl_* or ang_accl_* missing from the header
 %   gracefoReading:*                        propagated unwrapped (missing file,
 %                                           malformed record, column mismatch)

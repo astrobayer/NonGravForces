@@ -76,12 +76,15 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readMAG1B:dataEmpty       no record survives TimeRange
+%   NonGravForces:readMAG1B:dataOrder       an epoch not later than the one before it (a file twice,
+%                                           files out of order)
 %   NonGravForces:readMAG1B:dataColumn      a MfvX/Y/Z_RAW or torque column is missing
 %   NonGravForces:readMAG1B:dataTimeRef     time_ref is not 'G' for every record
 %   NonGravForces:readMAG1B:dataRange       |B| above 100 microtesla or a branch current above
 %                                           1 A -- an Earth field at 490 km reaches about 50
 %                                           microtesla and the measured currents reach 55 mA,
-%                                           so either bound means the columns were misread
+%                                           so either bound means the columns were misread;
+%                                           or a non-finite field or current value
 %   gracefoReading:*                        propagated unwrapped
 %
 % REFERENCES
@@ -128,6 +131,11 @@ field.torquerBranch_A = branch_mA * 1e-3;
 % 2020-01-01 GRACE-C day, no record has both non-zero on one axis, and the columns are signed.
 field.torquerNet_A = field.torquerBranch_A(1:3, :) + field.torquerBranch_A(4:6, :);
 
+% Non-finite first: max omits NaN, so a NaN component passed the range check below until 2026-12-04.
+kNaN = find(any(~isfinite([field.B_srf_T; field.torquerBranch_A]), 1), 1);
+if ~isempty(kNaN)
+    NonGravForces.fail(unit, "dataRange", "record %d holds a non-finite field or magnetorquer value -> the MfvX/Y/Z or torque columns did not parse; check the file", kNaN);
+end
 if max(field.magnitude_T) > 100e-6
     NonGravForces.fail(unit, "dataRange", "the field magnitude reaches %.1f microtesla -> the Earth's field at 490 km is about 50, so the MfvX/Y/Z columns were misread", 1e6 * max(field.magnitude_T));
 end

@@ -32,9 +32,13 @@ function sw = spaceWeather(files, options)
 %                kpDelayed3h Kp of the 3-h interval containing t - 3 h  -
 %                kpMean24h mean Kp of the eight 3-h intervals ending
 %                          with the one containing t (DTM2020's akp(1)
-%                          and akp(3), stepwise: CNES's documentation
-%                          interpolates ap linearly between intervals
-%                          and converts back to Kp)                    -
+%                          and akp(3), STEPWISE: the 3-h values as
+%                          tabulated, no interpolation. CNES's
+%                          documentation interpolates ap linearly between
+%                          intervals and converts back to Kp; its routine
+%                          was not available to compare against (numerics
+%                          review S-03, 2026-12-04), so the difference
+%                          between the two definitions is UNMEASURED) -
 %                dataType  "OBS" | "INT" | "PRD" | "PRM" of the day   -
 %     jb2008     f10, f10b        one day earlier                     sfu
 %                s10, s10b        one day earlier                     sfu
@@ -60,6 +64,14 @@ function sw = spaceWeather(files, options)
 %   field, e.g. Kp in monthly prediction rows) raises dataMissing. The query
 %   NEVER returns NaN (HANDOVER E.2 rule 7: a NaN driver silently zeroes or
 %   corrupts a density).
+%
+%   LEAP SECONDS. Inside a positive leap second the UTC second of the day lies
+%   in [86400, 86401). Such an epoch belongs to the LAST interval of its day:
+%   the eighth 3-h slot (celestrak), hour 24 (Dst, Kyoto's [23, 24) UT extended
+%   by the leap second) and hour 24 of the DTC (jb2008). Until 2026-12-04 it was
+%   given slot 9 / hour 25 and the whole query batch failed in sub2ind. A
+%   second of the day that is not finite, negative or 86401 or more is refused
+%   (inputEpoch).
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -114,12 +126,14 @@ function sw = spaceWeather(files, options)
 %                                             matches no known family, or not the
 %                                             requested one
 %   NonGravForces:spaceWeather:dataColumn     a required column is missing
+%   NonGravForces:spaceWeather:dataEmpty      a file holds its header but no data record
 %   NonGravForces:spaceWeather:dataMalformed  a record does not parse (bad date,
 %                                             DTC row without 24 values, JD and
 %                                             YYYY/DDD disagree, a WDC Dst record
 %                                             not 120 columns, a CLS cont_day that
 %                                             disagrees with its date, a day twice)
-%   NonGravForces:spaceWeather:inputEpoch     (query) not an epoch struct
+%   NonGravForces:spaceWeather:inputEpoch     (query) not an epoch struct, or a second of
+%                                             the day not finite, negative or >= 86401
 %   NonGravForces:spaceWeather:dataRange      (query) a needed day is not in the table
 %   NonGravForces:spaceWeather:dataMissing    (query) a needed value is empty
 %   MATLAB:validators:mustBeFile              a file does not exist
@@ -142,7 +156,8 @@ function sw = spaceWeather(files, options)
 % See also NonGravForces.env.density, referenceSystem.mjdToEpoch.
 %
 % KEYWORDS space weather F10.7 Ap Kp S10 M10 Y10 DTC JB2008 MSIS Dst F30 DTM2020
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); Dst and F30 2026-10-26 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); Dst and F30 2026-10-26 by Claude Opus 5.5 (Anthropic);
+% leap seconds and empty files 2026-12-04 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty, mustBeFile}
     options.Format (1,1) string {mustBeMember(options.Format, ["auto","celestrak","jb2008","dst","f30"])} = "auto"
@@ -236,6 +251,9 @@ miss = need(~ismember(need, have));
 if ~isempty(miss)
     NonGravForces.fail(unit, "dataColumn", "SW-All columns %s missing (have %s) -> use the CelesTrak SW-All.csv layout", strjoin(miss, ","), strjoin(have, ","));
 end
+if height(T) == 0
+    NonGravForces.fail(unit, "dataEmpty", "%s holds the SW-All header but no data row -> re-download the file", file);
+end
 d = T.DATE;
 if ~isdatetime(d)
     d = datetime(string(d), 'InputFormat', 'yyyy-MM-dd');
@@ -279,6 +297,9 @@ end
 function [mjd, index] = localReadJb2008(solfsmy, dtcfile, unit)
 % SOLFSMY: comment lines '#', then YYYY DDD JulianDay F10 F81c S10 S81c M10 M81c Y10 Y81c Ssrc
 lines = localDataLines(solfsmy, "#");
+if isempty(lines)
+    NonGravForces.fail(unit, "dataEmpty", "%s holds no SOLFSMY data line -> re-download the file", solfsmy);
+end
 tok = regexp(lines, '^\s*(\d{4})\s+(\d{1,3})\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$', 'tokens', 'once');
 bad = find(cellfun(@isempty, tok), 1);
 if ~isempty(bad)
@@ -300,6 +321,9 @@ for k = 1:8, index.(names(k)) = vals(:, k); end
 index.ssrc = M(:, 12);
 % DTCFILE: DTC YYYY DDD v1 .. v24 (hourly)
 dl = localDataLines(dtcfile, "#");
+if isempty(dl)
+    NonGravForces.fail(unit, "dataEmpty", "%s holds no DTC data line -> re-download the file", dtcfile);
+end
 tokD = regexp(dl, '^\s*DTC\s+(\d{4})\s+(\d{1,3})((?:\s+\S+){24})\s*$', 'tokens', 'once');
 bad = find(cellfun(@isempty, tokD), 1);
 if ~isempty(bad)
@@ -334,6 +358,10 @@ if string(epoch.scale) ~= "UTC"
     epoch = referenceSystem.convertTimeScale(epoch, "UTC");
 end
 dayQ = double(epoch.day(:)'); secQ = double(epoch.sec(:)');
+bad = find(~isfinite(secQ) | secQ < 0 | secQ >= 86401, 1);
+if ~isempty(bad)
+    NonGravForces.fail(unit, "inputEpoch", "epoch %d has the UTC second of the day %g, outside [0, 86401) -> pass a normalised epoch struct (referenceSystem.daySecondToEpoch)", bad, secQ(bad));
+end
 end
 
 function rows = localRows(mjd, days, unit, what)
@@ -358,7 +386,7 @@ function d = localQueryCelestrak(epoch, data, unit)
 idx = data.index;
 r0 = localRows(data.mjd, dayQ, unit, "celestrak query");
 r1 = localRows(data.mjd, dayQ - 1, unit, "previous-day F10.7");
-slot = floor(secQ / 10800) + 1;                    % 1..8, the 3-h interval of the epoch
+slot = min(floor(secQ / 10800), 7) + 1;            % 1..8, the 3-h interval; a leap second is in slot 8
 K = numel(dayQ);
 % 32 consecutive 3-h ap values ending with the day of the epoch: days d-3..d
 rHist = zeros(4, K);
@@ -400,7 +428,7 @@ r0 = localRows(data.mjd, dayQ, unit, "jb2008 query");
 r1 = localRows(data.mjd, dayQ - 1, unit, "F10/S10 lag (1 d)");
 r2 = localRows(data.mjd, dayQ - 2, unit, "M10 lag (2 d)");
 r5 = localRows(data.mjd, dayQ - 5, unit, "Y10 lag (5 d)");
-hour = floor(secQ / 3600) + 1;                      % 1..24
+hour = min(floor(secQ / 3600), 23) + 1;            % 1..24; a leap second is in hour 24
 d.f10  = idx.f10(r1)';  d.f10b = idx.f10b(r1)';
 d.s10  = idx.s10(r1)';  d.s10b = idx.s10b(r1)';
 d.m10  = idx.m10(r2)';  d.m10b = idx.m10b(r2)';
@@ -483,6 +511,9 @@ if ~isempty(miss)
     NonGravForces.fail(unit, "dataColumn", "CLS columns %s missing (have %s) -> use CLS's observation file layout", strjoin(miss, ","), strjoin(names, ","));
 end
 data = lines(~startsWith(lines, "#") & strlength(strtrim(lines)) > 0);
+if isempty(data)
+    NonGravForces.fail(unit, "dataEmpty", "%s holds the CLS header but no data line -> re-download the file", file);
+end
 try
     tok = split(strtrim(data));
 catch
@@ -520,7 +551,7 @@ end
 function d = localQueryDst(epoch, data, unit)
 [dayQ, secQ] = localQueryDay(epoch, unit);
 r0 = localRows(data.mjd, dayQ, unit, "Dst query");
-hour = floor(secQ / 3600) + 1;                      % 1..24, Kyoto's hour k covers [k-1, k) UT
+hour = min(floor(secQ / 3600), 23) + 1;            % 1..24, Kyoto's hour k covers [k-1, k) UT; a leap second is in hour 24
 d.dst = data.index.dst(sub2ind(size(data.index.dst), r0, hour));
 d.version = data.index.version(r0)';
 localNoNaN(d.dst, "hourly Dst", dayQ, unit);

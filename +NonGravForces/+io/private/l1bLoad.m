@@ -47,6 +47,8 @@ function [epoch, obs, raw, common] = l1bLoad(unit, files, expectedProducts, opti
 %                                        gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:<unit>:dataEmpty       no record left after TimeRange / QualityBitMask,
 %                                        for any number of files
+%   NonGravForces:<unit>:dataOrder       an epoch not strictly later than the one before it
+%                                        (a file passed twice, files out of order)
 %   gracefoReading:*, MATLAB:validators:mustBeFile   propagated unwrapped
 %
 % KEYWORDS private loader L1B
@@ -63,6 +65,16 @@ end
 if isempty(time)
     NonGravForces.fail(unit, "dataEmpty", "no record left in %s after TimeRange/QualityBitMask -> widen TimeRange or relax the mask", ...
         strjoin(files, ", "));
+end
+% Strictly increasing epochs, refused otherwise (2026-12-04, numerics review: the same file twice gave
+% K = 1200 records with only gracefoReading's timeNotMonotonic warning). Refused rather than deduplicated:
+% none of the 372 real ACT1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B files of 2020-01 (C and D) holds an equal or
+% backward epoch (scanned 2026-12-04), so one here means files passed twice or out of order.
+dt = diff(time(:, 1)) * 86400 + diff(time(:, 2));
+kBad = find(~(dt > 0), 1);
+if ~isempty(kBad)
+    NonGravForces.fail(unit, "dataOrder", "record %d of %s is not later than record %d (%.6f s) -> pass each file once, in chronological order", ...
+        kBad + 1, strjoin(files, ", "), kBad, dt(kBad));
 end
 sat = unique(string(raw.GRACEFO_id));
 if numel(sat) ~= 1
