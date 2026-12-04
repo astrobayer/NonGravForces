@@ -145,7 +145,7 @@ if ~isempty(options.Orbit)
     D = [D, localOrbitDrivers(T, options.Orbit, unit)];
 end
 if ~isempty(options.SpaceWeather)
-    d = options.SpaceWeather.query(referenceSystem.gpsNanosecondsToEpoch(T.tMid));
+    d = options.SpaceWeather.query(referenceSystem.j2000NanosecondsToEpoch(T.tMid));
     D.f107 = d.f107(:); D.f107a = d.f107a(:); D.ap = d.ap(:);
 end
 if width(options.Drivers) > 0

@@ -86,7 +86,7 @@ classdef tNgfRevolutions < NgfTestCase
             tc.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("MATLAB:rankDeficientMatrix"));
             T.tMid = int64(7305 * 86400 - 43200 + 18) * int64(1e9) + int64(0:39)' * int64(5640e9);
             [~, i2] = NonGravForces.app.attributeRevolutions(T, 'SpaceWeather', tc.sw, 'NBoot', 100);
-            d = tc.sw.query(referenceSystem.gpsNanosecondsToEpoch(T.tMid));
+            d = tc.sw.query(referenceSystem.j2000NanosecondsToEpoch(T.tMid));
             tc.verifyEqual(i2.drivers.f107, d.f107(:)); tc.verifyEqual(i2.drivers.ap, d.ap(:));
             % refusals
             tc.verifyErrorId(@() NonGravForces.app.attributeRevolutions(T(:, {'t0', 't1'})), "NonGravForces:attributeRevolutions:inputTable");
