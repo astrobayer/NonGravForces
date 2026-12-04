@@ -720,6 +720,66 @@ classdef tNgfModel < NgfTestCase
             tc.verifyEqual(iS.rho, iS.densityScale .* i0.rho, 'RelTol', 4 * eps);
         end
     end
+
+    % ---------------------------------------------------------------- review MODEL (2026-12-04)
+    methods (Test, TestTags = {'precision'})
+        function modelGcrsPerEffect(tc)
+            % 'Frame' "gcrs" is each body-frame effect rotated by its own epoch's attitude: R(q) * info.drag, and so on
+            % for radiation, thermal and the total. Bitwise, because Model rotates with the same pagemtimes of the same
+            % R; an effect rotated into another's slot (review MODEL-L-7) is caught here and nowhere else.
+            [e, rr, vv] = tc.arc(5); qq = tc.att.at(e);
+            [aB, iB] = tc.M.accel(e, rr, vv, qq);
+            [aG, iG] = tc.M.accel(e, rr, vv, qq, 'Frame', "gcrs");
+            tc.assertGreaterThan(min(vecnorm(iB.thermal)), 0, 'the thermal effect must carry signal or its slot is untested');
+            R = referenceSystem.rotationFromQuaternion(qq);
+            rot = @(x) reshape(pagemtimes(R, reshape(x, 3, 1, [])), 3, []);
+            worst = max(abs(aG - rot(aB)), [], 'all');
+            for f = ["drag" "radiation" "thermal"]
+                worst = max(worst, max(abs(iG.(f) - rot(iB.(f))), [], 'all'));
+            end
+            tc.verifyBoundAndRecord("gcrs effects vs R(q) times the body effects", worst, 0, "m/s^2", ...
+                "the same rotation of the same arrays, effect by effect");
+        end
+    end
+    methods (Test, TestTags = {'contract'})
+        function modelDensityFactorContract(tc)
+            % 'DensityFactor' multiplies the density and every species density after the Model's scale (the hook of
+            % densityInversion's iteration). With a fixed accommodation the drag is linear in it; radiation and thermal
+            % recoil do not read the density at all.
+            [e, rr, vv] = tc.arc(4);
+            [~, i0] = tc.M.accel(e, rr, vv);
+            [~, i1] = tc.M.accel(e, rr, vv, [], 'DensityFactor', 1.3 * ones(1, 4));
+            tc.verifyBoundAndRecord("DensityFactor 1.3: drag / (1.3 x drag) - 1", max(vecnorm(i1.drag - 1.3 * i0.drag) ./ vecnorm(i0.drag)), 1e-14, "-", ...
+                "linear in the species densities; a few products' rounding");
+            tc.verifyEqual(i1.rho, i0.rho .* (1.3 * ones(1, 4)));
+            tc.verifyEqual(i1.radiation, i0.radiation); tc.verifyEqual(i1.thermal, i0.thermal);
+            tc.verifyEqual(i1.densityScale, i0.densityScale, 'the factor is not the Model''s density scale');
+            for bad = {ones(1, 3), [1 1 0 1], [1 NaN 1 1], [1 1 1 -1], ones(4, 1)}
+                tc.verifyErrorId(@() tc.M.accel(e, rr, vv, [], 'DensityFactor', bad{1}), 'NonGravForces:Model:inputState');
+            end
+        end
+    end
+    methods (Test, TestTags = {'precision'})
+        function modelPartialsTransientCallStart(tc)
+            % Under transient walls the temperature at epoch k is the arc's history, not a function of the state at k,
+            % so d a_k / d r_k must not depend on where the call started (review MODEL-N-2: 11 % at an eclipse edge
+            % when the whole arc was shifted through the walls' integration). Same epoch, two call starts. The
+            % bound is ~6x the central difference's own truncation (1.6e-7, by h/4): the step h = eps^(1/3) x the
+            % call's median |r| differs between the two calls.
+            Mtr = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+                'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            k = 30; J = cell(1, 2); starts = [k, 1];
+            for j = 1:2
+                ii = starts(j):k; e = tc.slice(ii);
+                Jj = Mtr.partials(e, tc.r(:, ii), tc.v(:, ii), [], 'WithRespectTo', ["r" "v"]);
+                J{j} = Jj(:, :, end);
+            end
+            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 29 epochs earlier (r)", ...
+                norm(J{2}(:, 1:3) - J{1}(:, 1:3)) / norm(J{1}(:, 1:3)), 1e-6, "rel", "the walls held: no thermal part, no history");
+            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 29 epochs earlier (v)", ...
+                norm(J{2}(:, 4:6) - J{1}(:, 4:6)) / norm(J{1}(:, 4:6)), 1e-6, "rel", "as for r");
+        end
+    end
 end
 
 function [rb, rs, s, rho, rDay] = localFit(aM, aA, keep)

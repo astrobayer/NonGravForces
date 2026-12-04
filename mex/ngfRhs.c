@@ -143,32 +143,38 @@ static int ngfFail(ngfRhsContext *c, int status, const char *what)
 }
 
 /* ========================================================================= tables */
-static int ngfTableIndex(const ngfRhsContext *c, double t, int *i, double *s)
+/* the node interval of t on the grid t0 + (0:n-1) dt, and the offset s in [0, 1] within it */
+static int ngfGridIndex(double t0, double dt, int n, double t, int *i, double *s)
 {
-    double x = (t - c->s.t0) / c->s.dt;
+    double x = (t - t0) / dt;
     int k;
-    if (!(x >= 0.0) || !(x <= (double)(c->s.nT - 1))) {
+    if (!(x >= 0.0) || !(x <= (double)(n - 1))) {
         return NGF_DOMAIN;
     }
     k = (int)floor(x);
-    if (k > c->s.nT - 2) {
-        k = c->s.nT - 2;
+    if (k > n - 2) {
+        k = n - 2;
     }
     *i = k;
     *s = x - (double)k;
     return NGF_OK;
 }
 
-/* cubic Lagrange through four table nodes about node i (clamped at the ends); exact at the nodes */
-static void ngfLagrange(const ngfRhsContext *c, const double *tab, int width, int i, double s, double *out)
+static int ngfTableIndex(const ngfRhsContext *c, double t, int *i, double *s)
+{
+    return ngfGridIndex(c->s.t0, c->s.dt, c->s.nT, t, i, s);
+}
+
+/* cubic Lagrange through four nodes about node i of an n-node grid (clamped at the ends); exact at the nodes */
+static void ngfLagrangeN(int n, const double *tab, int width, int i, double s, double *out)
 {
     int i0 = i - 1, j, k;
     double node[4], w[4];
     if (i0 < 0) {
         i0 = 0;
     }
-    if (i0 > c->s.nT - 4) {
-        i0 = c->s.nT - 4;
+    if (i0 > n - 4) {
+        i0 = n - 4;
     }
     for (j = 0; j < 4; j++) {
         node[j] = (double)(i0 + j - i);
@@ -185,6 +191,12 @@ static void ngfLagrange(const ngfRhsContext *c, const double *tab, int width, in
         out[k] = w[0] * tab[width * i0 + k] + w[1] * tab[width * (i0 + 1) + k] +
                  w[2] * tab[width * (i0 + 2) + k] + w[3] * tab[width * (i0 + 3) + k];
     }
+}
+
+/* the same cubic on the main time tables (t0, dt, nT) */
+static void ngfLagrange(const ngfRhsContext *c, const double *tab, int width, int i, double s, double *out)
+{
+    ngfLagrangeN(c->s.nT, tab, width, i, s, out);
 }
 
 /* cubic Hermite of R with its rate Rdot: exact at the nodes */
@@ -1097,8 +1109,14 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         }
     } else if (S->thermal == NGF_THERMAL_TABLE) {
         /* thermal.model transient: the walls' temperatures were integrated once along the reference orbit
-           (DynamicsSource 'ThermalOrbit') and are read by time, like every other table */
-        ngfLagrange(c, S->tPanel, N, it, sT, c->tPanel);
+           (DynamicsSource 'ThermalOrbit') and are read by time on their OWN grid (thT0, thDt, thN), finer than
+           the time tables: an eclipse edge is not smooth on the 60 s grid (review MODEL-N-3) */
+        int ith = 0;
+        double sth = 0.0;
+        if (ngfGridIndex(S->thT0, S->thDt, S->thN, t, &ith, &sth) != NGF_OK) {
+            return ngfFail(c, NGF_DOMAIN, "t lies outside the wall-temperature table built at prepare (widen 'Margin_s')");
+        }
+        ngfLagrangeN(S->thN, S->tPanel, N, ith, sth, c->tPanel);
     }
     /* 7-8. per-panel forces and their reduction (Model.environment, reduceAccel) */
     {
@@ -1182,7 +1200,8 @@ int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
     c->s = *setup;
     S = &c->s;
     N = S->n;
-    if (N < 1 || S->nT < 4 || S->nb < 1 || !(S->dt > 0.0) || S->maxColumns < 1) {
+    if (N < 1 || S->nT < 4 || S->nb < 1 || !(S->dt > 0.0) || S->maxColumns < 1 ||
+        (S->thermal == NGF_THERMAL_TABLE && (S->thN < 4 || !(S->thDt > 0.0)))) {
         free(c);
         return NGF_BAD_RANGE;
     }
@@ -1213,7 +1232,7 @@ int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
     st |= ngfOwnCopy(c, &S->moon, S->lunar ? 3 * nT : 0, S->lunar);
     st |= ngfOwnCopy(c, &S->eclipticNormal, (S->eclipse == NGF_ECL_SOLAARS) ? 3 * nT : 0, S->eclipse == NGF_ECL_SOLAARS);
     st |= ngfOwnCopy(c, &S->mass, nT, 1);
-    st |= ngfOwnCopy(c, &S->tPanel, (S->thermal == NGF_THERMAL_TABLE) ? (size_t)N * nT : 0, S->thermal == NGF_THERMAL_TABLE);
+    st |= ngfOwnCopy(c, &S->tPanel, (S->thermal == NGF_THERMAL_TABLE) ? (size_t)N * (size_t)S->thN : 0, S->thermal == NGF_THERMAL_TABLE);
     st |= ngfOwnCopy(c, &S->tq, (S->attitude == NGF_ATT_PROVIDER) ? (size_t)S->nq : 0, S->attitude == NGF_ATT_PROVIDER);
     st |= ngfOwnCopy(c, &S->q, (S->attitude == NGF_ATT_PROVIDER) ? 4 * (size_t)S->nq : 0, S->attitude == NGF_ATT_PROVIDER);
     st |= ngfOwnCopy(c, &S->alignedEdges, nb + 1, 1);
@@ -1316,6 +1335,10 @@ int ngfRhsAccel(ngfRhsContext *c, double t, const double *R, const double *V, do
     double a[3];
     if (c == NULL || R == NULL || V == NULL || A == NULL) {
         return NGF_NULL_ARGUMENT;
+    }
+    if (m < 1 || m > c->s.maxColumns) {
+        /* baseA holds 3 maxColumns doubles: a wider block would be written past it */
+        return ngfFail(c, NGF_BAD_SHAPE, "the block is wider than the context's maxColumns");
     }
     if (c->base != NULL) {
         status = gj_native_call(c->base, t, R, V, c->baseA, 3, m);
@@ -1439,4 +1462,9 @@ void ngfRhsSetBase(ngfRhsContext *c, void *baseEntry)
 const char *ngfRhsLastError(const ngfRhsContext *c)
 {
     return (c == NULL) ? "no context" : c->lastError;
+}
+
+int ngfRhsMaxColumns(const ngfRhsContext *c)
+{
+    return (c == NULL) ? 0 : c->s.maxColumns;
 }

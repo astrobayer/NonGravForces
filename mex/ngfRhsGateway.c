@@ -169,7 +169,10 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         S.t0 = scalar(st, "t0"); S.dt = scalar(st, "dt"); nT = (int)scalar(st, "nT"); S.nT = nT;
         S.R = array(st, "R", 9L * nT); S.Rdot = array(st, "Rdot", 9L * nT); S.sun = array(st, "sun", 3L * nT);
         S.moon = array(st, "moon", -1); S.eclipticNormal = array(st, "eclipticNormal", -1); S.mass = array(st, "mass", nT);
-        S.tPanel = array(st, "tPanel", (S.thermal == NGF_THERMAL_TABLE) ? (long)n * nT : -1);
+        if (S.thermal == NGF_THERMAL_TABLE) {
+            S.thT0 = scalar(st, "thT0"); S.thDt = scalar(st, "thDt"); S.thN = (int)scalar(st, "thN");
+        }
+        S.tPanel = array(st, "tPanel", (S.thermal == NGF_THERMAL_TABLE) ? (long)n * S.thN : -1);
         if (S.thermal == NGF_THERMAL_TABLE && S.tPanel == NULL) {
             mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.tPanel is empty while thermal is the transient table");
         }
@@ -301,12 +304,20 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             mexErrMsgIdAndTxt(GW_ID "inputCommand", "%s takes the handle, t, R and V", cmd);
         }
         c = handleArg(prhs[1]);
-        if (!mxIsDouble(prhs[2]) || mxGetNumberOfElements(prhs[2]) != 1 || !mxIsDouble(prhs[3]) || !mxIsDouble(prhs[4]) ||
+        if (!mxIsDouble(prhs[2]) || !mxIsDouble(prhs[3]) || !mxIsDouble(prhs[4]) ||
+            mxIsComplex(prhs[2]) || mxIsComplex(prhs[3]) || mxIsComplex(prhs[4])) {
+            mexErrMsgIdAndTxt(GW_ID "inputClass", "t, R and V must be real double -> convert with double(...)");
+        }
+        if (mxGetNumberOfElements(prhs[2]) != 1 ||
             mxGetM(prhs[3]) != 3 || mxGetM(prhs[4]) != 3 || mxGetN(prhs[3]) != mxGetN(prhs[4]) || mxGetN(prhs[3]) < 1) {
             mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and R, V 3 x m double arrays of the same m");
         }
         t = mxGetScalar(prhs[2]);
         m = mxGetN(prhs[3]);
+        if (m > (mwSize)ngfRhsMaxColumns(c)) {
+            mexErrMsgIdAndTxt(GW_ID "inputShape", "the block has %d columns and the source was prepared for at most %d -> prepare with a larger 'MaxColumns'",
+                (int)m, ngfRhsMaxColumns(c));
+        }
         if (diag) {
             if (m != 1) {
                 mexErrMsgIdAndTxt(GW_ID "inputShape", "diagnose takes one state (3 x 1)");

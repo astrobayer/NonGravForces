@@ -84,6 +84,10 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   Gravity       1x1   object    -      Another gjToolbox.DynamicsSource added before this one; default []
 %   Margin_s      1x1   double    s      Table margin beyond the stencil span (default 3600)
 %   TableStep_s   1x1   double    s      Table spacing (default 60)
+%   ThermalStep_s 1x1   double    s      thermal.model transient: the largest spacing of the wall-temperature
+%                                        table, which has its OWN grid (default 5): TableStep_s / ceil(
+%                                        TableStep_s / ThermalStep_s), so its nodes include the time tables'
+%                                        nodes. Ignored by the other thermal models
 %   ThermalOrbit  1x1   struct    -      thermal.model transient only, and required by it: the reference
 %                                        orbit (.epoch, a referenceSystem epoch struct with K increasing
 %                                        entries; .r and .v, 3xK in GCRS, m and m/s; e.g. the three outputs
@@ -94,8 +98,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %
 % PROPERTIES (beyond the interface's)
 %   model, epoch, attitudeSource, alongVelocity, parameters, native, gravity, margin_s,
-%   tableStep_s, thermalOrbit, tables (the prepared tables: .nT, .nb, .breakpoints, .handle,
-%   .tPanel, .scale, ...), StateSize (3), ParameterRule, Vectorized (true)
+%   tableStep_s, thermalStep_s, thermalOrbit, tables (the prepared tables: .nT, .nb, .breakpoints,
+%   .handle, .tPanel and its grid .thT0 .thDt .thN, .scale, ...), StateSize (3), ParameterRule,
+%   Vectorized (true)
 %
 % METHODS
 %   prepare(context)   Bind to one run: tables, the native entry, the breakpoints, the ParameterSpec
@@ -120,7 +125,14 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   node and on the reference orbit the native path equals Model.accel of the same orbit
 %   (tNgfIntegration/DynamicsSourceThermalTableReference). Between nodes the cubic
 %   reads the temperatures as smooth, which they are not at an eclipse edge (the
-%   radiator's time constant is ~44 s): shrink 'TableStep_s' for an arc that needs it.
+%   radiator's time constant is ~44 s), so the temperatures have their own grid,
+%   'ThermalStep_s' (default 5 s), independent of 'TableStep_s'. Measured on the
+%   30-min 2020-01-01 GRACE-C excerpt across an eclipse entry, every 1-s epoch against
+%   Model.accel (tNgfIntegration/DynamicsSourceThermalEclipseEdge), the thermal recoil
+%   differs by at most 4.4e-13 m/s^2 at 5 s (3.0e-5 of the total acceleration there),
+%   3.4e-12 at 10 s (2.5e-4), 9.2e-14 at 2 s; the 60 s grid of the time tables, this
+%   source's until 2026-12-04, gave 1.6e-10 m/s^2 (1.1e-2 of the total). The error
+%   falls about as h^3 at an edge, not h^4: the temperatures have a kink there.
 %
 % METHODS BEYOND THE gjToolbox INTERFACE
 %   d  = diagnostics(obj, t, r, v)  What the NATIVE evaluator computed on the way to one
@@ -144,7 +156,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               false); the Model lacks what its options need (Eop, the
 %                                               attitude provider, SpaceWeather, Ceres, DensityScale,
 %                                               Exponential); 'Parameters' outside cdScale/crScale;
-%                                               'Margin_s' < 0 or 'TableStep_s' <= 0; accel() given a
+%                                               'Margin_s' < 0, 'TableStep_s' or 'ThermalStep_s' <= 0; accel() given a
 %                                               non-scalar t or mismatched R, V; diagnostics() without Native
 %   NonGravForces:DynamicsSource:unsupportedOption  erp.backend ceresClimatology or drag.density dtm2020,
 %                                               which have no native evaluator; use Model.accel or series instead
@@ -161,6 +173,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               a UTC day without a density scale, a height too far
 %                                               outside Swarm's bracket, hwm14 below the ellipsoid
 %   NonGravForces:rhsGateway:numericModel       native evaluation failed otherwise (e.g. the gravity entry)
+%   NonGravForces:rhsGateway:inputShape         accel() given more columns than the run's 'MaxColumns' (the
+%                                               native block buffers are sized by it)
+%   NonGravForces:rhsGateway:inputClass         accel() given t, R or V that are not real double (single, say)
 %   gjToolbox:dynamics:notPrepared              accel() before prepare()
 %   gjToolbox:plan:restartInStartup             (gjToolbox >= 0.11) the arc starts within the startup's
 %                                               reach of a declared restart (a 3-hour UTC driver-bin edge)
@@ -202,6 +217,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         gravity = []
         margin_s (1,1) double = 3600
         tableStep_s (1,1) double = 60
+        thermalStep_s (1,1) double = 5
         thermalOrbit struct = struct()
         Vectorized (1,1) logical = true
         tables struct = struct('prepared', false)
@@ -218,6 +234,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 nv.Gravity = []
                 nv.Margin_s (1,1) double = 3600
                 nv.TableStep_s (1,1) double = 60
+                nv.ThermalStep_s (1,1) double = 5
                 nv.ThermalOrbit struct = struct()
             end
             unit = "DynamicsSource";
@@ -270,8 +287,8 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             if isnat(nv.Epoch) || ~isempty(nv.Epoch.TimeZone)
                 NonGravForces.fail(unit, "inputEpoch", "'Epoch' must be an unzoned TAI datetime -> the same one gjToolbox.Options carries; it is never assumed");
             end
-            if ~(nv.Margin_s >= 0) || ~(nv.TableStep_s > 0)
-                NonGravForces.fail(unit, "inputModel", "'Margin_s' must be >= 0 and 'TableStep_s' > 0 -> got %g and %g", nv.Margin_s, nv.TableStep_s);
+            if ~(nv.Margin_s >= 0) || ~(nv.TableStep_s > 0) || ~(nv.ThermalStep_s > 0) || ~isfinite(nv.ThermalStep_s)
+                NonGravForces.fail(unit, "inputModel", "'Margin_s' must be >= 0 and 'TableStep_s', 'ThermalStep_s' finite and > 0 -> got %g, %g and %g", nv.Margin_s, nv.TableStep_s, nv.ThermalStep_s);
             end
             obj.model = model;
             obj.epoch = nv.Epoch;
@@ -282,6 +299,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             obj.gravity = nv.Gravity;
             obj.margin_s = nv.Margin_s;
             obj.tableStep_s = nv.TableStep_s;
+            obj.thermalStep_s = nv.ThermalStep_s;
             obj.thermalOrbit = nv.ThermalOrbit;
             obj.ParameterRule = strjoin(["fixed", obj.parameters], " ");
         end
@@ -484,8 +502,16 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             end
             t.mass = M.mass.at(epTab);
             t.tPanel = [];
+            t.thT0 = 0; t.thDt = 0; t.thN = 0;
             if o.thermal.model == "transient"
-                t.tPanel = obj.thermalTable(e0, tTab);
+                % The walls' own grid: a whole number of steps per table step, so it holds every table node.
+                nSub = max(1, ceil(dt / obj.thermalStep_s));
+                t.thDt = dt / nSub;
+                t.thN = (nT - 1) * nSub + 1;
+                t.thT0 = t0;
+                tTh = t0 + (0:t.thN-1) * t.thDt;
+                tTh(1:nSub:end) = tTab;                    % the shared nodes bit for bit
+                t.tPanel = obj.thermalTable(e0, tTh);
             end
             % attitude
             t.attitude = obj.attitudeSource;
@@ -523,9 +549,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         end
 
         function T = thermalTable(obj, e0, tTab)
-            %THERMALTABLE The wall temperatures of thermal.model transient at the table nodes: Model.accel along
-            % 'ThermalOrbit', whose transient integration runs once from the steady state at the orbit's first
-            % epoch, pchip'd onto the nodes (exact where a node is an orbit epoch). The C reads them by time.
+            %THERMALTABLE The wall temperatures of thermal.model transient at the nodes tTab of their own grid:
+            % Model.accel along 'ThermalOrbit', whose transient integration runs once from the steady state at the
+            % orbit's first epoch, pchip'd onto the nodes (exact where a node is an orbit epoch). The C reads them by time.
             unit = "DynamicsSource";
             orb = obj.thermalOrbit;
             ep = orb.epoch;
@@ -709,6 +735,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             s.thermal = double(find(["none","steadyState","transient"] == o.thermal.model) - 1);   % transient is the table (mex/ngfRhs.h)
             s.internalPower = o.thermal.internalPower_W;
             s.tPanel = t.tPanel;
+            s.thT0 = t.thT0; s.thDt = t.thDt; s.thN = t.thN;
             s.shadow = double(o.geom.selfShadow == "lut");
             s.lutResolution = o.geom.lutResolution;
             s.lut = [];
