@@ -191,7 +191,7 @@ names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
 units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
 aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
     "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
-acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), aMeas.', aux);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), aMeas.', aux);
 [tt, ot, at] = gracefoReading.readL1b(f('samples', 'THR1B_2020-01-01_C_04.txt'), "TimeFormat", "gpsns");
 thr = timeSeriesPreparation.Arc(tt, ot, at);
 on = startsWith(thr.names, "on_time_");

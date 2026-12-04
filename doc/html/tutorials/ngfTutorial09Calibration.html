@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 9 - Calibrating the accelerometer: bias and scale</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-04">
 <meta name="DC.source" content="ngfTutorial09Calibration.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -304,7 +304,7 @@ names = {<span class="string">'lin_accl_x'</span>, <span class="string">'lin_acc
 units = struct(<span class="string">'lin_accl_x'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_y'</span>, <span class="string">'m/s2'</span>, <span class="string">'lin_accl_z'</span>, <span class="string">'m/s2'</span>);
 aux = struct(<span class="string">"obsNames"</span>, {names}, <span class="string">"variableNames"</span>, {names}, <span class="string">"variableFieldNames"</span>, {names}, <span class="keyword">...</span>
     <span class="string">"variableUnits"</span>, units, <span class="string">"fileName"</span>, <span class="string">"ACT1B_2020-01-01_C_04.txt"</span>, <span class="string">"product"</span>, <span class="string">"ACT1B"</span>);
-acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"gpsNanoseconds"</span>), aMeas.', aux);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, <span class="string">"j2000Nanoseconds"</span>), aMeas.', aux);
 [tt, ot, at] = gracefoReading.readL1b(f(<span class="string">'samples'</span>, <span class="string">'THR1B_2020-01-01_C_04.txt'</span>), <span class="string">"TimeFormat"</span>, <span class="string">"gpsns"</span>);
 thr = timeSeriesPreparation.Arc(tt, ot, at);
 on = startsWith(thr.names, <span class="string">"on_time_"</span>);
@@ -579,7 +579,7 @@ names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
 units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
 aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
     "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
-acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), aMeas.', aux);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), aMeas.', aux);
 [tt, ot, at] = gracefoReading.readL1b(f('samples', 'THR1B_2020-01-01_C_04.txt'), "TimeFormat", "gpsns");
 thr = timeSeriesPreparation.Arc(tt, ot, at);
 on = startsWith(thr.names, "on_time_");

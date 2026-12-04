@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 8 - From true dynamics to what the accelerometer reads</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-04">
 <meta name="DC.source" content="ngfTutorial08Accelerometer.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -171,7 +171,7 @@ fprintf(<span class="string">'max |y - (bias + S a)| = %.1e m/s^2\n'</span>, max
 max |y - (bias + S a)| = 0.0e+00 m/s^2
 </pre>
 <h2 id="3">Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset</h2>
-<p>The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -&gt; INERTIAL, skew(omega) = R' Rdot (the <tt>Electrostatic</tt> help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as <tt>tests/tNgfSensor.m</tt> does. <tt>referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")</tt> returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -&gt; accelerometer vector, <tt>macro.proofMassOffset</tt> (JPL D-56935 Table 4).</p>
+<p>The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -&gt; INERTIAL, skew(omega) = R' Rdot (the <tt>Electrostatic</tt> help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as <tt>tests/tNgfSensor.m</tt> does. <tt>referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")</tt> returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -&gt; accelerometer vector, <tt>macro.proofMassOffset</tt> (JPL D-56935 Table 4).</p>
 <pre class="codeinput">qk = att.at(e);
 R = referenceSystem.rotationFromQuaternion(qk);       <span class="comment">% 3x3xK, body -&gt; GCRS</span>
 Rdot = zeros(3, 3, K);
@@ -183,7 +183,7 @@ w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
 wd = zeros(3, K);
 wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
 wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
-wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, <span class="string">'Resolution'</span>, <span class="string">"reference"</span>);
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, <span class="string">'Resolution'</span>, <span class="string">"navigation"</span>);
 fprintf(<span class="string">'mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n'</span>, mean(w, 2), 2 * pi / (94 * 60));
 fprintf(<span class="string">'max |omega + referenceSystem''s| / max |omega| = %.1e\n'</span>, max(abs(w + wRef), [], <span class="string">'all'</span>) / max(abs(w), [], <span class="string">'all'</span>));
 dr = macro.proofMassOffset;
@@ -389,7 +389,7 @@ fprintf('max |y - (bias + S a)| = %.1e m/s^2\n', max(abs(y0.value - (b + Sc * a)
 % (the |Electrostatic| help explains why only that sign makes the equation kinematics). It is
 % formed here from the SCA1B attitude at the model epochs by central differences, with the
 % symmetric part of R' Rdot - the differencing error - projected out, as |tests/tNgfSensor.m|
-% does. |referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")|
+% does. |referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")|
 % returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The
 % offset is the handbook's centre of gravity -> accelerometer vector, |macro.proofMassOffset|
 % (JPL D-56935 Table 4).
@@ -404,7 +404,7 @@ w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
 wd = zeros(3, K);
 wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
 wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
-wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference");
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation");
 fprintf('mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n', mean(w, 2), 2 * pi / (94 * 60));
 fprintf('max |omega + referenceSystem''s| / max |omega| = %.1e\n', max(abs(w + wRef), [], 'all') / max(abs(w), [], 'all'));
 dr = macro.proofMassOffset;

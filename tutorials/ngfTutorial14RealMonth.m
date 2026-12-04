@@ -82,7 +82,10 @@ for sat = ["C" "D"]
         try
             files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
         catch err
-            if err.identifier ~= "gracefoReading:poolFiles:Missing", rethrow(err); end
+            % no archive of the day: gracefoReading >= 3.0 raises poolFiles:missingArchive;
+            % poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading < 3.0
+            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
+            if ~any(err.identifier == missingIds), rethrow(err); end
             files = strings(0, 1);
         end
         fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
@@ -108,7 +111,7 @@ for sat = ["C" "D"]
         end
         aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
             "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B");
-        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux); %#ok<SAGROW>
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux); %#ok<SAGROW>
         orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<SAGROW>
         thr{end + 1} = th; %#ok<SAGROW>
         dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>

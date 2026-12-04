@@ -77,7 +77,7 @@ colNames = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
 units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
 auxACT1B = struct("obsNames", {colNames}, "variableNames", {colNames}, "variableFieldNames", {colNames}, ...
     "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
-acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epa, "gpsNanoseconds"), aMeas.', auxACT1B);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epa, "j2000Nanoseconds"), aMeas.', auxACT1B);
 try
     res = NonGravForces.app.calibrate(acc, M, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), ...
         'Attitude', att, 'Fit', {'FixCrossTrack', false});

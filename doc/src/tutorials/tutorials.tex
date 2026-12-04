@@ -2140,7 +2140,7 @@ recovered cdScale 0.900000000000 (planted 0.9), crScale 1.050000000000 (planted 
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}; timeSeriesPreparation provides the CRN kernel. Run time: about twenty seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:41 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:42 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true dynamics: the model along ten minutes}
 
@@ -2199,7 +2199,7 @@ max |y - (bias + S a)| = 0.0e+00 m/s^2
 
 \subsection*{Step 3 - The rotation: omega in the sensor's convention, and the proof-mass offset}
 
-The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -\textgreater{} INERTIAL, skew(omega) = R' Rdot (the \texttt{Electrostatic} help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as \texttt{tests/tNgfSensor.m} does. \texttt{referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference")} returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -\textgreater{} accelerometer vector, \texttt{macro.proofMassOffset} (JPL D-56935 Table 4).
+The spacecraft rotates once per revolution to keep pointing at its partner, and a proof mass off the centre of mass feels the centrifugal and the Euler acceleration of that rotation. The sign of omega is part of the sensor's contract: for R mapping BODY -\textgreater{} INERTIAL, skew(omega) = R' Rdot (the \texttt{Electrostatic} help explains why only that sign makes the equation kinematics). It is formed here from the SCA1B attitude at the model epochs by central differences, with the symmetric part of R' Rdot - the differencing error - projected out, as \texttt{tests/tNgfSensor.m} does. \texttt{referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation")} returns the NEGATIVE of this omega (its rotation runs the other way), which is checked too. The offset is the handbook's centre of gravity -\textgreater{} accelerometer vector, \texttt{macro.proofMassOffset} (JPL D-56935 Table 4).
 
 \begin{lstlisting}[style=tutcode]
 qk = att.at(e);
@@ -2213,7 +2213,7 @@ w = [squeeze(Om(3, 2, :)), squeeze(Om(1, 3, :)), squeeze(Om(2, 1, :))]';
 wd = zeros(3, K);
 wd(:, 2:K-1) = (w(:, 3:K) - w(:, 1:K-2)) / 2;
 wd(:, 1) = wd(:, 2); wd(:, K) = wd(:, K-1);
-wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "reference");
+wRef = referenceSystem.angularVelocityFromRotationRate(R, Rdot, 'Resolution', "navigation");
 fprintf('mean omega [%.3e %.3e %.3e] rad/s (once per revolution of ~94 min: %.3e rad/s)\n', mean(w, 2), 2 * pi / (94 * 60));
 fprintf('max |omega + referenceSystem''s| / max |omega| = %.1e\n', max(abs(w + wRef), [], 'all') / max(abs(w), [], 'all'));
 dr = macro.proofMassOffset;
@@ -2386,7 +2386,7 @@ An electrostatic accelerometer does not report the non-gravitational acceleratio
 
 \textbf{Requirements:} none - the real data are the committed excerpts in \texttt{data/}; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 08:07 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:50 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - A planted truth: app.syntheticPair}
 
@@ -2603,7 +2603,7 @@ names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
 units = struct('lin_accl_x', 'm/s2', 'lin_accl_y', 'm/s2', 'lin_accl_z', 'm/s2');
 aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
     "variableUnits", units, "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
-acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), aMeas.', aux);
+acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), aMeas.', aux);
 [tt, ot, at] = gracefoReading.readL1b(f('samples', 'THR1B_2020-01-01_C_04.txt'), "TimeFormat", "gpsns");
 thr = timeSeriesPreparation.Arc(tt, ot, at);
 on = startsWith(thr.names, "on_time_");
@@ -2656,8 +2656,7 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
-1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
 S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
@@ -2688,8 +2687,7 @@ fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), 
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the
-1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
 noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
 white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
 \end{lstlisting}
@@ -2712,7 +2710,7 @@ One arc pins a bias well and a scale poorly: the scale is set by the spread of t
 
 \textbf{Requirements:} none - the real days are the committed excerpts in \texttt{data/samples/multiday}; the rest is generated by \texttt{app.syntheticPair}. Run time: two to three minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 08:10 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:54 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Three real days as an Arc array}
 
@@ -2737,7 +2735,7 @@ for d = 1:3
     [epC, a] = NonGravForces.io.readACC1B(f('samples', 'multiday', "ACT1B_" + day + "_C_04.txt"));
     aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
         "variableUnits", units, "fileName", "ACT1B_" + day + "_C_04.txt", "product", "ACT1B");
-    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux);
+    accs(d) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
     fprintf('%s: ACT1B %d epochs, GNV1B %d, SCA1B %d\n', day, numel(accs(d).t), numel(ep.sec), size(q, 2));
 end
 att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS, secS], "GPS"), qS);
@@ -3583,7 +3581,7 @@ The committed excerpts are minutes long; a calibration that means something is d
 
 \textbf{Requirements:} the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on the CI runner (the standard Model at 1 Hz over whole days dominates).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-01 19:11 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 07:08 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Resolve the pool}
 
@@ -3646,7 +3644,10 @@ for sat = ["C" "D"]
         try
             files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
         catch err
-            if err.identifier ~= "gracefoReading:poolFiles:Missing", rethrow(err); end
+            % no archive of the day: gracefoReading >= 3.0 raises poolFiles:missingArchive;
+            % poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading < 3.0
+            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
+            if ~any(err.identifier == missingIds), rethrow(err); end
             files = strings(0, 1);
         end
         fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
@@ -3672,7 +3673,7 @@ for sat = ["C" "D"]
         end
         aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames", {names}, ...
             "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B");
-        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', aux); %#ok<SAGROW>
+        acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux); %#ok<SAGROW>
         orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<SAGROW>
         thr{end + 1} = th; %#ok<SAGROW>
         dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>
@@ -3714,21 +3715,33 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s), lin_accl_z (1.167 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above the 1 s threshold; nothing was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
-GRACE-C (261 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s), lin_accl_z (1.167 s): lag above the 1
+s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
+sigma as indicative, or use 10 days or more
+GRACE-C (249 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z (8.197 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z (5.982 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z (5.57 s): lag above the 1 s threshold; nothing was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
-GRACE-D (222 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1
+s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z (8.197 s): lag above the 1
+s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z (5.982 s): lag above the 1 s
+threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z (5.57 s): lag above the 1 s
+threshold; nothing was shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
+sigma as indicative, or use 10 days or more
+GRACE-D (220 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 \end{lstlisting}
 
@@ -3818,9 +3831,12 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search edge; check the time systems, nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1
+s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above the 1 s threshold; nothing
+was shifted.
+Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search edge; check the time systems,
+nothing was shifted.
 GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:
    THR1B masked:     [1.98 0.55 2.07], 11136 samples with zero weight
    THR1B not masked: [3.54 84.93 13.43], 1438 samples with zero weight

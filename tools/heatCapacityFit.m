@@ -218,7 +218,7 @@ function ev = localEval(M, acc, K, orb, att, macro, member)
 % group alone (kernel.thermalRecoil on the model's own temperatures), filtered the same way.
 ep = orb.epoch;
 if string(ep.scale) ~= "GPS", ep = referenceSystem.convertTimeScale(ep, "GPS"); end
-tOrb = referenceSystem.epochTo(ep, "gpsNanoseconds");
+tOrb = referenceSystem.epochTo(ep, "j2000Nanoseconds");
 step = int64(round(1e9 / K.fs));
 half = int64(K.Nh) * step;
 t0 = acc.t(1);
@@ -278,7 +278,7 @@ for d = days
         continue
     end
     if isempty(a), continue, end
-    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "gpsNanoseconds"), a.', struct("obsNames", {names}, ...
+    acc(end + 1) = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', struct("obsNames", {names}, ...
         "variableNames", {names}, "variableFieldNames", {names}, "variableUnits", units, "fileName", "ACT1B_" + d + "_" + sat + "_04.txt", "product", "ACT1B")); %#ok<AGROW>
     orb(end + 1) = struct('epoch', ep, 'r', r, 'v', v); %#ok<AGROW>
     dayS = [dayS; e.day(:)]; secS = [secS; e.sec(:)]; qS = [qS, q]; %#ok<AGROW>
@@ -289,7 +289,7 @@ end
 
 function days = localL1bDays(monthDir, month)
 %LOCALL1BDAYS The days of the month with a Level-1B archive in the pool's year folder, as downloaded
-%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX>.tgz, docs/DATA_POOL.md section 3); 1xD string.
+%   (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.<noLRI|LRI|ACX|ACX2>.tgz, docs/DATA_POOL.md section 3); 1xD string.
 a = dir(fullfile(monthDir, "gracefo_1B_" + month + "-*_RL04.ascii.*.tgz"));
 days = strings(1, 0);
 for k = 1:numel(a)
@@ -307,7 +307,10 @@ file = "";
 try
     hit = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', product + "_" + d + "_" + sat + "_04.txt");
 catch err
-    if err.identifier == "gracefoReading:poolFiles:Missing", return, end
+    % no archive of day d: gracefoReading >= 3.0 raises poolFiles:missingArchive; poolFiles:Missing, its
+    % name before 3.0, is still accepted for gracefoReading < 3.0
+    missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
+    if any(err.identifier == missingIds), return, end
     rethrow(err)
 end
 if ~isempty(hit), file = hit(1); end

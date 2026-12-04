@@ -86,7 +86,7 @@ classdef tNgfRevolutions < NgfTestCase
             tc.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture("MATLAB:rankDeficientMatrix"));
             T.tMid = int64(7305 * 86400 - 43200 + 18) * int64(1e9) + int64(0:39)' * int64(5640e9);
             [~, i2] = NonGravForces.app.attributeRevolutions(T, 'SpaceWeather', tc.sw, 'NBoot', 100);
-            d = tc.sw.query(referenceSystem.gpsNanosecondsToEpoch(T.tMid));
+            d = tc.sw.query(referenceSystem.j2000NanosecondsToEpoch(T.tMid));
             tc.verifyEqual(i2.drivers.f107, d.f107(:)); tc.verifyEqual(i2.drivers.ap, d.ap(:));
             % refusals
             tc.verifyErrorId(@() NonGravForces.app.attributeRevolutions(T(:, {'t0', 't1'})), "NonGravForces:attributeRevolutions:inputTable");
@@ -131,7 +131,7 @@ classdef tNgfRevolutions < NgfTestCase
             t = 0:10:3 * P;
             r = R * (cos(n * t) .* e1 + sin(n * t) .* e2); v = R * n * (-sin(n * t) .* e1 + cos(n * t) .* e2);
             ep = referenceSystem.daySecondToEpoch([repmat(day, numel(t), 1), sec0 + t(:)], "GPS");
-            tns = referenceSystem.epochTo(ep, "gpsNanoseconds");
+            tns = referenceSystem.epochTo(ep, "j2000Nanoseconds");
             T3 = tc.revTable(0.9 + 1e-3 * (1:3)');
             T3.t0 = tns(1) + int64(0:2)' * int64(round(P * 1e9)); T3.t1 = T3.t0 + int64(round(P * 1e9)); T3.tMid = T3.t0 + int64(round(P * 5e8));
             [~, i3] = NonGravForces.app.attributeRevolutions(T3, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'NBoot', 100);

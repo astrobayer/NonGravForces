@@ -201,7 +201,7 @@ if ~isempty(ev) && height(ev) > 0
     isJump = ev.class == "jump";
     if any(isJump)
         e = referenceSystem.convertTimeScale(referenceSystem.datetimeToEpoch(ev.tStart(isJump), "UTC"), "GPS");
-        jumps = unique(referenceSystem.epochTo(e, "gpsNanoseconds")).';
+        jumps = unique(referenceSystem.epochTo(e, "j2000Nanoseconds")).';
     end
 end
 
@@ -299,7 +299,7 @@ if ~isstruct(orb) || ~all(isfield(orb, {'epoch', 'r', 'v'}))
 end
 ep = orb.epoch;
 if string(ep.scale) ~= "GPS", ep = referenceSystem.convertTimeScale(ep, "GPS"); end
-tOrb = referenceSystem.epochTo(ep, "gpsNanoseconds");
+tOrb = referenceSystem.epochTo(ep, "j2000Nanoseconds");
 n = numel(tOrb);
 if ~isequal(size(orb.r), [3 n]) || ~isequal(size(orb.v), [3 n]) || any(diff(tOrb) <= 0)
     NonGravForces.fail(unit, "inputOrbit", "'Orbit' needs .r and .v of 3x%d and strictly increasing epochs -> check the orbit product", n);

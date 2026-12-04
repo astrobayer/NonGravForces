@@ -36,7 +36,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %
 %       omega = -referenceSystem.angularVelocityFromRotationRate( ...
 %                    referenceSystem.rotationFromQuaternion(q), Rdot, ...
-%                    'Resolution', "reference")
+%                    'Resolution', "navigation")
 %
 %   The MINUS SIGN IS NOT OPTIONAL. That unit's rotation runs navigation -> body
 %   where this one runs body -> inertial, and its sense is the frame (passive)

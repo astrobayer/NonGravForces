@@ -145,7 +145,7 @@ if ~isempty(options.Orbit)
     D = [D, localOrbitDrivers(T, options.Orbit, unit)];
 end
 if ~isempty(options.SpaceWeather)
-    d = options.SpaceWeather.query(referenceSystem.gpsNanosecondsToEpoch(T.tMid));
+    d = options.SpaceWeather.query(referenceSystem.j2000NanosecondsToEpoch(T.tMid));
     D.f107 = d.f107(:); D.f107a = d.f107a(:); D.ap = d.ap(:);
 end
 if width(options.Drivers) > 0
@@ -221,7 +221,7 @@ if ~all(isfield(orb, {'epoch', 'r', 'v'})) || size(orb.r, 1) ~= 3 || ~isequal(si
 end
 ep = orb.epoch;
 if string(ep.scale) ~= "GPS", ep = referenceSystem.convertTimeScale(ep, "GPS"); end
-t = referenceSystem.epochTo(ep, "gpsNanoseconds");
+t = referenceSystem.epochTo(ep, "j2000Nanoseconds");
 beta = referenceSystem.orbitSunGeometry(orb.r, orb.v, ep);
 sun = referenceSystem.geocentricBodyState("sun", ep);
 ecl = 1 - NonGravForces.env.eclipseFactor(orb.r, sun);
