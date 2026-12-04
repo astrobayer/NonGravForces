@@ -1651,8 +1651,8 @@ classdef tNgfIo < NgfTestCase
             w = @(name, b) localWriteBytes(d, name, b);
             tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w('e.dat', uint8([]))), 'NonGravForces:importGroopsGrid:dataFormat');
             tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w('b.dat', uint8('B'))), 'NonGravForces:importGroopsGrid:dataFormat');
-            f = tNgfIo.groopsFixture(d, 'whole.dat', "griddedDataTimeSeries");
-            fi = fopen(f); b = fread(fi, inf, '*uint8'); fclose(fi);
+            whole = tNgfIo.groopsFixture(d, 'whole.dat', "griddedDataTimeSeries");
+            fi = fopen(whole); b = fread(fi, inf, '*uint8'); fclose(fi);
             for n = [9 17 40 100 200 numel(b) - 3 * 8 * 32 - 8]   % inside counts, strings, vectors, nodes
                 tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(w(sprintf('c%d.dat', n), b(1:n))), ...
                     'NonGravForces:importGroopsGrid:dataFormat');
@@ -1662,7 +1662,7 @@ classdef tNgfIo < NgfTestCase
                 nm = tNgfIo.writeGroopsGrid(d, 'nm.dat', "griddedDataTimeSeries", lon, lat, zeros(4, 8, 3), nodes{1});
                 tc.verifyErrorId(@() NonGravForces.io.importGroopsGrid(nm), 'NonGravForces:importGroopsGrid:dataFormat');
             end
-            tc.verifyEqual(NonGravForces.io.importGroopsGrid(f).mjd, 58000 + (0:3) * 30, 'the whole file reads');
+            tc.verifyEqual(NonGravForces.io.importGroopsGrid(whole).mjd, 58000 + (0:3) * 30, 'the whole file reads');
         end
         function readSwarmDensityTruncatedRobustness(tc)
             % R-008: a last line cut by an interrupted download was read (textscan fills NaN).
@@ -1744,12 +1744,12 @@ classdef tNgfIo < NgfTestCase
             % them bitwise, and TimeRange must select by them (58030.2 lies in the FIRST month).
             lon = -157.5:45:157.5; lat = 67.5:-45:-67.5;
             nodes = 58000.25 + (0:3) * 30;
-            f = tNgfIo.writeGroopsGrid(tc.tmp, 'frac.dat', "griddedDataTimeSeries", lon, lat, reshape(1:96, 4, 8, 3), nodes);
-            g = NonGravForces.io.importGroopsGrid(f);
+            fr = tNgfIo.writeGroopsGrid(tc.tmp, 'frac.dat', "griddedDataTimeSeries", lon, lat, reshape(1:96, 4, 8, 3), nodes);
+            g = NonGravForces.io.importGroopsGrid(fr);
             tc.verifyEqual(g.mjd, nodes);
-            [~, a1] = NonGravForces.io.importGroopsGrid(f, 'TimeRange', [58030.1 58030.2]);
+            [~, a1] = NonGravForces.io.importGroopsGrid(fr, 'TimeRange', [58030.1 58030.2]);
             tc.verifyEqual(a1.gridsRead, 1);
-            [~, a2] = NonGravForces.io.importGroopsGrid(f, 'TimeRange', [58030.3 58030.4]);
+            [~, a2] = NonGravForces.io.importGroopsGrid(fr, 'TimeRange', [58030.3 58030.4]);
             tc.verifyEqual(a2.gridsRead, 2);
         end
     end
