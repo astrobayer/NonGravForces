@@ -1231,6 +1231,12 @@ classdef tNgfEnv < NgfTestCase
             vn = NonGravForces.env.wind("none", ep, r, v);
             vc = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Wind_m_s', -i1.corotation_m_s);
             tc.verifyBoundAndRecord("co-rotation removed and added back", max(abs(vc - vn), [], 'all') / max(abs(vn), [], 'all'), 1e-15, "-", "two roundings of a 7.6 km/s velocity; measured 1.3e-16");
+            % A rotation passed in (Model computes it once) is the rotation computed here: bitwise.
+            [Rg, Rdg] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
+            [vg, ig] = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {Rg, Rdg});
+            tc.verifyEqual(vg, NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop), 'a given rotation must reproduce the computed one bitwise');
+            tc.verifyEqual(ig.corotation_m_s, i1.corotation_m_s);
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {Rg}), "NonGravForces:wind:inputRotation");
         end
         function windHwm14Metamorphic(tc)
             % The model wind is additive: hwm14 minus corotation is exactly the model wind; quiet plus DWM07 is the total

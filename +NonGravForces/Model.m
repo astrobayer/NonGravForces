@@ -523,11 +523,12 @@ classdef Model
                 end
                 windArgs = {'SpaceWeather', obj.spaceWeather};
             end
-            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, windArgs{:});
+            % The ITRS rotation is computed once and serves the co-rotation and the geodetic height
+            [Ritrs, RdotItrs] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
+            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'Rotation', {Ritrs, RdotItrs}, windArgs{:});
             R = referenceSystem.rotationFromQuaternion(q);                 % body -> GCRS
             vrelBody = reshape(pagemtimes(pagetranspose(R), reshape(vrel, 3, 1, K)), 3, K);
             % 2. geodetic height from the ITRS position
-            [Ritrs, ~] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
             rItrs = reshape(pagemtimes(pagetranspose(Ritrs), reshape(r, 3, 1, K)), 3, K);
             lla = referenceSystem.cartesianToGeodetic(rItrs', 'Ellipsoid', "WGS84")';   % the dependency is Nx3
             % 3. density and composition
