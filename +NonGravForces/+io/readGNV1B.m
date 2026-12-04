@@ -81,6 +81,8 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readGNV1B:dataEmpty       no record survives the filters
+%   NonGravForces:readGNV1B:dataOrder       an epoch not later than the one before it (a file twice,
+%                                           files out of order)
 %   NonGravForces:readGNV1B:dataColumn      a position/velocity column is missing
 %   NonGravForces:readGNV1B:dataFrame       coord_ref is not 'E' for every record
 %   referenceSystem:*, gracefoReading:*     propagated unwrapped (a pre-1972 EOP

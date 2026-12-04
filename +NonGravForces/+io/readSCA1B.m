@@ -68,6 +68,8 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %                                            (files under their L1B names are refused before that, by
 %                                            gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readSCA1B:dataEmpty        no record survives the filters
+%   NonGravForces:readSCA1B:dataOrder        an epoch not later than the one before it (a file twice,
+%                                            files out of order)
 %   NonGravForces:readSCA1B:dataColumn       a quaternion column is missing
 %   NonGravForces:readSCA1B:dataQuaternion   a file quaternion is not of unit norm
 %   gracefoReading:*, referenceSystem:*      propagated unwrapped

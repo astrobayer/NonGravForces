@@ -82,12 +82,22 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   The longitudes carry single-precision jitter: neighbouring gaps differ by 1.37e-05
 %   deg and the first centre is -179.499994 rather than -179.5 (3.2e-08 relative). The
 %   axis is uniform in intent, not in its bytes; index it with the average spacing.
+%   MEASURED ONCE, NOT RE-TESTED: the 4e-6 area sum, the geocentric latitudes (1e-7 deg,
+%   0.168 m radius spread) and the longitude jitter above were measured on 2026-09-17 on
+%   the two earth_ceres_*_grid2.5.dat files and one SYN1deg file. None of them is in this
+%   repository, in the data pool or elsewhere on the owner's host as of 2026-12-04
+%   (numerics review L-011), and the tests read files written by tNgfIo.writeGroopsGrid
+%   in the layout decoded here: they check the reader against the decoding, not the
+%   decoding against GROOPS. Until a real excerpt is committed these numbers are history.
 %
 % ERRORS
 %   NonGravForces:importGroopsGrid:inputFile       the file does not exist or cannot be opened
-%   NonGravForces:importGroopsGrid:dataFormat      not a GROOPS binary, the solid angles do not
-%                                                  match the axes, the payload does not fill the
-%                                                  file, or the node, column and grid counts disagree
+%   NonGravForces:importGroopsGrid:dataFormat      not a GROOPS binary (empty, or no 'B' marker), a
+%                                                  header cut short (a count larger than the bytes
+%                                                  left), the solid angles do not match the axes,
+%                                                  the payload does not fill the file, the node,
+%                                                  column and grid counts disagree, or the time
+%                                                  nodes are not strictly increasing
 %   NonGravForces:importGroopsGrid:unsupportedType a GROOPS type this reader does not serve
 %   NonGravForces:importGroopsGrid:inputRange      'TimeRange' not two increasing finite MJD,
 %                                                  given for a file that carries no time, or
@@ -127,11 +137,15 @@ end
 closer = onCleanup(@() fclose(fid));
 bytes = dir(file).bytes;
 
-if fread(fid, 1, '*char') ~= 'B'
-    NonGravForces.fail(unit, "dataFormat", "%s does not start with the GROOPS binary marker 'B' -> it may be an HTML error page saved as .dat", file);
+% An EMPTY file reads an empty marker, and `[] ~= 'B'` is empty, i.e. false: until 2026-12-04 an
+% empty file passed this check and failed later with a foreign error. Every read below goes through
+% localRead, which refuses a count larger than the bytes left and a short read (dataFormat).
+marker = fread(fid, 1, '*char');
+if isempty(marker) || marker ~= 'B'
+    NonGravForces.fail(unit, "dataFormat", "%s does not start with the GROOPS binary marker 'B' -> it may be an HTML error page saved as .dat, or empty", file);
 end
-type = localString(fid);
-version = localString(fid);
+type = localString(fid, bytes, file, unit);
+version = localString(fid, bytes, file, unit);
 if ~any(type == ["griddedData", "griddedDataTimeSeries"])
     NonGravForces.fail(unit, "unsupportedType", "the file holds GROOPS type '%s' -> this reader serves griddedData and griddedDataTimeSeries", type);
 end
@@ -140,33 +154,40 @@ localSkipSpaces(fid);
 
 % The preamble differs by type; the node count of a series lives in it.
 if isSeries
-    pre = fread(fid, 4, 'uint64=>double');
+    pre = localRead(fid, 4, 'uint64=>double', 8, bytes, file, unit);
     nNode = pre(2);
 else
-    fread(fid, 1, 'uint64=>double');
+    localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
     nNode = 0;
 end
-ell = fread(fid, 2, 'double');
+ell = localRead(fid, 2, 'double', 8, bytes, file, unit);
 
-lon = localVector(fid);
-lat = localVector(fid);
-rad = localVector(fid);
-area = localVector(fid);
+lon = localVector(fid, bytes, file, unit);
+lat = localVector(fid, bytes, file, unit);
+rad = localVector(fid, bytes, file, unit);
+area = localVector(fid, bytes, file, unit);
 nLon = numel(lon); nLat = numel(lat); nPts = numel(area);
 if nPts ~= nLon * nLat
     NonGravForces.fail(unit, "dataFormat", "the file has %d longitudes and %d latitudes but %d solid angles -> the geometry does not describe a full grid", nLon, nLat, nPts);
 end
-fread(fid, 1, 'uint64=>double');                    % a count of 1 ...
-fread(fid, 1, 'double');                            % ... and the value 1.0
+localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);   % a count of 1 ...
+localRead(fid, 1, 'double', 8, bytes, file, unit);           % ... and the value 1.0
 
 mjd = [];
 if isSeries
-    mjd = localNodeEpochs(fid, nNode);
+    mjd = localNodeEpochs(fid, nNode, bytes, file, unit);
+    % A piecewise-constant series needs STRICTLY increasing nodes; the TimeRange selection below
+    % assumes it, and returned grids that do not cover the range for a disordered node list
+    % (numerics review R-011, 2026-12-04).
+    k = find(~(diff(mjd) > 0), 1);
+    if ~isempty(k) || any(~isfinite(mjd))
+        NonGravForces.fail(unit, "dataFormat", "the time nodes of %s are not finite and strictly increasing (at node %d) -> the file is corrupt", file, max([k 0]) + 1);
+    end
 end
 % One uint64 stands between the geometry and the values: the COLUMN COUNT in a griddedData
 % (12 for the monthly climatologies) and 0 in a time series, where the node count already
 % said how many grids follow. It is read either way and cross-checked below.
-nCol = fread(fid, 1, 'uint64=>double');
+nCol = localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
 dataStart = ftell(fid);
 
 nGrid = (bytes - dataStart) / 8 / nPts;
@@ -219,10 +240,24 @@ aux = struct('file', string(file), 'bytes', bytes, ...
     'provenance', NonGravForces.provenance(unit, 'Files', string(file)));
 end
 
-function s = localString(fid)
+function s = localString(fid, bytes, file, unit)
 %LOCALSTRING A length-prefixed string: uint64 count, then that many characters.
-n = fread(fid, 1, 'uint64=>double');
-s = string(fread(fid, n, '*char')');
+n = localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
+s = string(localRead(fid, n, '*char', 1, bytes, file, unit)');
+end
+
+function v = localRead(fid, n, precision, width, bytes, file, unit)
+%LOCALREAD fread of n items of `width` bytes, refused (dataFormat) when the file cannot hold them.
+%   The count is checked against the bytes left BEFORE reading, so a garbage count from a cut or
+%   foreign file neither allocates gigabytes nor surfaces as a foreign indexing error later.
+left = bytes - ftell(fid);
+if ~(isfinite(n) && n >= 0 && n == floor(n) && n * width <= left)
+    NonGravForces.fail(unit, "dataFormat", "%s ends inside its header: %g items of %d bytes wanted, %d bytes left -> the file is truncated or not a GROOPS grid", file, n, width, left);
+end
+v = fread(fid, n, precision);
+if numel(v) ~= n
+    NonGravForces.fail(unit, "dataFormat", "%s: %d of %d items read -> the file is truncated", file, numel(v), n);
+end
 end
 
 function localSkipSpaces(fid)
@@ -236,17 +271,20 @@ while true
 end
 end
 
-function v = localVector(fid)
+function v = localVector(fid, bytes, file, unit)
 %LOCALVECTOR A count-prefixed vector of doubles.
-n = fread(fid, 1, 'uint64=>double');
-v = fread(fid, n, 'double');
+n = localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
+v = localRead(fid, n, 'double', 8, bytes, file, unit);
 end
 
-function mjd = localNodeEpochs(fid, nNode)
+function mjd = localNodeEpochs(fid, nNode, bytes, file, unit)
 %LOCALNODEEPOCHS T+1 time nodes, each a double fraction of a day followed by an int64 MJD.
 %   Read as two strided streams rather than a loop: 2413 nodes would otherwise be 2413 reads.
 %   The file position is left just past the last node, where the caller expects it.
 start = ftell(fid);
+if ~(isfinite(nNode) && nNode >= 2 && nNode == floor(nNode) && nNode * 16 <= bytes - start)
+    NonGravForces.fail(unit, "dataFormat", "%s declares %g time nodes, which do not fit in the %d bytes left -> the file is truncated or corrupt", file, nNode, bytes - start);
+end
 frac = fread(fid, nNode, 'double', 8);
 fseek(fid, start + 8, 'bof');
 day = fread(fid, nNode, 'int64=>double', 8);
