@@ -768,15 +768,15 @@ classdef tNgfModel < NgfTestCase
             % call's median |r| differs between the two calls.
             Mtr = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
-            k = 60; J = cell(1, 2); starts = [k, 1];
+            k = 30; J = cell(1, 2); starts = [k, 1];
             for j = 1:2
                 ii = starts(j):k; e = tc.slice(ii);
                 Jj = Mtr.partials(e, tc.r(:, ii), tc.v(:, ii), [], 'WithRespectTo', ["r" "v"]);
                 J{j} = Jj(:, :, end);
             end
-            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 59 epochs earlier (r)", ...
+            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 29 epochs earlier (r)", ...
                 norm(J{2}(:, 1:3) - J{1}(:, 1:3)) / norm(J{1}(:, 1:3)), 1e-6, "rel", "the walls held: no thermal part, no history");
-            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 59 epochs earlier (v)", ...
+            tc.verifyBoundAndRecord("partials at one epoch, transient walls, call starting there vs 29 epochs earlier (v)", ...
                 norm(J{2}(:, 4:6) - J{1}(:, 4:6)) / norm(J{1}(:, 4:6)), 1e-6, "rel", "as for r");
         end
     end

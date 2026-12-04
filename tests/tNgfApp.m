@@ -399,6 +399,20 @@ classdef tNgfApp < NgfTestCase
     % ---------------------------------------------------------------- review MODEL (2026-12-04)
     methods (Test, TestTags = {'reference'})
         function densityInversionComputedAccommodation(tc)
+            % fast tier: SESAM, the model whose single division was furthest off (4.6e-3 at s = 1.3)
+            tc.plantedComputed("sesam");
+        end
+    end
+    methods (Test, TestTags = {'reference', 'extended'})
+        function densityInversionComputedAccommodationAll(tc)
+            % the other three computed accommodations (each builds its own Model, so they ride in the extended tier)
+            for acc = ["pilinski2010" "pilinski2011" "walker2014"]
+                tc.plantedComputed(acc);
+            end
+        end
+    end
+    methods
+        function plantedComputed(tc, accs)
             % A computed accommodation depends on the densities, so the gas force is NOT linear in them and one
             % division is biased (review MODEL-N-1: 1.9e-3..1.4e-2 at s = 0.5..2). The inversion iterates
             % rho <- s rho (Doornbos 2011) until |s - 1| <= 1e-12; the planted truth is the same Model at s times
@@ -406,7 +420,7 @@ classdef tNgfApp < NgfTestCase
             % walls are transient, so the subtracted thermal recoil is a real term here.
             idx = 1:12; e = tc.arc(12); rr = tc.r(:, idx); vv = tc.v(:, idx); qq = tc.att.at(e);
             s = 1.3;
-            for acc = ["sesam" "pilinski2010" "pilinski2011" "walker2014"]
+            for acc = accs
                 o = NgfTestCase.standardUnscaled("thermal.model", "transient").set("drag.alpha", []).set("drag.accommodation", acc);
                 if acc == "walker2014", o = o.set("drag.surfaceMass_amu", 263.3223); end
                 M = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
@@ -422,7 +436,7 @@ classdef tNgfApp < NgfTestCase
                     'NonGravForces:densityInversion:numericConvergence');
             end
             % a fixed accommodation is linear in the densities: one evaluation, no iteration
-            [~, info0] = NonGravForces.app.densityInversion(tc.Mstd, e, rr, vv, qq, ai.drag);
+            [~, info0] = NonGravForces.app.densityInversion(tc.Mstd, e, rr, vv, qq, ai.drag + ai.radiation + ai.thermal);
             tc.verifyEqual(info0.iterations, 1);
         end
     end

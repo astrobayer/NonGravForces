@@ -279,7 +279,7 @@ classdef tNgfIntegration < NgfTestCase
             % temperatures' (an eclipse edge is not smooth), not the time tables'. CI 41152904075 measured 1.564e-05
             % for it against the 1e-9 claimed for the time tables alone; the two are now recorded apart.
             tc.verifyBoundAndRecord("native evaluator vs Model.accel between the table nodes, transient walls (60 s tables)", worstBetweenTransient, 1e-4, "-", ...
-                "the wall-temperature table's cubic between nodes; measured 1.564e-05 (CI 41152904075); shrink TableStep_s where it matters");
+                "the wall-temperature table's cubic between nodes; measured 1.564e-05 on its 60 s grid (CI 41152904075), 2.303e-11 on the 5 s grid of 2026-12-04 (ThermalStep_s)");
         end
     end
 
@@ -341,9 +341,9 @@ classdef tNgfIntegration < NgfTestCase
             orb = struct('epoch', referenceSystem.daySecondToEpoch([epL.day(ii) epL.sec(ii)], epL.scale), 'r', rL(:, ii), 'v', vL(:, ii));
             [aG, iG] = M.accel(orb.epoch, orb.r, orb.v, [], 'Frame', "gcrs");
             e1 = referenceSystem.daySecondToEpoch([epL.day(1) epL.sec(1)], epL.scale);
-            tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
+            taiL = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
             span = [600 960];
-            src = NonGravForces.app.DynamicsSource(M, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60, 'ThermalOrbit', orb);
+            src = NonGravForces.app.DynamicsSource(M, 'Epoch', taiL, 'Margin_s', 30, 'TableStep_s', 60, 'ThermalOrbit', orb);
             src = src.prepare(struct('Span', span, 'StencilSpan', span, 'MaxColumns', 1));
             tc.addTeardown(@() src.release());
             T = src.tables;
@@ -488,9 +488,11 @@ classdef tNgfIntegration < NgfTestCase
             % compared on their own through the diagnostics. Then the gradient: Model.partials (transient walls held)
             % against the native Gr and Gv at a node, and the native refusals of a block wider than MaxColumns and
             % of a single-precision state.
-            [src, M] = tc.sourceFor("standard");
+            % the walls integrated along records 1..481 only: the tables of Span [120 420] plus 30 s end at 480 s
+            M = tc.modelFor(tc.optionsFor("standard"));
+            orb = tc.orbitOf(1:481);
+            src = tc.preparedFor(M, 'ThermalOrbit', orb);
             tc.addTeardown(@() src.release());
-            orb = tc.orbitOf(1:numel(tc.ep.sec));
             [~, iG] = M.accel(orb.epoch, orb.r, orb.v, [], 'Frame', "gcrs");
             aG = iG.drag + iG.radiation + iG.thermal;
             worst = 0; worstTh = 0; worstF = 0;
@@ -506,8 +508,18 @@ classdef tNgfIntegration < NgfTestCase
                 "the same parity as DynamicsSourceReference's seven configurations");
             tc.verifyBoundAndRecord("fast tier: native transient thermal recoil vs Model's at the table nodes", worstTh, 1e-12, "rel", ...
                 "the temperatures are the same numbers at a node; the recoil rotated to GCRS by each path's own attitude");
+            % the driver scale's day factor (the combined scale above takes Swarm's bracket on this day, not a factor)
+            Md = tc.scaledModel("driver");
+            sd = tc.preparedFor(Md);
+            tc.addTeardown(@() sd.release());
+            for k = [181 421]
+                t = double(tc.ep.sec(k) - tc.ep.sec(1));
+                [~, ik] = Md.accel(tc.slice1(k), tc.r(:, k), tc.v(:, k), [], 'Frame', "gcrs");
+                d = sd.diagnostics(t, tc.r(:, k), tc.v(:, k));
+                worstF = max(worstF, abs(d.densityScale / ik.densityScale - 1));
+            end
             tc.verifyBoundAndRecord("fast tier: native density scale vs Model's at the table nodes", worstF, 1e-14, "rel", ...
-                "the same factor of the same day");
+                "the same factor of the same day: Swarm's bracket (combined) and the driver's day factor");
             % gradient: Model.partials under transient walls holds the walls (they are a table in time natively)
             k = 181; t = double(tc.ep.sec(k) - tc.ep.sec(1)); rk = tc.r(:, k); vk = tc.v(:, k);
             [GrC, GvC] = src.gradient(t, rk, vk);           % the native path of gradient(): the C evaluator's own
