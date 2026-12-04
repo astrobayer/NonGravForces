@@ -99,9 +99,14 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %
 %   NOISE. "white" (default) solves under unit weights; the formal sigmas
 %   then assume white noise, which the CRN-filtered residual is not. That is
-%   why 'NBoot' (default 200) adds a moving-block bootstrap of every parameter
-%   through timeSeriesPreparation.bootstrap, refitting each replicate with
-%   lsqvce.fit: the covariance the Calibration carries is the BOOTSTRAP one
+%   why 'NBoot' (default 200) adds a SPECTRAL bootstrap of every parameter
+%   (since 2026-12-04, review N-002; uncertainty.bootstrap "spectral"): the
+%   design stays fixed and each replicate refits it on the fitted values plus
+%   a Gaussian series drawn from the residual's own smoothed periodogram,
+%   corrected for the power the fit removed along its own columns (the
+%   local function localSpectralBootstrap says how, and why the moving-block
+%   bootstrap of rows it replaced was off by a factor up to 1.7 either way):
+%   the covariance the Calibration carries is the BOOTSTRAP one
 %   when NBoot > 0, and uncertainty.inflation reports bootstrap/formal sigma.
 %   "estimate" hands the noise to lsqvce's joint variance-component estimator
 %   (Estimate "noise", the law of each axis estimated, AR whitener through
@@ -113,7 +118,7 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   the v6 covariance struct is refused (inputNoise). The white default is a
 %   decision, not a convenience: the filtered residual is band-limited at
 %   0.035 Hz, so a whitening law estimated from it is ill-conditioned above
-%   the band, while the block bootstrap needs no law at all.
+%   the band, while the spectral bootstrap needs no parametric law at all.
 %
 %   TEMPERATURE-DEPENDENT SCALE (N-11b; CONCEPT 6.2). With 'ScaleTemperature'
 %   naming a column T of 'Regressors', every ESTIMATED scale entry S_ij gains a
@@ -134,7 +139,16 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   divided by S_jj^2, as an UPPER bound on sigma_e^2, uncertainty.eiv.lambda
 %   is a lower bound on the attenuation factor and scaleBiasBound = 1 - lambda
 %   the worst-case relative bias of every scale on model axis j. It is a
-%   bound, not a correction.
+%   bound, not a correction. var(H a_j) is taken with the bias basis and the
+%   regressors projected out (each day's, with several arcs): the part of the
+%   column the scale is fitted on. MEASURED (tNgfFitCalibration/
+%   fitCalibrationEivPrecision, white model error planted, 12 seeds): the
+%   attenuation of S_xx equals the true lambda (0.929) to 6e-4 standard
+%   errors. The reported lambda is a lower bound IN EXPECTATION: with an
+%   observation noise far below the model error it equals the true lambda
+%   up to the sampling error of the variances (one arc read +0.0023 above
+%   it); the unprojected variance used until 2026-12-04 sat 0.0004 above on
+%   average.
 %
 % INPUT ARGUMENTS
 %   Name  Size  Type                        Units  Description
@@ -176,7 +190,8 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   Quadratic          1x1   logical -      Estimate K2 per axis; default false
 %   Noise              1x1   string  -      "white" (default) | "estimate" | one
 %                                           lsqvce.Noise law (lsqvce >= 8.0)
-%   NBoot              1x1   double  -      Bootstrap replicates, 0 for none; default 200
+%   NBoot              1x1   double  -      Bootstrap replicates, 0 for none, 1 refused; below 20
+%                                           it warns (fewReplicates); default 200
 %   Seed               1x1   double  -      Bootstrap seed; default 0
 %   VifMax             1x1   double  -      VIF gate for a row with several model columns;
 %                                           default 10
@@ -195,8 +210,13 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %                                                      cov from the bootstrap when NBoot > 0, else
 %                                                      formal; .uncertainty (.sigmaScaleFormal,
 %                                                      .sigmaScaleBootstrap, .inflation 3x3,
+%                                                      .sigmaQuadratic 3x1 s^2/m (the K2 sigma
+%                                                      carried: bootstrap when NBoot > 0, else
+%                                                      formal; NaN without 'Quadratic'),
+%                                                      .sigmaQuadraticFormal, .sigmaQuadraticBootstrap,
 %                                                      .residualRms 1x3 m/s^2, .eiv, .noise, .nBoot,
-%                                                      .stopReason); .gates (.vif, .cond,
+%                                                      .blockLength, .stopReason); covScale NaN in the
+%                                                      rows and columns of a held entry; .gates (.vif, .cond,
 %                                                      .maxAbsCorr, .weightFraction, .vifMax,
 %                                                      .verdict)
 %   info  1x1   struct                          -      .residual (Arc at obs epochs, NaN where not
@@ -218,16 +238,34 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   The estimate is lsqvce's QR solve on equilibrated columns: rounding of
 %   order cond * eps with cond the equilibrated condition number the gates
 %   report. Each filtered column carries the rounding of one Nf-term dot
-%   product (crnApply). The formal sigmas assume the declared noise; the
-%   bootstrap sigmas are Monte-Carlo estimates (timeSeriesPreparation.
-%   bootstrap's accuracy) with the block length of the Politis-White rule on
-%   the residual of the axis. The
+%   product (crnApply). The formal sigmas assume the declared noise (white:
+%   ~16x too small on the CRN-filtered red residual, measured). The single-arc
+%   bootstrap sigma, MEASURED as scatter of the estimate over 64 noise seeds /
+%   mean bootstrap sigma (syntheticPair, NBoot 100; sampling error +-0.09):
+%   S_xx / S_zz 0.98 / 1.14 at 0.25 d and 0.95 / 0.85 at 1 d (red noise, spikes,
+%   gap), 1.01 / 1.25 and 1.03 / 0.91 (white noise), 1.15 / 1.26 (white noise
+%   with three spikes). Over further independent sets of 96-128 seeds (red
+%   noise): 0.89-1.01 / 1.09-1.12 at 0.25 d, 0.95-1.22 / 0.85-1.01 at 1 d,
+%   0.97 / 0.99 for the intercept of a linear S(t) at 0.5 d and 1.09 / 0.99
+%   for its slope; the set-to-set spread exceeds the nominal +-0.06-0.09 (the
+%   S_xx estimate has a kurtosis to 3.4: its information reaches down to the
+%   lowest frequencies through the model's slow flux term, where a red
+%   spectrum is least well estimated from one arc; one 48-seed set at 1 d read
+%   1.44). On a one-orbit arc (perRevolution's windows) it is
+%   CONSERVATIVE, 0.61 / 0.79 (sigma up to 1.6x too large: the orbit sits in
+%   the lowest bins). The intercept of a linear bias is conservative on red
+%   noise (0.59-0.91). The Wald drift test on this covariance holds its size
+%   (tNgfFitCalibration/fitCalibrationDriftSizePrecision). The moving-block
+%   bootstrap used until 2026-12-04 measured 1.65 / 1.58 at 0.25 d and 0.61 /
+%   0.61 at 1 d. The day bootstrap of several arcs measured 1.00 / 1.23
+%   (review, 48 seeds x 10 days). The
 %   bias is a curve before the filter; Calibration.apply evaluates it
 %   unfiltered (its help names that approximation).
 %
 % ERRORS
 %   NonGravForces:fitCalibration:depMissing        lsqvce >= 8.0 (lsqvce.Options' NoiseEstimation) or
 %                                                  timeSeriesPreparation is not on the path
+%   NonGravForces:fitCalibration:inputNBoot        'NBoot' 1: one replicate has no spread
 %   NonGravForces:fitCalibration:inputNoise        'Noise' neither "white", "estimate" nor one
 %                                                  lsqvce.Noise (a v6 covariance struct)
 %   NonGravForces:fitCalibration:inputArc          obs or ref not a three-axis Arc in m/s2; one obs
@@ -242,8 +280,9 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   NonGravForces:fitCalibration:inputScaleBasis   a knotted scale basis finer than the knotted
 %                                                  bias basis
 %   NonGravForces:fitCalibration:inputSpan         'Span' not an increasing int64 pair
-%   NonGravForces:fitCalibration:inputRegressors   'Regressors' not an Arc (or one per arc), or a
-%                                                  series with no finite value or no variation on
+%   NonGravForces:fitCalibration:inputRegressors   'Regressors' not an Arc (or one per arc), a
+%                                                  series with fewer than two finite samples, or
+%                                                  one with no finite value or no variation on
 %                                                  the arc
 %   NonGravForces:fitCalibration:unsupportedMultiArc  common mode with a knotted bias, 'Jumps' or a
 %                                                  time-varying scale
@@ -261,6 +300,8 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   NonGravForces:fitCalibration:knotsBelowFilterSpan  knot spacing below the kernel span Tf: the
 %                                                      filtered basis columns are nearly dependent
 %   NonGravForces:fitCalibration:fewArcs               a bootstrap over fewer than 10 days
+%   NonGravForces:fitCalibration:fewReplicates         2 to 19 replicates: the sigma is known to
+%                                                      worse than 1/sqrt(2 (NBoot - 1)) = 16 %
 %   NonGravForces:fitCalibration:jumpOutsideFit        a jump whose step is constant over the fitted
 %                                                      rows; it is dropped from the bias
 %
@@ -269,7 +310,8 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   gates, the EIV bound) and 6.6 (three axes, three problems); the v3 plan
 %   (docs/inputs/HANDOVER_AccelCal_v3.md) D4, I.5-3, WP-08, WP-09, WP-13, WP-14;
 %   Fuller W. (1987) Measurement Error Models, Wiley, sect. 1.1 (attenuation);
-%   Kuensch H. (1989) Ann. Statist. 17:1217 (moving-block bootstrap);
+%   Kuensch H. (1989) Ann. Statist. 17:1217 (moving-block bootstrap, the day bootstrap);
+%   Dahlhaus R., Janas D. (1996) Ann. Statist. 24:1934 (frequency-domain bootstrap);
 %   Kutner M. et al. (2005) Applied Linear Statistical Models, ch. 10 (VIF);
 %   Klinger B., Mayer-Guerr T. (2016) Adv. Space Res. 58:1597 (K2 term).
 %
@@ -317,6 +359,15 @@ if ~(isa(options.Noise, 'lsqvce.Noise') && isscalar(options.Noise)) && ...
     NonGravForces.fail(unit, "inputNoise", "'Noise' must be ""white"", ""estimate"" or one lsqvce.Noise law -> got a %s (a v6 covariance struct is now lsqvce.Noise.<law>(...), e.g. lsqvce.Noise.arma([1 -0.5], 1))", class(options.Noise));
 end
 if ~isa(options.Noise, 'lsqvce.Noise'), options.Noise = string(options.Noise); end
+% A sigma from B replicates has a relative sampling error of about 1/sqrt(2 (B - 1)): one replicate has
+% no spread at all, and below 20 the error exceeds 16 % (review, Low: NBoot 2 was accepted silently).
+if options.NBoot == 1
+    NonGravForces.fail(unit, "inputNBoot", "'NBoot' 1 gives one replicate and no spread to estimate a sigma from -> pass 0 (formal sigmas) or at least 2 (20 or more for a sigma to within 16 %%)");
+end
+if options.NBoot > 0 && options.NBoot < 20
+    warning("NonGravForces:fitCalibration:fewReplicates", "%d bootstrap replicates estimate a sigma to about %.0f %% (1/sqrt(2 (NBoot - 1))) -> read it as indicative, or use 'NBoot' 20 or more (default 200)", ...
+        options.NBoot, 100 / sqrt(2 * (options.NBoot - 1)));
+end
 if ~isa(obs, 'timeSeriesPreparation.Arc') || ~isa(ref, 'timeSeriesPreparation.Arc')
     NonGravForces.fail(unit, "inputArc", "obs and ref must be timeSeriesPreparation.Arc objects with three acceleration columns in m/s2 -> got a %s and a %s", class(obs), class(ref));
 end
@@ -481,11 +532,14 @@ coefT = zeros(3); covT = nan(9);
 % --- three problems ----------------------------------------------------------------------
 N = numel(obs.t); N0 = N;
 usable = obs.weights > 0 & ~obs.filled;
-scale = S0; covScale = zeros(9); coefB = zeros(3, P); covB = cell(1, 3);
+% covScale: NaN in the rows and columns of an entry held at its a priori (review N-010: it was 0, a
+% held entry read as known exactly); 0 between estimated entries of different axes, which are three
+% independent problems; each axis's block filled below.
+scale = S0; covScale = nan(9); covScale(mask(:), mask(:)) = 0; coefB = zeros(3, P); covB = cell(1, 3);
 constRow = ones(1, Q); if options.ScaleBasis == "linear", constRow = [1 0]; end
 coefS = S0(:) * constRow; covS = cell(1, 9);            % a fixed entry is its constant a priori
 Bref = NonGravForces.app.Calibration.basis(sc, sc.tRef);
-quad = nan(3, 1);
+quad = nan(3, 1); sigQF = nan(3, 1); sigQB = nan(3, 1);
 sigF = nan(3); sigB = nan(3); resRms = nan(1, 3); stopReason = strings(1, 3);
 res = nan(N, 3); rowsUsed = false(N, 3); pred = nan(N, 3);
 info = struct('residual', [], 'names', {cell(1, 3)}, 'rows', [], 'Qxx', {cell(1, 3)}, ...
@@ -548,16 +602,12 @@ for i = 1:3
     res(:, i) = v;
     resRms(i) = sqrt(mean(v(ok).^2));
     if options.NBoot > 0
-        % The block length follows the dependence of the ERRORS, so it is the Politis-White rule on
-        % the residual (bootstrap's own automatic rule, read off a two-replicate call), not on the
-        % regressors, whose constant bias column has no autocorrelation to measure.
-        [~, bl] = timeSeriesPreparation.bootstrap(v, @(r) mean(r, 1, "omitnan"), NBoot = 2, Stage = "fitCalibration.block");
-        z = [l, X]; z(~ok, :) = NaN;
-        [~, bi] = timeSeriesPreparation.bootstrap(z, @(zz) localBootStat(zz, options.Robust), NBoot = options.NBoot, BlockLength = bl.blockLength, ...
-            Seed = options.Seed, Stage = "fitCalibration." + axisNames(i));
-        rows = all(isfinite(bi.replicates), 2);
-        Cuse = cov(bi.replicates(rows, :));
-        blockLen(i) = bi.blockLength;
+        % The spectral (phase-randomised residual) bootstrap, fixed design: see localSpectralBootstrap.
+        % It replaced the moving-block bootstrap of (l, X) rows (review N-002), whose sigma was off by a
+        % factor up to 1.7 either way with the arc length (blockLength is kept, NaN: no blocks).
+        reps = localSpectralBootstrap(X, x, v, ok, options.Robust, options.NBoot, options.Seed, i);
+        rows = all(isfinite(reps), 2);
+        Cuse = cov(reps(rows, :));
     else
         Cuse = Cxx;
     end
@@ -588,22 +638,32 @@ for i = 1:3
         coefT(i, est) = reshape(x(tIdx), 1, []);
         covT(lin, lin) = Cuse(tIdx, tIdx);
     end
-    if options.Quadratic, quad(i) = x(end); end
+    if options.Quadratic
+        quad(i) = x(end);
+        sigQF(i) = sqrt(Cxx(end, end));                       % review N-012: K2 carries its sigma
+        if options.NBoot > 0, sigQB(i) = sqrt(Cuse(end, end)); end
+    end
 end
 
 % --- the EIV bound per model axis --------------------------------------------------------
+% The model column's variance is taken with the bias basis and the regressors projected out, the part
+% the scale is fitted on (review S-04: the raw var(H a_j) also counted the slow trend the bias absorbs,
+% and the reported lambda exceeded the true attenuation by 0.002 on a planted model error).
 lambda = nan(1, 3);
 for j = 1:3
     ok = rowsUsed(:, j);
-    vs = var(Ha(ok, j));
+    Z = [HB(ok, :), HR(ok, :)]; a = Ha(ok, j);
+    vs = sum((a - Z * (Z \ a)).^2) / (nnz(ok) - 1);
     lambda(j) = vs / (vs + var(res(ok, j)) / scale(j, j)^2);
 end
 
 bias.coef = coefB; bias.cov = covB;
+sigQ = sigQF; if options.NBoot > 0, sigQ = sigQB; end
 uncertainty = struct('sigmaScaleFormal', sigF, 'sigmaScaleBootstrap', sigB, 'inflation', sigB ./ sigF, ...
+    'sigmaQuadratic', sigQ, 'sigmaQuadraticFormal', sigQF, 'sigmaQuadraticBootstrap', sigQB, ...
     'residualRms', resRms, 'eiv', struct('lambda', lambda, 'scaleBiasBound', 1 - lambda, ...
     'note', "lower bound on the attenuation factor, from the residual variance as an upper bound on the model error; a bound, not a correction"), ...
-    'noise', localNoiseName(options.Noise), 'nBoot', options.NBoot, 'blockLength', blockLen, 'stopReason', stopReason);
+    'noise', localNoiseName(options.Noise), 'nBoot', options.NBoot, 'blockLength', blockLen, 'stopReason', stopReason, 'bootstrap', "spectral");
 prov = NonGravForces.provenance("app.fitCalibration", 'Options', localHashable(options), ...
     'Note', "obs " + obs.product + ", ref " + ref.product + ", kernel " + localKernelName(K));
 sc.coef = coefS; sc.cov = covS;
@@ -650,6 +710,14 @@ if ~isa(R, 'timeSeriesPreparation.Arc') || ~isscalar(R)
     NonGravForces.fail(unit, "inputRegressors", "'Regressors' must be a timeSeriesPreparation.Arc of measured series -> got a %s", class(R));
 end
 Kr = numel(R.names);
+for k = 1:Kr
+    if nnz(isfinite(R.obs(:, k))) < 2
+        % One sample defines no line: refused here, before interpolateSeries (review R-1: a foreign
+        % MATLAB:griddedInterpolant identifier reached the caller).
+        NonGravForces.fail(unit, "inputRegressors", "regressor %s has %d finite sample(s); its linear interpolation needs two -> remove it from 'Regressors' or pass more samples", ...
+            string(R.names(k)), nnz(isfinite(R.obs(:, k))));
+    end
+end
 Z = NonGravForces.app.Calibration.interpolateSeries(R, 1:Kr, gridT);
 for k = 1:Kr
     z = Z(isfinite(Z(:, k)), k);
@@ -768,9 +836,9 @@ axisNames = ["x" "y" "z"];
 bNames = "b_" + string(1:P);
 
 % --- three problems, each one joint system -----------------------------------------------------
-scale = S0; covScale = zeros(9); coefB = cell(1, N); covB = cell(1, N);
+scale = S0; covScale = nan(9); covScale(mask(:), mask(:)) = 0; coefB = cell(1, N); covB = cell(1, N);   % as the single arc
 for k = 1:N, coefB{k} = zeros(3, P); covB{k} = {[], [], []}; end
-quad = nan(3, 1); sigF = nan(3); sigB = nan(3); resRms = nan(1, 3); stopReason = strings(1, 3);
+quad = nan(3, 1); sigQF = nan(3, 1); sigQB = nan(3, 1); sigF = nan(3); sigB = nan(3); resRms = nan(1, 3); stopReason = strings(1, 3);
 gates = struct('vif', {cell(1, 3)}, 'cond', nan(1, 3), 'maxAbsCorr', nan(1, 3), ...
     'weightFraction', nan(1, 3), 'vifMax', options.VifMax, 'verdict', strings(1, 3));
 res = cell(1, N); rowsUsed = cell(1, N);
@@ -857,7 +925,11 @@ for i = 1:3
     covScale(lin, lin) = Cuse(sIdx, sIdx);
     sigF(i, est) = sqrt(diag(Cxx(sIdx, sIdx))).';
     if options.NBoot > 0, sigB(i, est) = sqrt(diag(Cuse(sIdx, sIdx))).'; end
-    if options.Quadratic, quad(i) = x(numel(est) + 1); end
+    if options.Quadratic
+        quad(i) = x(numel(est) + 1);
+        sigQF(i) = sqrt(Cxx(numel(est) + 1, numel(est) + 1));
+        if options.NBoot > 0, sigQB(i) = sqrt(Cuse(numel(est) + 1, numel(est) + 1)); end
+    end
     rIdx = numel(est) + options.Quadratic + (1:Kr);
     regCoef(i, :) = reshape(x(rIdx), 1, []); regCov{i} = Cuse(rIdx, rIdx);
     if tCol > 0
@@ -871,12 +943,17 @@ end
 for j = 1:3
     h = []; v = [];
     for k = 1:N
-        h = [h; arcs(k).Ha(rowsUsed{k}(:, j), j)]; %#ok<AGROW>
-        v = [v; res{k}(rowsUsed{k}(:, j), j)]; %#ok<AGROW>
+        r = rowsUsed{k}(:, j);
+        Z = [arcs(k).HB(r, :), arcs(k).HR(r, :)]; a = arcs(k).Ha(r, j);   % each day's bias projected out
+        h = [h; a - Z * (Z \ a)]; %#ok<AGROW>
+        v = [v; res{k}(r, j)]; %#ok<AGROW>
     end
-    lambda(j) = var(h) / (var(h) + var(v) / scale(j, j)^2);
+    vs = sum(h.^2) / (numel(h) - 1);
+    lambda(j) = vs / (vs + var(v) / scale(j, j)^2);
 end
+sigQ = sigQF; if options.NBoot > 0, sigQ = sigQB; end
 uncertainty = struct('sigmaScaleFormal', sigF, 'sigmaScaleBootstrap', sigB, 'inflation', sigB ./ sigF, ...
+    'sigmaQuadratic', sigQ, 'sigmaQuadraticFormal', sigQF, 'sigmaQuadraticBootstrap', sigQB, ...
     'residualRms', resRms, 'eiv', struct('lambda', lambda, 'scaleBiasBound', 1 - lambda, ...
     'note', "lower bound on the attenuation factor, from the residual variance as an upper bound on the model error; a bound, not a correction"), ...
     'noise', localNoiseName(options.Noise), 'nBoot', options.NBoot, 'blockLength', nan(1, 3), 'stopReason', stopReason, ...
@@ -1029,6 +1106,70 @@ if ~isa(noise, 'lsqvce.Noise') && noise == "estimate"
     o.NoiseEstimation = struct('Whitener', "ar");    % lsqvce 8.0 (WP-192): the group was Options.Noise in 7.x
 else
     o = lsqvce.Options(Robust = robust, Verbose = false);
+end
+end
+
+function reps = localSpectralBootstrap(X, x, v, ok, robust, nBoot, seed, axis)
+%LOCALSPECTRALBOOTSTRAP NBoot x p replicates of the single-arc fit under a spectral (Gaussian) bootstrap.
+%   Replicate r is the fit of X x + e*, with the design X FIXED and e* a stationary Gaussian series
+%   drawn from the residual's own spectrum (the parametric spectral bootstrap; Dahlhaus & Janas 1996,
+%   Ann. Statist. 24:1934): every positive-frequency bin k of e* gets an independent complex Gaussian
+%   amplitude of variance S_k, the Hermitian half closes the series, DC is 0 (the bias absorbs it).
+%   S_k is the periodogram of the residual (0 on the rows not fitted, scaled by N / nFitted for the
+%   power they lack) averaged over +-max(1, round(0.15 (k - 1))) bins, and divided by the average of
+%   1 - h_k over the same bins. h_k, the SPECTRAL LEVERAGE, is the power of an orthonormal basis of the
+%   fitted columns in bin k (sum over all bins = p): the fit removes the noise along its own columns,
+%   so the residual's periodogram is depleted by the factor 1 - h_k exactly where the model columns --
+%   the orbital frequencies -- carry the information. Without that correction the sigma of S_zz came
+%   out 1.25x too small at 0.25 d (measured, below).
+%
+%   WHY NOT BLOCKS (review N-002, measured on syntheticPair, 48-64 seeds per case, scatter / mean
+%   sigma): the moving-block bootstrap of (l, X) rows with the Politis-White block (~430 s) gave 1.65 /
+%   1.58 (S_xx / S_zz) at 0.25 d and 0.61 / 0.61 at 1 d. The residual is red (1/f^2 below 5 mHz) and
+%   the scale is carried by the orbital frequency: blocks shorter than an orbit cut the regressor-noise
+%   covariance at the orbit (sigma too small), and gluing blocks of a random-walk-like series turns its
+%   slow wander into jumps whose power lands at the orbit (sigma too large on a long arc). Blocks of one
+%   orbit happened to fit 0.25 d (1.05) and missed 1 d (0.74); no block length served both. A phase-
+%   randomised surrogate of the raw periodogram gave 1.43 / 1.62 (the depletion above). This one gave
+%   0.98 / 1.14 (0.25 d), 0.95 / 0.85 (1 d), 1.01 / 1.25 and 1.03 / 0.91 (white noise, 0.25 / 1 d), all
+%   +-0.09 (64 seeds; the ACCURACY section of the help lists further sets); on a one-orbit arc
+%   0.61 / 0.79 (conservative). The intercept of a linear bias is overestimated (conservative) on
+%   red noise: 0.91 / 0.70 at 0.25 d, 0.80 / 0.59 at 1 d. Extrapolating a power law into the
+%   high-leverage lowest bins instead changed nothing measurable (0.89 / 1.10, 1.09 / 1.01).
+%
+%   Without 'Robust' the refit is LINEAR in e*, so the replicate is x + (X'X)^-1 X' e*, by one QR of
+%   the equilibrated fitted rows reused for every replicate -- the least-squares solution a refit
+%   through lsqvce gives, to rounding. With 'Robust' each replicate is refitted by lsqvce.
+%   Replicate r of axis i draws from substream (i - 1) NBoot + r of an mrg32k3a stream seeded with
+%   'Seed', so the result is independent of the order the replicates are computed in.
+N = numel(v);
+e0 = v; e0(~ok) = 0;
+P = abs(fft(e0)).^2 * (N / nnz(ok));
+s = sqrt(mean(X(ok, :).^2, 1)); s(s == 0) = 1;
+[Qf, Rf] = qr(X(ok, :) ./ s, 0);
+U = zeros(N, size(Qf, 2)); U(ok, :) = Qf;
+lev = sum(abs(fft(U)).^2, 2) / N;            % spectral leverage h_k, sum = rank of the fitted columns
+nh = ceil(N / 2);
+h = (2:nh).';                                % positive frequencies below Nyquist; DC dropped, Nyquist kept
+cs = cumsum(P); cl = cumsum(1 - lev);
+m = max(1, round(0.15 * (h - 1)));
+lo = max(2, h - m); hi = min(nh, h + m);
+S = max((cs(hi) - cs(lo - 1)) ./ (cl(hi) - cl(lo - 1)), 0);
+p = size(X, 2);
+reps = nan(nBoot, p);
+stream = RandStream("mrg32k3a", "Seed", seed);
+for r = 1:nBoot
+    stream.Substream = (axis - 1) * nBoot + r;
+    F = zeros(N, 1);
+    F(h) = sqrt(S) .* complex(randn(stream, numel(h), 1), randn(stream, numel(h), 1)) / sqrt(2);
+    F(N + 2 - h) = conj(F(h));
+    e = real(ifft(F));
+    if robust == "none"
+        reps(r, :) = (x + (Rf \ (Qf' * e(ok))) ./ s(:)).';
+    else
+        z = [X * x + e, X]; z(~ok, :) = NaN;
+        reps(r, :) = localBootStat(z, robust);
+    end
 end
 end
 
