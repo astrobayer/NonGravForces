@@ -59,13 +59,13 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   macro       1x1    MacroModel  -      Panel model: areas, unit normals, centroids, optics
 %   gas         1x1    struct      -      .rho 1x1 kg/m^3 total mass density (used by constantCd)
 %                                         .species 8x1 1/m^3 number densities in const.speciesName
-%                                          order, or [] for constantCd
+%                                          order, >= 0, or [] for constantCd
 %                                         .T_K 1x1 K gas kinetic temperature (density's T(2)).
 %                                          READ ONLY by sentman and maxwell: constantCd neither
 %                                          reads nor validates it, so the NaN that
 %                                          env.density("exponential") returns by design is legal
 %                                         .vrel_body 3x1 m/s satellite velocity relative to the gas,
-%                                          body frame, |v| > 0
+%                                          body frame, 1e-3 <= |v| <= 299792458 (kernel.dragPanelForce)
 %                                         .shadow Nx1 self-shadow fraction of each plate for the gas
 %                                          stream in [0,1], or [] for all 1
 %   src         1x1    struct      -      .dir 3xM unit vectors satellite -> source, body frame
@@ -97,7 +97,8 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   info     1x1    struct  -      .Fk 3xNx3 per-panel forces, pages in the same order
 %                                  .gamma Nx1 n.v of the gas stream, .theta_rad Nx1
 %                                  .speedRatio 8x1 per species (NaN for constantCd)
-%                                  .Cp .Ctau Nx1 mixture coefficients per unit rho
+%                                  .Cp .Ctau Nx1 mixture coefficients per unit rho, the gas
+%                                   shadow fraction included (as kernel.dragPanelForce's info)
 %                                  .absorbed_W_m2 Nx1 (before CrScale), .emitted_W_m2 Nx1
 %                                  .model, .backend "mex", .kernelVersion, .provenance
 %
@@ -122,10 +123,13 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   NonGravForces:singleEpoch:inputModel    'Model' missing, unknown, or missing its required options
 %   NonGravForces:singleEpoch:inputShape    a field of gas or src, Tpanel_K or CentreOfMass has the wrong shape
 %   NonGravForces:singleEpoch:inputSources  src lacks dir/P/band, a band is not vis|ir, or a direction is not a unit vector
-%   NonGravForces:singleEpoch:inputRange    |v| = 0, rho < 0, T <= 0 (sentman/maxwell), alpha outside [0,1], Tw_K <= 0,
+%   NonGravForces:singleEpoch:inputRange    |v| outside [1e-3, 299792458] m/s, rho < 0, a species density < 0,
+%                                           T <= 0 (sentman/maxwell), alpha outside [0,1], Tw_K <= 0,
 %                                           P < 0, Tpanel_K < 0, a shadow outside [0,1]
-%   NonGravForces:singleEpoch:numericNaN    NaN or Inf in an input the model reads, or a non-finite CentreOfMass or
-%                                           panel centroid (no torque can be formed)
+%   NonGravForces:singleEpoch:numericNaN    NaN or Inf in an input the model reads (Alpha, Tw_K, SpecularFraction
+%                                           and Cd included), or a non-finite CentreOfMass or panel centroid
+%                                           (no torque can be formed)
+%   NonGravForces:singleEpoch:numericComplex  a complex input
 %   NonGravForces:kernelGateway:*           raised by the C gateway; reaching one means a contract above let something through
 %
 % REFERENCES
@@ -243,13 +247,22 @@ end
 % already emptied for constantCd above; T_K joins it here.
 probe = [gas.rho; gas.vrel_body; species; shadowGas; d(:); P; shadowRad(:); Tp; options.CdScale; options.CrScale];
 if model ~= "constantCd"
-    probe = [probe; gas.T_K];
+    probe = [probe; gas.T_K; options.Alpha(:); options.Tw_K(:); options.SpecularFraction(:)];
+else
+    probe = [probe; options.Cd(:)];
+end
+if ~isreal(probe) || ~isreal(options.CentreOfMass)
+    NonGravForces.fail(unit, "numericComplex", "an input is complex -> pass real densities, velocities, sources, temperatures and options");
 end
 if any(~isfinite(probe))
     NonGravForces.fail(unit, "numericNaN", "an input contains NaN/Inf -> screen the density, sources, temperatures and velocity");
 end
-if ~(norm(gas.vrel_body) > 0) || gas.rho < 0 || any(P < 0) || any(Tp < 0)
-    NonGravForces.fail(unit, "inputRange", "|vrel_body| > 0, rho >= 0, P >= 0 and Tpanel_K >= 0 are required -> check the inputs");
+U = norm(gas.vrel_body);
+if ~(U >= 1e-3 && U <= 299792458) || gas.rho < 0 || any(P < 0) || any(Tp < 0)
+    NonGravForces.fail(unit, "inputRange", "|vrel_body| in [1e-3, 299792458] m/s, rho >= 0, P >= 0 and Tpanel_K >= 0 are required -> check the inputs (outside that speed range the gas closed forms overflow to NaN)");
+end
+if any(species < 0)
+    NonGravForces.fail(unit, "inputRange", "gas.species number densities must be >= 0 -> got %g; check the density backend or the interpolated species table", min(species));
 end
 if model ~= "constantCd" && ~(gas.T_K > 0)
     NonGravForces.fail(unit, "inputRange", "gas.T_K must be > 0 for %s -> the speed ratio divides by it", model);

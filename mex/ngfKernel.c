@@ -40,6 +40,10 @@
 
 /* MATLAB's realmin, the divisor guard in dragPanelForce's info.Cp. */
 #define NGF_REALMIN 2.2250738585072014e-308
+/* The relative-speed domain of the gas force (kernel.dragPanelForce): below 1e-3 m/s
+ * and above the speed of light the closed forms leave the model or overflow. */
+#define NGF_SPEED_MIN 1e-3
+#define NGF_SPEED_MAX 299792458.0
 
 static int ngfFinite(double x)
 {
@@ -234,6 +238,15 @@ int ngfDragPanelForce(const ngfMacro *macro, const ngfConstants *con,
     if (model != NGF_GSI_CONSTANT_CD && !(tGas > 0.0)) {
         return NGF_BAD_RANGE;
     }
+    /* MATLAB: species >= 0 for the kinetic models (a negative density gave a
+     * batch-size-dependent drag sign before 2026-12-04). */
+    if (model != NGF_GSI_CONSTANT_CD) {
+        for (j = 0; j < NGF_SPECIES; j++) {
+            if (species[j] < 0.0) {
+                return NGF_BAD_RANGE;
+            }
+        }
+    }
     if (shadow != NULL) {
         for (k = 0; k < n; k++) {
             if (shadow[k] < 0.0 || shadow[k] > 1.0) {
@@ -243,7 +256,9 @@ int ngfDragPanelForce(const ngfMacro *macro, const ngfConstants *con,
     }
 
     U = sqrt(vrel[0] * vrel[0] + vrel[1] * vrel[1] + vrel[2] * vrel[2]);
-    if (!(U > 0.0)) {
+    /* MATLAB: 1e-3 <= |v| <= 299792458 m/s; outside it 1/(2 s^2) or (1/2) U^2
+     * overflows and the force is NaN. */
+    if (!(U >= NGF_SPEED_MIN && U <= NGF_SPEED_MAX)) {
         return NGF_BAD_RANGE;
     }
     for (i = 0; i < 3; i++) {
@@ -330,14 +345,16 @@ int ngfDragPanelForce(const ngfMacro *macro, const ngfConstants *con,
                 ctMix = ctMix + rhoJ * ctJ;
             }
         }
+        /* MATLAB: info.Cp = (Cpm .* fBeam) ./ max(rhoSp, realmin) -- the shadow
+         * fraction is part of the reported coefficient (2026-12-04). */
+        f = (shadow == NULL) ? 1.0 : shadow[k];
         if (cpMixOut != NULL) {
-            cpMixOut[k] = cpMix / ((rhoSum > NGF_REALMIN) ? rhoSum : NGF_REALMIN);
+            cpMixOut[k] = (shadow == NULL ? cpMix : cpMix * f) / ((rhoSum > NGF_REALMIN) ? rhoSum : NGF_REALMIN);
         }
         if (ctauMixOut != NULL) {
-            ctauMixOut[k] = ctMix / ((rhoSum > NGF_REALMIN) ? rhoSum : NGF_REALMIN);
+            ctauMixOut[k] = (shadow == NULL ? ctMix : ctMix * f) / ((rhoSum > NGF_REALMIN) ? rhoSum : NGF_REALMIN);
         }
 
-        f = (shadow == NULL) ? 1.0 : shadow[k];
         scale = ((0.5 * (U * U)) * macro->area[k]) * f;
         fn = -(scale * cpMix);                       /* along -n              */
         ft = scale * ctMix;                          /* along t               */

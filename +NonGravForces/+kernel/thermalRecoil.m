@@ -63,6 +63,7 @@ function [F, info] = thermalRecoil(macro, T_K)
 %   NonGravForces:thermalRecoil:inputShape   T_K is not NxK
 %   NonGravForces:thermalRecoil:inputRange   a negative temperature
 %   NonGravForces:thermalRecoil:numericNaN   NaN/Inf in T_K
+%   NonGravForces:thermalRecoil:numericComplex  T_K is complex
 %
 % REFERENCES
 %   Wöske F. (2019) PhD thesis, Univ. Bremen, Sect. 5.1.4 eq. 5.14; Rievers B.,
@@ -90,6 +91,9 @@ N = macro.n;
 if ~(ismatrix(T_K) && size(T_K, 1) == N)
     NonGravForces.fail(unit, "inputShape", "T_K must be NxK with N = %d plates -> got %s (geom.thermalState returns it)", N, mat2str(size(T_K)));
 end
+if ~isreal(T_K)
+    NonGravForces.fail(unit, "numericComplex", "T_K is complex -> pass real panel temperatures (a complex input would return a complex force silently)");
+end
 if any(~isfinite(T_K(:)))
     NonGravForces.fail(unit, "numericNaN", "T_K contains NaN/Inf -> check thermalState's input fluxes");
 end
@@ -99,8 +103,8 @@ end
 K = size(T_K, 2);
 c = NonGravForces.const();
 cLight = referenceSystem.iersConstants().speedOfLight;
-eps = macro.optIR(1, :)';                           % Nx1 emissivity
-emitted = eps .* c.sigmaSB .* T_K.^4;               % NxK  W/m^2
+emis = macro.optIR(1, :)';                          % Nx1 emissivity
+emitted = emis .* c.sigmaSB .* T_K.^4;              % NxK  W/m^2
 mag = (2 / 3) * emitted .* macro.A(:) / cLight;     % NxK  N
 F = zeros(3, N, K);
 for k = 1:N

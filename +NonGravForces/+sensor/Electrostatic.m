@@ -258,22 +258,35 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
             aAf = obj.rotation * aSensed;                      % 3xK, what the scale multiplies
             P = 15;
             J = zeros(3 * K, P);
-            for k = 1:K
-                rows = (k - 1) * 3 + (1:3);
-                J(rows, 1:3) = eye(3);                         % d/d bias
-                % d/d S(i,j) = a_af(j) in row i. MATLAB's S(:) runs down the columns, so
-                % parameter 3 + (j-1)*3 + i is S(i,j) and its column of J is e_i a_af(j).
-                for j = 1:3
-                    for i = 1:3
-                        J(rows(i), 3 + (j - 1) * 3 + i) = aAf(j, k);
-                    end
+            J(:, 1:3) = repmat(eye(3), K, 1);                 % d/d bias
+            % d/d S(i,j) = a_af(j) in row i. MATLAB's S(:) runs down the columns, so
+            % parameter 3 + (j-1)*3 + i is S(i,j) and its column of J is e_i a_af(j).
+            for j = 1:3
+                for i = 1:3
+                    J(i:3:end, 3 + (j - 1) * 3 + i) = aAf(j, :)';
                 end
-                % d/d dr: the coupling is linear in dr, so its Jacobian is the operator itself.
-                Om = NonGravForces.sensor.Electrostatic.skew(w(:, k));
-                Od = NonGravForces.sensor.Electrostatic.skew(wd(:, k));
-                Ck = Od + Om * Om;
-                if ~isempty(T), Ck = Ck - T(:, :, k); end
-                J(rows, 13:15) = obj.scale * obj.rotation * Ck;
+            end
+            % d/d dr: the coupling is linear in dr, so its Jacobian is the operator itself,
+            % C_k = skew(omegaDot_k) + skew(omega_k)^2 - T_k, mapped by M = scale * rotation.
+            % Element by element over all epochs at once (no BLAS product, so a batch is the
+            % same arithmetic as one epoch). It replaced a per-epoch loop of 3x3 products on
+            % 2026-12-04: 0.079 s against 0.394 s at K = 8e4, and equal to that loop bitwise on
+            % the owner's host (a BLAS 3x3 product may associate differently elsewhere: the
+            % numerics review's prototype differed by 5e-23).
+            Om = NonGravForces.sensor.Electrostatic.skewPages(w);
+            Od = NonGravForces.sensor.Electrostatic.skewPages(wd);
+            C = zeros(3, 3, K);
+            for i = 1:3
+                for j = 1:3
+                    C(i, j, :) = Od(i, j, :) + (Om(i, 1, :) .* Om(1, j, :) + Om(i, 2, :) .* Om(2, j, :) + Om(i, 3, :) .* Om(3, j, :));
+                end
+            end
+            if ~isempty(T), C = C - T; end
+            M = obj.scale * obj.rotation;
+            for i = 1:3
+                for c = 1:3
+                    J(i:3:end, 12 + c) = reshape(M(i, 1) * C(1, c, :) + M(i, 2) * C(2, c, :) + M(i, 3) * C(3, c, :), K, 1);
+                end
             end
             % The observation is filtered, so its derivatives are filtered too: a Jacobian of the
             % unfiltered signal would describe a quantity nobody observes.
@@ -461,6 +474,16 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
         function S = skew(v)
             %SKEW The 3x3 matrix with S w = v x w.
             S = [0, -v(3), v(2); v(3), 0, -v(1); -v(2), v(1), 0];
+        end
+    end
+
+    methods (Static, Access = private)
+        function S = skewPages(v)
+            %SKEWPAGES skew of every column of a 3xK array, as 3x3xK pages.
+            K = size(v, 2);
+            z = zeros(1, 1, K);
+            x = reshape(v(1, :), 1, 1, K); y = reshape(v(2, :), 1, 1, K); w = reshape(v(3, :), 1, 1, K);
+            S = [z, -w, y; w, z, -x; -y, x, z];
         end
     end
 end

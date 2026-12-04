@@ -488,6 +488,11 @@ classdef tNgfSensor < NgfTestCase
             d3 = dyn; d3.epoch = struct('day', repmat(58849, 1, 1500), 'sec', 3600 + dyn.epoch);
             tc.verifyEqual(s.observe(d2).value, yNum);
             tc.verifyEqual(s.observe(d3).value, yNum);
+            % ...and an epoch struct that CROSSES MIDNIGHT, where the day field carries the step
+            % (numerics review L-3, 2026-12-04: a wrong day length went unseen by every test).
+            d6 = dyn; d6.epoch = struct('day', [repmat(58849, 1, 700), repmat(58850, 1, 800)], ...
+                'sec', [86400 - 70 + dyn.epoch(1:700), dyn.epoch(701:1500) - 70]);
+            tc.verifyEqual(s.observe(d6).value, yNum);
             % A grid off by one part in 1e8 per step is still the grid; one 0.2 s step is not.
             d5 = dyn; d5.epoch = dyn.epoch * (1 + 1e-8);
             tc.verifyEqual(s.observe(d5).value, yNum);
@@ -626,6 +631,32 @@ classdef tNgfSensor < NgfTestCase
                 "in units of a 3e-7 m/s^2 drag: 7.3, so the rotation term is not a correction to the measurement but a term larger than it");
         end
     end
+    methods (Test, TestTags = {'reference'})
+        function AtomInterferometerSensitivityReference(tc)
+            % THE KERNEL'S TRANSFER FUNCTION against the continuous one. A triangular sensitivity of
+            % half-width T has the gain sinc^2(f T) (sinc(x) = sin(pi x)/(pi x)); a cosine centred on
+            % an interior sample comes out of the symmetric kernel scaled by exactly the discrete
+            % gain, so weighted(i0) / a(i0) IS that gain. Numerics review N-011 (2026-12-04): the taps
+            % 1 - |k|/(h + 1) had half-width T + 1/fs, 2.1e-2 (T = 0.5 s) and 4.2e-2 (T = 1 s) off at
+            % 0.25 Hz. The cell-integrated triangle leaves the grid's own error, computed independently
+            % (Python, exact integral of the triangle over each cell): 4.11e-5 at 0.05 Hz and 1.026e-3
+            % at 0.25 Hz for T fs = 5 and 10; the bounds sit 20 % above those.
+            fs = 10; K = 401; i0 = 201; t = ((1:K) - i0) / fs;
+            worst = zeros(1, 2); fr = [0.05 0.25];
+            for T = [0.5 1.0 0.35]                      % 0.35 s: T fs = 3.5, not an integer
+                s = NonGravForces.sensor.AtomInterferometer(1.610e7, T, 4, [1; 0; 0], 'SampleRate', fs);
+                for i = 1:2
+                    y = s.observe(struct('a', [cos(2 * pi * fr(i) * t); zeros(2, K)]));
+                    x = pi * fr(i) * T; want = (sin(x) / x)^2;
+                    worst(i) = max(worst(i), abs(y.info.weighted(i0) - want) / want);
+                end
+            end
+            tc.verifyBoundAndRecord("AtomInterferometer gain vs sinc^2(f T) at 0.05 Hz", worst(1), 5e-5, "-", ...
+                "cell-integrated triangle on a 10 Hz grid, T = 0.5, 1, 0.35 s; Python 4.11e-5 at T fs = 5, 10");
+            tc.verifyBoundAndRecord("AtomInterferometer gain vs sinc^2(f T) at 0.25 Hz", worst(2), 1.25e-3, "-", ...
+                "cell-integrated triangle on a 10 Hz grid, T = 0.5, 1, 0.35 s; Python 1.026e-3 at T fs = 5, 10");
+        end
+    end
     methods (Test, TestTags = {'precision'})
         function AtomInterferometerPrecision(tc)
             % The two parameters enter linearly, so central differences with a LARGE step are exact
@@ -654,7 +685,7 @@ classdef tNgfSensor < NgfTestCase
             tc.verifyBoundAndRecord("wrapped phase plus 2 pi times the fringe reconstructs the phase", ...
                 max(abs(y.value - (y.info.wrapped + 2 * pi * y.info.fringe))), 1e-12, "rad", ...
                 "the split is exact by construction; a caller resolving the ambiguity must get back what was modelled");
-            tc.verifyTrue(all(abs(y.info.wrapped) <= pi + eps), 'the wrapped phase must lie in (-pi, pi]');
+            tc.verifyTrue(all(y.info.wrapped >= -pi & y.info.wrapped < pi), 'the wrapped phase must lie in [-pi, pi), what mod returns');
         end
     end
     methods (Test, TestTags = {'vectorization'})
@@ -830,13 +861,42 @@ classdef tNgfSensor < NgfTestCase
             % DC, none well above the corner, and 1/sqrt(2) at the corner for one section.
             tc.verifyBoundAndRecord("DragFree gain at the bandwidth is 1/sqrt(2) for one section", ...
                 abs(s.magnitudeResponse(0.1) - 1 / sqrt(2)), 1e-3, "-", ...
-                "the bilinear transform warps the corner slightly; 1e-3 is that warping at f_c = fs/100, not a slack bound");
+                "prewarped since 2026-12-04, so rounding only (1.16e-4 before, the unwarped corner at f_c = fs/100); DragFreePrewarpReference holds the tight bound");
             tc.verifyEqual(s.magnitudeResponse(0), 0, 'a high-pass rejects a constant completely');
             % And a genuinely constant drag is driven to zero, which is what drag-free MEANS.
             yDC = s.observe(struct('a', repmat([3e-7; 0; 0], 1, K)));
             tc.verifyBoundAndRecord("a constant drag is rejected to nothing", ...
                 max(abs(yDC.value(:, settled)), [], 'all') / 3e-7, 1e-12, "-", ...
                 "the loop has all the time in the world against a constant; what remains is the decayed transient");
+        end
+    end
+    methods (Test, TestTags = {'reference'})
+        function DragFreePrewarpReference(tc)
+            % THE CORNER IS WHERE THE HELP SAYS IT IS at any f_c < fs/2, not only for f_c << fs
+            % (numerics review N-5, 2026-12-04: without prewarping |S(f_c)| was 1.67e-2 above
+            % 1/sqrt(2) at f_c = fs/10 and 0.38 at 0.45 fs). Oracle: the warped analog magnitude
+            % |r|^n / (1 + r^2)^(n/2), r = tan(pi f dt) / tan(pi f_c dt), evaluated here, and a
+            % sinusoid at f_c through the difference equation itself.
+            worst = 0;
+            for fc = [0.1 1 4.5]                         % fs/100, fs/10, 0.45 fs on a 10 Hz grid
+                for n = [1 2]
+                    s = NonGravForces.sensor.DragFree(fc, n, 'SampleRate', 10);
+                    f = fc * [0.1 0.5 1 2 1.05];
+                    f = f(f < 5);
+                    r = tan(pi * f / 10) / tan(pi * fc / 10);
+                    want = abs(r).^n ./ (1 + r.^2).^(n / 2);
+                    worst = max(worst, max(abs(s.magnitudeResponse(f) - want)));
+                    worst = max(worst, abs(s.magnitudeResponse(fc) - 2^(-n / 2)));
+                end
+            end
+            tc.verifyBoundAndRecord("DragFree |S| vs the prewarped analog magnitude, f_c up to 0.45 fs", worst, 1e-14, "-", ...
+                "the bilinear transform with a prewarped corner IS the warped analog response; rounding only");
+            K = 4000; t = (0:K-1) / 10; settled = 1001:K;
+            s = NonGravForces.sensor.DragFree(1, 1, 'SampleRate', 10);
+            y = s.observe(struct('a', [sin(2 * pi * 1 * t); zeros(2, K)]));
+            got = tNgfSensor.rmsOf(y.value(1, settled)) / tNgfSensor.rmsOf(sin(2 * pi * t(settled)));
+            tc.verifyBoundAndRecord("DragFree steady-state gain at f_c = fs/10 vs 1/sqrt(2)", abs(got - 1 / sqrt(2)), 1e-6, "-", ...
+                "an integer number of periods long after the transient; the difference equation, not the formula");
         end
     end
     methods (Test, TestTags = {'precision'})

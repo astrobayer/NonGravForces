@@ -40,6 +40,7 @@ function [F, tau, info] = assemble(Fk, macro, options)
 %   NonGravForces:assemble:inputMacro   macro is not a MacroModel
 %   NonGravForces:assemble:inputShape   Fk not 3xNxK with N = macro.n, or CentreOfMass not 3x1
 %   NonGravForces:assemble:numericNaN   NaN/Inf in Fk or CentreOfMass, or non-finite panel centroids
+%   NonGravForces:assemble:numericComplex  Fk or CentreOfMass is complex
 %
 % REFERENCES
 %   HANDOVER D.2 principle P2 and Part C defect D8; theory §7.
@@ -72,6 +73,9 @@ else
     if ~isequal(size(rcm), [3 1])
         NonGravForces.fail(unit, "inputShape", "CentreOfMass must be 3x1 -> got %s", mat2str(size(rcm)));
     end
+end
+if ~isreal(Fk) || ~isreal(rcm)
+    NonGravForces.fail(unit, "numericComplex", "Fk or CentreOfMass is complex -> pass the real per-panel forces (a complex input would return a complex force silently)");
 end
 if any(~isfinite(Fk(:))) || any(~isfinite(rcm))
     NonGravForces.fail(unit, "numericNaN", "Fk or CentreOfMass contain NaN/Inf -> screen the per-panel forces");

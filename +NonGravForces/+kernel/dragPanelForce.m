@@ -43,11 +43,14 @@ function [F, info] = dragPanelForce(macro, rho, species, T_K, vrel_body, options
 %   macro       1x1   MacroModel      Panel model (areas A, normals N in body frame)
 %   rho         1xK   double  kg/m^3  Total mass density (env.density); used by constantCd
 %                                     and reported for the species-sum check
-%   species     8xK   double  1/m^3   Number densities in const.speciesName order (env.density);
-%                                     may be [] for constantCd
+%   species     8xK   double  1/m^3   Number densities in const.speciesName order (env.density),
+%                                     >= 0; may be [] for constantCd
 %   T_K         1xK   double  K       Gas kinetic temperature at the satellite (density's T(2,:));
 %                                     may be [] for constantCd
-%   vrel_body   3xK   double  m/s     Satellite velocity relative to the gas, body frame, |v| > 0
+%   vrel_body   3xK   double  m/s     Satellite velocity relative to the gas, body frame,
+%                                     1e-3 <= |v| <= 299792458 (below and above, the closed
+%                                     forms overflow: 1/(2 s^2) at |v| < ~1e-151, (1/2)|v|^2 at
+%                                     |v| > ~1e154, NaN without this limit; measured 2026-12-04)
 %
 % NAME-VALUE ARGUMENTS
 %   Name              Size      Type           Units  Description
@@ -67,7 +70,9 @@ function [F, info] = dragPanelForce(macro, rho, species, T_K, vrel_body, options
 %   F        3xNxK   double  N      Force on each plate, body frame
 %   info     1x1     struct  -      .gamma (NxK), .theta_rad (NxK), .speed_m_s (1xK), .speedRatio
 %                                   (8xK, NaN for constantCd), .Cp .Ctau (NxK, mass-weighted mixture
-%                                   coefficients per unit rho, shadowing included), .rhoSpecies_kg_m3
+%                                   coefficients per unit rho, shadowing included in every form: the
+%                                   flow ratios, the plain NxK fraction and constantCd's beam fraction
+%                                   alike, so F = (1/2)|v|^2 A rhoSpecies [Cp (-n) + Ctau t]), .rhoSpecies_kg_m3
 %                                   (1xK, sum of n_j m_j), .model, .shadow ("none" | "fraction" |
 %                                   "flow"), .provenance
 %
@@ -86,8 +91,9 @@ function [F, info] = dragPanelForce(macro, rho, species, T_K, vrel_body, options
 % ERRORS
 %   NonGravForces:dragPanelForce:inputMacro    macro is not a NonGravForces.geom.MacroModel
 %   NonGravForces:dragPanelForce:inputModel    'Model' missing or not in the set, or its required options absent
-%   NonGravForces:dragPanelForce:inputShape    rho, species, T_K, vrel_body, Alpha or Shadow with the wrong shape
-%   NonGravForces:dragPanelForce:inputRange    |v| = 0, rho < 0, T_K <= 0, Tw <= 0, a fraction or a number/normal ratio outside [0, 1]
+%   NonGravForces:dragPanelForce:inputShape    rho, species, T_K, vrel_body, Alpha, Tw_K or Shadow with the wrong shape
+%   NonGravForces:dragPanelForce:inputRange    |v| outside [1e-3, 299792458] m/s, rho < 0, a species density < 0
+%                                              (sentman/maxwell), T_K <= 0, Tw <= 0, a fraction or a number/normal ratio outside [0, 1]
 %                                              (the tangential ratio is signed and need only be finite), or an
 %                                              accommodation struct's alpha/coverage/alphaSubstrate outside [0, 1]
 %   NonGravForces:dragPanelForce:numericNaN    NaN/Inf in an input
@@ -144,8 +150,13 @@ if any(~isfinite(vrel_body(:))) || any(~isfinite(rho)) || any(~isfinite(species(
     NonGravForces.fail(unit, "numericNaN", "an input contains NaN/Inf -> screen the density, temperature and velocity");
 end
 U = vecnorm(vrel_body);
-if any(U <= 0) || any(rho < 0) || (model ~= "constantCd" && any(T_K <= 0))
-    NonGravForces.fail(unit, "inputRange", "|vrel| must be > 0, rho >= 0 and T_K > 0 -> check the inputs");
+if any(~(U >= 1e-3 & U <= 299792458)) || any(rho < 0) || (model ~= "constantCd" && any(T_K <= 0))
+    NonGravForces.fail(unit, "inputRange", "|vrel| must lie in [1e-3, 299792458] m/s, rho >= 0 and T_K > 0 -> check the inputs (outside that speed range the closed forms overflow to NaN)");
+end
+% A negative number density would enter a batch as a negative mass and be skipped alone (the per-species
+% skip below tests the whole row), so the same epoch gave opposite drag signs by batch size. Refused.
+if model ~= "constantCd" && any(species(:) < 0)
+    NonGravForces.fail(unit, "inputRange", "species number densities must be >= 0 -> got %g; check the density backend or the interpolated species table", min(species(:)));
 end
 v = vrel_body ./ U;                                 % 3xK, direction of the satellite through the gas
 Nrm = macro.N;                                      % 3xN outward normals
@@ -176,7 +187,13 @@ switch model
             NonGravForces.fail(unit, "inputModel", "%s needs 'Alpha' and 'Tw_K' -> pass the accommodation (kernel.accommodation) and the wall temperature", model);
         end
         [alphaA, coverage, alphaS] = localAccommodation(unit, options.Alpha, species, T_K, K);
+        if ~(isscalar(options.Tw_K) || isequal(size(options.Tw_K), [1 K]))
+            NonGravForces.fail(unit, "inputShape", "Tw_K must be 1x1 or 1x%d -> got %s", K, mat2str(size(options.Tw_K)));
+        end
         Tw = options.Tw_K + zeros(1, K);
+        if any(~isfinite(Tw))
+            NonGravForces.fail(unit, "numericNaN", "Tw_K contains NaN/Inf -> pass a finite wall temperature");
+        end
         if any(Tw <= 0)
             NonGravForces.fail(unit, "inputRange", "Tw_K must be > 0 -> got %g", min(Tw));
         end
@@ -206,8 +223,10 @@ switch model
         end
 end
 scale = 0.5 * U.^2 .* A;                            % NxK
+CpOut = Cpm; CtOut = Ctm;                           % the mixture coefficients info reports
 if shadowKind == "fraction" || (shadowKind == "flow" && model == "constantCd")
     scale = scale .* fBeam;
+    CpOut = Cpm .* fBeam; CtOut = Ctm .* fBeam;     % the beam fraction is part of the coefficient too
 end
 fn = -scale .* Cpm;                                 % along -n
 ft = scale .* Ctm;                                  % along t
@@ -221,8 +240,8 @@ if nargout > 1
     info.speed_m_s = U;
     info.speedRatio = sRatio;
     info.rhoSpecies_kg_m3 = rhoSp;
-    info.Cp = Cpm ./ max(rhoSp, realmin);
-    info.Ctau = Ctm ./ max(rhoSp, realmin);
+    info.Cp = CpOut ./ max(rhoSp, realmin);
+    info.Ctau = CtOut ./ max(rhoSp, realmin);
     info.shadow = shadowKind;
     info.provenance = NonGravForces.provenance("kernel.dragPanelForce", 'Options', struct('Model', model, 'Tw_K', options.Tw_K, 'Cd', options.Cd, 'SpecularFraction', options.SpecularFraction, 'shadow', shadowKind));
 end
