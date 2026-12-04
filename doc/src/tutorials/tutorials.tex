@@ -3581,7 +3581,7 @@ The committed excerpts are minutes long; a calibration that means something is d
 
 \textbf{Requirements:} the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on the CI runner (the standard Model at 1 Hz over whole days dominates).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 07:08 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 15:28 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Resolve the pool}
 
@@ -3644,10 +3644,8 @@ for sat = ["C" "D"]
         try
             files = gracefoReading.poolFiles("GRACEFO-L1B", d, 'DataPool', pool, 'Pattern', "*_" + d + "_" + sat + "_04.txt");
         catch err
-            % no archive of the day: gracefoReading >= 3.0 raises poolFiles:missingArchive;
-            % poolFiles:Missing, its name before 3.0, is still accepted for gracefoReading < 3.0
-            missingIds = ["gracefoReading:poolFiles:missingArchive", "gracefoReading:poolFiles:Missing"];
-            if ~any(err.identifier == missingIds), rethrow(err); end
+            % no archive of the day (gracefoReading >= 3.0; the id was poolFiles:Missing before 3.0)
+            if err.identifier ~= "gracefoReading:poolFiles:missingArchive", rethrow(err); end
             files = strings(0, 1);
         end
         fp = @(p) files(endsWith(files, p + "_" + d + "_" + sat + "_04.txt"));
@@ -3715,33 +3713,21 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s), lin_accl_z (1.167 s): lag above the 1
-s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
-sigma as indicative, or use 10 days or more
-GRACE-C (249 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
+Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s), lin_accl_z (1.167 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above the 1 s threshold; nothing was shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
+GRACE-C (261 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.14] nm/s^2
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1
-s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z (8.197 s): lag above the 1
-s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z (5.982 s): lag above the 1 s
-threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z (5.57 s): lag above the 1 s
-threshold; nothing was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its
-sigma as indicative, or use 10 days or more
-GRACE-D (220 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
+Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z (8.197 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z (5.982 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z (5.57 s): lag above the 1 s threshold; nothing was shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
+GRACE-D (224 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.36] nm/s^2
 \end{lstlisting}
 
@@ -3831,12 +3817,9 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1
-s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search edge; check the time systems,
-nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search edge; check the time systems, nothing was shifted.
 GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:
    THR1B masked:     [1.98 0.55 2.07], 11136 samples with zero weight
    THR1B not masked: [3.54 84.93 13.43], 1438 samples with zero weight
