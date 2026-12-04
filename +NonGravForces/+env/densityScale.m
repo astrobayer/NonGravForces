@@ -96,7 +96,7 @@ function S = densityScale(files, sw, options)
 %                                               or was formed for another density model
 %   NonGravForces:densityDriverScale:*          propagated from the fallback on a day without Swarm
 %   NonGravForces:densityScale:inputRange       S.at at a height further outside the bracket than
-%                                               its width, or h not 1xK
+%                                               its width, h not 1xK, or h not finite
 %   NonGravForces:readSwarmDensity:*, NonGravForces:density:*   propagated unwrapped
 %
 % REFERENCES
@@ -210,6 +210,10 @@ day = reshape(utc.day, 1, []);
 if ~isequal(size(h), size(day))
     NonGravForces.fail(unit, "inputRange", "h must be 1x%d, one height per epoch -> pass lla(3, :)", numel(day));
 end
+if ~(isreal(h) && all(isfinite(h)))
+    % a NaN height made w NaN, which passed the range test and returned a NaN factor (numerics review)
+    NonGravForces.fail(unit, "inputRange", "h is not finite and real at column %d -> screen the heights", find(~isfinite(h), 1));
+end
 [ok, d] = ismember(day, days);
 d(~ok) = 1;                                          % a placeholder index; those epochs are refused or handed on below
 bad = ~ok | isnan(low(d)) | isnan(high(d));
@@ -221,8 +225,9 @@ f = nan(size(day));
 g = ~bad; dg = d(g); hg = h(g);
 w = (hg - hLow(dg)) ./ (hHigh(dg) - hLow(dg));
 if any(w < -1 | w > 2)
-    NonGravForces.fail(unit, "inputRange", "height %.0f km is further outside the Swarm bracket [%.0f %.0f] km than the bracket is wide -> the scale is not defined there", ...
-        hg(find(w < -1 | w > 2, 1)) / 1e3, hLow(dg(1)) / 1e3, hHigh(dg(1)) / 1e3);
+    i = find(w < -1 | w > 2, 1);                    % the offending epoch's own day and bracket
+    NonGravForces.fail(unit, "inputRange", "height %.0f km is further outside the Swarm bracket [%.0f %.0f] km of MJD %d than the bracket is wide -> the scale is not defined there", ...
+        hg(i) / 1e3, hLow(dg(i)) / 1e3, hHigh(dg(i)) / 1e3, days(dg(i)));
 end
 f(g) = exp((1 - w) .* log(low(dg)) + w .* log(high(dg)));
 if any(bad)

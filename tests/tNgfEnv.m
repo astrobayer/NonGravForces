@@ -294,12 +294,15 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(NonGravForces.env.eclipseFactor(r, repmat(s, 1, 3)), nu, 'a 3xK Sun equals the broadcast 3x1');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r(1:2, :), s), 'NonGravForces:eclipseFactor:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, [s s]), 'NonGravForces:eclipseFactor:inputShape');
-            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF"), 'NonGravForces:eclipseFactor:inputEclipticNormal');
+            % since 2026-12-04 (numerics review N-001) solaarsCF maps the oblateness along the SPIN AXIS ('SpinAxis',
+            % default GCRS z) and no longer reads 'EclipticNormal'; a given one is still checked to be unit
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputEclipticNormal');
-            [nuS, infoS] = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'SpinAxis', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputSpinAxis');
+            [nuS, infoS] = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF");
+            tc.verifyEqual(NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0.6; 0.8]), nuS, 'EclipticNormal is no longer used');
             tc.verifySize(nuS, [1 3]); tc.verifyEqual(nuS(1), 0); tc.verifyTrue(nuS(2) > 0 && nuS(2) < 1); tc.verifyEqual(nuS(3), 1);
             ell = referenceSystem.ellipsoidParameters("WGS84");
-            tc.verifyEqual(infoS.solaars.clampedCount, 0); tc.verifyEqual(infoS.solaars.oblatenessScale, ell.a / ell.b);
+            tc.verifyEqual(infoS.solaars.clampedCount, 0); tc.verifyEqual(infoS.solaars.oblatenessScale, repmat(ell.a / ell.b, 1, 3), 'a/b_p = a/b with the Sun in the equator');
             tc.verifyError(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "flat"), 'MATLAB:validators:mustBeMember');
         end
         function earthRadianceContract(tc)
@@ -1059,6 +1062,24 @@ classdef tNgfEnv < NgfTestCase
             e490 = referenceSystem.mjdToEpoch((58849:0.125:58849.875)', "UTC"); l490 = [linspace(-1.4, 1.4, 8); linspace(-3, 3, 8); 490e3 * ones(1, 8)];
             q = NonGravForces.env.density("msis21", e490, l490, sw) ./ NonGravForces.env.density("msis00", e490, l490, sw);
             tc.verifyBoundAndRecord("msis21 / msis00 at 490 km on 2020-01-01, largest departure of the ratio from 1", max(abs(log(q))), log(2), "-", "two empirical models of the same thermosphere: a plausibility bound on the wiring (species order, units), not a model comparison");
+            % Drivers outside their physical range and degrees passed as radians are refused (numerics review
+            % 2026-12): f107 = -150 gave msis00 NaN and msis21 Inf, lat = 60 rad gave msis00 +43 %, h = -1 km evaluated.
+            for m = ["msis00" "msis21"]
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; 490e3], [], 'Drivers', struct('f107', -150, 'f107a', 150, 'ap', 4)), 'NonGravForces:density:inputRange');
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107a', 0, 'ap', 4)), 'NonGravForces:density:inputRange');
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107a', 150, 'ap', -1)), 'NonGravForces:density:inputRange');
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [60; -70; 400e3], [], 'Drivers', d), 'NonGravForces:density:inputRange');
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; -1e3], [], 'Drivers', d), 'NonGravForces:density:inputRange');
+            end
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107bar', 150, 'kp3', -1, 'kp24', 2)), 'NonGravForces:density:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', -1, 'f107bar', 150, 'kp3', 1, 'kp24', 2)), 'NonGravForces:density:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [2; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107bar', 150, 'kp3', 1, 'kp24', 2)), 'NonGravForces:density:inputRange');
+            % A driver in range that the backend cannot evaluate (f107 = 1e6: msis00 Inf, msis21 NaN) is caught by
+            % the screen on the OUTPUT, the NaN policy's last line.
+            for m = ["msis00" "msis21"]
+                tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 1e6, 'f107a', 150, 'ap', 4)), 'NonGravForces:density:numericNaN');
+            end
+            tc.verifyEqual(NonGravForces.env.density("msis00", ep, [pi / 2; 0; 0], [], 'Drivers', d) > 0, true, 'the pole and the ground are inside the domain');
         end
         function magneticFieldRobustness(tc)
             % The geographic poles are ordinary points: the field there is the limit from a microradian away.
@@ -1073,6 +1094,11 @@ classdef tNgfEnv < NgfTestCase
             % Far away the field falls as r^-3 and stays finite.
             Bfar = NonGravForces.env.magneticField(tc.igrf, [1e9; 0; 0]);
             tc.verifyTrue(all(isfinite(Bfar)) && norm(Bfar) < 1e-11);
+            % Inside the core the expansion is not valid: r = 1 m returned 1e94 T until 2026-12-04; the floor is the
+            % core-mantle boundary (3480 km), and the surface itself evaluates.
+            tc.verifyErrorId(@() NonGravForces.env.magneticField(tc.igrf, [1; 0; 0]), 'NonGravForces:magneticField:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.magneticField(tc.igrf, [0; 0; 3479e3]), 'NonGravForces:magneticField:inputRange');
+            tc.verifyTrue(all(isfinite(NonGravForces.env.magneticField(tc.igrf, [0; 0; 6356752]))));
         end
         function eclipseFactorRobustness(tc)
             s = [tc.au; 0; 0]; r = [-(6378137 + 490e3) * cosd(68.25); 0; (6378137 + 490e3) * sind(68.25)];
@@ -1084,6 +1110,14 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, [NaN; 0; 0]), 'NonGravForces:eclipseFactor:numericNaN');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Moon', [1; 2]), 'NonGravForces:eclipseFactor:inputShape');
             tc.verifyEqual(NonGravForces.env.eclipseFactor(zeros(3, 0), s), zeros(1, 0), 'empty in, empty out');
+            % complex inputs are refused: vecnorm and atan2 dropped the imaginary part silently until 2026-12-04
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor([-6.868e6; 1i; 0], s), 'NonGravForces:eclipseFactor:inputNotReal');
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s + 1i), 'NonGravForces:eclipseFactor:inputNotReal');
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'SpinAxis', [0; 1i; 1]), 'NonGravForces:eclipseFactor:inputNotReal');
+            % solaarsCF with the Sun ALONG the spin axis (declination 90 deg): the silhouette is a circle of radius a,
+            % the map the identity -- regular, no division by the vanishing projected axis
+            [~, iP] = NonGravForces.env.eclipseFactor([6.9e6; 0; -2.56e6], [0; 0; tc.au], 'Model', "solaarsCF");
+            tc.verifyEqual(iP.solaars.rE_Mm, 6.9, 'RelTol', 4 * eps); tc.verifyEqual(iP.solaars.oblatenessScale, 1);
         end
         function earthRadianceClimatologyRobustness(tc)
             clm = tc.syntheticClimatology(@(LAT, LON, m) 0.3 + 0 * LAT, @(LAT, LON, m) 220 + 0 * LAT, 20, 40, [58800 58830 58860]);
@@ -1142,6 +1176,7 @@ classdef tNgfEnv < NgfTestCase
             tLow = NonGravForces.env.earthRadiance("knocke", ep, [12 24], [6378137 + 1; 0; 0]); tc.verifyLessThan(tLow.capAngle_rad, 1e-3);
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], [NaN; 0; 7e6]), 'NonGravForces:earthRadiance:numericNaN');
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", struct('x', 1), [12 24], [7e6; 0; 0]), 'NonGravForces:earthRadiance:inputShape');
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [4 8], [6.868e6; 1i; 0]), 'NonGravForces:earthRadiance:inputNotReal');
         end
         function radiationSourcesRobustness(tc)
             ep = referenceSystem.mjdToEpoch(58849.5, "UTC"); r = [-6.88e6; 0; 0]; q = [1; 0; 0; 0]; sun = [tc.au; 0; 0];
@@ -1154,12 +1189,15 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.lunarEclipse", true), 'Sun', sun), 'NonGravForces:radiationSources:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, [NaN; 0; 0; 0], NonGravForces.Options("standard")), 'NonGravForces:radiationSources:numericNaN');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("precise")), 'NonGravForces:radiationSources:depKernel');
-            % solaarsCF through the ephemeris path (ecliptic normal measured from the Sun state) and the caller path
+            % solaarsCF through the ephemeris path and the caller path. Since 2026-12-04 (numerics review N-001) the
+            % oblateness is mapped along the spin axis, so the caller path no longer needs 'EclipticNormal' (until then
+            % it was refused without one); a given one changes nothing.
             sSol = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"));
             tc.verifyEqual(sSol.meta.eclipse.model, "solaarsCF"); tc.verifyTrue(sSol.nu >= 0 && sSol.nu <= 1);
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun), 'NonGravForces:radiationSources:inputShape');
-            sSol2 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun, 'EclipticNormal', [0; 0; 1]);
+            sSol2 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun);
             tc.verifyEqual(sSol2.nu, 0, 'the anti-solar point is deep umbra in SOLAARS-CF too');
+            sSol3 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun, 'EclipticNormal', [0; 0.6; 0.8]);
+            tc.verifyEqual(sSol3.P, sSol2.P, 'EclipticNormal is no longer used');
             % a non-unit quaternion is normalised by referenceSystem: directions agree to 1e-15
             s1 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"), 'Sun', sun);
             s2 = NonGravForces.env.radiationSources(ep, r, 2 * q, NonGravForces.Options("standard"), 'Sun', sun);
@@ -1274,9 +1312,10 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("eclipse rotation invariance", max(abs(NonGravForces.env.eclipseFactor(Rm * r, Rm * s) - nu)), 1e-12, "-", "HANDOVER accuracy figure; measured see last_run");
             sweep = nu(1:30);                                        % oracle cases 0..29 sweep psi from 0 to 180 deg
             tc.verifyTrue(all(diff(sweep) >= 0), 'nu is non-decreasing from the anti-Sun point outwards');
-            % SOLAARS-CF: monotone and smooth through the penumbra; oblateness stretches the component along the
-            % ecliptic normal (the projected spin axis, where the limb is the polar radius) by sO = a/b, so a
-            % displacement rE in the ecliptic plane equals a displacement rE / sO along the normal. Until
+            % SOLAARS-CF: monotone and smooth through the penumbra; with the Sun in the equator the oblateness
+            % stretches the component along the spin axis (GCRS z, the default 'SpinAxis'; the 'EclipticNormal'
+            % passed below is no longer read) by sO = a/b, so a displacement rE in the equatorial plane equals a
+            % displacement rE / sO along the axis. Until
             % 2026-10-31 the relation was asserted the other way round -- the inverted flattening it tested
             % widened the modelled shadow by ~8 s per edge on GRACE-FO (alignment run 41187770368).
             sAu = [tc.au; 0; 0];
@@ -1456,6 +1495,88 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("radiationSources / earthRadiance time ratio (600 epochs)", ratio, 6, "-", "");
         end
     end
+    methods (Test, TestTags = {'reference'})
+        function eclipseFactorSolaarsSilhouetteReference(tc)
+            % Numerics review N-001 (2026-12-04): SOLAARS-CF is fitted for a sphere of radius a, and the WGS84
+            % spheroid must be mapped onto it so that a point ON its true shadow boundary gets rE = a. Until
+            % 2026-12-04 the ECLIPTIC NORMAL was stretched by a/b, 8.5 km off on the boundary. Oracle, independent
+            % of the closed form in eclipseFactor: for each direction u perpendicular to the Sun direction s the limb
+            % radius is found by BISECTION on whether the line q + t s meets the spheroid (the discriminant of the
+            % quadratic in t); Sun longitudes 0..180 deg in the ecliptic around the GCRS z axis, and an oblique axis.
+            ell = referenceSystem.ellipsoidParameters("WGS84"); a = ell.a; b = ell.b; epsl = deg2rad(23.4392911);
+            worst = 0;
+            for p = [[0; 0; 1] [sind(40) * cosd(10); sind(40) * sind(10); cosd(40)]]
+                for lam = 0:20:180
+                    s = [cosd(lam); cos(epsl) * sind(lam); sin(epsl) * sind(lam)];
+                    e1 = cross(s, p); e1 = e1 / norm(e1); e2 = cross(s, e1);
+                    psi = (0:2:358) * pi / 180; U = e1 * cos(psi) + e2 * sin(psi);
+                    rho = localLimb(U, s, p, a, b);
+                    [~, info] = NonGravForces.env.eclipseFactor(U .* rho - 2.56e6 * s, tc.au * s, 'Model', "solaarsCF", 'SpinAxis', p);
+                    worst = max(worst, max(abs(info.solaars.rE_Mm * 1e6 - a)));
+                end
+            end
+            tc.verifyBoundAndRecord("SOLAARS-CF rE on the exact spheroid silhouette - a", worst, 1, "m", ...
+                "exact map; bisection to ~1e-9 m. A spin axis 0.11 deg off moves rE 41 m, the old ecliptic-normal map 8.5 km");
+            % The 50 % crossing on a polar 490 km orbit at beta 0 with the Sun at the solstice and at the equinox (the
+            % old map was 1.2 s off at both): eclipseFactor against the fit evaluated at the oracle's rE, placed along
+            % s x p, where the map is the identity.
+            p = [0; 0; 1]; R0 = a + 490e3; n = sqrt(3.986004418e14 / R0^3); dt = 0.01; worstT = 0;
+            for lam = [0 90]
+                s = [cosd(lam); cos(epsl) * sind(lam); sin(epsl) * sind(lam)];
+                pz = p - (p' * s) * s; pz = pz / norm(pz); w = cross(s, p); w = w / norm(w);
+                th0 = pi - asin(a / R0);                          % entry: the satellite climbs over the north limb
+                for th = [th0, 2 * pi - th0]
+                    t = (th / n - 30):dt:(th / n + 30);
+                    r = R0 * (cos(n * t) .* s + sin(n * t) .* pz);
+                    nu = NonGravForces.env.eclipseFactor(r, tc.au * s, 'Model', "solaarsCF");
+                    rR = -(s' * r); q = r + rR .* s; nq = vecnorm(q);
+                    rEx = a * nq ./ localLimb(q ./ nq, s, p, a, b);
+                    nuX = NonGravForces.env.eclipseFactor(-rR .* s + rEx .* w, tc.au * s, 'Model', "solaarsCF");
+                    worstT = max(worstT, abs(localCross(t, nu, 0.5) - localCross(t, nuX, 0.5)));
+                end
+            end
+            tc.verifyBoundAndRecord("SOLAARS-CF 50 % crossing vs the exact silhouette, polar 490 km, beta 0", worstT, 1e-3, "s", ...
+                "same fit on the same rE to ~1e-9 m (2.8 km/s); the ecliptic-normal map of 2026-10-31 was 1.20 s off at both seasons");
+        end
+    end
+    methods (Test, TestTags = {'precision'})
+        function eclipseFactorConicalSphericalCapsPrecision(tc)
+            % The conical formula overlaps PLANAR discs (Montenbruck & Gill). Against the overlap of the two
+            % SPHERICAL caps -- the uniform solar disc per steradian outside the Earth's cap, integrated in polar
+            % coordinates about the Sun's centre (integral, RelTol 1e-13) -- it is high by 2.2e-4 in nu at the
+            % half-disc point at 490 km (numerics review 2026-12), about 2 ms per edge. The help states that size.
+            a = referenceSystem.ellipsoidParameters("WGS84").a; R0 = a + 490e3; sun = [tc.au; 0; 0];
+            worst = 0;
+            for f = linspace(-0.9, 0.9, 7)
+                c = asin(a / R0) + f * asin(NonGravForces.const().Rsun / tc.au);
+                r = R0 * [-cos(c); -sin(c); 0];
+                nuP = NonGravForces.env.eclipseFactor(r, sun);
+                d = sun - r; d = d / norm(d); eC = -r / norm(r);
+                aa = asin(NonGravForces.const().Rsun / norm(sun - r)); bb = asin(a / norm(r)); cc = atan2(norm(cross(d, eC)), d' * eC);
+                nuS = integral(@(x) localCapFraction(x, cc, bb) .* sin(x), 0, aa, 'AbsTol', 1e-16, 'RelTol', 1e-13) / (1 - cos(aa));
+                worst = max(worst, abs(nuP - nuS));
+            end
+            tc.verifyBoundAndRecord("conical (planar discs) vs spherical-cap overlap at 490 km", worst, 3e-4, "-", ...
+                "the planar-disc approximation the help quantifies (2.2e-4 at the half-disc point)");
+        end
+        function magneticFieldOneDaySecularVariationPrecision(tc)
+            % The help's claim on the time rule: one coefficient set per day. The secular variation over one day,
+            % from the model's own coefficients at t and t + 1 d, at 490 km and on the reference sphere: 0.43 and
+            % 0.61 nT at 2020.0 (numerics review 2026-12; the help said "< 0.05 nT" until then).
+            f = fullfile(tc.root, 'data', 'igrf', 'igrf14coeffs.txt');
+            [lat, lon] = meshgrid(-89.5:2:89.5, -179.5:4:179.5);
+            u = [cosd(lat(:))' .* cosd(lon(:))'; cosd(lat(:))' .* sind(lon(:))'; sind(lat(:))'];
+            c0 = NonGravForces.io.igrfCoefficients(f, 'Epoch', 2020.0);
+            c1 = NonGravForces.io.igrfCoefficients(f, 'Epoch', 2020.0 + 1 / 365.25);
+            worst = 0;
+            for h = [0 490e3]
+                r = (6371.2e3 + h) * u;
+                worst = max(worst, max(vecnorm(NonGravForces.env.magneticField(c1, r) - NonGravForces.env.magneticField(c0, r))));
+            end
+            tc.verifyBoundAndRecord("IGRF-14 one-day secular variation, largest |dB| at 0 and 490 km", worst * 1e9, 1, "nT", ...
+                "the help's 'up to about 0.6 nT'; the model's own error is tens of nT");
+        end
+    end
     methods
         function [S, files, sw] = swarmScale(tc, varargin)
             %SWARMSCALE env.densityScale over the committed Swarm A/B/C days (2020-01-01..03), msis00.
@@ -1502,6 +1623,33 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyGreaterThan(min(S.factor, [], 'all'), 0.3); tc.verifyLessThan(max(S.factor, [], 'all'), 0.8);
         end
     end
+    methods (Test, TestTags = {'reference'})
+        function densityScaleDayFactorReference(tc)
+            % Numerics review L-004: the daily factor and the heights the bracket carries, recomputed here from the
+            % reader and the density model on 2020-01-02 for each satellite: every 10th valid record of the day,
+            % starting at the day's FIRST valid one; factor = sum(rho_Swarm) / sum(rho_msis00), height = mean height
+            % of the records used; the lower bracket end is the mean of A and C, the upper B's.
+            [S, files, sw] = tc.swarmScale();
+            f = zeros(1, 3); h = zeros(1, 3); nU = zeros(1, 3);
+            for j = 1:3
+                [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(files(j));
+                dd = double(ep.day(:)); ss = double(ep.sec(:)); ok = logical(aux.valid(:));
+                [~, o] = sort(dd * 86400 + ss);
+                v = o(ok(o) & dd(o) == 58850);
+                k = v(1:10:end)';
+                e = referenceSystem.daySecondToEpoch([dd(k) ss(k)], "UTC");
+                f(j) = sum(rho(k)) / sum(NonGravForces.env.density("msis00", e, lla(:, k), sw));
+                h(j) = mean(lla(3, k)); nU(j) = numel(k);
+            end
+            tc.verifyEqual(S.satellite, ["A" "B" "C"]);
+            tc.verifyEqual(S.factor(:, 2)', f, 'RelTol', 1e-14);
+            tc.verifyEqual(S.height_m(:, 2)', h, 'RelTol', 1e-14);
+            tc.verifyEqual(S.nUsed(:, 2)', nU);
+            tc.verifyEqual(S.hLow_m(2), (h(1) + h(3)) / 2, 'RelTol', 1e-14);
+            tc.verifyEqual(S.hHigh_m(2), h(2), 'RelTol', 1e-14);
+            tc.verifyEqual(S.low(2), exp((log(f(1)) + log(f(3))) / 2), 'RelTol', 1e-14);
+        end
+    end
     methods (Test, TestTags = {'precision'})
         function densityScalePrecision(tc)
             % At the bracket's own heights the interpolation returns the bracket's factors: an identity up to
@@ -1543,6 +1691,10 @@ classdef tNgfEnv < NgfTestCase
             eG = referenceSystem.daySecondToEpoch([58850 10], "GPS");
             eU = referenceSystem.daySecondToEpoch([58849 86392], "UTC");
             tc.verifyEqual(Sall.at(eG, 490e3), Sall.at(eU, 490e3));
+            % a non-finite height is refused: NaN made the weight NaN, which passed the range test (numerics review)
+            e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
+            tc.verifyErrorId(@() Sall.at(e1, NaN), 'NonGravForces:densityScale:inputRange');
+            tc.verifyErrorId(@() Sall.at(e1, Inf), 'NonGravForces:densityScale:inputRange');
         end
     end
     methods (Test, TestTags = {'metamorphic'})
@@ -1868,4 +2020,33 @@ n = strings(1, 0);
 for k = 1:numel(d)
     n(end+1) = string(extractAfter(string(fullfile(d(k).folder, d(k).name)), strlength(string(folder)) + 1)); %#ok<AGROW>
 end
+end
+
+function rho = localLimb(U, s, p, a, b)
+%LOCALLIMB Radius of the spheroid's silhouette seen along s, in each unit direction U (3xN, perpendicular to s):
+% the largest rho for which the line rho u + t s meets x'Ax = 1, by bisection on the quadratic's discriminant.
+A = eye(3) / a^2 + (1 / b^2 - 1 / a^2) * (p * p');
+lo = (b - 1e3) * ones(1, size(U, 2)); hi = (a + 1e3) * ones(1, size(U, 2));
+sAs = s' * A * s;
+for it = 1:80
+    m = (lo + hi) / 2;
+    q = U .* m;
+    hit = (s' * A * q).^2 - sAs * (sum(q .* (A * q), 1) - 1) >= 0;
+    lo(hit) = m(hit); hi(~hit) = m(~hit);
+end
+rho = (lo + hi) / 2;
+end
+
+function tx = localCross(t, nu, level)
+%LOCALCROSS The time at which nu first passes level, linear between the samples.
+k = find((nu(1:end-1) - level) .* (nu(2:end) - level) <= 0, 1);
+tx = t(k) + (level - nu(k)) / (nu(k + 1) - nu(k)) * (t(k + 1) - t(k));
+end
+
+function fr = localCapFraction(x, c, b)
+%LOCALCAPFRACTION Fraction of the circle of angular radius x about the Sun's centre lying outside the Earth's cap
+% (angular radius b, centre at separation c): the spherical-cap overlap's integrand.
+k = (cos(b) - cos(x) * cos(c)) ./ (sin(x) * sin(c));
+fr = zeros(size(x)); fr(k >= 1) = 1;
+m = k > -1 & k < 1; fr(m) = 1 - acos(k(m)) / pi;
 end
