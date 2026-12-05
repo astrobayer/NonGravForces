@@ -137,7 +137,7 @@ classdef tNgfDataPool < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'contract'})
+    methods (Test, TestTags = {'contract', 'extended'})   % two full setups: ~13 s, too slow for the PR tier
         function setupVerboseContract(tc)
             % 'Verbose' false PRINTS NOTHING, THE MEX BUILD INCLUDED (until 1.1.0 the build lines were printed
             % whatever 'Verbose' said). A gj_native.h that refuses to compile (NGF_GJTOOLBOX) makes the rhs
@@ -161,6 +161,9 @@ classdef tNgfDataPool < NgfTestCase
                 contains(loud, "setupNonGravForces: building rhs failed"), loud);
         end
 
+    end
+
+    methods (Test, TestTags = {'contract'})
         function buildMexDeprecatedName(tc)
             % THE OLD NAMES STILL WORK, WITH ONE WARNING (renamed 1.1.0, removed 2.0.0): the targets "msis" and
             % "msis21" are the model ids "nrlmsise00" and "nrlmsis21", and 'Pool' is 'DataPool'; the report is
