@@ -20,7 +20,8 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 %   srp.eclipse; the lunar factor when srp.lunarEclipse is true).
 %
 %   EARTH (Options.erp.backend). knocke: earthRadiance's cap tiles (erp.grid =
-%   [rings sectors] around the sub-satellite point); for
+%   [rings sectors] around the sub-satellite point; the zonal latitude from the
+%   Earth's pole when 'RotationItrsToGcrs' is given); for
 %   tile j with normal n_j, area A_j, at distance rho from the satellite with
 %   outgoing cosine mu = n_j . rho_hat (visible when mu > 0) and solar cosine
 %   mu_s = n_j . s_hat (lit when mu_s > 0):
@@ -67,8 +68,12 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 %   Ceres         1x1   struct  -      io.importCERES result; erp.backend ceres only. Default [].
 %   Climatology   1x1   struct  -      .albedo and .longwave io.importGroopsGrid results;
 %                                      erp.backend ceresClimatology only. Default [].
-%   RotationItrsToGcrs 3x3xK double -  ITRS->GCRS rotation; erp.backend ceres and
-%                                      ceresClimatology only. Default [].
+%   RotationItrsToGcrs 3x3xK double -  ITRS->GCRS rotation; required by erp.backend ceres and
+%                                      ceresClimatology; for knocke it puts the zonal latitude
+%                                      on the Earth's pole (Model passes it; without it the
+%                                      latitude is measured from GCRS z, 0.109 deg off, see
+%                                      earthRadiance's ACCURACY); refused by pointSource and
+%                                      none. Default [].
 %
 % OUTPUT ARGUMENTS
 %   Name     Size    Type    Units  Description
@@ -104,7 +109,8 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 %   NonGravForces:radiationSources:numericNaN      NaN/Inf in r or q
 %   NonGravForces:radiationSources:depKernel       sun.source rs.de440 without 'Ephemeris'
 %   NonGravForces:radiationSources:inputCeres      'Ceres', 'Climatology' or 'RotationItrsToGcrs' given with erp.backend none
-%   NonGravForces:earthRadiance:inputCeres         ceres inputs missing, or given to another backend
+%   NonGravForces:earthRadiance:inputCeres         ceres inputs missing, or given to another backend,
+%                                                  or 'RotationItrsToGcrs' given with pointSource
 %   NonGravForces:earthRadiance:inputClimatology   ceresClimatology inputs missing, or given to another backend
 %   NonGravForces:eclipseFactor:*, NonGravForces:earthRadiance:*   from the callees
 %   referenceSystem:*                              propagated unwrapped

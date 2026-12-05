@@ -98,7 +98,7 @@ typedef struct {
     /* tables over [t0, t0 + (nT-1) dt], seconds from the run epoch (TAI) */
     double t0, dt; int nT;
     const double *R, *Rdot;                           /* 9 x nT, ITRS -> GCRS, column-major 3x3 */
-    const double *sun, *moon, *eclipticNormal;        /* 3 x nT (moon, eclipticNormal may be NULL) */
+    const double *sun, *moon;                         /* 3 x nT (moon may be NULL) */
     const double *mass;                               /* nT */
     int attitude, alongVelocity, senseTranspose;
     int nq; const double *tq, *q;                     /* nq, 4 x nq (sign-continued, normalised) */

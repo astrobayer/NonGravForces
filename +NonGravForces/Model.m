@@ -523,7 +523,7 @@ classdef Model
                 end
                 windArgs = {'SpaceWeather', obj.spaceWeather};
             end
-            % The ITRS rotation is computed once and serves the co-rotation and the geodetic height
+            % The ITRS rotation is computed once and serves the co-rotation, the geodetic height and the Earth tiles
             [Ritrs, RdotItrs] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
             [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'Rotation', {Ritrs, RdotItrs}, windArgs{:});
             R = referenceSystem.rotationFromQuaternion(q);                 % body -> GCRS
@@ -540,7 +540,9 @@ classdef Model
             % 4. radiation sources
             srcArgs = {};
             if ~isempty(obj.ephemeris), srcArgs = [srcArgs, {'Ephemeris', obj.ephemeris}]; end
-            if o.erp.backend == "ceres"
+            if o.erp.backend == "knocke"
+                srcArgs = [srcArgs, {'RotationItrsToGcrs', Ritrs}];     % the zonal latitude from the Earth's pole, not GCRS z
+            elseif o.erp.backend == "ceres"
                 if isempty(obj.ceres)
                     NonGravForces.fail("Model", "dependCeres", "erp.backend ceres needs 'Ceres' at construction -> pass io.importCERES(files); the Earth's fluxes are never assumed");
                 end

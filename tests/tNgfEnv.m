@@ -316,6 +316,11 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [0 24], r), 'NonGravForces:earthRadiance:inputGrid');
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r(:, 1)), 'NonGravForces:earthRadiance:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], [r(:, 1) [1e6; 0; 0]]), 'NonGravForces:earthRadiance:inputRange');
+            % knocke's optional rotation: the identity leaves the latitude in the frame of r, bitwise; misuse is refused
+            tI = NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(2));
+            tc.verifyEqual(tI.albedo, t.albedo); tc.verifyEqual(tI.lat_rad, t.lat_rad);
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("pointSource", ep, [], r, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:inputCeres');
             % ceres: the same cap tiles on the 20 km reference sphere, the measured fields in place of Knocke's
             [tC, rC] = deal(NonGravForces.env.earthRadiance("ceres", ep, [12 24], r, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(2)), r);
             tc.verifyEqual(tC.M, 288); tc.verifySize(tC.albedo, [288 2]); tc.verifySize(tC.exitanceLw_W_m2, [288 2]); tc.verifyEmpty(tC.emissivity);
@@ -524,6 +529,39 @@ classdef tNgfEnv < NgfTestCase
         end
     end
     methods (Test, TestTags = {'reference'})
+        function earthRadianceItrsLatitudeReference(tc)
+            % S-06 of the numerics review (2026-12-05): Knocke's zonal latitude belongs to the EARTH'S pole.
+            % Oracle: each tile normal solved back into the ITRS by R \ n (LU, not the transpose product the
+            % unit forms), its geocentric latitude by atan2(z, hypot(x, y)) (the unit: asin), and Table 1 from
+            % the independent knocke_coefficients.csv at that latitude. The GCRS z axis is 0.109 deg from
+            % the ITRS pole on 2020-01-01, so a latitude from the GCRS z component misses by up to 1.9e-3 rad.
+            [ep, r, ~, eop] = tc.sampleState();
+            idx = [1 300 600]; e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale); r = r(:, idx); K = 3;
+            R = referenceSystem.rotationItrsToGcrs(e, 'Eop', eop);
+            t = NonGravForces.env.earthRadiance("knocke", e, [12 24], r, 'RotationItrsToGcrs', R);
+            latO = zeros(t.M, K);
+            for k = 1:K
+                nE = R(:, :, k) \ t.n(:, :, k);
+                latO(:, k) = atan2(nE(3, :), hypot(nE(1, :), nE(2, :)))';
+            end
+            % asin has condition |tan(phi)| in phi, so the bound scales with the steepest tile
+            bound = 64 * eps * max(1, max(abs(tan(latO(:)))));
+            tc.verifyBoundAndRecord("Knocke tile latitude from the ITRS pole vs an LU solve and atan2", max(abs(t.lat_rad(:) - latO(:))), bound, "rad", ...
+                "the GCRS z component instead misses by up to 1.9e-3 rad (S-06)");
+            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
+            kv = split(Lc, ","); names = strtrim(kv(:, 1)); values = strtrim(kv(:, 2));
+            val = @(n) str2double(values(names == n));
+            x = sin(latO); seasonal = cos(2 * pi / val("period_days") * t.daysSinceT0);
+            aExp = val("a0") + val("a1") * (x .* seasonal) + val("a2") * 0.5 * (3 * x.^2 - 1);
+            tc.verifyBoundAndRecord("Knocke albedo at the ITRS latitude vs Table 1 (3 real epochs)", max(abs(t.albedo(:) - aExp(:))), 1e-13, "-", ...
+                "from the GCRS z latitude the difference is up to 7.0e-4 (measured 2026-12-05)");
+            % the size of the defect the fix removes, recorded
+            tG = NonGravForces.env.earthRadiance("knocke", e, [12 24], r);
+            dG = max(abs(tG.albedo(:) - t.albedo(:)));
+            tc.verifyBoundAndRecord("Knocke albedo, GCRS z vs ITRS pole latitude (S-06, 3 epochs)", dG, 1e-3, "-", ...
+                "the defect's size; it must stay well above rounding or the test above checks nothing");
+            tc.verifyGreaterThan(dG, 1e-4, 'the GCRS-z latitude must be distinguishable');
+        end
         function densityDtm2020Reference(tc)
             % CNES's benchmark, every printed number: tz and tinf to 3 decimals, ro to 5 significant digits.
             [ep, lla, drv, lst, ref] = tc.dtmBenchmark();
@@ -1995,6 +2033,119 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyTrue(all(T.present(ismember(T.id, ["nrlmsis21" "hwm14" "dtm2020"]))));
         end
     end
+    % ===================================================================== buildMex, the archive cache (S-07)
+    methods (Test, TestTags = {'robustness'})
+        function buildMexArchiveContentKeyRobustness(tc)
+            % S-07 (a): the extraction of a model's archive is keyed on the archive's CONTENT (SHA-256).
+            % Until 2026-12-05 it was keyed on size and datenum, so an archive replaced by another of the
+            % same size with its time preserved (copy -p, robocopy, an unpacked backup) kept the stale
+            % extraction: built here by swapping two digits that occur nowhere else in the archive, then
+            % restoring the first archive's modification time.
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, 's'));
+            old = getenv('NGF_NRLMSIS21');
+            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
+            setenv('NGF_NRLMSIS21', '');
+            names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
+                "msis21.parm" "nrlmsis2.1_license..txt"];
+            arc = string(fullfile(pool, "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"));
+            % Stored (level-0) gzip of an uncompressed tar: the size depends on the members' sizes only.
+            localTarball(fullfile(pool, "a", "nrlmsis2.1.tar"), names, "! 66666666");
+            localStoredGzip(fullfile(pool, "a", "nrlmsis2.1.tar"), arc);
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(contains(string(fileread(r1.sourceDir + filesep + "msis_calc.F90")), "66666666"));
+            before = dir(arc);
+            ms = java.io.File(char(arc)).lastModified();
+            other = string(fullfile(pool, "b", "nrlmsis2.1.tar.gz"));       % outside the product folder
+            localTarball(fullfile(pool, "b", "nrlmsis2.1.tar"), names, "! 88888888");
+            localStoredGzip(fullfile(pool, "b", "nrlmsis2.1.tar"), other);
+            tc.verifyEqual(dir(other).bytes, before.bytes, 'the replacement has the same size');
+            copyfile(other, arc, 'f');
+            java.io.File(char(arc)).setLastModified(ms);
+            after = dir(arc);
+            tc.verifyEqual([after.bytes after.datenum], [before.bytes before.datenum], 'the replacement keeps size and time');
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(contains(string(fileread(r2.sourceDir + filesep + "msis_calc.F90")), "88888888"), ...
+                'an archive replaced with the same size and time reused the stale extraction');
+            tc.verifyNotEqual(r2.sourceDigest, r1.sourceDigest);
+        end
+
+        function buildMexArchiveConcurrencyRobustness(tc)
+            % S-07 (b): two sessions may build at once on one pool. Each extracts into a folder of its own
+            % (<cache folder>.partial-<unique>) and RENAMES it into place, marker included, so the cache
+            % folder is either absent or complete, and a session never removes a folder another session is
+            % writing. Simulated here by what such sessions leave behind: another session's extraction in
+            % progress (a .partial- folder, which must be neither read nor removed) and an incomplete cache
+            % folder without its marker (a crash before 2026-12-05's protocol, which must be replaced whole).
+            % A complete extraction is reused as it stands (a file added to it survives). The race itself
+            % was measured with two MATLAB processes (HANDOVER, O-75 S-07); this test pins the protocol.
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, 's'));
+            old = getenv('NGF_NRLMSIS21');
+            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
+            setenv('NGF_NRLMSIS21', '');
+            names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
+                "msis21.parm" "nrlmsis2.1_license..txt"];
+            localTarball(fullfile(pool, "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"), names, "! v1");
+            parent = string(fullfile(pool, "cache", "NonGravForces", "ModelSources", "nrlmsis21"));
+            cacheDir = parent + filesep + "nrlmsis2.1.tar.gz";
+            theirs = parent + filesep + "nrlmsis2.1.tar.gz.partial-othersession";
+            localFiles(theirs + filesep + "nrlmsis2.1" + filesep + "msis_calc.F90");
+            localFiles(cacheDir + filesep + ["nrlmsis2.1" + filesep + "msis_calc.F90", "junk.txt"]);
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(r1.sourcesPresent, strjoin(r1.sources, ", "));
+            tc.verifyTrue(startsWith(r1.sourceDir, cacheDir + filesep), r1.sourceDir);
+            tc.verifyTrue(contains(string(fileread(r1.sourceDir + filesep + "msis_calc.F90")), "! v1"));
+            tc.verifyFalse(isfile(cacheDir + filesep + "junk.txt"), 'an incomplete cache folder was merged, not replaced');
+            tc.verifyTrue(isfile(cacheDir + filesep + ".archive-stamp.txt"));
+            tc.verifyTrue(isfolder(theirs), 'another session''s extraction in progress was removed');
+            left = dir(parent);
+            left = string({left(~ismember({left.name}, {'.', '..'})).name});
+            tc.verifyEqual(sort(left), sort(["nrlmsis2.1.tar.gz" "nrlmsis2.1.tar.gz.partial-othersession"]), ...
+                'a session left a folder of its own behind');
+            % a complete extraction is reused as it stands
+            localFiles(cacheDir + filesep + "sentinel.txt");
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyEqual(r2.sourceDigest, r1.sourceDigest);
+            tc.verifyTrue(isfile(cacheDir + filesep + "sentinel.txt"), 'a complete extraction was extracted again');
+        end
+
+        function buildMexAmbiguousSourceRobustness(tc)
+            % S-07 (c): a model's files are found by NAME below its folder and below the extraction of each
+            % archive in it. Two copies of a file with DIFFERENT bytes (a stale unpacked folder next to a
+            % newer archive) were resolved by "the shallowest folder wins" until 2026-12-05, which picked
+            % the stale copy silently (the product folder is shallower than the cache). They now refuse
+            % with dataAmbiguous naming both; copies with identical bytes are one file and are accepted.
+            pool = string(tempname);
+            mkdir(pool);
+            tc.addTeardown(@() rmdir(pool, 's'));
+            old = getenv('NGF_NRLMSIS21');
+            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
+            setenv('NGF_NRLMSIS21', '');
+            names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
+                "msis21.parm" "nrlmsis2.1_license..txt"];
+            product = string(fullfile(pool, "ModelSources", "nrlmsis21"));
+            localTarball(product + filesep + "nrlmsis2.1.tar.gz", names, "! fresh");
+            mkdir(product + filesep + "nrlmsis2.1");
+            for n = names                               % the stale unpacked copy, same layout as the archive's
+                fid = fopen(product + filesep + "nrlmsis2.1" + filesep + n, 'w'); fprintf(fid, '%s %s\n', "! stale", n); fclose(fid);
+            end
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool), 'NonGravForces:buildMex:dataAmbiguous');
+            try
+                NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            catch err
+                tc.verifyTrue(contains(err.message, product + filesep + "nrlmsis2.1" + filesep + "msis_") && contains(err.message, "cache"), err.message);
+            end
+            for n = names                               % the same bytes as the archive's: one file
+                fid = fopen(product + filesep + "nrlmsis2.1" + filesep + n, 'w'); fprintf(fid, '%s %s\n', "! fresh", n); fclose(fid);
+            end
+            r = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            tc.verifyTrue(r.sourcesPresent, strjoin(r.sources, ", "));
+            tc.verifyTrue(contains(string(fileread(r.sourceDir + filesep + "msis_calc.F90")), "! fresh"));
+        end
+    end
 end
 
 function localTarball(arc, names, text)
@@ -2008,6 +2159,22 @@ end
 if ~isfolder(fileparts(arc)), mkdir(fileparts(arc)); end
 if isfile(arc), delete(arc); end
 tar(char(arc), {'nrlmsis2.1'}, char(stage));
+end
+
+function localStoredGzip(tarFile, gzFile)
+%LOCALSTOREDGZIP gzip (RFC 1952) of a file with deflate level 0: its size is a function of the input size alone.
+fid = fopen(tarFile, 'r'); raw = fread(fid, Inf, '*uint8'); fclose(fid);
+bos = java.io.ByteArrayOutputStream();
+dos = java.util.zip.DeflaterOutputStream(bos, java.util.zip.Deflater(0, true));
+dos.write(typecast(raw, 'int8'));
+dos.close();
+crc = java.util.zip.CRC32();
+crc.update(typecast(raw, 'int8'));
+body = typecast(int8(bos.toByteArray()), 'uint8');
+if ~isfolder(fileparts(gzFile)), mkdir(fileparts(gzFile)); end
+fid = fopen(gzFile, 'w');
+fwrite(fid, [uint8([31 139 8 0 0 0 0 0 0 255]), body(:)', typecast(uint32(crc.getValue()), 'uint8'), typecast(uint32(numel(raw)), 'uint8')]);
+fclose(fid);
 end
 
 function localFiles(files)
