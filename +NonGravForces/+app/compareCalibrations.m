@@ -70,8 +70,10 @@ function [T, info] = compareCalibrations(obs, ref, specs, options)
 %   Fit    1xN   cell    -      Name-value pairs common to every candidate (a spec's own pair wins);
 %                               'Kernel' belongs here; default {}
 %   Folds  1x1   double  -      Contiguous blocks, integer >= 2; default 5
-%   Gap    1x1   double  rows   Buffer on each side of a test block; default [] = the larger of
-%                               crossval's automatic block length and the kernel span in rows
+%   Gap    1x1   double  rows   Buffer on each side of a test block, in observation ROWS
+%                               (crossval's unit; syntheticPair's 'Gap_s' is a gap in seconds);
+%                               default [] = the larger of crossval's automatic block length and
+%                               the kernel span in rows
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -115,7 +117,8 @@ function [T, info] = compareCalibrations(obs, ref, specs, options)
 %
 % EXAMPLE
 %   [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', 3);
-%   specs = {{'BiasBasis', "constant"}, {'BiasBasis', "linear"}, {'BiasBasis', "pspline", 'BiasKnotSpacing_s', 1800}};
+%   specs = {{'BiasBasis', "constant"}, {'BiasBasis', "linear"}, {'BiasBasis', "pspline", 'BiasKnotSpacing_s', 7200}};
+%   % (knots above the held-out window: 0.25 d in 5 folds is a 4320 s block plus buffers)
 %   T = NonGravForces.app.compareCalibrations(obs, ref, specs, 'Names', ["const" "linear" "spline"]);
 %   T(:, ["name" "cvMse" "rank"]), T.Properties.UserData.best
 %
@@ -136,22 +139,8 @@ unit = "compareCalibrations";
 if isempty(which('timeSeriesPreparation.crossval'))
     NonGravForces.fail(unit, "depMissing", "the folds come from timeSeriesPreparation.crossval -> run setupTimeSeriesPreparation");
 end
-if ~iscell(specs) || isempty(specs) || ~all(cellfun(@(c) iscell(c) && mod(numel(c), 2) == 0, specs))
-    NonGravForces.fail(unit, "inputSpecs", "specs must be a non-empty cell of name-value cells, one per candidate -> e.g. {{'BiasBasis', ""constant""}, {}}");
-end
+names = localCheckSpecs(specs, options.Names, unit);
 C = numel(specs);
-for c = 1:C
-    keys = lower(string(specs{c}(1:2:end)));
-    if any(ismember(keys, ["kernel" "nboot" "span"]))
-        NonGravForces.fail(unit, "inputSpecs", "spec %d sets 'Kernel', 'NBoot' or 'Span'; the kernel is common (pass it in 'Fit') and the other two are set by the comparison -> remove them from the spec", c);
-    end
-end
-names = options.Names;
-if isempty(names), names = "spec" + string(1:C); end
-if numel(names) ~= C
-    NonGravForces.fail(unit, "inputSpecs", "'Names' must give one name per spec -> got %d names for %d specs", numel(names), C);
-end
-names = reshape(names, 1, C);
 
 % The span every fit's bases must cover: the whole arc's usable epochs, as fitCalibration takes them.
 live = find(obs.weights > 0 & ~obs.filled & any(isfinite(obs.obs), 2));
@@ -163,33 +152,16 @@ for c = 1:C
 end
 
 % The buffer: the dependence of the observation, and at least the filter's reach.
+K = localKernel(options.Fit);
+dt = double(median(diff(obs.t))) / 1e9;            % the observation's sample spacing, s
 gap = options.Gap;
 if isempty(gap)
     gap = max(ceil(timeSeriesPreparation.internal.blockLength(obs.obs)));
-    K = localKernel(options.Fit);
     if ~isempty(K)
-        dt = double(median(diff(obs.t))) / 1e9;
         gap = max(gap, ceil(K.Tf / dt));
     end
 end
-
-% Every local basis must outlast the widest held-out window (see the help).
-dt = double(median(diff(obs.t))) / 1e9;
-half = 0;
-Kc = localKernel(options.Fit);
-if ~isempty(Kc), half = Kc.Tf / 2; end
-window = (ceil(numel(obs.t) / options.Folds) + gap) * dt + half;
-for c = 1:C
-    for b = [struct('basis', "BiasBasis", 'h', "BiasKnotSpacing_s", 'b0', "linear", 'h0', 10800), ...
-             struct('basis', "ScaleBasis", 'h', "ScaleKnotSpacing_s", 'b0', "constant", 'h0', 43200)]
-        kind = string(localGet(args{c}, b.basis, b.b0));
-        h = localGet(args{c}, b.h, b.h0);
-        if ismember(kind, ["hat" "pspline"]) && h <= window
-            NonGravForces.fail(unit, "inputFolds", "candidate %s: its %s %s with %g s knots has functions that a held-out window of %.0f s contains whole, so some fold cannot fit it -> raise %s above %.0f s or use more 'Folds'", ...
-                names(c), kind, lower(extractBefore(b.basis, "Basis")), h, window, b.h, window);
-        end
-    end
-end
+localCheckKnots(args, names, numel(obs.t), options.Folds, gap, dt, K, unit);
 
 loss = @(xTrain, xTest) localScore(obs, ref, args, xTrain, xTest);
 [~, cv] = timeSeriesPreparation.crossval(obs.obs, loss, Folds = options.Folds, Gap = gap);
@@ -206,13 +178,7 @@ for c = 1:C
         if numel(v) >= 2, cvSe(c, i) = std(v) / sqrt(numel(v)); end
     end
     [cals{c}, fi] = NonGravForces.app.fitCalibration(obs, ref, args{c}{:});
-    for i = 1:3
-        r = fi.residual.obs(fi.rows(:, i), i);
-        n = numel(r); k = numel(fi.names{i});
-        nPar(c, i) = k; nRows(c, i) = n;
-        aic(c, i) = n * log(sum(r.^2) / n) + 2 * k;
-        bic(c, i) = n * log(sum(r.^2) / n) + k * log(n);
-    end
+    [nPar(c, :), nRows(c, :), aic(c, :), bic(c, :)] = localInformationCriteria(fi);
 end
 rnk = nan(C, 3);
 best = strings(1, 3);
@@ -235,6 +201,58 @@ info = struct('foldLoss', {foldLoss}, 'testRows', cv.testRows, 'gap', gap, 'cali
 end
 
 % =========================================================================================
+function names = localCheckSpecs(specs, names, unit)
+%LOCALCHECKSPECS Refuse malformed specs or names; the candidate names (default "spec1" ... "specC").
+if ~iscell(specs) || isempty(specs) || ~all(cellfun(@(c) iscell(c) && mod(numel(c), 2) == 0, specs))
+    NonGravForces.fail(unit, "inputSpecs", "specs must be a non-empty cell of name-value cells, one per candidate -> e.g. {{'BiasBasis', ""constant""}, {}}");
+end
+C = numel(specs);
+for c = 1:C
+    keys = lower(string(specs{c}(1:2:end)));
+    if any(ismember(keys, ["kernel" "nboot" "span"]))
+        NonGravForces.fail(unit, "inputSpecs", "spec %d sets 'Kernel', 'NBoot' or 'Span'; the kernel is common (pass it in 'Fit') and the other two are set by the comparison -> remove them from the spec", c);
+    end
+end
+if isempty(names), names = "spec" + string(1:C); end
+if numel(names) ~= C
+    NonGravForces.fail(unit, "inputSpecs", "'Names' must give one name per spec -> got %d names for %d specs", numel(names), C);
+end
+names = reshape(names, 1, C);
+end
+
+function localCheckKnots(args, names, nObs, folds, gap, dt, K, unit)
+%LOCALCHECKKNOTS Refuse a candidate whose local basis has a function a held-out window contains whole
+% (see the help): the window is a block plus one buffer, plus half the kernel span, in seconds.
+half = 0;
+if ~isempty(K), half = K.Tf / 2; end
+window = (ceil(nObs / folds) + gap) * dt + half;
+% fitCalibration's basis options with their defaults: bias and scale
+bases = [struct('basisOption', "BiasBasis", 'spacingOption', "BiasKnotSpacing_s", 'basisDefault', "linear", 'spacingDefault', 10800), ...
+         struct('basisOption', "ScaleBasis", 'spacingOption', "ScaleKnotSpacing_s", 'basisDefault', "constant", 'spacingDefault', 43200)];
+for c = 1:numel(args)
+    for b = bases
+        kind = string(localGet(args{c}, b.basisOption, b.basisDefault));
+        spacing = localGet(args{c}, b.spacingOption, b.spacingDefault);
+        if ismember(kind, ["hat" "pspline"]) && spacing <= window
+            NonGravForces.fail(unit, "inputFolds", "candidate %s: its %s %s with %g s knots has functions that a held-out window of %.0f s contains whole, so some fold cannot fit it -> raise %s above %.0f s or use more 'Folds'", ...
+                names(c), kind, lower(extractBefore(b.basisOption, "Basis")), spacing, window, b.spacingOption, window);
+        end
+    end
+end
+end
+
+function [nPar, nRows, aic, bic] = localInformationCriteria(fi)
+%LOCALINFORMATIONCRITERIA Per axis of a full-arc fit: parameters, fitted rows, AIC and BIC (IC_unreliable).
+nPar = nan(1, 3); nRows = nan(1, 3); aic = nan(1, 3); bic = nan(1, 3);
+for i = 1:3
+    r = fi.residual.obs(fi.rows(:, i), i);
+    n = numel(r); k = numel(fi.names{i});
+    nPar(i) = k; nRows(i) = n;
+    aic(i) = n * log(sum(r.^2) / n) + 2 * k;
+    bic(i) = n * log(sum(r.^2) / n) + k * log(n);
+end
+end
+
 function v = localScore(obs, ref, args, xTrain, xTest)
 %LOCALSCORE One fold: fit every candidate on the training rows, score it on the test rows.
 C = numel(args);
@@ -252,13 +270,14 @@ for c = 1:C
 end
 end
 
-function out = localMerge(common, own)
-%LOCALMERGE Name-value pairs: the common ones, overridden by the candidate's own.
-out = own;
-ownKeys = lower(string(own(1:2:end)));
-for k = 1:2:numel(common)
-    if ~ismember(lower(string(common{k})), ownKeys)
-        out = [out, common(k:k + 1)]; %#ok<AGROW>
+function out = localMerge(base, override)
+%LOCALMERGE Name-value pairs: override's pairs, then base's pairs whose name override does not set
+% (case-insensitive). The more specific pairs (override, the candidate's own) win.
+out = override;
+ownKeys = lower(string(override(1:2:end)));
+for k = 1:2:numel(base)
+    if ~ismember(lower(string(base{k})), ownKeys)
+        out = [out, base(k:k + 1)]; %#ok<AGROW>
     end
 end
 end

@@ -12,7 +12,9 @@ function [f, files] = plotAttribution(T, A, info, options)
 %     then    the scale against each of its 'MaxDrivers' strongest drivers (by
 %             bootstrap |coef / sigma|), with the regression's partial line
 %             c0 + c_k (z_k - mean z_k) and its 1-sigma slope band from the
-%             bootstrap sigma of c_k
+%             bootstrap sigma of c_k; the mean and the line's extent are over
+%             the rows regressDrivers fitted (P and every driver finite), the
+%             rows over which it centred the drivers and c0 is the mean of P
 %   and the verdict with its reason as a banner over the row. Everything drawn
 %   is read from T, A and info.regression (timeSeriesPreparation.
 %   regressDrivers' result): the figure fits nothing. Each drawn object
@@ -111,26 +113,11 @@ for j = 1:J
     reg = info.regression{j};
     shown = 0;
     if ~isempty(reg)
+        Zall = localDriverColumns(T, info, reg.driverNames, i);
         z = abs(reg.coef(2:end) ./ reg.sigma(2:end));
         [~, order] = sort(z(:), 'descend');
         for k = order(1:min(options.MaxDrivers, numel(order))).'
-            name = reg.driverNames(k);
-            if startsWith(name, "amp_")
-                zk = T.(name)(:, i);                % an effect amplitude is per axis, as attributed
-            else
-                zk = info.drivers.(name);
-            end
-            a = nexttile(tl);
-            plot(a, zk, P, "k.", "MarkerSize", 12, "Tag", "driver_" + name + "_" + ax(i)); hold(a, "on");
-            ok = isfinite(zk) & isfinite(P);
-            zs = linspace(min(zk(ok)), max(zk(ok)), 50)';
-            m = mean(zk(ok));
-            c0 = reg.coef(1); ck = reg.coef(k + 1); sk = reg.sigma(k + 1);
-            fill(a, [zs; flipud(zs)], [c0 + (ck + sk) * (zs - m); flipud(c0 + (ck - sk) * (zs - m))], [0.85 0.85 0.85], ...
-                "EdgeColor", "none", "FaceAlpha", 0.6);
-            plot(a, zs, c0 + ck * (zs - m), "r-", "LineWidth", 1.2, "Tag", "fit_" + name + "_" + ax(i));
-            hold(a, "off");
-            title(a, sprintf("%s   |z| = %.1f", name, z(k)), "Interpreter", "none"); xlabel(a, name, "Interpreter", "none");
+            localDriverPanel(nexttile(tl), reg, k, z(k), Zall, P, ax(i));
             shown = shown + 1;
         end
     end
@@ -143,4 +130,38 @@ if strlength(options.ExportTo) > 0
     files = fullfile(options.ExportTo, "attribution.png");
     exportgraphics(f, files, "Resolution", 200);
 end
+end
+
+% =========================================================================================
+function Z = localDriverColumns(T, info, driverNames, i)
+%LOCALDRIVERCOLUMNS The regression's drivers as attributed on axis i: an effect amplitude from T's
+% column i, every other driver from info.drivers; one column per name, in the regression's order.
+Z = nan(height(T), numel(driverNames));
+for k = 1:numel(driverNames)
+    name = driverNames(k);
+    if startsWith(name, "amp_")
+        Z(:, k) = T.(name)(:, i);                % an effect amplitude is per axis, as attributed
+    else
+        Z(:, k) = info.drivers.(name);
+    end
+end
+end
+
+function localDriverPanel(a, reg, k, zk, Z, P, axName)
+%LOCALDRIVERPANEL The scale against driver k with the regression's partial line and its slope band.
+%   regressDrivers fits P = c0 + (Z - mean(Z)) c on the rows where P and EVERY driver are finite,
+%   the drivers demeaned over those rows, so c0 is the mean of P there; the line is drawn about
+%   the same mean of z_k, over the same rows (the other drivers held at their means).
+name = reg.driverNames(k);
+x = Z(:, k);
+plot(a, x, P, "k.", "MarkerSize", 12, "Tag", "driver_" + name + "_" + axName); hold(a, "on");
+fitted = isfinite(P) & all(isfinite(Z), 2);
+zs = linspace(min(x(fitted)), max(x(fitted)), 50)';
+m = mean(x(fitted));
+c0 = reg.coef(1); ck = reg.coef(k + 1); sk = reg.sigma(k + 1);
+fill(a, [zs; flipud(zs)], [c0 + (ck + sk) * (zs - m); flipud(c0 + (ck - sk) * (zs - m))], [0.85 0.85 0.85], ...
+    "EdgeColor", "none", "FaceAlpha", 0.6);
+plot(a, zs, c0 + ck * (zs - m), "r-", "LineWidth", 1.2, "Tag", "fit_" + name + "_" + axName);
+hold(a, "off");
+title(a, sprintf("%s   |z| = %.1f", name, zk), "Interpreter", "none"); xlabel(a, name, "Interpreter", "none");
 end

@@ -2,8 +2,8 @@ classdef Calibration
 %CALIBRATION An accelerometer calibration: scale, time-varying bias, uncertainty, gates and provenance, applicable to an arc.
 %
 %   cal = NonGravForces.app.Calibration(fit)
-%   b   = cal.biasAt(t)                 % 3xK bias at int64 GPS-ns epochs
-%   S   = cal.scaleAt(t)                % 3x3xK scale at int64 GPS-ns epochs (N-03a)
+%   b   = cal.biasAt(t)                 % 3xK bias at epochs t (int64 ns, below)
+%   S   = cal.scaleAt(t)                % 3x3xK scale at epochs t (N-03a)
 %   d   = cal.drift()                   % Wald test of a time-varying scale against a constant
 %   a   = cal.apply(obsArc)             % calibrated accelerations, a timeSeriesPreparation.Arc
 %   a   = cal.apply(obsArc, 'Regressors', R)   % with measured regressor terms (N-11a), and the
@@ -12,11 +12,14 @@ classdef Calibration
 %   inv = cal.invert()                  % the same calibration in the correction direction
 %   T   = cal.summaryTable()
 %   cal.save(file);  cal = NonGravForces.app.Calibration.load(file)
-%   B   = NonGravForces.app.Calibration.basis(bias, t)   % the bias basis, shared with the estimator
+%   B   = NonGravForces.app.Calibration.basis(bias, t)   % the bias (or scale-curve) basis, shared with the estimator
+%
+%   EPOCHS. Every epoch here (t, t0, knots, jumps, tRef) is int64 ns past
+%   2000-01-01 12:00:00 GPS (Arc.t, referenceSystem 'j2000Nanoseconds').
 %
 %   WHAT IT HOLDS. The parameters of the OBSERVATION equation the calibration
 %   estimates (CONCEPT 6.2), in the direction this toolbox uses everywhere
-%   (sensor.Electrostatic, qc.residuals):
+%   (sensor.Electrostatic, timeSeriesPreparation.qc.residuals):
 %
 %       y(t) = b(t) + S a(t)            convention "observation"
 %
@@ -40,8 +43,9 @@ classdef Calibration
 %                 three extra knots beyond each end
 %   followed by one unit step per entry of bias.jumps (int64, optional): a
 %   jump in the bias is a Heaviside column, never a mask (CONCEPT 6.1, row 2).
-%   Knots and t0 are int64 GPS ns, exactly as timeSeriesPreparation.Arc stores
-%   time, so no epoch is rounded through a double before it is differenced.
+%   Knots and t0 are int64 ns past 2000-01-01 12:00:00 GPS, exactly as
+%   timeSeriesPreparation.Arc stores time, so no epoch is rounded through a
+%   double before it is differenced.
 %
 %   THE SCALE MAY BE A CURVE TOO (N-03a; CONCEPT 6.2 "time-varying s(t) only
 %   with its pointwise sigma band and an isDriftSignificant flag"). Then
@@ -104,7 +108,7 @@ classdef Calibration
 % CONSTRUCTOR ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   fit   1x1   struct  -      .scale 3x3; .bias struct (.basis, .t0 int64, .knots int64 1xQ,
+%   fit   1x1   struct  -      .scale 3x3; .bias struct (.basis, .t0 int64, .knots int64 1xM,
 %                              optional .jumps int64 1xJ, .coef 3xP with P including the J
 %                              steps, optional .cov 1x3 cell of PxP); optional .covScale
 %                              9x9 (cov of scale(:)), .quadratic 3x1, .uncertainty struct,
@@ -137,10 +141,11 @@ classdef Calibration
 %   uncertainty  1x1  struct  -      as the estimator reports it (sigma, inflation, EIV bound, ...)
 %   gates        1x1  struct  -      observability and preflight verdicts
 %   convention   1x1  string  -      "observation" (y = b + S a) or "correction" (a = b + S y)
-%   provenance   1x1  struct  -      NonGravForces.provenance of the fit, plus the estimator's
+%   provenance   1x1  struct  -      NonGravForces.provenance of the fit (the estimator's options
+%                                    and the arcs' products in its note)
 %
 % METHODS
-%   b = biasAt(obj, t)          t Kx1 int64 GPS ns; b 3xK in m/s^2
+%   b = biasAt(obj, t)          t Kx1 int64 ns (EPOCHS above); b 3xK in m/s^2
 %   S = scaleAt(obj, t)         3x3xK; the constant S repeated when not time-varying
 %   s = scaleSigmaAt(obj, t)    3x3xK pointwise sigma of S(t); NaN where not estimated
 %   tf = isTimeVarying(obj)     scaleCurve.basis is not "constant"
@@ -157,13 +162,18 @@ classdef Calibration
 %   out = apply(obj, arc)       arc: timeSeriesPreparation.Arc with 3 columns in m/s2; out: the
 %                               calibrated arc (derive: same epochs, provenance appended)
 %   inv = invert(obj)           the other convention, first-order covariance
-%   T = summaryTable(obj)       one row per scale entry and bias coefficient, plus one per
-%                               scale-curve coefficient when time-varying, one per estimated
-%                               K2 (K2_x, sigma uncertainty.sigmaQuadratic) and one per estimated
-%                               temperature coefficient (dS_ij_dT); sigma NaN where not estimated
+%   T = summaryTable(obj)       one row per scale entry (S_xx, S_yx, S_zx, S_xy, ...: S(:)'s order)
+%                               and bias coefficient (b_x_1, ...), plus one per regressor
+%                               coefficient (r_<name>_x), one per scale-curve coefficient when
+%                               time-varying (s_xx_1, ...), one per estimated K2 (K2_x, sigma
+%                               uncertainty.sigmaQuadratic) and one per estimated temperature
+%                               coefficient (dS_xx_dT, ...); sigma NaN where not estimated. The
+%                               scale rows were named by index (S_11, s_11_1, dS_11_dT) before
+%                               1.1.0; they now use the axis letters fitCalibration's info.names uses
 %   save(obj, file)             versioned MAT file (schemaVersion "4"; "1" to "3" files load)
 %   cal = Calibration.load(file)
-%   B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs
+%   B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs t; bias is a bias or a
+%                               scaleCurve struct (.basis .t0 .knots, optional .jumps)
 %
 % OUTPUT ARGUMENTS
 %   cal   1x1  NonGravForces.app.Calibration
@@ -198,7 +208,7 @@ classdef Calibration
 % ERRORS
 %   NonGravForces:Calibration:inputFit       the fit struct lacks a field, or one has the wrong size
 %   NonGravForces:Calibration:inputBasis     unknown basis, knots or jumps not increasing, too few knots,
-%                                            or epochs that are not int64 GPS ns
+%                                            or epochs that are not int64 ns
 %   NonGravForces:Calibration:inputArc       apply: not a 3-column arc in m/s2
 %   NonGravForces:Calibration:unsupportedQuadratic  apply with a non-zero K2
 %   NonGravForces:Calibration:dataSchema     load: not a calibration file, or no schemaVersion
@@ -265,33 +275,16 @@ classdef Calibration
             if ~isequal(size(fit.scale), [3 3]) || ~all(isfinite(fit.scale(:)))
                 NonGravForces.fail(unit, "inputFit", ".scale must be a finite 3x3 -> got %s", mat2str(size(fit.scale)));
             end
-            b = fit.bias;
-            if ~isstruct(b) || ~all(isfield(b, {'basis', 't0', 'knots', 'coef'}))
-                NonGravForces.fail(unit, "inputFit", ".bias must be a struct with basis, t0, knots and coef -> see the help");
-            end
-            jumps = NonGravForces.app.Calibration.jumpsOf(b);
-            P = NonGravForces.app.Calibration.numBasis(b.basis, b.knots) + numel(jumps);
-            if ~isequal(size(b.coef), [3 P]) || ~all(isfinite(b.coef(:)))
-                NonGravForces.fail(unit, "inputFit", ".bias.coef must be a finite 3x%d for basis %s -> got %s", P, b.basis, mat2str(size(b.coef)));
-            end
-            if ~isfield(b, 'cov') || isempty(b.cov), b.cov = {[], [], []}; end
-            obj.bias = struct('basis', string(b.basis), 't0', int64(b.t0), 'knots', int64(b.knots(:)'), ...
-                'jumps', jumps, 'coef', b.coef, 'cov', {b.cov});
+            obj.bias = NonGravForces.app.Calibration.checkBias(fit.bias);
             obj.scale = fit.scale;
             if isfield(fit, 'scaleCurve') && ~isempty(fit.scaleCurve)
                 obj.scaleCurve = NonGravForces.app.Calibration.checkScaleCurve(fit.scaleCurve, fit.scale);
             end
             if isfield(fit, 'covScale') && ~isempty(fit.covScale)
-                if ~isequal(size(fit.covScale), [9 9])
-                    NonGravForces.fail(unit, "inputFit", ".covScale must be 9x9 (the covariance of scale(:)) -> got %s", mat2str(size(fit.covScale)));
-                end
-                obj.covScale = fit.covScale;
+                obj.covScale = NonGravForces.app.Calibration.checkSize(fit.covScale, [9 9], ".covScale must be 9x9 (the covariance of scale(:))");
             end
             if isfield(fit, 'quadratic') && ~isempty(fit.quadratic)
-                if numel(fit.quadratic) ~= 3
-                    NonGravForces.fail(unit, "inputFit", ".quadratic must be 3x1 -> got %s", mat2str(size(fit.quadratic)));
-                end
-                obj.quadratic = fit.quadratic(:);
+                obj.quadratic = NonGravForces.app.Calibration.checkSize(fit.quadratic(:), [3 1], ".quadratic must be 3x1");
             end
             if isfield(fit, 'regressors') && ~isempty(fit.regressors)
                 obj.regressors = NonGravForces.app.Calibration.checkRegressors(fit.regressors);
@@ -318,7 +311,7 @@ classdef Calibration
         end
 
         function b = biasAt(obj, t)
-            %BIASAT The bias curve at int64 GPS-ns epochs, 3xK.
+            %BIASAT The bias curve at int64 epochs t (ns past 2000-01-01 12:00:00 GPS), 3xK.
             B = NonGravForces.app.Calibration.basis(obj.bias, t);
             b = obj.bias.coef * B.';
         end
@@ -427,12 +420,14 @@ classdef Calibration
 
         function T = summaryTable(obj)
             %SUMMARYTABLE One row per scale entry and per bias coefficient: value and sigma.
+            %   Entry k of S(:) is named by its row and column axes, S_xx, S_yx, S_zx, S_xy, ...
+            ax = ["x", "y", "z"];
             [ii, jj] = ndgrid(1:3, 1:3);
-            names = compose("S_%d%d", ii(:), jj(:));
+            entry = reshape(ax(ii) + ax(jj), 9, 1);          % "xx" "yx" "zx" "xy" ... in the order of S(:)
+            names = "S_" + entry;
             vals = obj.scale(:);
             sig = sqrt(diag(obj.covScale));
             P = size(obj.bias.coef, 2);
-            ax = ["x", "y", "z"];
             for i = 1:3
                 names = [names; compose("b_%s_%d", ax(i), (1:P)')]; %#ok<AGROW>
                 vals = [vals; obj.bias.coef(i, :).']; %#ok<AGROW>
@@ -451,7 +446,7 @@ classdef Calibration
                 Q = size(obj.scaleCurve.coef, 2);
                 for k = 1:9
                     if isempty(obj.scaleCurve.cov{k}), continue; end
-                    names = [names; compose("s_%d%d_%d", ii(k), jj(k), (1:Q)')]; %#ok<AGROW>
+                    names = [names; "s_" + entry(k) + "_" + string((1:Q)')]; %#ok<AGROW>
                     vals = [vals; obj.scaleCurve.coef(k, :).']; %#ok<AGROW>
                     sig = [sig; sqrt(diag(obj.scaleCurve.cov{k}))]; %#ok<AGROW>
                 end
@@ -470,7 +465,7 @@ classdef Calibration
                 st = obj.scaleTemperature;
                 cs = sqrt(diag(st.cov));
                 for k = find(isfinite(cs))'
-                    names = [names; compose("dS_%d%d_dT", ii(k), jj(k))]; %#ok<AGROW>
+                    names = [names; "dS_" + entry(k) + "_dT"]; %#ok<AGROW>
                     vals = [vals; st.coef(k)]; %#ok<AGROW>
                     sig = [sig; cs(k)]; %#ok<AGROW>
                 end
@@ -522,7 +517,7 @@ classdef Calibration
         end
 
         function S = scaleAt(obj, t)
-            %SCALEAT The scale at int64 GPS-ns epochs, 3x3xK.
+            %SCALEAT The scale at int64 epochs t (ns past 2000-01-01 12:00:00 GPS), 3x3xK.
             K = numel(t);
             if ~obj.isTimeVarying()
                 S = repmat(obj.scale, 1, 1, K);
@@ -650,10 +645,10 @@ classdef Calibration
         end
 
         function B = basis(bias, t)
-            %BASIS The KxP bias basis at int64 GPS-ns epochs t (the estimator uses this too).
+            %BASIS The KxP basis of a bias or scale-curve struct at int64 epochs t (the estimator uses this too).
             t = t(:);
             if ~isa(t, 'int64')
-                NonGravForces.fail("Calibration", "inputBasis", "epochs must be int64 GPS ns, as timeSeriesPreparation.Arc stores them -> got %s", class(t));
+                NonGravForces.fail("Calibration", "inputBasis", "epochs must be int64 ns past 2000-01-01 12:00:00 GPS, as timeSeriesPreparation.Arc stores them -> got %s", class(t));
             end
             NonGravForces.app.Calibration.numBasis(bias.basis, bias.knots);   % validates
             days = double(t - int64(bias.t0)) / 86400e9;
@@ -711,6 +706,29 @@ classdef Calibration
     end
 
     methods (Static, Access = private)
+        function b = checkBias(b)
+            %CHECKBIAS Validate a bias struct (basis, t0, knots, jumps, coef, cov) into its stored form.
+            unit = "Calibration";
+            if ~isstruct(b) || ~all(isfield(b, {'basis', 't0', 'knots', 'coef'}))
+                NonGravForces.fail(unit, "inputFit", ".bias must be a struct with basis, t0, knots and coef -> see the help");
+            end
+            jumps = NonGravForces.app.Calibration.jumpsOf(b);
+            P = NonGravForces.app.Calibration.numBasis(b.basis, b.knots) + numel(jumps);
+            if ~isequal(size(b.coef), [3 P]) || ~all(isfinite(b.coef(:)))
+                NonGravForces.fail(unit, "inputFit", ".bias.coef must be a finite 3x%d for basis %s -> got %s", P, b.basis, mat2str(size(b.coef)));
+            end
+            if ~isfield(b, 'cov') || isempty(b.cov), b.cov = {[], [], []}; end
+            b = struct('basis', string(b.basis), 't0', int64(b.t0), 'knots', int64(b.knots(:)'), ...
+                'jumps', jumps, 'coef', b.coef, 'cov', {b.cov});
+        end
+
+        function x = checkSize(x, sz, what)
+            %CHECKSIZE Refuse x unless it has size sz (inputFit); what names the field in the message.
+            if ~isequal(size(x), sz)
+                NonGravForces.fail("Calibration", "inputFit", "%s -> got %s", what, mat2str(size(x)));
+            end
+        end
+
         function g = checkRegressors(g)
             %CHECKREGRESSORS Validate a regressor struct: names, units, means, coefficients, covariances.
             unit = "Calibration";
@@ -780,7 +798,7 @@ classdef Calibration
             jumps = zeros(1, 0, 'int64');
             if isfield(bias, 'jumps') && ~isempty(bias.jumps)
                 if ~isa(bias.jumps, 'int64') || any(diff(bias.jumps(:)') <= 0)
-                    NonGravForces.fail("Calibration", "inputBasis", "bias.jumps must be strictly increasing int64 GPS ns -> sort them and drop duplicates");
+                    NonGravForces.fail("Calibration", "inputBasis", "bias.jumps must be strictly increasing int64 ns past 2000-01-01 12:00:00 GPS -> sort them and drop duplicates");
                 end
                 jumps = bias.jumps(:)';
             end
@@ -791,7 +809,7 @@ classdef Calibration
             unit = "Calibration";
             kn = int64(knots(:)');
             if any(diff(kn) <= 0)
-                NonGravForces.fail(unit, "inputBasis", "knots must be strictly increasing int64 GPS ns -> sort them");
+                NonGravForces.fail(unit, "inputBasis", "knots must be strictly increasing int64 ns past 2000-01-01 12:00:00 GPS -> sort them");
             end
             switch string(basis)
                 case "constant", P = 1;

@@ -2,11 +2,11 @@ function [T, info] = perRevolution(obs, ref, options)
 %PERREVOLUTION Accelerometer bias and diagonal scale fitted per orbital revolution, gated per window.
 %
 %   T = NonGravForces.app.perRevolution(obs, ref)
-%   [T, info] = NonGravForces.app.perRevolution(obs, ref, 'Period_s', 5640, 'NBoot', 50, 'Effects', effects)
+%   [T, info] = NonGravForces.app.perRevolution(obs, ref, 'OrbitPeriod_s', 5640, 'NBoot', 50, 'Effects', effects)
 %
 %   The per-revolution parameters the attribution regresses on its drivers
 %   (N-03c; CONCEPT 6.2 and 7; the v3 plan's WP-16 `perRev`). The arc is cut
-%   into contiguous windows of 'Period_s' from its first usable epoch, and in
+%   into contiguous windows of 'OrbitPeriod_s' from its first usable epoch, and in
 %   each window NonGravForces.app.fitCalibration fits a CONSTANT bias and a
 %   DIAGONAL scale, with the CRN filter, gates, noise model and bootstrap it
 %   always uses -- one estimator, applied per window. The cross-track scale
@@ -38,28 +38,35 @@ function [T, info] = perRevolution(obs, ref, options)
 % NAME-VALUE ARGUMENTS
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
-%   Period_s           1x1   double  s      Window length, the orbital period; default 5640 (~490 km)
+%   OrbitPeriod_s      1x1   double  s      Window length, the orbital period; default 5640 (~490 km)
+%                                           (syntheticPair's name). Old name 'Period_s': deprecated
+%                                           alias since 1.1.0, removed in 2.0.0
 %   MinWindowFraction  1x1   double  -      Usable share of a window's rows below which it is gated;
 %                                           default 0.8
 %   NBoot              1x1   double  -      Bootstrap replicates per window, 0 for formal sigmas;
 %                                           default 50
-%   Seed               1x1   double  -      Bootstrap seed; window w uses Seed + w; default 0
+%   Seed               1x1   double  -      Bootstrap seed; window w uses Seed + w (so window 1 does
+%                                           not use fitCalibration's Seed itself); default 0
 %   Fit                1xN   cell    -      Further app.fitCalibration name-value pairs (Kernel,
 %                                           FixCrossTrack, Noise, Robust, ...); 'BiasBasis',
 %                                           'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's
 %   Effects            1xE   struct  m/s^2  .name (string) .arc (timeSeriesPreparation.Arc, 3 axes,
 %                                           any epochs); default none
+%   Period_s           1x1   double  s      Deprecated alias of 'OrbitPeriod_s' (warns
+%                                           deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   T     RxN   table   -      One row per window: window, t0, t1, tMid (int64 GPS ns), usable
-%                              (share of the window's rows), scale, sigmaScale (Rx3, NaN where
+%   T     RxN   table   -      One row per window: window, t0, t1, tMid (int64 ns past
+%                              2000-01-01 12:00:00 GPS, as Arc.t), usableFraction (share of the
+%                              window's expected rows that are usable), scale, sigmaScale (Rx3, NaN where
 %                              held or gated), bias, sigmaBias (Rx3, m/s^2), gate (Rx3 string:
 %                              "pass", "warn" -- fitted with a VIF above VifMax on one model
 %                              column -- or the reason it is NaN), and amp_<name> (Rx3, m/s^2)
-%                              per effect. UserData: .period_s .nBoot .sigma ("bootstrap" or
-%                              "formal")
+%                              per effect, and usable (deprecated since 1.1.0, removed in 2.0.0:
+%                              the old name of usableFraction, the same values). UserData:
+%                              .period_s .nBoot .sigma ("bootstrap" or "formal")
 %   info  1x1   struct  -      .calibrations (1xR cell of app.Calibration, [] where gated)
 %                              .messages (Rx1 string, the gate's message where gated)
 %
@@ -79,6 +86,7 @@ function [T, info] = perRevolution(obs, ref, options)
 %   NonGravForces:perRevolution:dataEmpty     no usable observation epoch
 %   NonGravForces:fitCalibration:*            an estimator error that is not a gate
 %   timeSeriesPreparation:*, lsqvce:*         as app.fitCalibration
+%   WARNINGS: NonGravForces:perRevolution:deprecatedName  the old option name 'Period_s' was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 6.2 and 7; the v3 plan
@@ -97,14 +105,19 @@ function [T, info] = perRevolution(obs, ref, options)
 arguments
     obs (1,1)
     ref (1,1)
-    options.Period_s (1,1) double {mustBePositive, mustBeFinite} = 5640
+    options.OrbitPeriod_s (1,1) double {mustBePositive, mustBeFinite} = 5640
     options.MinWindowFraction (1,1) double {mustBePositive, mustBeLessThanOrEqual(options.MinWindowFraction, 1)} = 0.8
     options.NBoot (1,1) double {mustBeInteger, mustBeNonnegative} = 50
     options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
     options.Fit cell = {}
     options.Effects struct = struct('name', {}, 'arc', {})
+    options.Period_s double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []   % deprecated alias of OrbitPeriod_s
 end
 unit = "perRevolution";
+if ~isempty(options.Period_s)
+    warning("NonGravForces:perRevolution:deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", "Period_s", "OrbitPeriod_s");
+    options.OrbitPeriod_s = options.Period_s;
+end
 if ~isa(obs, 'timeSeriesPreparation.Arc') || size(obs.obs, 2) ~= 3
     NonGravForces.fail(unit, "inputArc", "obs must be one timeSeriesPreparation.Arc with three acceleration columns -> got a %s", class(obs));
 end
@@ -121,65 +134,83 @@ usable = obs.weights > 0 & ~obs.filled & all(isfinite(obs.obs), 2);
 if ~any(usable)
     NonGravForces.fail(unit, "dataEmpty", "the observation has no usable epoch -> check the arc's weights and NaN windows");
 end
-P = int64(round(options.Period_s * 1e9));
+period = int64(round(options.OrbitPeriod_s * 1e9));
 tStart = obs.t(find(usable, 1));
 tLast = obs.t(find(usable, 1, 'last'));
-R = max(1, ceil(double(tLast - tStart + 1) / double(P)));
+R = max(1, ceil(double(tLast - tStart + 1) / double(period)));
 dt = double(median(diff(obs.t))) / 1e9;
-nExpected = options.Period_s / dt;
+nExpected = options.OrbitPeriod_s / dt;
 
-t0 = tStart + int64(0:R - 1)' * P; t1 = t0 + P; tMid = t0 + P / 2;
-use = nan(R, 1); scale = nan(R, 3); sScale = nan(R, 3); bias = nan(R, 3); sBias = nan(R, 3);
+t0 = tStart + int64(0:R - 1)' * period; t1 = t0 + period; tMid = t0 + period / 2;
+usableFraction = nan(R, 1); scale = nan(R, 3); sScale = nan(R, 3); bias = nan(R, 3); sBias = nan(R, 3);
 gate = strings(R, 3); messages = strings(R, 1); cals = cell(1, R);
-nE = numel(options.Effects);
-amp = repmat({nan(R, 3)}, 1, nE);
-ax = ["x" "y" "z"];
+amp = localEffectAmplitudes(options.Effects, t0, t1);
 for w = 1:R
     rows = obs.t >= t0(w) & obs.t < t1(w);
-    use(w) = nnz(usable & rows) / nExpected;
-    for k = 1:nE
-        a = options.Effects(k).arc;
-        in = a.t >= t0(w) & a.t < t1(w);
-        if any(in), amp{k}(w, :) = sqrt(mean(a.obs(in, :).^2, 1, "omitnan")); end
-    end
-    if use(w) < options.MinWindowFraction
+    usableFraction(w) = nnz(usable & rows) / nExpected;
+    if usableFraction(w) < options.MinWindowFraction
         gate(w, :) = "window";
-        messages(w) = sprintf("%.3g of the window's rows are usable, below %g", use(w), options.MinWindowFraction);
+        messages(w) = sprintf("%.3g of the window's rows are usable, below %g", usableFraction(w), options.MinWindowFraction);
         continue
     end
     obsW = obs.derive(obs.t(rows), obs.obs(rows, :), "NonGravForces.app.perRevolution.window", struct('window', w));
-    try
-        [cal, fi] = NonGravForces.app.fitCalibration(obsW, ref, options.Fit{:}, 'BiasBasis', "constant", ...
-            'NBoot', options.NBoot, 'Seed', options.Seed + w);
-    catch err
-        switch err.identifier
-            case "timeSeriesPreparation:observability:insufficientData", reason = "insufficientData";
-            case "NonGravForces:fitCalibration:numericCollinear",        reason = "collinear";
-            otherwise, rethrow(err);
-        end
-        gate(w, :) = reason; messages(w) = string(err.message);
-        continue
-    end
-    cals{w} = cal;
-    for i = 1:3
-        if any(fi.names{i} == "S_" + ax(i) + ax(i))
-            scale(w, i) = cal.scale(i, i);
-            if options.NBoot > 0, sScale(w, i) = cal.uncertainty.sigmaScaleBootstrap(i, i);
-            else, sScale(w, i) = cal.uncertainty.sigmaScaleFormal(i, i);
-            end
-        end
-        bias(w, i) = cal.bias.coef(i, 1);
-        if ~isempty(cal.bias.cov{i}), sBias(w, i) = sqrt(cal.bias.cov{i}(1, 1)); end
-        gate(w, i) = cal.gates.verdict(i);
-    end
+    [cals{w}, row, gate(w, :), messages(w)] = localFitWindow(obsW, ref, options, w);
+    if isempty(cals{w}), continue, end
+    scale(w, :) = row.scale; sScale(w, :) = row.sigmaScale; bias(w, :) = row.bias; sBias(w, :) = row.sigmaBias;
 end
 
-T = table((1:R)', t0, t1, tMid, use, scale, sScale, bias, sBias, gate, ...
-    'VariableNames', {'window', 't0', 't1', 'tMid', 'usable', 'scale', 'sigmaScale', 'bias', 'sigmaBias', 'gate'});
-for k = 1:nE
+T = table((1:R)', t0, t1, tMid, usableFraction, scale, sScale, bias, sBias, gate, ...
+    'VariableNames', {'window', 't0', 't1', 'tMid', 'usableFraction', 'scale', 'sigmaScale', 'bias', 'sigmaBias', 'gate'});
+for k = 1:numel(options.Effects)
     T.("amp_" + string(options.Effects(k).name)) = amp{k};
 end
+T.usable = usableFraction;          % deprecated since 1.1.0 (removed in 2.0.0): the old name of usableFraction
 sigmaKind = "formal"; if options.NBoot > 0, sigmaKind = "bootstrap"; end
-T.Properties.UserData = struct('period_s', options.Period_s, 'nBoot', options.NBoot, 'sigma', sigmaKind);
+T.Properties.UserData = struct('period_s', options.OrbitPeriod_s, 'nBoot', options.NBoot, 'sigma', sigmaKind);
 info = struct('calibrations', {cals}, 'messages', messages);
+end
+
+% =========================================================================================
+function amp = localEffectAmplitudes(effects, t0, t1)
+%LOCALEFFECTAMPLITUDES Per effect, the RMS of each axis over each window [t0, t1) (NaN without samples).
+R = numel(t0); nE = numel(effects);
+amp = repmat({nan(R, 3)}, 1, nE);
+for w = 1:R
+    for k = 1:nE
+        a = effects(k).arc;
+        in = a.t >= t0(w) & a.t < t1(w);
+        if any(in), amp{k}(w, :) = sqrt(mean(a.obs(in, :).^2, 1, "omitnan")); end
+    end
+end
+end
+
+function [cal, row, gate, message] = localFitWindow(obsW, ref, options, w)
+%LOCALFITWINDOW One window's constant-bias, diagonal-scale fit (seed Seed + w); a gate's refusal
+% gives cal [] and the reason in every axis of gate, with its message.
+ax = ["x" "y" "z"];
+row = struct('scale', nan(1, 3), 'sigmaScale', nan(1, 3), 'bias', nan(1, 3), 'sigmaBias', nan(1, 3));
+gate = strings(1, 3); message = "";
+try
+    [cal, fi] = NonGravForces.app.fitCalibration(obsW, ref, options.Fit{:}, 'BiasBasis', "constant", ...
+        'NBoot', options.NBoot, 'Seed', options.Seed + w);
+catch err
+    switch err.identifier
+        case "timeSeriesPreparation:observability:insufficientData", reason = "insufficientData";
+        case "NonGravForces:fitCalibration:numericCollinear",        reason = "collinear";
+        otherwise, rethrow(err);
+    end
+    cal = []; gate(:) = reason; message = string(err.message);
+    return
+end
+for i = 1:3
+    if any(fi.names{i} == "S_" + ax(i) + ax(i))
+        row.scale(i) = cal.scale(i, i);
+        if options.NBoot > 0, row.sigmaScale(i) = cal.uncertainty.sigmaScaleBootstrap(i, i);
+        else, row.sigmaScale(i) = cal.uncertainty.sigmaScaleFormal(i, i);
+        end
+    end
+    row.bias(i) = cal.bias.coef(i, 1);
+    if ~isempty(cal.bias.cov{i}), row.sigmaBias(i) = sqrt(cal.bias.cov{i}(1, 1)); end
+    gate(i) = cal.gates.verdict(i);
+end
 end

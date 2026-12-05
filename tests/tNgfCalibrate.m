@@ -74,7 +74,7 @@ classdef tNgfCalibrate < NgfTestCase
             tc.verifySize(res.calibration, [1 2]);
             tc.verifyEqual(res.calibration{2}.scale, res.calibration{1}.scale, 'one common scale');
             tc.verifyEqual(res.fit.mode, "common");
-            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'Jumps', true), "NonGravForces:calibrate:unsupportedMultiArc");
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true), "NonGravForces:calibrate:unsupportedMultiArc");
             tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, [ref, ref]), "NonGravForces:calibrate:inputReference");
             tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, tc.Mfast), "NonGravForces:calibrate:inputOrbit");
         end
@@ -87,7 +87,7 @@ classdef tNgfCalibrate < NgfTestCase
             % with run's kernel give the same calibration, bit for bit.
             [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.1, 'NoiseAsd', tc.Quiet, 'Spikes', 0, 'Gap_s', 0);
             fit = {'NBoot', 0, 'FixCrossTrack', false};
-            res = NonGravForces.app.calibrate(obs, ref, 'Jumps', false, 'Fit', fit);
+            res = NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', false, 'Fit', fit);
             K = timeSeriesPreparation.crnKernel("ACC");
             direct = NonGravForces.app.fitCalibration(res.arc, ref, 'Kernel', K, fit{:});
             tc.verifyEqual(res.calibration.scale, direct.scale);
@@ -275,7 +275,7 @@ classdef tNgfCalibrate < NgfTestCase
             stepRaw = [3e-8 * double(ref.t >= tj), zeros(numel(ref.t), 2)];
             Hs = timeSeriesPreparation.crnApply(ref.derive(ref.t, stepRaw, "test.step"), K, OutputEpochs = obs.t);
             obsJ = obs.derive(obs.t, obs.obs + Hs.obs, "test.jump");
-            res = NonGravForces.app.calibrate(obsJ, ref, 'Jumps', false, 'Fit', {'NBoot', 0, 'FixCrossTrack', false, 'Jumps', tj});
+            res = NonGravForces.app.calibrate(obsJ, ref, 'FitDetectedJumps', false, 'Fit', {'NBoot', 0, 'FixCrossTrack', false, 'Jumps', tj});
             cal = res.calibration;
             tc.verifyEqual(cal.bias.jumps, tj);
             tc.verifyEqual(size(cal.bias.coef), [3 3]);
@@ -346,6 +346,52 @@ classdef tNgfCalibrate < NgfTestCase
             end
             tc.verifyBoundAndRecord("calibrate / (run + fitCalibration)", median(t1) / median(t2), 1.5, "-", ...
                 "calibrate adds conversions and a merge; an Arc reference has no attribution to fit");
+        end
+    end
+
+    % ===================================================================== deprecated names and the jump lists (1.1.0)
+    methods (Test, TestTags = {'contract'})
+        function calibrateJumpsAliasContract(tc)
+            % 'Jumps' is the deprecated alias of 'FitDetectedJumps': it warns and gives the same result.
+            start = int64(7306 * 86400 - 43200 + 18) * int64(1e9);
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2, 'Start', start);
+            rn = NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', false, 'Fit', {'NBoot', 0});
+            ro = tc.verifyWarning(@() NonGravForces.app.calibrate(obs, ref, 'Jumps', false, 'Fit', {'NBoot', 0}), ...
+                "NonGravForces:calibrate:deprecatedName");
+            tc.verifyTrue(tc.sameCalibration(ro, rn), 'old and new name give the same calibration');
+        end
+        function calibrateVifMaxAliasContract(tc)
+            % 'VifMax' is the deprecated alias of 'AttributionVifMax' (the attribution's gate, not the
+            % fit's): on the real excerpt against the Model, the same calibration and attribution.
+            fit = {'NBoot', 0};
+            rn = NonGravForces.app.calibrate(tc.acc, tc.Mfast, 'Orbit', tc.orb, 'Attitude', tc.att, 'AttributionVifMax', 1.0001, 'Fit', fit);
+            ro = tc.verifyWarning(@() NonGravForces.app.calibrate(tc.acc, tc.Mfast, 'Orbit', tc.orb, 'Attitude', tc.att, 'VifMax', 1.0001, 'Fit', fit), ...
+                "NonGravForces:calibrate:deprecatedName");
+            tc.verifyTrue(tc.sameCalibration(ro, rn), 'old and new name give the same calibration');
+            tc.verifyTrue(isequaln(ro.attribution, rn.attribution), 'and the same attribution');
+            tc.verifyEqual(rn.attribution.verdict, repmat("unresolved", 1, 3), 'a gate of 1.0001 took effect');
+        end
+        function calibrateJumpListsContract(tc)
+            % Readability review, outside item: 'Jumps' true (now 'FitDetectedJumps') together with
+            % 'Fit', {'Jumps', t} silently REPLACED the detected jumps by t. Refused now, before run.
+            start = int64(7306 * 86400 - 43200 + 18) * int64(1e9);
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2, 'Start', start);
+            tj = obs.t(round(numel(obs.t) / 2));
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, 'Fit', {'NBoot', 0, 'Jumps', tj}), ...
+                "NonGravForces:calibrate:inputJumps");
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, 'Fit', {'NBoot', 0, 'jumps', tj}), ...
+                "NonGravForces:calibrate:inputJumps");
+            res = NonGravForces.app.calibrate(obs, ref, 'Fit', {'NBoot', 0, 'Jumps', tj});
+            tc.verifyEqual(res.calibration.bias.jumps, tj, 'one list alone is fitted');
+        end
+    end
+    methods (Access = private)
+        function tf = sameCalibration(~, a, b)
+            %SAMECALIBRATION Bitwise equal calibrations of two calibrate results (provenance aside).
+            ca = a.calibration; cb = b.calibration;
+            tf = isequaln(ca.scale, cb.scale) && isequaln(ca.bias, cb.bias) && isequaln(ca.covScale, cb.covScale) ...
+                && isequaln(ca.uncertainty, cb.uncertainty) && isequaln(ca.gates, cb.gates) ...
+                && isequaln(a.diagnostics.jumps, b.diagnostics.jumps);
         end
     end
 end
