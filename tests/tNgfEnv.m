@@ -81,7 +81,7 @@ classdef tNgfEnv < NgfTestCase
             ep = referenceSystem.daySecondToEpoch([59394 * ones(4, 1), 43200 * ones(4, 1)], "UTC");   % 2021-06-29: day 180
             lla = [zeros(2, 4); [300 300 800 800] * 1e3];
             f = [80 180 80 180];
-            drv = struct('f107', f, 'f107bar', f, 'kp3', 3, 'kp24', 3);
+            drv = struct('f107', f, 'f107Last81', f, 'kpDelayed3h', 3, 'kpMean24h', 3);
             lst = 3.1415 * 12 / pi;
             ref = struct('tz', [843.243 1312.266 844.099 1334.874], 'tinf', [844.099 1334.875 844.099 1334.875], ...
                          'ro', [0.94719e-14 0.29053e-13 0.26600e-17 0.39104e-16]);
@@ -207,10 +207,10 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(vh, v - ih.corotation_m_s - ih.hwm14.gcrs_m_s, 'vrel is v minus the co-rotation minus the model wind');
             tc.verifyEmpty(info.hwm14, 'no model wind for corotation');
             tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop), 'NonGravForces:wind:inputAp');
-            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'SpaceWeather', sw, 'Ap', 4), 'NonGravForces:wind:inputAp');
-            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'Ap', -1), 'NonGravForces:wind:inputAp');
-            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'Disturbed', false, 'Ap', 4), 'NonGravForces:wind:inputAp');
-            tc.verifyErrorId(@() w("corotation", ep, r, v, 'Eop', eop, 'Ap', 4), 'NonGravForces:wind:inputAp');
+            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'SpaceWeather', sw, 'Ap3h', 4), 'NonGravForces:wind:inputAp');
+            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'Ap3h', -1), 'NonGravForces:wind:inputAp');
+            tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Eop', eop, 'Disturbed', false, 'Ap3h', 4), 'NonGravForces:wind:inputAp');
+            tc.verifyErrorId(@() w("corotation", ep, r, v, 'Eop', eop, 'Ap3h', 4), 'NonGravForces:wind:inputAp');
             tc.verifyErrorId(@() w("hwm14", ep, r, v, 'Disturbed', false), 'NonGravForces:wind:inputEop');
             tc.verifyErrorId(@() w("corotation", ep, r, v), 'NonGravForces:wind:inputEop');
             tc.verifyErrorId(@() w("corotation", ep, r(:, 1:2), v, 'Eop', eop), 'NonGravForces:wind:inputShape');
@@ -232,16 +232,17 @@ classdef tNgfEnv < NgfTestCase
             e2 = referenceSystem.mjdToEpoch([58849.5; 58850.25], "UTC"); l2 = [0 0.5; 1 2; 490e3 495e3];
             [~, ~, ~, i2] = NonGravForces.env.density("dtm2020", e2, l2, sw);
             q = sw.query(e2);
-            tc.verifyEqual([i2.drivers.f107; i2.drivers.f107bar; i2.drivers.kp3; i2.drivers.kp24], [q.f107; q.f107Last81; q.kpDelayed3h; q.kpMean24h]);
+            tc.verifyEqual([i2.drivers.f107; i2.drivers.f107Last81; i2.drivers.kpDelayed3h; i2.drivers.kpMean24h], [q.f107; q.f107Last81; q.kpDelayed3h; q.kpMean24h]);
+            tc.verifyEqual([i2.drivers.f107bar; i2.drivers.kp3; i2.drivers.kp24], [q.f107Last81; q.kpDelayed3h; q.kpMean24h], 'the deprecated names carry the same values');
             tc.verifyEqual(i2.drivers.source, "spaceWeather");
             % refusals, each paired with the call that must succeed
             e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
-            d1 = struct('f107', 80, 'f107bar', 80, 'kp3', 3, 'kp24', 3);
+            d1 = struct('f107', 80, 'f107Last81', 80, 'kpDelayed3h', 3, 'kpMean24h', 3);
             tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", e1, [0; 0; 149.9e3], [], 'Drivers', d1), 'NonGravForces:density:inputRange');
             tc.verifyTrue(NonGravForces.env.density("dtm2020", e1, [0; 0; 150e3], [], 'Drivers', d1) > 0, '150 km is DTM2020 and evaluates');
             tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', struct('f107', 80, 'f107a', 80, 'ap', 4)), 'NonGravForces:density:inputDrivers');
             tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], []), 'NonGravForces:density:inputDrivers');
-            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', setfield(d1, 'kp3', NaN)), 'NonGravForces:density:numericNaN'); %#ok<SFLD>
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', setfield(d1, 'kpDelayed3h', NaN)), 'NonGravForces:density:numericNaN'); %#ok<SFLD>
         end
         function densityContract(tc)
             ep = referenceSystem.mjdToEpoch([58849.5; 58849.6], "UTC"); lla = [0 0.1; 0 0.2; 490e3 500e3];
@@ -276,12 +277,12 @@ classdef tNgfEnv < NgfTestCase
             tables = NonGravForces.io.igrfCoefficients(fullfile(tc.root, 'data', 'igrf', 'igrf14coeffs.txt'));
             tc.verifyErrorId(@() M(tables, r), 'NonGravForces:magneticField:inputCoefficients');
             tc.verifyErrorId(@() M(tc.igrf, r(1:2, :)), 'NonGravForces:magneticField:inputShape');
-            tc.verifyErrorId(@() M(tc.igrf, r, 'Rotation', eye(2)), 'NonGravForces:magneticField:inputShape');
+            tc.verifyErrorId(@() M(tc.igrf, r, 'RotationFromItrs', eye(2)), 'NonGravForces:magneticField:inputShape');
             tc.verifyErrorId(@() M(tc.igrf, r, 'MaxDegree', 14), 'NonGravForces:magneticField:inputRange');
             tc.verifyErrorId(@() M(tc.igrf, r, 'MaxDegree', 0), 'NonGravForces:magneticField:inputRange');
             tc.verifyErrorId(@() M(tc.igrf, [r zeros(3, 1)]), 'NonGravForces:magneticField:inputRange');
             tc.verifyErrorId(@() M(tc.igrf, [NaN; 0; 7e6]), 'NonGravForces:magneticField:numericNaN');
-            tc.verifyErrorId(@() M(tc.igrf, r, 'Rotation', nan(3)), 'NonGravForces:magneticField:numericNaN');
+            tc.verifyErrorId(@() M(tc.igrf, r, 'RotationFromItrs', nan(3)), 'NonGravForces:magneticField:numericNaN');
         end
         function eclipseFactorContract(tc)
             % at 490 km the penumbra spans 67.97..68.51 deg from the anti-Sun point (b -/+ a); 68.25 is inside it
@@ -294,12 +295,10 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(NonGravForces.env.eclipseFactor(r, repmat(s, 1, 3)), nu, 'a 3xK Sun equals the broadcast 3x1');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r(1:2, :), s), 'NonGravForces:eclipseFactor:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, [s s]), 'NonGravForces:eclipseFactor:inputShape');
-            % since 2026-12-04 (numerics review N-001) solaarsCF maps the oblateness along the SPIN AXIS ('SpinAxis',
-            % default GCRS z) and no longer reads 'EclipticNormal'; a given one is still checked to be unit
-            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputEclipticNormal');
+            % solaarsCF maps the oblateness along the SPIN AXIS ('SpinAxis', default GCRS z); the deprecated
+            % 'EclipticNormal' is not read (eclipseFactorDeprecatedEclipticNormalContract)
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'SpinAxis', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputSpinAxis');
             [nuS, infoS] = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF");
-            tc.verifyEqual(NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0.6; 0.8]), nuS, 'EclipticNormal is no longer used');
             tc.verifySize(nuS, [1 3]); tc.verifyEqual(nuS(1), 0); tc.verifyTrue(nuS(2) > 0 && nuS(2) < 1); tc.verifyEqual(nuS(3), 1);
             ell = referenceSystem.ellipsoidParameters("WGS84");
             tc.verifyEqual(infoS.solaars.clampedCount, 0); tc.verifyEqual(infoS.solaars.oblatenessScale, repmat(ell.a / ell.b, 1, 3), 'a/b_p = a/b with the Sun in the equator');
@@ -319,8 +318,9 @@ classdef tNgfEnv < NgfTestCase
             % knocke's optional rotation: the identity leaves the latitude in the frame of r, bitwise; misuse is refused
             tI = NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(2));
             tc.verifyEqual(tI.albedo, t.albedo); tc.verifyEqual(tI.lat_rad, t.lat_rad);
-            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputCeres');
-            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("pointSource", ep, [], r, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputRotation');
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("pointSource", ep, [], r, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:inputRotation');
+            tc.verifyEqual([t.latitudeKind tI.latitudeKind p.latitudeKind], ["geocentric" "geocentric" "none"], 'the kind of lat_rad');
             % ceres: the same cap tiles on the 20 km reference sphere, the measured fields in place of Knocke's
             [tC, rC] = deal(NonGravForces.env.earthRadiance("ceres", ep, [12 24], r, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(2)), r);
             tc.verifyEqual(tC.M, 288); tc.verifySize(tC.albedo, [288 2]); tc.verifySize(tC.exitanceLw_W_m2, [288 2]); tc.verifyEmpty(tC.emissivity);
@@ -330,8 +330,9 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEmpty(t.exitanceLw_W_m2); tc.verifyEmpty(p.exitanceLw_W_m2);
             E = @(varargin) NonGravForces.env.earthRadiance(varargin{:});
             tc.verifyErrorId(@() E("ceres", ep, [12 24], rC), 'NonGravForces:earthRadiance:inputCeres');
-            tc.verifyErrorId(@() E("ceres", ep, [12 24], rC, 'Ceres', tc.cer), 'NonGravForces:earthRadiance:inputCeres');
-            tc.verifyErrorId(@() E("ceres", ep, [12 24], rC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputCeres');
+            tc.verifyErrorId(@() E("ceres", ep, [12 24], rC, 'Ceres', tc.cer), 'NonGravForces:earthRadiance:inputRotation');
+            tc.verifyErrorId(@() E("ceres", ep, [12 24], rC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputRotation');
+            tc.verifyEqual(tC.latitudeKind, "geodetic", 'the ceres grid is read at the geodetic latitude');
             tc.verifyErrorId(@() E("ceres", ep, [12 24], rC, 'Ceres', rmfield(tc.cer, 'rsdt'), 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:inputCeres');
             tc.verifyErrorId(@() E("knocke", ep, [12 24], rC, 'Ceres', tc.cer), 'NonGravForces:earthRadiance:inputCeres');
             tc.verifyErrorId(@() E("ceres", referenceSystem.mjdToEpoch([58870; 58849.5], "UTC"), [12 24], rC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:dataRange');
@@ -399,6 +400,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(sC.M, 1 + 2 * 288); tc.verifyTrue(all(sC.P(:) >= 0)); tc.verifyEqual(sC.meta.erpBackend, "ceres");
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, oC), 'NonGravForces:earthRadiance:inputCeres');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "erp.backend", "none"), 'Ceres', tc.cer), 'NonGravForces:radiationSources:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "erp.backend", "none"), 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:radiationSources:inputRotation');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"), 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:earthRadiance:inputCeres');
         end
         function buildMexContract(tc)
@@ -482,7 +484,7 @@ classdef tNgfEnv < NgfTestCase
             % printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of
             % checkhwm14.f90, whose fixed inputs are transcribed below from that driver. Through THIS unit: epoch,
             % GCRS position, rotation, geodetic conversion and the rotation of the wind back are all in the loop.
-            % Quiet columns use 'Disturbed', false; total columns 'Ap'. Rows the unit cannot pose are left out and
+            % Quiet columns use 'Disturbed', false; total columns 'Ap3h'. Rows the unit cannot pose are left out and
             % named: the two poles (north and east undefined by a position), day 0 (no such date), local times
             % whose UT the driver pushes past 86400 s (a date interface normalises them into the next day), and the
             % surface row (a point on the ellipsoid comes back from the geodetic round trip a nanometre below it,
@@ -517,7 +519,7 @@ classdef tNgfEnv < NgfTestCase
                 end
                 for i = find(keep)
                     iq = tc.hwmAt(eop, doy(i), sec(i), la(i), lo(i), h(i), 'Disturbed', false);
-                    it = tc.hwmAt(eop, doy(i), sec(i), la(i), lo(i), h(i), 'Ap', ap(i));
+                    it = tc.hwmAt(eop, doy(i), sec(i), la(i), lo(i), h(i), 'Ap3h', ap(i));
                     q = iq.hwm14.northEast_m_s; t = it.hwm14.northEast_m_s;
                     worst = max([worst, abs(q' - tab(i, 2:3)), abs(t' - tab(i, 6:7)), abs((t - q)' - tab(i, 4:5)) / 2]);
                     rows = rows + 1;
@@ -694,7 +696,7 @@ classdef tNgfEnv < NgfTestCase
             C = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'solaars_cf_coefficients.csv'), 'TextType', 'string');
             O = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'solaars_oracle.csv'));
             rS = [-O.rR_Mm' * 1e6; O.rE_Mm' * 1e6; zeros(1, height(O))];
-            [nuS, infoS] = NonGravForces.env.eclipseFactor(rS, [tc.au; 0; 0], 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            [nuS, infoS] = NonGravForces.env.eclipseFactor(rS, [tc.au; 0; 0], 'Model', "solaarsCF");
             tc.verifyEqual(infoS.solaars.rE_Mm, O.rE_Mm', 'AbsTol', 1e-12); tc.verifyEqual(infoS.solaars.rR_Mm, O.rR_Mm', 'AbsTol', 1e-12);
             tc.verifyBoundAndRecord("SOLAARS-CF vs Python restatement of eq. 3.86", max(abs(nuS - O.nu')), 1e-14, "-", "same coefficients, tanh/exp rounding");
             tc.verifyEqual(height(C), 8); tc.verifyEqual(C.b1(1), 0.1715); tc.verifyEqual(C.b4(8), -0.1318); tc.verifyEqual(C.b3(4), 6.385);
@@ -813,6 +815,18 @@ classdef tNgfEnv < NgfTestCase
             rho = NonGravForces.env.density("exponential", ep, [0 0; 0 0; 450e3 510e3], [], 'Exponential', p);
             tc.verifyEqual(rho(1), 3e-12);
             tc.verifyBoundAndRecord("exponential density one scale height", abs(rho(2) - 3e-12 / exp(1)) / 3e-12, 4 * eps, "rel", "exp and a multiply");
+            % msis00's local solar time goes over unwrapped (-12..36 h), as in the compiled right-hand side. The C uses it
+            % only through sin/cos(0.2618 lst), and 24 x 0.2618 misses 2 pi by 1.47e-5 rad: wrapping would move rho by
+            % this much (the help quotes the number).
+            sw = NonGravForces.io.spaceWeather(fullfile(tc.root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
+            [ut, lon] = meshgrid(0:3600:82800, -175:10:175); K = numel(ut);
+            e = referenceSystem.daySecondToEpoch([repmat(58849, K, 1) ut(:)], "UTC");
+            lla = [deg2rad(repmat(30, 1, K)); deg2rad(lon(:)'); repmat(490e3, 1, K)];
+            [rU, ~, ~, iU] = NonGravForces.env.density("msis00", e, lla, sw);
+            rW = NonGravForces.env.density("msis00", e, lla, sw, 'LocalSolarTime_h', mod(iU.msisInput.lst_h, 24));
+            tc.verifyTrue(any(iU.msisInput.lst_h < 0) && any(iU.msisInput.lst_h >= 24), 'the grid must reach both sides of [0, 24) h');
+            tc.verifyBoundAndRecord("msis00 rho, local time wrapped to [0, 24) h vs unwrapped", max(abs(rW ./ rU - 1)), 3e-5, "rel", ...
+                "the model's hr = 0.2618 is not pi/12; measured 1.3e-5 at 490 km");
         end
         function magneticFieldPrecision(tc)
             % Degree 1 IS a dipole: B = mu0/(4 pi) [3 (m . rhat) rhat - m] / r^3 with the moment vector
@@ -837,7 +851,7 @@ classdef tNgfEnv < NgfTestCase
             % SOLAARS-CF limits: deep umbra (rE 6.0 Mm) and clear of the atmosphere (rE 7.0 Mm) at rR 2.56 Mm (490 km orbit):
             % the sigmoids saturate, so nu and 1 - nu are below 1e-12 there; the day side is exactly 1.
             rL = [-2.56e6 -2.56e6 +2.56e6; 0 0 0; 6.0e6 7.0e6 6.4e6];
-            nuL = NonGravForces.env.eclipseFactor(rL, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            nuL = NonGravForces.env.eclipseFactor(rL, s, 'Model', "solaarsCF");
             tc.verifyBoundAndRecord("SOLAARS-CF umbra limit", nuL(1), 1e-12, "-", "three saturated sigmoids");
             tc.verifyBoundAndRecord("SOLAARS-CF full-light limit", 1 - nuL(2), 1e-12, "-", "");
             tc.verifyEqual(nuL(3), 1, 'day side');
@@ -929,10 +943,10 @@ classdef tNgfEnv < NgfTestCase
             % The gateway loops over epochs, so a batch equals the same epochs one at a time, bitwise.
             ep = referenceSystem.mjdToEpoch(58849 + (0:5)' / 6, "UTC");
             lla = [deg2rad([-80 -30 0 20 60 89]); deg2rad([0 60 120 180 240 300]); (480:4:500) * 1e3];
-            d = struct('f107', 71, 'f107bar', 70, 'kp3', [0 1 2 3 4 5], 'kp24', 2);
+            d = struct('f107', 71, 'f107Last81', 70, 'kpDelayed3h', [0 1 2 3 4 5], 'kpMean24h', 2);
             [rho, sp, T] = NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', d);
             for k = 1:6
-                dk = d; dk.kp3 = d.kp3(k);
+                dk = d; dk.kpDelayed3h = d.kpDelayed3h(k);
                 ek = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
                 [r1, s1, t1] = NonGravForces.env.density("dtm2020", ek, lla(:, k), [], 'Drivers', dk);
                 tc.verifyEqual([r1; s1; t1], [rho(k); sp(:, k); T(:, k)], sprintf('epoch %d batched vs alone', k));
@@ -956,9 +970,9 @@ classdef tNgfEnv < NgfTestCase
         function magneticFieldVectorization(tc)
             r = [[6861.2e3; 0; 0] [1e6; -3e6; 6e6] [0; 0; -7e6] [3e6; 3e6; 5.5e6]];
             M = referenceSystem.rotationFromQuaternion([cos([0.1 0.5 0.9 1.3]); sin([0.1 0.5 0.9 1.3]); zeros(2, 4)]);
-            B = NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M);
+            B = NonGravForces.env.magneticField(tc.igrf, r, 'RotationFromItrs', M);
             for k = 1:4
-                tc.verifyEqual(NonGravForces.env.magneticField(tc.igrf, r(:, k), 'Rotation', M(:, :, k)), B(:, k), sprintf('column %d batched vs alone', k));
+                tc.verifyEqual(NonGravForces.env.magneticField(tc.igrf, r(:, k), 'RotationFromItrs', M(:, :, k)), B(:, k), sprintf('column %d batched vs alone', k));
             end
         end
         function eclipseFactorVectorization(tc)
@@ -966,8 +980,8 @@ classdef tNgfEnv < NgfTestCase
             nuAll = NonGravForces.env.eclipseFactor(r, s);
             one = arrayfun(@(k) NonGravForces.env.eclipseFactor(r(:, k), s(:, k)), 1:size(r, 2));
             tc.verifyEqual(nuAll, one);
-            nuSAll = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
-            oneS = arrayfun(@(k) NonGravForces.env.eclipseFactor(r(:, k), s(:, k), 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]), 1:size(r, 2));
+            nuSAll = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF");
+            oneS = arrayfun(@(k) NonGravForces.env.eclipseFactor(r(:, k), s(:, k), 'Model', "solaarsCF"), 1:size(r, 2));
             tc.verifyEqual(nuSAll, oneS);
         end
         function earthRadianceClimatologyVectorization(tc)
@@ -1046,15 +1060,15 @@ classdef tNgfEnv < NgfTestCase
             R = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
             rG = reshape(pagemtimes(R, reshape(rI, 3, 1, 3)), 3, 3);
             here = pwd;
-            [~, info] = NonGravForces.env.wind("hwm14", ep, rG, zeros(3, 3), 'Eop', eop, 'Ap', [4 4 400]);
+            [~, info] = NonGravForces.env.wind("hwm14", ep, rG, zeros(3, 3), 'Eop', eop, 'Ap3h', [4 4 400]);
             tc.verifyEqual(pwd, here, 'the current folder must survive the call');
             tc.verifyTrue(all(isfinite(info.hwm14.northEast_m_s(:))) && all(abs(info.hwm14.northEast_m_s(:)) < 1000));
             e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
-            [~, i600] = NonGravForces.env.wind("hwm14", e1, rG(:, 2) * 1.02, zeros(3, 1), 'Eop', eop, 'Ap', 4);
+            [~, i600] = NonGravForces.env.wind("hwm14", e1, rG(:, 2) * 1.02, zeros(3, 1), 'Eop', eop, 'Ap3h', 4);
             tc.verifyTrue(all(isfinite(i600.hwm14.northEast_m_s)), 'above the model''s top it still answers');
             % HWM14 does not return for a negative altitude (measured in a standalone build): refused before the model
             below = R(:, :, 1) * referenceSystem.geodeticToCartesian([10 20 -1], 'Ellipsoid', "WGS84", 'AngleUnit', "deg")';
-            tc.verifyErrorId(@() NonGravForces.env.wind("hwm14", e1, below, zeros(3, 1), 'Eop', eop, 'Ap', 4), 'NonGravForces:wind:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.wind("hwm14", e1, below, zeros(3, 1), 'Eop', eop, 'Ap3h', 4), 'NonGravForces:wind:inputRange');
         end
         function densityDtm2020Robustness(tc)
             % The edges of the drivers and of the position all evaluate to finite positive densities, and a
@@ -1062,10 +1076,10 @@ classdef tNgfEnv < NgfTestCase
             e = referenceSystem.mjdToEpoch(58849.5 * ones(4, 1), "UTC");
             lla = [deg2rad([90 -90 0 0]); 0 0 0 0; 490e3 490e3 150e3 1500e3];
             for kp = [0 9]
-                rho = NonGravForces.env.density("dtm2020", e, lla, [], 'Drivers', struct('f107', 65, 'f107bar', 65, 'kp3', kp, 'kp24', kp));
+                rho = NonGravForces.env.density("dtm2020", e, lla, [], 'Drivers', struct('f107', 65, 'f107Last81', 65, 'kpDelayed3h', kp, 'kpMean24h', kp));
                 tc.verifyTrue(all(isfinite(rho) & rho > 0), sprintf('Kp %d at the poles, at 150 km and at 1500 km', kp));
             end
-            d = struct('f107', 70, 'f107bar', 70, 'kp3', 2, 'kp24', 2);
+            d = struct('f107', 70, 'f107Last81', 70, 'kpDelayed3h', 2, 'kpMean24h', 2);
             e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
             r0 = NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', d, 'LocalSolarTime_h', 0);
             r24 = NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', d, 'LocalSolarTime_h', 24);
@@ -1109,9 +1123,9 @@ classdef tNgfEnv < NgfTestCase
                 tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [60; -70; 400e3], [], 'Drivers', d), 'NonGravForces:density:inputRange');
                 tc.verifyErrorId(@() NonGravForces.env.density(m, ep, [0; 0; -1e3], [], 'Drivers', d), 'NonGravForces:density:inputRange');
             end
-            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107bar', 150, 'kp3', -1, 'kp24', 2)), 'NonGravForces:density:inputRange');
-            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', -1, 'f107bar', 150, 'kp3', 1, 'kp24', 2)), 'NonGravForces:density:inputRange');
-            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [2; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107bar', 150, 'kp3', 1, 'kp24', 2)), 'NonGravForces:density:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107Last81', 150, 'kpDelayed3h', -1, 'kpMean24h', 2)), 'NonGravForces:density:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [0; 0; 490e3], [], 'Drivers', struct('f107', -1, 'f107Last81', 150, 'kpDelayed3h', 1, 'kpMean24h', 2)), 'NonGravForces:density:inputRange');
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, [2; 0; 490e3], [], 'Drivers', struct('f107', 150, 'f107Last81', 150, 'kpDelayed3h', 1, 'kpMean24h', 2)), 'NonGravForces:density:inputRange');
             % A driver in range that the backend cannot evaluate (f107 = 1e6: msis00 Inf, msis21 NaN) is caught by
             % the screen on the OUTPUT, the NaN policy's last line.
             for m = ["msis00" "msis21"]
@@ -1165,7 +1179,8 @@ classdef tNgfEnv < NgfTestCase
             % the contradictions: a grid to a backend that does not read it, and a backend without its grid
             tc.verifyErrorId(@() f("knocke", ep, [4 8], r, 'Climatology', clm), 'NonGravForces:earthRadiance:inputClimatology');
             tc.verifyErrorId(@() f("ceresClimatology", ep, [4 8], r, 'RotationItrsToGcrs', tc.eyes(1)), 'NonGravForces:earthRadiance:inputClimatology');
-            tc.verifyErrorId(@() f("ceresClimatology", ep, [4 8], r, 'Climatology', clm), 'NonGravForces:earthRadiance:inputClimatology');
+            tc.verifyErrorId(@() f("ceresClimatology", ep, [4 8], r, 'Climatology', clm), 'NonGravForces:earthRadiance:inputRotation');
+            tc.verifyEqual(f("ceresClimatology", ep, [4 8], r, 'Climatology', clm, 'RotationItrsToGcrs', tc.eyes(1)).latitudeKind, "geocentric", 'the climatology grid is geocentric');
             % the two files are separate products and only this check pairs them
             bad = clm; bad.longwave.lat_deg = bad.longwave.lat_deg * 0.9;
             tc.verifyErrorId(@() f("ceresClimatology", ep, [4 8], r, 'Climatology', bad, 'RotationItrsToGcrs', tc.eyes(1)), 'NonGravForces:earthRadiance:inputClimatology');
@@ -1227,15 +1242,12 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.lunarEclipse", true), 'Sun', sun), 'NonGravForces:radiationSources:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, [NaN; 0; 0; 0], NonGravForces.Options("standard")), 'NonGravForces:radiationSources:numericNaN');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("precise")), 'NonGravForces:radiationSources:depKernel');
-            % solaarsCF through the ephemeris path and the caller path. Since 2026-12-04 (numerics review N-001) the
-            % oblateness is mapped along the spin axis, so the caller path no longer needs 'EclipticNormal' (until then
-            % it was refused without one); a given one changes nothing.
+            % solaarsCF through the ephemeris path and the caller path; the caller path needs no spin axis (GCRS z by
+            % default) and the deprecated 'EclipticNormal' changes nothing (radiationSourcesDeprecatedEclipticNormalContract).
             sSol = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"));
             tc.verifyEqual(sSol.meta.eclipse.model, "solaarsCF"); tc.verifyTrue(sSol.nu >= 0 && sSol.nu <= 1);
             sSol2 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun);
             tc.verifyEqual(sSol2.nu, 0, 'the anti-solar point is deep umbra in SOLAARS-CF too');
-            sSol3 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun, 'EclipticNormal', [0; 0.6; 0.8]);
-            tc.verifyEqual(sSol3.P, sSol2.P, 'EclipticNormal is no longer used');
             % a non-unit quaternion is normalised by referenceSystem: directions agree to 1e-15
             s1 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"), 'Sun', sun);
             s2 = NonGravForces.env.radiationSources(ep, r, 2 * q, NonGravForces.Options("standard"), 'Sun', sun);
@@ -1271,10 +1283,11 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("co-rotation removed and added back", max(abs(vc - vn), [], 'all') / max(abs(vn), [], 'all'), 1e-15, "-", "two roundings of a 7.6 km/s velocity; measured 1.3e-16");
             % A rotation passed in (Model computes it once) is the rotation computed here: bitwise.
             [Rg, Rdg] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
-            [vg, ig] = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {Rg, Rdg});
+            [vg, ig] = NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', Rg, 'RotationRateItrsToGcrs', Rdg);
             tc.verifyEqual(vg, NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop), 'a given rotation must reproduce the computed one bitwise');
             tc.verifyEqual(ig.corotation_m_s, i1.corotation_m_s);
-            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {Rg}), "NonGravForces:wind:inputRotation");
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', Rg), "NonGravForces:wind:inputRotation");
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', Rg(:, :, 2:end), 'RotationRateItrsToGcrs', Rdg(:, :, 2:end)), "NonGravForces:wind:inputRotation");
         end
         function windHwm14Metamorphic(tc)
             % The model wind is additive: hwm14 minus corotation is exactly the model wind; quiet plus DWM07 is the total
@@ -1285,8 +1298,8 @@ classdef tNgfEnv < NgfTestCase
             vc = NonGravForces.env.wind("corotation", e, r(:, idx), v(:, idx), 'Eop', eop);
             [vh, ih] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Disturbed', false);
             tc.verifyBoundAndRecord("hwm14 minus corotation is the model wind", max(abs(vc - vh - ih.hwm14.gcrs_m_s), [], 'all'), 1e-9, "m/s", "(v - c) - (v - c - w) = w, three roundings of a 7.6 km/s velocity");
-            [~, iq] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 30);
-            [~, iq2] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 30);
+            [~, iq] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap3h', 30);
+            [~, iq2] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap3h', 30);
             tc.verifyEqual(iq2.hwm14.northEast_m_s, iq.hwm14.northEast_m_s, 'repeated calls at the same inputs are bitwise (no internal cursor)');
             tc.verifyNotEqual(iq.hwm14.northEast_m_s, ih.hwm14.northEast_m_s, 'ap 30 must add a disturbance wind at 490 km');
         end
@@ -1296,9 +1309,9 @@ classdef tNgfEnv < NgfTestCase
             % densities derived with high-fidelity satellite models.
             e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
             f = [70 120 180];
-            rho = arrayfun(@(x) NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', struct('f107', x, 'f107bar', x, 'kp3', 2, 'kp24', 2)), f);
+            rho = arrayfun(@(x) NonGravForces.env.density("dtm2020", e1, [0; 0; 490e3], [], 'Drivers', struct('f107', x, 'f107Last81', x, 'kpDelayed3h', 2, 'kpMean24h', 2)), f);
             tc.verifyTrue(all(diff(rho) > 0), 'density rises with F10.7');
-            rh = arrayfun(@(h) NonGravForces.env.density("dtm2020", e1, [0; 0; h], [], 'Drivers', struct('f107', 70, 'f107bar', 70, 'kp3', 2, 'kp24', 2)), [300 400 500] * 1e3);
+            rh = arrayfun(@(h) NonGravForces.env.density("dtm2020", e1, [0; 0; h], [], 'Drivers', struct('f107', 70, 'f107Last81', 70, 'kpDelayed3h', 2, 'kpMean24h', 2)), [300 400 500] * 1e3);
             tc.verifyTrue(all(diff(rh) < 0), 'density falls with altitude');
             sw = NonGravForces.io.spaceWeather(fullfile(tc.root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
             [lat, lon] = meshgrid(deg2rad(-80:20:80), deg2rad(0:45:315));
@@ -1340,7 +1353,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("dipole field is even in position", max(vecnorm(NonGravForces.env.magneticField(tc.igrf, -r, 'MaxDegree', 1) - B1) ./ vecnorm(B1)), 1e-15, "-", "cos and sin of phi + pi and of pi - theta");
             tc.verifyBoundAndRecord("dipole field falls as r^-3", max(vecnorm(NonGravForces.env.magneticField(tc.igrf, 2 * r, 'MaxDegree', 1) - B1 / 8) ./ vecnorm(B1)), 1e-15, "-", "an exact power of two");
             M = referenceSystem.rotationFromQuaternion([cos([0.4 1.1]); zeros(1, 2); sin([0.4 1.1]); zeros(1, 2)]);
-            [Bm, info] = NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M);
+            [Bm, info] = NonGravForces.env.magneticField(tc.igrf, r, 'RotationFromItrs', M);
             tc.verifyEqual(Bm, reshape(pagemtimes(M, reshape(info.itrs_T, 3, 1, 2)), 3, 2), 'the rotation is applied to the Earth-fixed field and to nothing else');
             tc.verifyBoundAndRecord("rotation preserves the intensity", max(abs(vecnorm(Bm) - info.intensity_T) ./ info.intensity_T), 1e-15, "-", "an orthogonal matrix");
         end
@@ -1364,7 +1377,7 @@ classdef tNgfEnv < NgfTestCase
             % widened the modelled shadow by ~8 s per edge on GRACE-FO (alignment run 41187770368).
             sAu = [tc.au; 0; 0];
             rE = linspace(6.30e6, 6.50e6, 2001); rSw = [-2.56e6 * ones(1, 2001); rE; zeros(1, 2001)];
-            nuS = NonGravForces.env.eclipseFactor(rSw, sAu, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            nuS = NonGravForces.env.eclipseFactor(rSw, sAu, 'Model', "solaarsCF");
             tc.verifyTrue(all(diff(nuS) >= 0), 'SOLAARS-CF monotone in rE');
             % tails of the tanh sum 100 km inside / outside the geometric limb (fit tails, not physics): measured 2026-09-07
             tc.verifyBoundAndRecord("SOLAARS-CF tail 100 km inside the limb", nuS(1), 1e-4, "-", "");
@@ -1373,7 +1386,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("SOLAARS-CF derivative jump (C1 proxy, 100 m steps)", max(abs(diff(d1))) / max(abs(d1)), 1e-2, "-", "smooth tanh sum: second difference small against the slope");
             ell = referenceSystem.ellipsoidParameters("WGS84"); sO = ell.a / ell.b;
             rPar = [-2.56e6 * ones(1, 2001); zeros(1, 2001); rE / sO];
-            nuP = NonGravForces.env.eclipseFactor(rPar, sAu, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            nuP = NonGravForces.env.eclipseFactor(rPar, sAu, 'Model', "solaarsCF");
             tc.verifyBoundAndRecord("SOLAARS-CF oblateness scaling relation", max(abs(nuP - nuS)), 1e-9, "-", "rE/sO*sO rounding through steep sigmoids (slope ~1e-4 per m)");
             nuCn = NonGravForces.env.eclipseFactor(rSw, sAu);
             [~, iS] = min(abs(nuS - 0.5)); [~, iC] = min(abs(nuCn - 0.5));
@@ -1382,7 +1395,7 @@ classdef tNgfEnv < NgfTestCase
             % above the equatorial radius in the ecliptic plane and above the polar radius along the normal (the
             % projected spin axis). The inverted mapping of 2026-09-07..10-31 put the polar limb 21 km too high.
             rN = [-2.56e6 * ones(1, 2001); zeros(1, 2001); rE];
-            nuN = NonGravForces.env.eclipseFactor(rN, sAu, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 1]);
+            nuN = NonGravForces.env.eclipseFactor(rN, sAu, 'Model', "solaarsCF");
             [~, iN] = min(abs(nuN - 0.5));
             tc.verifyBoundAndRecord("SOLAARS-CF limb height above b (normal) vs above a (ecliptic)", abs((rE(iN) - ell.b) - (rE(iS) - ell.a)), 500, "m", ...
                 "same atmosphere both ways; 100 m grid plus the height scaled by b/a (~0.1 km); the inverted mapping gave 42.5 km");
@@ -1480,7 +1493,7 @@ classdef tNgfEnv < NgfTestCase
             % HWM14 over the co-rotation for the 600-epoch arc: the geodetic conversion and 600 model calls on top of the
             % same rotation. Measured see last_run; budget 3x the 2026-09-15 figure.
             [ep, r, ~, eop, v] = tc.sampleState();
-            q = tc.speedRatio(@() NonGravForces.env.wind("hwm14", ep, r, v, 'Eop', eop, 'Ap', 15), @() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop));
+            q = tc.speedRatio(@() NonGravForces.env.wind("hwm14", ep, r, v, 'Eop', eop, 'Ap3h', 15), @() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop));
             tc.verifyBoundAndRecord("wind hwm14 / corotation time ratio, 600 epochs", q, 6, "-", "measured 1.76 on 2026-09-15; budget 3x");
         end
         function densitySpeed(tc)
@@ -1641,7 +1654,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifySize(f, [1 3]); tc.verifyTrue(all(f > 0 & isfinite(f)));
             tc.verifyErrorId(@() NonGravForces.env.densityScale(files(2), sw), 'NonGravForces:densityScale:inputSatellites');
             tc.verifyErrorId(@() NonGravForces.env.densityScale(files([1 3]), sw), 'NonGravForces:densityScale:inputSatellites');
-            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Model', "exponential"), 'NonGravForces:densityScale:inputModel');
+            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'DensityModel', "exponential"), 'NonGravForces:densityScale:inputModel');
             % a TOLEOS density beside the Swarm files is refused, not dropped (2026-10-31)
             toleos = string(fullfile(tc.root, 'data', 'samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
             tc.verifyErrorId(@() NonGravForces.env.densityScale([files toleos], sw), 'NonGravForces:densityScale:inputSatellites');
@@ -1691,7 +1704,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(S.nUsed(:, 2)', nU);
             tc.verifyEqual(S.hLow_m(2), (h(1) + h(3)) / 2, 'RelTol', 1e-14);
             tc.verifyEqual(S.hHigh_m(2), h(2), 'RelTol', 1e-14);
-            tc.verifyEqual(S.low(2), exp((log(f(1)) + log(f(3))) / 2), 'RelTol', 1e-14);
+            tc.verifyEqual(S.factorLow(2), exp((log(f(1)) + log(f(3))) / 2), 'RelTol', 1e-14);
         end
     end
     methods (Test, TestTags = {'precision'})
@@ -1701,9 +1714,9 @@ classdef tNgfEnv < NgfTestCase
             S = tc.swarmScale();
             e = referenceSystem.daySecondToEpoch([S.day' repmat(43200, 3, 1)], "UTC");
             fl = S.at(e, S.hLow_m); fh = S.at(e, S.hHigh_m);
-            err = max(abs([fl ./ S.low, fh ./ S.high] - 1));
+            err = max(abs([fl ./ S.factorLow, fh ./ S.factorHigh] - 1));
             tc.verifyBoundAndRecord("densityScale.at at the bracket heights / bracket factors - 1", err, 8 * eps, "-", "exp(log(x)) round trip");
-            tc.verifyEqual(S.low, sqrt(S.factor(1, :) .* S.factor(3, :)), 'RelTol', 8 * eps, 'the lower factor is the geometric mean of A and C');
+            tc.verifyEqual(S.factorLow, sqrt(S.factor(1, :) .* S.factor(3, :)), 'RelTol', 8 * eps, 'the lower factor is the geometric mean of A and C');
         end
     end
     methods (Test, TestTags = {'vectorization'})
@@ -1729,7 +1742,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyTrue(all(isnan(S.factor), 'all'));
             tc.verifyErrorId(@() S.at(referenceSystem.mjdToEpoch(58849.5, "UTC"), 490e3), 'NonGravForces:densityScale:dataDay');
             S2 = NonGravForces.env.densityScale(files([1 2]), sw);
-            tc.verifyEqual(S2.satellite, ["A" "B"]); tc.verifyEqual(S2.low, S2.factor(1, :), 'RelTol', 4 * eps);
+            tc.verifyEqual(S2.satellite, ["A" "B"]); tc.verifyEqual(S2.factorLow, S2.factor(1, :), 'RelTol', 4 * eps);
             % an epoch in GPS time is put on its UTC day: 2020-01-02T00:00:10 GPS is still 2020-01-01 in UTC
             Sall = tc.swarmScale();
             eG = referenceSystem.daySecondToEpoch([58850 10], "GPS");
@@ -1748,7 +1761,7 @@ classdef tNgfEnv < NgfTestCase
             [S, files, sw] = tc.swarmScale();
             e = referenceSystem.daySecondToEpoch([S.day' repmat(43200, 3, 1)], "UTC");
             fm = S.at(e, (S.hLow_m + S.hHigh_m) / 2);
-            tc.verifyEqual(fm, sqrt(S.low .* S.high), 'RelTol', 1e-12);
+            tc.verifyEqual(fm, sqrt(S.factorLow .* S.factorHigh), 'RelTol', 1e-12);
             Sr = NonGravForces.env.densityScale(files([3 1 2]), sw);
             tc.verifyEqual(Sr.factor, S.factor);
             S1 = NonGravForces.env.densityScale(files, sw, 'Stride', 2);
@@ -1777,7 +1790,7 @@ classdef tNgfEnv < NgfTestCase
             % a fallback that is not a driver scale, or was formed for another model, is refused
             tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Fallback', S), 'NonGravForces:densityScale:inputFallback');
             tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Fallback', struct('x', 1)), 'NonGravForces:densityScale:inputFallback');
-            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Model', "msis21", 'Fallback', D), 'NonGravForces:densityScale:inputFallback');
+            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'DensityModel', "msis21", 'Fallback', D), 'NonGravForces:densityScale:inputFallback');
             % the day the plain scale refuses (2020-01-05) the combined one takes from the fallback, and says so
             e = referenceSystem.daySecondToEpoch([58849 43200; 58853 43200], "UTC");
             tc.verifyErrorId(@() S.at(e, [490e3 490e3]), 'NonGravForces:densityScale:dataDay');
@@ -1845,7 +1858,7 @@ classdef tNgfEnv < NgfTestCase
             f = S.at(e, [490e3 490e3 490e3]);
             tc.verifySize(f, [1 3]); tc.verifyTrue(all(f > 0.2 & f < 2));
             tc.verifySize(S.drivers(e), [8 3]);
-            tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(sw, cls, 'Model', "msis21"), 'NonGravForces:densityDriverScale:inputModel');
+            tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(sw, cls, 'DensityModel', "msis21"), 'NonGravForces:densityDriverScale:inputModel');
             tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(cls, sw), 'NonGravForces:densityDriverScale:inputFamily');
             clsAbs = cls; clsAbs.adjusted = false;      % the flux not adjusted to 1 AU (2026-10-31)
             tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(sw, clsAbs), 'NonGravForces:densityDriverScale:inputFamily');
@@ -2144,6 +2157,143 @@ classdef tNgfEnv < NgfTestCase
             r = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
             tc.verifyTrue(r.sourcesPresent, strjoin(r.sources, ", "));
             tc.verifyTrue(contains(string(fileread(r.sourceDir + filesep + "msis_calc.F90")), "! fresh"));
+        end
+    end
+
+    % ===================================================================== renamed interfaces (1.1.0): one test per deprecated alias
+    methods (Test, TestTags = {'contract'})
+        function windDeprecatedRotationContract(tc)
+            % 'Rotation', {R, Rdot} is the deprecated spelling of RotationItrsToGcrs + RotationRateItrsToGcrs: it warns
+            % once and gives the new names' result bitwise; together they are refused.
+            [ep, r, ~, eop, v] = tc.sampleState();
+            [R, Rdot] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
+            [vNew, iNew] = NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot);
+            [vOld, iOld] = tc.verifyWarning(@() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {R, Rdot}), ...
+                'NonGravForces:wind:deprecatedName');
+            tc.verifyEqual(vOld, vNew); tc.verifyEqual(iOld.corotation_m_s, iNew.corotation_m_s);
+            tc.verifyThat(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R, Rdot}), ...
+                matlab.unittest.constraints.IssuesWarnings({'NonGravForces:wind:deprecatedName'}, 'Exactly', true), 'one warning per call');
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R, Rdot}, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot), ...
+                'NonGravForces:wind:inputRotation');
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R}), 'NonGravForces:wind:inputRotation');
+        end
+        function windDeprecatedApContract(tc)
+            % 'Ap' is the deprecated spelling of 'Ap3h' (the 3-hour ap, not the daily Ap): it warns and gives Ap3h's result.
+            [ep, r, ~, eop, v] = tc.sampleState();
+            idx = 1:100:600;
+            e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+            [vNew, iNew] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap3h', 12);
+            [vOld, iOld] = tc.verifyWarning(@() NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 12), 'NonGravForces:wind:deprecatedName');
+            tc.verifyEqual(vOld, vNew); tc.verifyEqual(iOld.hwm14, iNew.hwm14);
+            tc.verifyErrorId(@() NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 12, 'Ap3h', 12), 'NonGravForces:wind:inputAp');
+        end
+        function magneticFieldDeprecatedRotationContract(tc)
+            % 'Rotation' is the deprecated spelling of 'RotationFromItrs'.
+            r = [[6.8e6; 1e6; 2e6] [-3e6; 2e6; 5.5e6]];
+            M = referenceSystem.rotationFromQuaternion([cos([0.4 1.1]); zeros(1, 2); sin([0.4 1.1]); zeros(1, 2)]);
+            [Bn, in] = NonGravForces.env.magneticField(tc.igrf, r, 'RotationFromItrs', M);
+            [Bo, io] = tc.verifyWarning(@() NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M), 'NonGravForces:magneticField:deprecatedName');
+            tc.verifyEqual(Bo, Bn); tc.verifyEqual(rmfield(io, 'provenance'), rmfield(in, 'provenance'));
+            tc.verifyErrorId(@() NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M, 'RotationFromItrs', M), 'NonGravForces:magneticField:inputShape');
+        end
+        function eclipseFactorDeprecatedEclipticNormalContract(tc)
+            % 'EclipticNormal' is not read (the oblateness is mapped along the spin axis); passing it warns, changes
+            % nothing, and a non-unit one is still refused. Removed in 2.0.0.
+            r = [-(6378137 + 490e3) * cosd([0 68.25 90]); 0 0 0; (6378137 + 490e3) * sind([0 68.25 90])]; s = [tc.au; 0; 0];
+            nuS = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF");
+            nuE = tc.verifyWarning(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0.6; 0.8]), ...
+                'NonGravForces:eclipseFactor:deprecatedName');
+            tc.verifyEqual(nuE, nuS, 'EclipticNormal is not used');
+            w = warning('off', 'NonGravForces:eclipseFactor:deprecatedName'); tc.addTeardown(@() warning(w));
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputEclipticNormal');
+        end
+        function radiationSourcesDeprecatedEclipticNormalContract(tc)
+            % radiationSources warns with its own identifier (once: eclipseFactor's is not repeated) and is unchanged.
+            ep = referenceSystem.mjdToEpoch(58849.5, "UTC"); r = [-6.88e6; 0; 0]; q = [1; 0; 0; 0]; sun = [tc.au; 0; 0];
+            o = NonGravForces.Options("standard", "srp.eclipse", "solaarsCF");
+            s0 = NonGravForces.env.radiationSources(ep, r, q, o, 'Sun', sun);
+            f = @() NonGravForces.env.radiationSources(ep, r, q, o, 'Sun', sun, 'EclipticNormal', [0; 0.6; 0.8]);
+            tc.verifyThat(f, matlab.unittest.constraints.IssuesWarnings({'NonGravForces:radiationSources:deprecatedName'}, 'Exactly', true));
+            before = warning('query', 'NonGravForces:eclipseFactor:deprecatedName');
+            w = warning('off', 'NonGravForces:radiationSources:deprecatedName'); tc.addTeardown(@() warning(w));
+            s1 = f();
+            tc.verifyEqual(s1.P, s0.P); tc.verifyEqual(s1.dir, s0.dir); tc.verifyEqual(s1.nu, s0.nu);
+            tc.verifyEqual(warning('query', 'NonGravForces:eclipseFactor:deprecatedName').state, before.state, 'the eclipseFactor warning state is restored');
+        end
+        function densityDtm2020DeprecatedDriversContract(tc)
+            % dtm2020's Drivers take spaceWeather's names; f107bar, kp3 and kp24 are deprecated aliases (one warning
+            % per call, the same result bitwise); a driver under both names is refused.
+            [ep, lla, drv, lst] = tc.dtmBenchmark();
+            [rho, sp, T, info] = NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', drv, 'LocalSolarTime_h', lst);
+            old = struct('f107', drv.f107, 'f107bar', drv.f107Last81, 'kp3', drv.kpDelayed3h, 'kp24', drv.kpMean24h);
+            f = @() NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', old, 'LocalSolarTime_h', lst);
+            tc.verifyThat(f, matlab.unittest.constraints.IssuesWarnings({'NonGravForces:density:deprecatedName'}, 'Exactly', true));
+            w = warning('off', 'NonGravForces:density:deprecatedName'); tc.addTeardown(@() warning(w));
+            [rho2, sp2, T2, info2] = f();
+            tc.verifyEqual(rho2, rho); tc.verifyEqual(sp2, sp); tc.verifyEqual(T2, T); tc.verifyEqual(info2.drivers, info.drivers);
+            tc.verifyEqual([info.drivers.f107bar; info.drivers.kp3; info.drivers.kp24], [info.drivers.f107Last81; info.drivers.kpDelayed3h; info.drivers.kpMean24h]);
+            both = old; both.f107Last81 = drv.f107Last81;
+            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', both, 'LocalSolarTime_h', lst), 'NonGravForces:density:inputDrivers');
+        end
+        function densityScaleDeprecatedModelContract(tc)
+            % 'Model' is the deprecated spelling of 'DensityModel'; S.low and S.high are the deprecated names of
+            % S.factorLow and S.factorHigh and hold the same values.
+            [S, files, sw] = tc.swarmScale();
+            So = tc.verifyWarning(@() NonGravForces.env.densityScale(files, sw, 'Model', "msis00"), 'NonGravForces:densityScale:deprecatedName');
+            tc.verifyEqual(rmfield(So, ["at" "source" "provenance"]), rmfield(S, ["at" "source" "provenance"])); tc.verifyEqual(So.provenance.optionHash, S.provenance.optionHash);
+            e = referenceSystem.daySecondToEpoch([58849 0; 58850 43200], "UTC");
+            tc.verifyEqual(So.at(e, [480e3 490e3]), S.at(e, [480e3 490e3]));
+            tc.verifyEqual(S.low, S.factorLow); tc.verifyEqual(S.high, S.factorHigh);
+            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Model', "msis00", 'DensityModel', "msis00"), 'NonGravForces:densityScale:inputModel');
+        end
+        function densityDriverScaleDeprecatedModelContract(tc)
+            % 'Model' is the deprecated spelling of 'DensityModel'.
+            [S, sw, cls] = tc.driverScale();
+            So = tc.verifyWarning(@() NonGravForces.env.densityDriverScale(sw, cls, 'Model', "msis00"), 'NonGravForces:densityDriverScale:deprecatedName');
+            tc.verifyEqual(rmfield(So, ["at" "drivers" "provenance"]), rmfield(S, ["at" "drivers" "provenance"])); tc.verifyEqual(So.provenance.optionHash, S.provenance.optionHash);
+            e = referenceSystem.daySecondToEpoch([58849 0; 58850 43200], "UTC");
+            tc.verifyEqual(So.at(e, [490e3 490e3]), S.at(e, [490e3 490e3]));
+            tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(sw, cls, 'Model', "msis00", 'DensityModel', "msis00"), 'NonGravForces:densityDriverScale:inputModel');
+        end
+        function windGivenRotationContract(tc)
+            % A caller that gives the rotation and its rate needs no 'Eop' (nothing reads it then), and gets the
+            % computed rotation's result bitwise.
+            [ep, r, ~, eop, v] = tc.sampleState();
+            [R, Rdot] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
+            vG = NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot);
+            tc.verifyEqual(vG, NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop));
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationRateItrsToGcrs', Rdot), 'NonGravForces:wind:inputRotation');
+        end
+        function radiationSourcesSpinAxisContract(tc)
+            % 'SpinAxis' reaches eclipseFactor: the solaarsCF factor is eclipseFactor's with the same axis.
+            [ep, r] = tc.sampleState();
+            idx = 1:60:600;
+            e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
+            p = [0; sind(0.5); cosd(0.5)];                      % a deliberately tilted axis, so that it shows
+            o = NonGravForces.Options("standard", "srp.eclipse", "solaarsCF", "erp.backend", "none");
+            sP = NonGravForces.env.radiationSources(e, r(:, idx), repmat([1; 0; 0; 0], 1, numel(idx)), o, 'SpinAxis', p);
+            rs = referenceSystem.geocentricBodyState("sun", e);
+            [nuE, infoE] = NonGravForces.env.eclipseFactor(r(:, idx), rs, 'Model', "solaarsCF", 'SpinAxis', p);
+            tc.verifyEqual(sP.nu, nuE); tc.verifyEqual(sP.meta.eclipse.solaars, infoE.solaars);
+            s0 = NonGravForces.env.radiationSources(e, r(:, idx), repmat([1; 0; 0; 0], 1, numel(idx)), o);
+            tc.verifyNotEqual(sP.meta.eclipse.solaars.oblatenessScale, s0.meta.eclipse.solaars.oblatenessScale, 'the tilted axis is not the default');
+        end
+    end
+    methods (Test, TestTags = {'robustness'})
+        function windGivenRotationRobustness(tc)
+            % A given rotation cannot be checked against the epochs without computing it again, but a rotation that
+            % is not finite or not orthonormal gives a wrong relative velocity, and is refused.
+            [ep, r, ~, eop, v] = tc.sampleState();
+            [R, Rdot] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
+            Rn = R; Rn(1, 1, 3) = NaN;
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', Rn, 'RotationRateItrsToGcrs', Rdot), 'NonGravForces:wind:numericNaN');
+            Rdn = Rdot; Rdn(2, 1, 1) = Inf;
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdn), 'NonGravForces:wind:numericNaN');
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', 2 * R, 'RotationRateItrsToGcrs', Rdot), 'NonGravForces:wind:inputRotation');
+            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', pagetranspose(Rdot), 'RotationRateItrsToGcrs', Rdot), 'NonGravForces:wind:inputRotation');
+            % a rotation of other epochs passes (stated in the help): R one hour later moves the co-rotation by
+            % 2 pi / 24 of its direction -- the check is shape, finiteness and orthonormality, not the epochs
+            tc.verifyWarningFree(@() NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', R(:, :, [2:end 1]), 'RotationRateItrsToGcrs', Rdot(:, :, [2:end 1])));
         end
     end
 end

@@ -40,17 +40,13 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %                  the projected spin axis, so
 %                    rE^2 = |rEvec|^2 + (a^2 - b^2) (p.rEvec)^2 / b_p^2
 %                  (rEvec = r - (r.s)s), i.e. the component along the projected
-%                  spin axis stretched by a/b_p. p is 'SpinAxis' (default the z
-%                  axis of the frame of r: GCRS z). Until 2026-12-04 the stretch
-%                  was a/b along the ECLIPTIC NORMAL, which is not the projected
-%                  spin axis (up to 23.4 deg off at the equinoxes, and the true
-%                  flattening is smaller near the solstices): 8.5 km in rE on the
-%                  shadow boundary, +-1.2 s per edge on a polar orbit (numerics
-%                  review N-001); until 2026-10-31 the in-ecliptic part was
-%                  stretched, an inverted flattening that widened the shadow ~8 s
-%                  per edge. Smooth (C^inf). The day side (rR <= 0) is full
+%                  spin axis stretched by the silhouette's axis ratio a/b_p. p is
+%                  'SpinAxis' (default the z axis of the frame of r: GCRS z).
+%                  Smooth (C^inf). The day side (rR <= 0) is full
 %                  light; rR is clamped to the fit domain 2-45 Mm and the clamp
 %                  count is reported.
+%                  Changed 2026-12-04: the stretch acts along the projected spin
+%                  axis (it acted along the ecliptic normal before: +-1.2 s per edge).
 %
 % INPUT ARGUMENTS
 %   Name     Size      Type    Units  Description
@@ -65,13 +61,14 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   Moon            3xK|3x1   double  m      Earth -> Moon vector; adds the lunar factor.
 %                                            Default [] (no lunar shadow).
 %   SpinAxis        3xK|3x1   double  -      Unit vector of the Earth's spin axis in the
-%                                            frame of r; solaarsCF only. Default [0;0;1],
-%                                            the GCRS z axis (0.11 deg from the CIP in
-%                                            2020; its effect on rE in ACCURACY).
-%   EclipticNormal  3xK|3x1   double  -      NO LONGER USED (since 2026-12-04, solaarsCF
-%                                            maps the oblateness along the spin axis).
-%                                            Accepted for compatibility and checked to
-%                                            be a finite real unit 3xK / 3x1. Default [].
+%                                            frame of r; solaarsCF only. For a GCRS r it is
+%                                            p = R(:, 3, k) of R = referenceSystem.
+%                                            rotationItrsToGcrs (the ITRS z axis in the GCRS).
+%                                            Default [0;0;1], the GCRS z axis (0.11 deg from
+%                                            the CIP in 2020; its effect on rE in ACCURACY).
+%   EclipticNormal  3xK|3x1   double  -      NOT USED; deprecated since 1.1.0 and removed in
+%                                            2.0.0 (warns when given). Still checked to be a
+%                                            finite real unit 3xK / 3x1. Default [].
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -80,9 +77,9 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   info     1x1   struct  -      .model, .earth (1xK Earth factor), .moon (1xK
 %                                 or []), .radiusEarth_m, .radiusMoon_m,
 %                                 .radiusSun_m, .solaars (struct rR_Mm, rE_Mm
-%                                 1xK, oblatenessScale 1xK = a/b_p, the apparent
-%                                 flattening seen from the Sun, clampedCount;
-%                                 solaarsCF only), .provenance.
+%                                 1xK, oblatenessScale 1xK = a/b_p, the axis ratio
+%                                 of the Earth's silhouette seen from the Sun (>= 1),
+%                                 clampedCount; solaarsCF only), .provenance.
 %
 % ACCURACY
 %   The conical formula treats the two discs in the tangent plane (small
@@ -107,8 +104,7 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   7.5 s early at entry and late at exit (7.6 s at the equinoxes, 6.4 s at
 %   the solstices, where the polar limb seen from the Sun is 18 km below a),
 %   about the duration of the penumbra itself (7.8 s); measured with an
-%   independent re-implementation of "conical" in the review of 2026-11-12
-%   (HANDOVER O-57) and in the numerics review of 2026-12. solaarsCF models
+%   independent re-implementation of "conical". solaarsCF models
 %   the oblateness. The Sun is a uniform disc.
 %   SOLAARS-CF: the thesis quotes a curve-fit residual below 3 % of nu against
 %   the full SOLAARS model (Fig. 3.30); the coefficients here were transcribed
@@ -121,22 +117,23 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   a to 5e-9 m, and the 50 % crossing on a polar 490 km orbit at beta 0
 %   agrees with the fit evaluated at the exact rE to 1e-3 s (measured,
 %   tNgfEnv/eclipseFactorSolaarsSilhouetteReference): the mapping adds no nu
-%   error of its own beyond the fit residual. The ecliptic-normal map it
-%   replaced was off by up to 0.086 in nu at beta 0 and 0.164 at beta 30 deg
-%   (equinox), +-1.2 s per edge at the equinoxes and solstices, 0.05 s
-%   between them. Taking the GCRS z axis for the spin axis instead of the
+%   error of its own beyond the fit residual. Taking the GCRS z axis for the spin axis instead of the
 %   CIP (0.11 deg apart in 2020) moves rE by at most 41 m (measured, about
 %   15 ms at the edges). Outside the fit domain (rR < 2 Mm, i.e. very low
 %   orbits near the terminator, or rR > 45 Mm beyond GEO) the coefficients
 %   are held at the domain edge.
 %
 % ERRORS
-%   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon or EclipticNormal not 3xK / 3x1
+%   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon, SpinAxis (solaarsCF) or
+%                                                    EclipticNormal not 3xK / 3x1
 %   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun, Moon, SpinAxis or EclipticNormal
-%   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in a position
+%   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon, SpinAxis (solaarsCF) or
+%                                                    EclipticNormal
 %   NonGravForces:eclipseFactor:inputEclipticNormal  EclipticNormal given and not unit
 %   NonGravForces:eclipseFactor:inputSpinAxis        SpinAxis not unit (solaarsCF)
 %   referenceSystem:*                                propagated unwrapped
+%   WARNINGS
+%   NonGravForces:eclipseFactor:deprecatedName       EclipticNormal passed (not used; removed in 2.0.0)
 %
 % REFERENCES
 %   Montenbruck O., Gill E. (2000) Satellite Orbits, Springer, sect. 3.4.2, eqs 3.79-3.87.
@@ -177,15 +174,17 @@ info.model = options.Model;
 info.radiusEarth_m = ell.a;
 info.radiusSun_m = c.Rsun;
 info.radiusMoon_m = c.Rmoon;
-if ~isempty(options.EclipticNormal)                % no longer used; checked for compatibility
+tolUnit = 1e-6;                                    % a direction's norm may depart from 1 by this much
+if ~isempty(options.EclipticNormal)                % not used; checked as before, removed in 2.0.0
+    warning("NonGravForces:eclipseFactor:deprecatedName", "'EclipticNormal' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'SpinAxis' (solaarsCF), or drop it");
     e = localExpand(unit, options.EclipticNormal, K, "EclipticNormal");
-    if any(abs(vecnorm(e) - 1) > 1e-6)
-        NonGravForces.fail(unit, "inputEclipticNormal", "EclipticNormal must be unit vectors (norm off by %.2e) -> normalise, or drop it (no longer used)", max(abs(vecnorm(e) - 1)));
+    if any(abs(vecnorm(e) - 1) > tolUnit)
+        NonGravForces.fail(unit, "inputEclipticNormal", "EclipticNormal must be unit vectors (norm off by %.2e) -> normalise, or drop it (not used)", max(abs(vecnorm(e) - 1)));
     end
 end
 if options.Model == "solaarsCF"
     p = localExpand(unit, options.SpinAxis, K, "SpinAxis");
-    if any(abs(vecnorm(p) - 1) > 1e-6)
+    if any(abs(vecnorm(p) - 1) > tolUnit)
         NonGravForces.fail(unit, "inputSpinAxis", "SpinAxis must be unit vectors (norm off by %.2e) -> normalise", max(abs(vecnorm(p) - 1)));
     end
     [info.earth, info.solaars] = localSolaars(r, r_sun, p, ell.a, ell.b);
@@ -206,6 +205,7 @@ info.provenance = NonGravForces.provenance("env.eclipseFactor", 'Options', struc
 end
 
 function v = localExpand(unit, v, K, name)
+%LOCALEXPAND A 3xK or 3x1 input as 3xK, refused when malformed or not finite.
 if ~(ismatrix(v) && size(v, 1) == 3 && any(size(v, 2) == [1 K]))
     NonGravForces.fail(unit, "inputShape", "%s must be 3xK (K = %d) or 3x1, got %s -> one column per epoch or one for all", name, K, mat2str(size(v)));
 end
@@ -232,7 +232,7 @@ switch model
         a = asin(min(1, Rsun ./ nd));
         b = asin(min(1, Rb ./ ns));
         % separation angle by atan2: well conditioned at the small angles of the penumbra, where
-        % acos of a cosine near 1 loses ~1e-12 (measured 8e-12 in nu, 2026-09-07)
+        % acos of a cosine near 1 loses ~1e-12 (measured 8e-12 in nu)
         cc = atan2(vecnorm(cross(d, s, 1)), sum(d .* s, 1));
         full = cc >= a + b;
         umbra = cc <= b - a;
@@ -246,7 +246,7 @@ switch model
             y = sqrt(max(0, ap.^2 - x.^2));
             % lens area with the two arcs written as atan2 of the shared half-chord y: acos((c-x)/b) with
             % (c-x)/b within 2e-3 of 1 (Earth's disc 250x the Sun's) amplified rounding to 3e-11 in nu
-            % (measured 2026-09-07); atan2(y, c-x) is well conditioned there and equal in exact arithmetic.
+            % (measured); atan2(y, c-x) is well conditioned there and equal in exact arithmetic.
             A = ap.^2 .* atan2(y, x) + bp.^2 .* atan2(y, cp - x) - cp .* y;
             nu(partial) = 1 - A ./ (pi * ap.^2);
         end
@@ -259,17 +259,17 @@ function [nu, sol] = localSolaars(r, rs, p, aE, bE)
 Rhat = rs ./ vecnorm(rs);                          % Earth -> Sun unit vector, 3xK
 rR = -sum(r .* Rhat, 1);                           % eq. 3.80: distance behind the terminator plane [m]
 rEvec = r + rR .* Rhat;                            % eq. 3.81: r - (r.R)R
-% eq. 3.85 as an EXACT map (numerics review N-001, 2026-12-04): the spheroid's silhouette seen along Rhat is an
+% eq. 3.85 as an EXACT map: the spheroid's silhouette seen along Rhat is an
 % ellipse with semi-axes a and b_p = sqrt(b^2 + (a^2 - b^2) (p.Rhat)^2) along the projected spin axis;
 % stretching that component by a/b_p maps the silhouette onto the fit's sphere of radius a. With
 % (p_perp.rEvec)^2 = (p.rEvec)^2 / (1 - (p.Rhat)^2) the stretch term is (a^2 - b^2) (p.rEvec)^2 / b_p^2,
-% regular at every Sun declination. Until 2026-12-04 the ECLIPTIC NORMAL was stretched by a/b (8.5 km in rE).
+% regular at every Sun declination.
 sd = sum(p .* Rhat, 1);                            % sine of the Sun's declination w.r.t. the spin axis
 rEz = sum(p .* rEvec, 1);                          % component of rEvec along the spin axis
 ab2 = (aE - bE) * (aE + bE);                       % a^2 - b^2
 bp2 = bE * bE + ab2 * (sd .* sd);                  % b_p^2, the silhouette's semi-minor axis squared
 rE = sqrt(sum(rEvec .* rEvec, 1) + ab2 * (rEz .* rEz) ./ bp2) / 1e6;   % in Mm
-sO = aE ./ sqrt(bp2);                              % apparent flattening a/b_p (eq. 3.84's a/b at sd = 0)
+sO = aE ./ sqrt(bp2);                              % the silhouette's axis ratio a/b_p (eq. 3.84's a/b at sd = 0)
 rRm = rR / 1e6;
 lo = 2.0; hi = 45.0;                               % the fit domain of the thesis (2000-45000 km)
 clamped = rRm > 0 & (rRm < lo | rRm > hi);

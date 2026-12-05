@@ -2,7 +2,7 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %MAGNETICFIELD IGRF main geomagnetic field at Earth-fixed positions, in tesla, Earth-fixed or rotated to any frame.
 %
 %   B = NonGravForces.env.magneticField(coeff, rItrs)
-%   B = NonGravForces.env.magneticField(coeff, rItrs, 'Rotation', M)          % e.g. ITRS -> body
+%   B = NonGravForces.env.magneticField(coeff, rItrs, 'RotationFromItrs', M)  % e.g. ITRS -> body
 %   [B, info] = NonGravForces.env.magneticField(coeff, rItrs, 'MaxDegree', 1)  % the dipole alone
 %
 %   Synthesises the internal field of a spherical-harmonic model -- IGRF-14 as
@@ -39,16 +39,19 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %                                expansion is not valid)
 %
 % NAME-VALUE ARGUMENTS
-%   Name       Size     Type    Units  Description
-%   ----       ----     ----    -----  -----------
-%   MaxDegree  1x1      double  -      Truncation degree, 1..coeff.nMax; default coeff.nMax
-%   Rotation   3x3|3x3xK double -      Maps Earth-fixed vectors to the frame B is returned in
-%                                      (default []: B stays Earth-fixed)
+%   Name              Size       Type    Units  Description
+%   ----              ----       ----    -----  -----------
+%   MaxDegree         1x1        double  -      Truncation degree, 1..coeff.nMax; default coeff.nMax
+%   RotationFromItrs  3x3|3x3xK  double  -      Maps Earth-fixed (ITRS) vectors to the frame B is
+%                                               returned in, e.g. R_body2gcrs' * R_itrs2gcrs for the
+%                                               body frame (default []: B stays Earth-fixed)
+%   Rotation          3x3|3x3xK  double  -      deprecated alias of RotationFromItrs (since 1.1.0,
+%                                               removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
 %   ----   ----  ----    -----  -----------
-%   B      3xK   double  T      Field vector, Earth-fixed or rotated by 'Rotation'
+%   B      3xK   double  T      Field vector, Earth-fixed or rotated by 'RotationFromItrs'
 %   info   1x1   struct  -      .itrs_T (3xK Earth-fixed), .northEastDown_T (3xK, geocentric local
 %                               frame: X north, Y east, Z down), .intensity_T (1xK),
 %                               .maxDegree, .year (coeff.year), .radius_m (1xK), .provenance
@@ -63,10 +66,13 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %
 % ERRORS
 %   NonGravForces:magneticField:inputCoefficients  coeff has no g/h at an epoch (pass 'Epoch' to io.igrfCoefficients)
-%   NonGravForces:magneticField:inputShape         rItrs not 3xK, or Rotation not 3x3 or 3x3xK
+%   NonGravForces:magneticField:inputShape         rItrs not 3xK, or RotationFromItrs not 3x3 or 3x3xK;
+%                                                  RotationFromItrs and Rotation together
 %   NonGravForces:magneticField:inputRange         |r| < 3480 km (inside the core, where the field's
 %                                                  sources are), or MaxDegree outside 1..nMax
-%   NonGravForces:magneticField:numericNaN         NaN/Inf in rItrs, the coefficients or Rotation
+%   NonGravForces:magneticField:numericNaN         NaN/Inf in rItrs, the coefficients or RotationFromItrs
+%   WARNINGS
+%   NonGravForces:magneticField:deprecatedName     'Rotation' passed (renamed RotationFromItrs)
 %
 % REFERENCES
 %   Alken P. et al. (2021) International Geomagnetic Reference Field: the thirteenth generation,
@@ -74,7 +80,8 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   (Schmidt semi-normalisation); Langel R.A. (1987) in Geomagnetism vol. 1, ch. 4 (the synthesis).
 %
 % EXAMPLE
-%   c = NonGravForces.io.igrfCoefficients("data/igrf/igrf14coeffs.txt", 'Epoch', 2020.0);
+%   root = fileparts(which('setupNonGravForces'));
+%   c = NonGravForces.io.igrfCoefficients(fullfile(root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
 %   B = NonGravForces.env.magneticField(c, [6861.2e3; 0; 0]);     % over the equator at 490 km
 %   norm(B) * 1e9                                                 % nT
 %
@@ -86,9 +93,17 @@ arguments
     coeff (1,1) struct
     rItrs double
     options.MaxDegree double = []
+    options.RotationFromItrs double = []
     options.Rotation double = []
 end
 unit = "magneticField";
+if ~isempty(options.Rotation)
+    if ~isempty(options.RotationFromItrs)
+        NonGravForces.fail(unit, "inputShape", "the rotation is given twice, as RotationFromItrs and as its deprecated alias Rotation -> pass RotationFromItrs only");
+    end
+    warning("NonGravForces:magneticField:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'RotationFromItrs'");
+    options.RotationFromItrs = options.Rotation;
+end
 if ~all(isfield(coeff, ["g" "h" "nMax" "year"])) || isempty(coeff.g) || ~isequal(size(coeff.g), size(coeff.h)) || size(coeff.g, 1) < 2
     NonGravForces.fail(unit, "inputCoefficients", "coeff must be io.igrfCoefficients(file, 'Epoch', t): the coefficients AT an epoch -> the tables alone have no time");
 end
@@ -109,7 +124,7 @@ end
 rad = vecnorm(rItrs);
 rCore = 3480e3;                                             % core-mantle boundary radius [m]
 if any(rad < rCore)
-    % the expansion converges only outside the sources (the core); at r = 1 m it returned 1e94 T (numerics review)
+    % the expansion converges only outside the sources (the core); at r = 1 m it would return 1e94 T
     NonGravForces.fail(unit, "inputRange", "|r| = %.0f m at column %d is inside the core (%.0f m), where the internal-field expansion is not valid -> check the position units (metres, ITRS)", ...
         rad(find(rad < rCore, 1)), find(rad < rCore, 1), rCore);
 end
@@ -118,7 +133,26 @@ x = rItrs(3, :) ./ rad;                                     % cos(theta)
 s = hypot(rItrs(1, :), rItrs(2, :)) ./ rad;                 % sin(theta) >= 0, exact 0 on the axis
 phi = atan2(rItrs(2, :), rItrs(1, :));
 g = coeff.g * 1e-9; h = coeff.h * 1e-9;                     % nT -> T, once
-% T(n+1, m+1, :) with P_n^m = s^m T_n^m (unnormalised Ferrers, no Condon-Shortley), and dT/dx.
+[T, dT] = localLegendre(x, N, K);
+[Br, Bt, Bp] = localSynthesis(T, dT, g, h, x, s, phi, a ./ rad, N, K);
+% local spherical (r, theta, phi) -> Earth-fixed Cartesian
+cp = cos(phi); sp = sin(phi);
+Bitrs = [Br .* s .* cp + Bt .* x .* cp - Bp .* sp; ...
+         Br .* s .* sp + Bt .* x .* sp + Bp .* cp; ...
+         Br .* x - Bt .* s];
+B = Bitrs;
+if ~isempty(options.RotationFromItrs)
+    B = localRotate(unit, options.RotationFromItrs, Bitrs, K);
+end
+if nargout > 1
+    info = struct('itrs_T', Bitrs, 'northEastDown_T', [-Bt; Bp; -Br], 'intensity_T', vecnorm(Bitrs), ...
+        'maxDegree', N, 'year', coeff.year, 'radius_m', rad);
+    info.provenance = NonGravForces.provenance("env.magneticField", 'Options', struct('MaxDegree', N, 'year', coeff.year, 'rotated', ~isempty(options.RotationFromItrs)));
+end
+end
+
+function [T, dT] = localLegendre(x, N, K)
+%LOCALLEGENDRE T(n+1, m+1, :) with P_n^m = s^m T_n^m (unnormalised Ferrers, no Condon-Shortley), and dT/dx.
 T = zeros(N + 1, N + 1, K); dT = zeros(N + 1, N + 1, K);
 x3 = reshape(x, 1, 1, K);
 for m = 0:N
@@ -133,8 +167,12 @@ for m = 0:N
         dT(n + 1, m + 1, :) = ((2 * n - 1) * (T(n, m + 1, :) + x3 .* dT(n, m + 1, :)) - (n + m - 1) * dT(n - 1, m + 1, :)) / (n - m);
     end
 end
+end
+
+function [Br, Bt, Bp] = localSynthesis(T, dT, g, h, x, s, phi, rho, N, K)
+%LOCALSYNTHESIS -grad V in local spherical components (r, theta, phi) [T], 1xK each, Schmidt semi-normalised.
+%   rho = a/|r|; the east component is formed as m s^(m-1) T, so nothing is divided by sin(theta).
 Br = zeros(1, K); Bt = zeros(1, K); Bp = zeros(1, K);
-rho = a ./ rad;
 for n = 1:N
     rn = rho .^ (n + 2);
     for m = 0:n
@@ -163,25 +201,15 @@ for n = 1:N
         Bp = Bp - rn .* m .* H .* PoverS;
     end
 end
-% local spherical (r, theta, phi) -> Earth-fixed Cartesian
-cp = cos(phi); sp = sin(phi);
-Bitrs = [Br .* s .* cp + Bt .* x .* cp - Bp .* sp; ...
-         Br .* s .* sp + Bt .* x .* sp + Bp .* cp; ...
-         Br .* x - Bt .* s];
-B = Bitrs;
-if ~isempty(options.Rotation)
-    M = options.Rotation;
-    if ~(isequal(size(M, 1:2), [3 3]) && (ismatrix(M) || size(M, 3) == K))
-        NonGravForces.fail(unit, "inputShape", "Rotation must be 3x3 or 3x3x%d -> got %s", K, mat2str(size(M)));
-    end
-    if any(~isfinite(M(:)))
-        NonGravForces.fail(unit, "numericNaN", "Rotation contains NaN/Inf -> check the attitude and the Earth orientation");
-    end
-    B = reshape(pagemtimes(M, reshape(Bitrs, 3, 1, K)), 3, K);
 end
-if nargout > 1
-    info = struct('itrs_T', Bitrs, 'northEastDown_T', [-Bt; Bp; -Br], 'intensity_T', vecnorm(Bitrs), ...
-        'maxDegree', N, 'year', coeff.year, 'radius_m', rad);
-    info.provenance = NonGravForces.provenance("env.magneticField", 'Options', struct('MaxDegree', N, 'year', coeff.year, 'rotated', ~isempty(options.Rotation)));
+
+function B = localRotate(unit, M, Bitrs, K)
+%LOCALROTATE The Earth-fixed field mapped by the caller's rotation (3x3, or 3x3xK one per epoch).
+if ~(isequal(size(M, 1:2), [3 3]) && (ismatrix(M) || size(M, 3) == K))
+    NonGravForces.fail(unit, "inputShape", "RotationFromItrs must be 3x3 or 3x3x%d -> got %s", K, mat2str(size(M)));
 end
+if any(~isfinite(M(:)))
+    NonGravForces.fail(unit, "numericNaN", "RotationFromItrs contains NaN/Inf -> check the attitude and the Earth orientation");
+end
+B = reshape(pagemtimes(M, reshape(Bitrs, 3, 1, K)), 3, K);
 end
