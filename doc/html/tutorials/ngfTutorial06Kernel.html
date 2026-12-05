@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 6 - Inside the kernel: one panel, one gas, one beam</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial06Kernel.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -264,7 +264,7 @@ fprintf(<span class="string">'%10s %12s %12s %8s\n'</span>, <span class="string"
 [aF, iF] = NonGravForces.kernel.accommodation(<span class="string">"fixed"</span>, sp, Tg, <span class="string">'Alpha'</span>, 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation(<span class="string">"pilinski2010"</span>, sp, Tg);
 [aW, iW] = NonGravForces.kernel.accommodation(<span class="string">"walker2014"</span>, sp, Tg, <span class="string">'SurfaceMass_amu'</span>, 263.3223);
-[aS, iSe] = NonGravForces.kernel.accommodation(<span class="string">"sesam"</span>, sp, Tg, <span class="string">'RelativeSpeed_ms'</span>, U);
+[aS, iSe] = NonGravForces.kernel.accommodation(<span class="string">"sesam"</span>, sp, Tg, <span class="string">'RelativeSpeed_m_s'</span>, U);
 warning(ws);
 fprintf(<span class="string">'%-13s %8s %9s %10s %10s\n'</span>, <span class="string">'model'</span>, <span class="string">'alpha'</span>, <span class="string">'coverage'</span>, <span class="string">'alpha_sub'</span>, <span class="string">'insideFit'</span>);
 fprintf(<span class="string">'%-13s %8.4f %9s %10s %10d\n'</span>, <span class="string">'fixed'</span>, aF.alpha, <span class="string">'-'</span>, <span class="string">'-'</span>, iF.insideFit);
@@ -407,7 +407,7 @@ total: compiled [8.783e-08 1.680e-08 3.278e-09], Model.accel [8.783e-08 1.680e-0
 <h2 id="10">Step 10 - Analytic partials against finite differences</h2>
 <p>
 <tt>kernel.partials(what, wrt, macro, ...)</tt> returns d(F_k)/d(parameter) for every panel, in the layout of the force, so <tt>assemble</tt> turns it into the derivative of the total force. It takes the same inputs as the force unit, by name. Two of the derivatives are trivial because the force is LINEAR in the parameter - a density scale (that is why <tt>app.densityInversion</tt> is a division, Tutorial 11) and a radiation pressure scale - and two are not: the accommodation alpha and the speed <tt>v_rel</tt>. Each is compared with a central difference of the force itself.</p>
-<pre class="codeinput">args = {<span class="string">'Rho'</span>, rho, <span class="string">'Species'</span>, sp, <span class="string">'T_K'</span>, Tg, <span class="string">'Vrel_body'</span>, vb, <span class="string">'Model'</span>, <span class="string">"sentman"</span>, <span class="string">'Alpha'</span>, alpha, <span class="string">'Tw_K'</span>, Tw};
+<pre class="codeinput">args = {<span class="string">'Rho_kg_m3'</span>, rho, <span class="string">'Species'</span>, sp, <span class="string">'T_K'</span>, Tg, <span class="string">'VrelBody_m_s'</span>, vb, <span class="string">'Model'</span>, <span class="string">"sentman"</span>, <span class="string">'Alpha'</span>, alpha, <span class="string">'Tw_K'</span>, Tw};
 drag = @(da, fU, fR) NonGravForces.kernel.assemble(NonGravForces.kernel.dragPanelForce(macro, rho * fR, sp * fR, Tg, <span class="keyword">...</span>
     vb * fU, <span class="string">'Model'</span>, <span class="string">"sentman"</span>, <span class="string">'Alpha'</span>, alpha + da, <span class="string">'Tw_K'</span>, Tw), macro);
 rel = @(x, y) norm(x - y) / norm(y);
@@ -427,8 +427,8 @@ fprintf(<span class="string">'%-28s %12.4e %12.1e\n'</span>, <span class="string
 </pre>
 <pre class="codeoutput">derivative of the force        |analytic|    rel. diff
 drag / alpha (N)               2.1537e-06      4.8e-08
-drag / |v_rel| (N per m/s)     1.1331e-09      1.2e-10
-drag / density scale (N)       5.1151e-06      9.8e-12
+drag / |v_rel| (N per m/s)     1.1331e-09      1.5e-10
+drag / density scale (N)       5.1151e-06      9.7e-12
 radiation / pressure scale     1.5581e-05      0.0e+00
 </pre>
 <p class="footer">
@@ -594,7 +594,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, Tg, 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, Tg);
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, Tg, 'SurfaceMass_amu', 263.3223);
-[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_ms', U);
+[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_m_s', U);
 warning(ws);
 fprintf('%-13s %8s %9s %10s %10s\n', 'model', 'alpha', 'coverage', 'alpha_sub', 'insideFit');
 fprintf('%-13s %8.4f %9s %10s %10d\n', 'fixed', aF.alpha, '-', '-', iF.insideFit);
@@ -718,7 +718,7 @@ end
 % force is LINEAR in the parameter - a density scale (that is why |app.densityInversion| is a
 % division, Tutorial 11) and a radiation pressure scale - and two are not: the accommodation
 % alpha and the speed |v_rel|. Each is compared with a central difference of the force itself.
-args = {'Rho', rho, 'Species', sp, 'T_K', Tg, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
+args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', Tg, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
 drag = @(da, fU, fR) NonGravForces.kernel.assemble(NonGravForces.kernel.dragPanelForce(macro, rho * fR, sp * fR, Tg, ...
     vb * fU, 'Model', "sentman", 'Alpha', alpha + da, 'Tw_K', Tw), macro);
 rel = @(x, y) norm(x - y) / norm(y);

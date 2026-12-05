@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 5 - The spacecraft: panels, shadows and wall temperatures</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial05SpacecraftGeometry.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -131,7 +131,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 <tt>geom.graceFO("C")</tt> transcribes the GRACE-FO handbook (JPL D-56935, Tables 4 and 5): eight plates in the Science Reference Frame (+X towards the K-band horn, i.e. towards the other satellite, +Z to nadir). The side panels slope at 50 deg and carry the solar arrays on their outer faces; their inner faces overhang the nadir plate. The S-band boom is left out: a flat plate cannot represent a cylinder (0.27 % of the area). Visible absorptivity absVis and infrared emissivity emisIR are per panel (each band's absorbed, specular and diffuse parts sum to 1), as is the heat capacity per area of the wall behind it (Woeske 2019, Table 6.1). The MASS is the handbook spacecraft mass, the inertia tensor is Table 4's.</p>
 <pre class="codeinput">macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
 P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', <span class="keyword">...</span>
-    macro.optIR(1, :)', macro.heatCapacity', <span class="string">'VariableNames'</span>, {<span class="string">'panel'</span>, <span class="string">'group'</span>, <span class="string">'area_m2'</span>, <span class="string">'normal'</span>, <span class="string">'absVis'</span>, <span class="string">'emisIR'</span>, <span class="string">'C_J_m2K'</span>});
+    macro.optIR(1, :)', macro.heatCapacity_J_m2K', <span class="string">'VariableNames'</span>, {<span class="string">'panel'</span>, <span class="string">'group'</span>, <span class="string">'area_m2'</span>, <span class="string">'normal'</span>, <span class="string">'absVis'</span>, <span class="string">'emisIR'</span>, <span class="string">'C_J_m2K'</span>});
 disp(P)
 fprintf(<span class="string">'%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n'</span>, macro.name, macro.n, sum(macro.A), <span class="keyword">...</span>
     macro.mass_kg, mat2str(diag(macro.inertia)', 6));
@@ -219,8 +219,8 @@ array absVis operating 0.65, not operating 0.72
 <pre class="codeinput">o = struct(<span class="string">'bus'</span>, struct(<span class="string">'vis'</span>, [0.34 0.40 0.26], <span class="string">'ir'</span>, [0.62 0.23 0.15]), <span class="string">'array'</span>, struct(<span class="string">'vis'</span>, [0.65 0.05 0.30], <span class="string">'ir'</span>, [0.81 0.03 0.16]));
 bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Name'</span>, <span class="string">"box"</span>, <span class="string">'Mass_kg'</span>, 500);
 wing = struct(<span class="string">'area_m2'</span>, {2, 2}, <span class="string">'normal'</span>, {[0; 0; -1], [0; 0; 1]}, <span class="string">'centroid_m'</span>, {[0; 2; 0], [0; 2; 0]}, <span class="string">'name'</span>, {<span class="string">"wingTop"</span>, <span class="string">"wingBottom"</span>});
-bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Array'</span>, wing(1));
-bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'Array'</span>, wing);
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'SolarArray'</span>, wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, <span class="string">'SolarArray'</span>, wing);
 fprintf(<span class="string">'box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n'</span>, bw.n, <span class="keyword">...</span>
     mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
 <span class="keyword">try</span>
@@ -240,9 +240,9 @@ selfShadow on the box-wing with arrays: NonGravForces:selfShadow:inputMacro (pol
 <li>"lut": the ray cast evaluated once at the nodes of a cube map on the sphere (<tt>'LutResolution'</tt> n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.</li>
 </ul>
 </div>
-<p>A table is built once and passed back as <tt>'Lut'</tt>; a reused table reports ITS OWN sample count in <tt>info.samples</tt>, whatever <tt>'Samples'</tt> says. Below, the nadir plate for directions tilted from straight down (+Z) towards +Y.</p>
+<p>A table is built once (<tt>'TableOnly', true</tt>) and passed back as <tt>'Lut'</tt>; a reused table reports ITS OWN sample count in <tt>info.samples</tt>, whatever <tt>'Samples'</tt> says. Below, the nadir plate for directions tilted from straight down (+Z) towards +Y.</p>
 <pre class="codeinput">kN = find([macro.panels.name] == <span class="string">"Nadir"</span>);
-lut = NonGravForces.geom.selfShadow(macro, [], <span class="string">'Method'</span>, <span class="string">"lut"</span>);
+lut = NonGravForces.geom.selfShadow(macro, [], <span class="string">'Method'</span>, <span class="string">"lut"</span>, <span class="string">'TableOnly'</span>, true);
 el = 0:5:85;
 dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
 fR = NonGravForces.geom.selfShadow(macro, dirs, <span class="string">'Plate'</span>, kN);
@@ -296,7 +296,7 @@ ylabel(<span class="string">'number-flux ratio (obstructed / free)'</span>), leg
 title(<span class="string">'Flow shadow per plate along the arc'</span>)
 </pre>
 <pre class="codeoutput">v_rel in the body frame: mean [-7588.7 366.0 106.1] m/s; gas temperature 764 K
-60 epochs: "lut" 0.07 s (lut); "table" 0.02 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
+60 epochs: "lut" 0.04 s (lut); "table" 0.01 s the first time (builds the grid), 0.002 s again; 0 fallback epochs
 nadir plate, atomic oxygen (speed ratio 8.5): beam 0.9661, number 0.9869, normal 0.9933, tangential 0.9869
 table vs lut, largest difference over every plate and species: number 2.8e-04, normal 2.1e-04, tangential 2.8e-04
 </pre>
@@ -339,7 +339,7 @@ StarboardInner     212..347     277..329                 14
 PortOuter          110..342     269..342                 17
 PortInner          212..232     225..227                 39
 Nadir              233..274     236..272                  1
-Zenith               0..210     189..210                 69
+Zenith               0..210     189..210                 70
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_04.png" alt=""> <p class="footer">
 <br>
@@ -387,7 +387,7 @@ Zenith               0..210     189..210                 69
 % handbook spacecraft mass, the inertia tensor is Table 4's.
 macro = NonGravForces.geom.graceFO("C");
 P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', ...
-    macro.optIR(1, :)', macro.heatCapacity', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
+    macro.optIR(1, :)', macro.heatCapacity_J_m2K', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
 disp(P)
 fprintf('%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n', macro.name, macro.n, sum(macro.A), ...
     macro.mass_kg, mat2str(diag(macro.inertia)', 6));
@@ -453,8 +453,8 @@ fprintf('array absVis operating %s, not operating %s\n', mat2str(unique(macro.op
 o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
 bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Name', "box", 'Mass_kg', 500);
 wing = struct('area_m2', {2, 2}, 'normal', {[0; 0; -1], [0; 0; 1]}, 'centroid_m', {[0; 2; 0], [0; 2; 0]}, 'name', {"wingTop", "wingBottom"});
-bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing(1));
-bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing);
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing);
 fprintf('box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n', bw.n, ...
     mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
 try
@@ -475,11 +475,11 @@ end
 % * "lut": the ray cast evaluated once at the nodes of a cube map on the sphere (|'LutResolution'|
 %   n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.
 %
-% A table is built once and passed back as |'Lut'|; a reused table reports ITS OWN sample count in
+% A table is built once (|'TableOnly', true|) and passed back as |'Lut'|; a reused table reports ITS OWN sample count in
 % |info.samples|, whatever |'Samples'| says. Below, the nadir plate for directions tilted from
 % straight down (+Z) towards +Y.
 kN = find([macro.panels.name] == "Nadir");
-lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut");
+lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true);
 el = 0:5:85;
 dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
 fR = NonGravForces.geom.selfShadow(macro, dirs, 'Plate', kN);

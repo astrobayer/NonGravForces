@@ -19,7 +19,7 @@ This is the first of the first-time tutorials of NonGravForces. It checks the in
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial01FirstSteps.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:38 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial01FirstSteps.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:33 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Check the installation}
 
@@ -33,15 +33,15 @@ disp(struct2table(rmfield(deps, {'setup', 'role'})))
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-NonGravForces 0.20.1 of 2026-11-09
+NonGravForces 1.0.0 of 2026-11-30
              name              required    present       version        minimum    comparable    belowMinimum
     _______________________    ________    _______    ______________    _______    __________    ____________
 
-    "referenceSystem"           true        true      "3.0.2"           "3.0"        true           false
-    "gracefoReading"            true        true      "1.4.0"           "1.1"        true           false
-    "gjToolbox"                 false       true      "0.2.1"           "0.1"        true           false
-    "timeSeriesPreparation"     false       true      "1.6.0"           "1.5"        true           false
-    "lsqvce"                    false       true      "7.0.1"           "7.0"        true           false
+    "referenceSystem"           true        true      "8.0.1"           "8.0"        true           false
+    "gracefoReading"            true        true      "3.0.0"           "3.0"        true           false
+    "gjToolbox"                 false       true      "0.13.0"          "0.11"       true           false
+    "timeSeriesPreparation"     false       true      "2.1.0"           "1.5"        true           false
+    "lsqvce"                    false       true      "8.0.2"           "8.0"        true           false
     "mice"                      false       true      "CSPICE_N0067"    "N0067"      false          false
 \end{lstlisting}
 
@@ -183,7 +183,7 @@ rmsOf = @(x) sqrt(mean(vecnorm(x) .^ 2));
 fprintf('|a| RMS %.3e m/s^2: drag %.3e, radiation %.3e, thermal %.3e\n', rmsOf(a), ...
     rmsOf(info.drag), rmsOf(info.radiation), rmsOf(info.thermal));
 fprintf('density %.3e kg/m^3 (observed scale %.3f), |v_rel| %.1f m/s\n', mean(info.rho), ...
-    mean(info.densityScale), mean(vecnorm(info.vrel_body)));
+    mean(info.densityFactor), mean(vecnorm(info.vrel_body)));
 t = (ep.sec(idx) - ep.sec(1))';
 figure
 ax = ["x (along track)" "y (cross track)" "z (radial)"];
@@ -244,12 +244,12 @@ Every number NonGravForces computes starts from a file somebody else wrote: the 
 \item how the star cameras are compared with the gyros (\texttt{geom.attitudeQuality}) and how TU Graz's attitude product is read (\texttt{AttitudeProvider.fromItsg});
 \item the four space-weather families (SW-All, SOLFSMY/DTCFILE, Kyoto Dst, CLS F30);
 \item how the Swarm and TOLEOS density files are read;
-\item where full data sets live (the data pool), where each product comes from (\texttt{fetchCatalog}), and how every result records where it came from (\texttt{provenance}).
+\item where full data sets live (the data pool), where each product comes from (\texttt{dataCatalog}), and how every result records where it came from (\texttt{provenance}).
 \end{itemize}
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Nothing is downloaded. Run time: about half a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial02ReadingData.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-11-30 21:37 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial02ReadingData.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:33 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The orbit: GNV1B, Earth-fixed in the file, inertial in the toolbox}
 
@@ -361,7 +361,7 @@ att_ctrl_2_5           27        1.353
 att_ctrl_2_6          140        7.054
 orb_ctrl_1              0        0.000
 orb_ctrl_2              0        0.000
-firings within the ACT1B excerpt at t = [250.090489029884 565.090486049652] s
+firings within the ACT1B excerpt at t = [250.090489 565.090486] s
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial02ReadingData/cell04_fig1.png}\end{center}
@@ -377,7 +377,7 @@ fprintf('MAS1B: %d samples, tank 1 %.3f kg, tank 2 %.3f kg, total %.3f kg\n', nu
 fprintf('handbook spacecraft mass GRACE-C %.3f kg, GRACE-D %.3f kg: ratio to the tank total %.1f\n', ...
     c.graceFO.massC, c.graceFO.massD, c.graceFO.massC / tank.total_kg(1));
 mC = NonGravForces.io.massModel("C");
-mV = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', em, 'GasMass_kg', tank.total_kg);
+mV = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', em, 'GasMass_kg', tank.total_kg);
 secDay = [(0:3600:82800)'; 86399];                    % every hour of the day, and its last second
 eDay = referenceSystem.daySecondToEpoch([58849 * ones(25, 1) secDay], "GPS");
 mt = mV.at(eDay);
@@ -422,7 +422,7 @@ xlabel('seconds since 2020-01-01 00:00:00 GPS')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-MAG1B: 600 records at 0.000499964 s, |B| 33.60 .. 36.75 microtesla, net torquer current up to 4.2 mA
+MAG1B: 600 records at 0.0005 s, |B| 33.60 .. 36.75 microtesla, net torquer current up to 4.2 mA
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial02ReadingData/cell06_fig1.png}\end{center}
@@ -532,20 +532,20 @@ CLS file adjusted to 1 AU: 1
 
 \subsection*{Step 9 - Thermosphere densities: Swarm and TOLEOS}
 
-ESA derives thermosphere densities from the orbits of Swarm A, B and C (POD-only, 30 s) and, in the TOLEOS project with TU Delft, from the accelerometers of CHAMP, GRACE and GRACE-FO (10 s). Both come as HAPI CSV files with the same columns, and \texttt{io.readSwarmDensity} reads both: epochs in UTC, geodetic latitude and longitude in rad and height in m, the density in kg/m\textsuperscript{3}, and in \texttt{aux} a validity flag and the satellite. They are OBSERVATIONS of the density - Tutorial 3 turns Swarm's into a daily correction of the model density and checks it against GRACE-FO's.
+ESA derives thermosphere densities from the orbits of Swarm A, B and C (POD-only, 30 s) and, in the TOLEOS project with TU Delft, from the accelerometers of CHAMP, GRACE and GRACE-FO (10 s). Both come as HAPI CSV files with the same columns, and \texttt{io.readHapiDensity} reads both: epochs in UTC, geodetic latitude and longitude in rad and height in m, the density in kg/m\textsuperscript{3}, and in \texttt{aux} a validity flag and the satellite. They are OBSERVATIONS of the density - Tutorial 3 turns Swarm's into a daily correction of the model density and checks it against GRACE-FO's.
 
 \begin{lstlisting}[style=tutcode]
 sat = ["A" "B" "C"];
 figure, hold on
 for k = 1:3
-    [eD, lla, rho, auxD] = NonGravForces.io.readSwarmDensity(f('samples', 'swarm', "SW_OPER_DNS" + sat(k) + "POD_2_2020-01-01_2020-01-03.csv"));
+    [eD, lla, rho, auxD] = NonGravForces.io.readHapiDensity(f('samples', 'swarm', "SW_OPER_DNS" + sat(k) + "POD_2_2020-01-01_2020-01-03.csv"));
     fprintf('Swarm %s: %d records (%d valid), mean height %.1f km, mean density %.3e kg/m^3\n', auxD.satellite, ...
         auxD.numRecords, nnz(auxD.valid), mean(lla(3, :)) / 1e3, mean(rho(auxD.valid)));
     td = (double(eD.day(:)') - 58849) * 24 + double(eD.sec(:)') / 3600;
     plot(td(auxD.valid), rho(auxD.valid), '.', 'MarkerSize', 3)
 end
 for name = ["CH_OPER_DNS_ACC_2_2008-01-01_00-06" "GR_OPER_DNS1ACC_2_2008-01-01_00-06" "GF_OPER_DNS1ACC_2_2020-01-01_00-06"]
-    [eD, lla, rho, auxD] = NonGravForces.io.readSwarmDensity(f('samples', 'toleos', name + ".csv"));
+    [eD, lla, rho, auxD] = NonGravForces.io.readHapiDensity(f('samples', 'toleos', name + ".csv"));
     fprintf('TOLEOS %-8s: %d records at %g s, mean height %.1f km, mean density %.3e kg/m^3\n', auxD.satellite, ...
         auxD.numRecords, double(eD.sec(2) - eD.sec(1)), mean(lla(3, :)) / 1e3, mean(rho(auxD.valid)));
     if auxD.satellite == "GRACE-C"
@@ -573,7 +573,7 @@ TOLEOS GRACE-C : 2160 records at 10 s, mean height 505.5 km, mean density 4.534e
 
 Every reader returns a \texttt{provenance} record in its \texttt{aux}: the producing unit, the toolbox and dependency versions, a hash of the options, the files read and the time. A result without one cannot be audited. \texttt{NonGravForces.provenance} builds such a record for your own results too.
 
-The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather, GRACEFO/L1B/RL04/\textless{}yyyy\textgreater{}, Swarm, TOLEOS, ...), every file as it was downloaded. \texttt{NonGravForces.dataPool} resolves its root - an explicit argument, else the environment variable DATAPOOL, else the preference astrobayer/dataPool - and refuses when none is set; with \texttt{'Required', false} it returns ``'' instead. Nothing is ever written into the toolbox folder as a fallback. \texttt{NonGravForces.fetchCatalog} lists every product the toolbox reads: where to download it, which files, the folder below the pool where it goes, and the licence class this repository has recorded. Setup downloads nothing: \texttt{setupNonGravForces} prints this catalogue with [ok] or [missing] per product, and \texttt{NonGravForces.downloadData}, which nothing calls, fetches what you ask it for.
+The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather, GRACEFO/L1B/RL04/\textless{}yyyy\textgreater{}, Swarm, TOLEOS, ...), every file as it was downloaded. \texttt{NonGravForces.dataPool} resolves its root - an explicit argument, else the environment variable DATAPOOL, else the preference astrobayer/dataPool - and refuses when none is set; with \texttt{'Required', false} it returns ``'' instead. Nothing is ever written into the toolbox folder as a fallback. \texttt{NonGravForces.dataCatalog} lists every product the toolbox reads: where to download it, which files, the folder below the pool where it goes, and the licence class this repository has recorded. Setup downloads nothing: \texttt{setupNonGravForces} prints this catalogue with [ok] or [missing] per product, and \texttt{NonGravForces.downloadData}, which nothing calls, fetches what you ask it for.
 
 \begin{lstlisting}[style=tutcode]
 p = auxG.provenance;
@@ -593,14 +593,14 @@ try
 catch err
     fprintf('dataPool() refuses without a pool: %s\n', err.identifier);
 end
-T = NonGravForces.fetchCatalog();
+T = NonGravForces.dataCatalog();
 disp(T(:, ["id" "group" "folder" "owner" "licence" "first" "last"]))
 fprintf('the Swarm densities: from %s\n  file %s\n', T.from(T.id == "swarm"), T.files(T.id == "swarm"));
 fprintf('constants: S0 = %g W/m^2, au = %.0f m, species %s\n', c.S0, c.au, strjoin(c.speciesName, " "));
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-provenance of readGNV1B: unit io.readGNV1B, toolbox 1.0.0, option hash a130de52, 1 file(s), created 30-Nov-2026 21:37:15
+provenance of readGNV1B: unit io.readGNV1B, toolbox 1.0.0, option hash a130de52, 1 file(s), created 05-Dec-2026 18:33:35
 my own record: unit tutorial02, note "orbit of Step 1", dependencies referenceSystem, gracefoReading, gjToolbox, timeSeriesPreparation, lsqvce, mice
 the data pool on this machine: <pool>
 dataPool() with Required true returns it too
@@ -625,7 +625,7 @@ dataPool() with Required true returns it too
     "toleos-champ"      "Observations"             "TOLEOS/CH_OPER_DNS_ACC_2_/<yyyy>/"           "NonGravForces"      "open"          29-Jul-2000    04-Sep-2010 23:59:50
     "toleos-grace"      "Observations"             "TOLEOS/GR_OPER_DNS1ACC_2_/<yyyy>/"           "NonGravForces"      "open"          04-Apr-2002    31-Oct-2017 23:59:50
     "toleos-gracefo"    "Observations"             "TOLEOS/GF_OPER_DNS1ACC_2_/<yyyy>/"           "NonGravForces"      "open"          29-May-2018                     NaT
-    "l1b"               "Observations"             "GRACEFO/L1B/RL04/<yyyy>/<yyyy-mm-dd>/"       "gracefoReading"     "unreviewed"    01-Jun-2018                     NaT
+    "l1b"               "Observations"             "GRACEFO/L1B/RL04/<yyyy>/"                    "gracefoReading"     "unreviewed"    01-Jun-2018                     NaT
 
 the Swarm densities: from https://vires.services/hapi/data?dataset=SW_OPER_DNS<x>POD_2_&start=<yyyy-mm>-01T00:00:00Z&stop=<next month>-01T00:00:00Z&format=csv&include=header
   file SW_OPER_DNS<x>POD_2_<yyyy-mm>.csv for <x> = A, B, C (the server's reply, saved under this name)
@@ -652,7 +652,7 @@ Drag is the largest non-gravitational force on GRACE-FO and the least certain on
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. NRLMSISE-00 runs through the MEX that \texttt{setupNonGravForces} builds. Run time: well under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial03Atmosphere.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:38 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial03Atmosphere.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:34 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Where the satellite is: GCRS state and geodetic position}
 
@@ -706,8 +706,8 @@ grid on, xlabel('seconds since 2020-01-01 00:00:00 GPS'), title('NRLMSISE-00 alo
 \begin{lstlisting}[style=tutout]
 msis00: rho 3.249e-14 .. 5.058e-14 kg/m^3, exospheric T 763 K, T at h 763 K
 drivers (spaceWeather): F10.7 70.9 sfu, F10.7A 71.4 sfu, daily Ap 3
-msis21 is not available here: NonGravForces:density:depMissing
-dtm2020 is not available here: NonGravForces:density:depMissing
+msis21 / msis00 along the arc: mean 0.906
+dtm2020 / msis00 along the arc: mean 0.374
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial03Atmosphere/cell03_fig1.png}\end{center}
@@ -781,7 +781,7 @@ end
 hq = 420e3:5e3:560e3;
 eQ = referenceSystem.mjdToEpoch(repmat(58849.5, numel(hq), 1), "UTC");
 figure
-plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.low(1) S.high(1)], 'o'), grid on
+plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.factorLow(1) S.factorHigh(1)], 'o'), grid on
 xline(mean(lla(3, :)) / 1e3, '--', 'GRACE-C');
 xlabel('geodetic height (km)'), ylabel('factor on NRLMSISE-00'), title('Swarm density scale, 2020-01-01')
 legend("S.at (log-linear in height)", "the bracket: A+C and B", 'Location', 'best')
@@ -856,7 +856,7 @@ the standard preset: drag.density msis00, drag.densityScale combined
 TU Delft derives thermosphere densities from the GRACE-FO 1 (GRACE-C) accelerometer itself (ESA TOLEOS, 10 s); six hours of 2020-01-01 are committed. They are not the input of the scale above, so they test it: if Swarm's factor is right at GRACE-FO, the TOLEOS density over the NRLMSISE-00 density at the same positions should be close to \texttt{C.at} there. They are not expected to agree exactly - TOLEOS densities rest on their own aerodynamic model of the satellite, and the GRACE-FO offset of Step 6 is this very difference measured over years.
 
 \begin{lstlisting}[style=tutcode]
-[eT, llaT, rhoT, auxT] = NonGravForces.io.readSwarmDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
+[eT, llaT, rhoT, auxT] = NonGravForces.io.readHapiDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
 use = find(auxT.valid); use = use(1:6:end);                           % one record a minute
 eU = referenceSystem.daySecondToEpoch([double(eT.day(use)) double(eT.sec(use))], "UTC");
 rhoM = NonGravForces.env.density("msis00", eU, llaT(:, use), sw);
@@ -905,7 +905,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, T(2, :), 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, T(2, :));
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, T(2, :), 'SurfaceMass_amu', 263.3223);
-[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_ms', winfo.speed_m_s);
+[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_m_s', winfo.speed_m_s);
 warning(ws);
 effW = aW.coverage + (1 - aW.coverage) .* aW.alphaSubstrate;
 effS = aS.coverage + (1 - aS.coverage) .* aS.alphaSubstrate;
@@ -945,7 +945,7 @@ Radiation pressure is the second largest non-gravitational force on GRACE-FO, an
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}, the CERES excerpt and the IGRF-14 coefficients included. Run time: well under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:11 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:34 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Thirty minutes of orbit with a shadow entry}
 
@@ -969,12 +969,11 @@ fprintf('%d epochs from %s GPS, %.0f s\n', numel(t), string(datetime(ep.day(1) +
 
 \subsection*{Step 2 - The Sun and the Moon}
 
-\texttt{referenceSystem.geocentricBodyState("sun", epoch)} returns the Earth -\textgreater{} Sun position and velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset uses it and only the precise preset reads DE440. The ecliptic normal (SOLAARS-CF no longer reads it, 2026-12-04) is r\_sun x v\_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane - decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above about 70 deg it stays in sunlight.
+\texttt{referenceSystem.geocentricBodyState("sun", epoch)} returns the Earth -\textgreater{} Sun position and velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset uses it and only the precise preset reads DE440. The BETA ANGLE - the elevation of the Sun above the orbit plane - decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above about 70 deg it stays in sunlight.
 
 \begin{lstlisting}[style=tutcode]
-[rs, vs] = referenceSystem.geocentricBodyState("sun", ep);
+rs = referenceSystem.geocentricBodyState("sun", ep);
 rm = referenceSystem.geocentricBodyState("moon", ep);
-en = cross(rs, vs, 1); en = en ./ vecnorm(en);
 h = cross(r, v, 1); h = h ./ vecnorm(h);
 beta = asind(dot(h, rs ./ vecnorm(rs)));
 c = NonGravForces.const();
@@ -995,13 +994,13 @@ Sun at 0.98329 au, Moon at 403869 km; beta angle -53.14 .. -53.12 deg
 \item ``solaarsCF'' (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 \end{itemize}
 
-Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within about 1 s, the conical model's entry about 4 s late (CLAUDE.md, PR \#129).
+Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B, SOLAARS-CF put both shadow edges within about 1 s and the conical model's entry about 4 s late (CLAUDE.md, PR \#129); that was measured with the earlier ecliptic-normal mapping, which differs from the exact spin-axis silhouette by up to 1.2 s per edge, and the exact mapping has not yet been measured against ACT1B (HANDOVER O-75).
 
 \begin{lstlisting}[style=tutcode]
 models = ["cylindrical" "conical" "solaarsCF"];
 nu = zeros(numel(models), numel(t));
 for k = 1:numel(models)
-    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, 'Model', models(k), 'EclipticNormal', en);
+    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, 'Model', models(k));
 end
 fprintf('%-12s %12s %12s %10s\n', 'model', 'nu < 0.99', 'nu < 0.01', 'penumbra');
 for k = 1:numel(models)
@@ -1136,7 +1135,7 @@ along the arc, CERES / Knocke: albedo irradiance 1.031, infrared 0.993 (sums ove
 
 \subsection*{Step 8 - The Earth's magnetic field: IGRF-14 against MAG1B}
 
-Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field turns the satellite (Tutorial 2, Step 5). \texttt{io.igrfCoefficients(file, 'Epoch', year)} reads the IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); \texttt{env.magneticField} synthesises the main field at Earth-fixed positions in TESLA and, with \texttt{'Rotation'}, rotates it into any frame - here ITRS -\textgreater{} GCRS -\textgreater{} body, to compare with the magnetometer in the SRF. The magnetometer is raw and the model is the main field only (no crust above degree 13, no ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly. MAG1B samples in pairs every second; each is matched to the GNV1B second it rounds to.
+Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field turns the satellite (Tutorial 2, Step 5). \texttt{io.igrfCoefficients(file, 'Epoch', year)} reads the IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); \texttt{env.magneticField} synthesises the main field at Earth-fixed positions in TESLA and, with \texttt{'RotationFromItrs'}, rotates it into any frame - here ITRS -\textgreater{} GCRS -\textgreater{} body, to compare with the magnetometer in the SRF. The magnetometer is raw and the model is the main field only (no crust above degree 13, no ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly. MAG1B samples in pairs every second; each is matched to the GNV1B second it rounds to.
 
 \begin{lstlisting}[style=tutcode]
 cf = NonGravForces.io.igrfCoefficients(f('igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
@@ -1148,7 +1147,7 @@ k = loc(tf);
 eK = referenceSystem.daySecondToEpoch([double(eG.day(k)) double(eG.sec(k))], string(eG.scale));
 Rig = referenceSystem.rotationItrsToGcrs(eK, 'Eop', eop);                 % ITRS -> GCRS
 Rbg = referenceSystem.rotationFromQuaternion(qG(:, k));                   % BODY -> GCRS
-[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), 'Rotation', pagemtimes(Rbg, 'transpose', Rig, 'none'));
+[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), 'RotationFromItrs', pagemtimes(Rbg, 'transpose', Rig, 'none'));
 B1 = NonGravForces.env.magneticField(cf, rI(:, k), 'MaxDegree', 1);
 ratio = fld.magnitude_T(tf) ./ infoB.intensity_T;
 fprintf('IGRF-%d at %.1f, degree %d: |B| %.2f .. %.2f microtesla; MAG1B / IGRF intensity %.4f .. %.4f\n', ...
@@ -1188,7 +1187,7 @@ NonGravForces sees a satellite as a set of flat panels (``macro model''): each w
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}. Run time: about a minute (the occlusion tables are built once).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial05SpacecraftGeometry.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial05SpacecraftGeometry.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:34 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The panel table of GRACE-C}
 
@@ -1197,7 +1196,7 @@ NonGravForces sees a satellite as a set of flat panels (``macro model''): each w
 \begin{lstlisting}[style=tutcode]
 macro = NonGravForces.geom.graceFO("C");
 P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', ...
-    macro.optIR(1, :)', macro.heatCapacity', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
+    macro.optIR(1, :)', macro.heatCapacity_J_m2K', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
 disp(P)
 fprintf('%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n', macro.name, macro.n, sum(macro.A), ...
     macro.mass_kg, mat2str(diag(macro.inertia)', 6));
@@ -1307,8 +1306,8 @@ array absVis operating 0.65, not operating 0.72
 o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
 bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Name', "box", 'Mass_kg', 500);
 wing = struct('area_m2', {2, 2}, 'normal', {[0; 0; -1], [0; 0; 1]}, 'centroid_m', {[0; 2; 0], [0; 2; 0]}, 'name', {"wingTop", "wingBottom"});
-bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing(1));
-bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing);
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing);
 fprintf('box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n', bw.n, ...
     mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
 try
@@ -1332,11 +1331,11 @@ For each plate and each direction d (a unit vector FROM the body TOWARD the sour
 \item ``lut'': the ray cast evaluated once at the nodes of a cube map on the sphere (\texttt{'LutResolution'} n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.
 \end{itemize}
 
-A table is built once and passed back as \texttt{'Lut'}; a reused table reports ITS OWN sample count in \texttt{info.samples}, whatever \texttt{'Samples'} says. Below, the nadir plate for directions tilted from straight down (+Z) towards +Y.
+A table is built once (\texttt{'TableOnly', true}) and passed back as \texttt{'Lut'}; a reused table reports ITS OWN sample count in \texttt{info.samples}, whatever \texttt{'Samples'} says. Below, the nadir plate for directions tilted from straight down (+Z) towards +Y.
 
 \begin{lstlisting}[style=tutcode]
 kN = find([macro.panels.name] == "Nadir");
-lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut");
+lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true);
 el = 0:5:85;
 dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
 fR = NonGravForces.geom.selfShadow(macro, dirs, 'Plate', kN);
@@ -1400,7 +1399,7 @@ title('Flow shadow per plate along the arc')
 
 \begin{lstlisting}[style=tutout]
 v_rel in the body frame: mean [-7588.7 366.0 106.1] m/s; gas temperature 764 K
-60 epochs: "lut" 0.09 s (lut); "table" 0.01 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
+60 epochs: "lut" 0.04 s (lut); "table" 0.01 s the first time (builds the grid), 0.002 s again; 0 fallback epochs
 nadir plate, atomic oxygen (speed ratio 8.5): beam 0.9661, number 0.9869, normal 0.9933, tangential 0.9869
 table vs lut, largest difference over every plate and species: number 2.8e-04, normal 2.1e-04, tangential 2.8e-04
 \end{lstlisting}
@@ -1451,7 +1450,7 @@ StarboardInner     212..347     277..329                 14
 PortOuter          110..342     269..342                 17
 PortInner          212..232     225..227                 39
 Nadir              233..274     236..272                  1
-Zenith               0..210     189..210                 69
+Zenith               0..210     189..210                 70
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial05SpacecraftGeometry/cell09_fig1.png}\end{center}
@@ -1476,7 +1475,7 @@ Tutorial 1 called \texttt{Model.accel} and got an acceleration. This tutorial op
 
 \textbf{Requirements:} none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the compiled kernel (\texttt{NonGravForces.buildMex('Target', "kernel")}; \texttt{ciGate} builds it) and says so if it is missing. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial06Kernel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial06Kernel.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:34 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - One epoch of the real orbit: the gas the satellite meets}
 
@@ -1633,7 +1632,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, Tg, 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, Tg);
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, Tg, 'SurfaceMass_amu', 263.3223);
-[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_ms', U);
+[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_m_s', U);
 warning(ws);
 fprintf('%-13s %8s %9s %10s %10s\n', 'model', 'alpha', 'coverage', 'alpha_sub', 'insideFit');
 fprintf('%-13s %8.4f %9s %10s %10d\n', 'fixed', aF.alpha, '-', '-', iF.insideFit);
@@ -1801,7 +1800,7 @@ total: compiled [8.783e-08 1.680e-08 3.278e-09], Model.accel [8.783e-08 1.680e-0
 \texttt{kernel.partials(what, wrt, macro, ...)} returns d(F\_k)/d(parameter) for every panel, in the layout of the force, so \texttt{assemble} turns it into the derivative of the total force. It takes the same inputs as the force unit, by name. Two of the derivatives are trivial because the force is LINEAR in the parameter - a density scale (that is why \texttt{app.densityInversion} is a division, Tutorial 11) and a radiation pressure scale - and two are not: the accommodation alpha and the speed \texttt{v\_rel}. Each is compared with a central difference of the force itself.
 
 \begin{lstlisting}[style=tutcode]
-args = {'Rho', rho, 'Species', sp, 'T_K', Tg, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
+args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', Tg, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
 drag = @(da, fU, fR) NonGravForces.kernel.assemble(NonGravForces.kernel.dragPanelForce(macro, rho * fR, sp * fR, Tg, ...
     vb * fU, 'Model', "sentman", 'Alpha', alpha + da, 'Tw_K', Tw), macro);
 rel = @(x, y) norm(x - y) / norm(y);
@@ -1823,8 +1822,8 @@ fprintf('%-28s %12.4e %12.1e\n', 'radiation / pressure scale', norm(dP), rel(dP,
 \begin{lstlisting}[style=tutout]
 derivative of the force        |analytic|    rel. diff
 drag / alpha (N)               2.1537e-06      4.8e-08
-drag / |v_rel| (N per m/s)     1.1331e-09      1.2e-10
-drag / density scale (N)       5.1151e-06      9.8e-12
+drag / |v_rel| (N per m/s)     1.1331e-09      1.5e-10
+drag / density scale (N)       5.1151e-06      9.7e-12
 radiation / pressure scale     1.5581e-05      0.0e+00
 \end{lstlisting}
 
@@ -1846,7 +1845,7 @@ radiation / pressure scale     1.5581e-05      0.0e+00
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}. The precise preset is described but not evaluated: it needs model sources and data the data pool provides. Run time: under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial07ForceModel.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:40 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial07ForceModel.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:34 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Three models on one arc}
 
@@ -1941,10 +1940,10 @@ fast         drag        115.500    5.788    1.618
 fast         radiation    13.298   17.766    5.105
 fast         thermal       0.000    0.000    0.000
 standard     drag          2.862    0.161    0.072
-standard     radiation    13.130   17.412   10.599
-standard     thermal       1.020    5.375    1.453
+standard     radiation    13.130   17.412   10.596
+standard     thermal       1.020    5.374    1.454
 std, steady  drag          2.862    0.161    0.072
-std, steady  radiation    13.130   17.412   10.599
+std, steady  radiation    13.130   17.412   10.596
 std, steady  thermal       0.989    4.695    1.217
 standard: accel minus the sum of its effects, max |.| = 0.0e+00 m/s^2
 \end{lstlisting}
@@ -1967,9 +1966,9 @@ fprintf('total row vs RMS of accel: max difference %.1e m/s^2\n', ...
     ___________    __________    __________    __________    __________
 
     "drag"         2.8618e-09    1.6133e-10    7.1545e-11    2.8672e-09
-    "radiation"     1.313e-08    1.7412e-08    1.0599e-08    2.4247e-08
-    "thermal"      1.0195e-09    5.3748e-09    1.4534e-09    5.6604e-09
-    "total"        1.1308e-08    2.2624e-08    9.7955e-09    2.7124e-08
+    "radiation"     1.313e-08    1.7412e-08    1.0596e-08    2.4246e-08
+    "thermal"      1.0195e-09    5.3744e-09     1.454e-09    5.6602e-09
+    "total"        1.1308e-08    2.2624e-08    9.7931e-09    2.7122e-08
 
 total row vs RMS of accel: max difference 0.0e+00 m/s^2
 \end{lstlisting}
@@ -1992,14 +1991,14 @@ fprintf('%d chunks of %d epochs\n', bi.chunks, bi.chunkSize);
     "fast"           "radiation"    2.2771e-08    0.22057
     "fast"           "thermal"               0          0
     "fast"           "total"        1.0324e-07          1
-    "standard"       "drag"         2.8672e-09    0.10571
-    "standard"       "radiation"    2.4247e-08    0.89394
-    "standard"       "thermal"      5.6604e-09    0.20869
-    "standard"       "total"        2.7124e-08          1
-    "std, steady"    "drag"         2.8672e-09     0.1055
-    "std, steady"    "radiation"    2.4247e-08    0.89214
-    "std, steady"    "thermal"      4.9496e-09    0.18212
-    "std, steady"    "total"        2.7178e-08          1
+    "standard"       "drag"         2.8672e-09    0.10572
+    "standard"       "radiation"    2.4246e-08    0.89393
+    "standard"       "thermal"      5.6602e-09    0.20869
+    "standard"       "total"        2.7122e-08          1
+    "std, steady"    "drag"         2.8672e-09    0.10551
+    "std, steady"    "radiation"    2.4246e-08    0.89215
+    "std, steady"    "thermal"      4.9496e-09    0.18213
+    "std, steady"    "total"        2.7176e-08          1
 
 3 chunks of 200 epochs
 \end{lstlisting}
@@ -2051,23 +2050,24 @@ title('radial thermal recoil, transient walls'), legend("one call", "three calls
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-thermal recoil vs one call: restarted walls 2.02e-09, carried walls 0.00e+00 m/s^2 (max difference)
+thermal recoil vs one call: restarted walls 2.01e-09, carried walls 0.00e+00 m/s^2 (max difference)
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial07ForceModel/cell07_fig1.png}\end{center}
 
 \subsection*{Step 7 - Torques}
 
-\texttt{M.torque(epoch, r, v)} returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (\texttt{info.drag}, \texttt{info.radiation}, \texttt{info.thermal}, reductions of the same per-panel forces as \texttt{accel}) plus the BODY torques, which no preset enables. \texttt{torques.gravityGradient = true} adds 3 GM/\texttt{r}\textsuperscript{5} r x (I r) with the handbook inertia, in \texttt{info.bodyTorque}; the magnetic torque would also need \texttt{'B\_body'} and \texttt{'Dipole\_Am2'} at the call. The gravity gradient acts on the attitude, never on the accelerometer.
+\texttt{M.torque(epoch, r, v)} returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (\texttt{info.torque.drag}, \texttt{info.torque.radiation}, \texttt{info.torque.thermal}, reductions of the same per-panel forces as \texttt{accel}) plus the BODY torques, which no preset enables. \texttt{torques.gravityGradient = true} adds 3 GM/\texttt{r}\textsuperscript{5} r x (I r) with the handbook inertia, in \texttt{info.bodyTorque}; the magnetic torque would also need \texttt{'B\_body'} and \texttt{'Dipole\_Am2'} at the call. The gravity gradient acts on the attitude, never on the accelerometer.
 
 \begin{lstlisting}[style=tutcode]
 Mg = NonGravForces.Model(macro, optS.set("torques.gravityGradient", true), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 [tau, tq] = Mg.torque(e, rr, vv);
 fprintf('%-18s %10s %10s %10s  (RMS, N m)\n', 'torque', 'x', 'y', 'z');
-for nm = ["drag" "radiation" "thermal" "bodyTorque"]
-    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+for nm = ["drag" "radiation" "thermal"]
+    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.torque.(nm) .^ 2, 2)));
 end
+fprintf('%-18s %10.3e %10.3e %10.3e\n', 'bodyTorque', sqrt(mean(tq.bodyTorque .^ 2, 2)));
 fprintf('%-18s %10.3e %10.3e %10.3e\n', 'total', sqrt(mean(tau .^ 2, 2)));
 \end{lstlisting}
 
@@ -2099,8 +2099,8 @@ fprintf('d a / d cdScale vs info.drag: max difference %.1e m/s^2\n', max(abs(squ
 \begin{lstlisting}[style=tutout]
 parameter    RMS |da/dp|  analytic-FD
 cdScale       2.8672e-09      6.6e-10
-crScale       2.4247e-08      2.7e-10
-alpha         1.1924e-09      1.8e-09
+crScale       2.4246e-08      2.4e-10
+alpha         1.1924e-09      1.7e-09
 d a / d cdScale vs info.drag: max difference 0.0e+00 m/s^2
 \end{lstlisting}
 
@@ -2140,7 +2140,7 @@ recovered cdScale 0.900000000000 (planted 0.9), crScale 1.050000000000 (planted 
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}; timeSeriesPreparation provides the CRN kernel. Run time: about twenty seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:42 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial08Accelerometer.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:35 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true dynamics: the model along ten minutes}
 
@@ -2181,7 +2181,7 @@ ACT1B: 600 records; mean per axis [-3.158e-07 -1.126e-05 -1.689e-07] m/s^2 (the 
 
 y = bias + S R a\_sensed,   a\_sensed = a + omegaDot x dr + omega x (omega x dr)
 
-with \texttt{bias} (3x1, m/s\textsuperscript{2}, accelerometer frame), \texttt{S} (3x3, dimensionless; off-diagonal entries are axis couplings, not a rotation), \texttt{dr} (3x1, m, the proof-mass offset from the centre of mass in the body frame) and R the body-to-accelerometer rotation (\texttt{'Rotation'}, default identity: for GRACE-FO ACT1B is given in the SRF). \texttt{kernel} [] means no filter; then any sample rate is accepted (\texttt{'SampleRate'} 1 here). \texttt{observe(dyn)} takes a struct \texttt{dyn} with \texttt{a}, \texttt{omega} and \texttt{omegaDot} (3 x K each, body frame) and returns \texttt{y.value} (3 x K) and a validity \texttt{y.mask}. With dr = 0 and no rotation the reading is exactly bias + S a.
+with \texttt{bias} (3x1, m/s\textsuperscript{2}, accelerometer frame), \texttt{S} (3x3, dimensionless; off-diagonal entries are axis couplings, not a rotation), \texttt{dr} (3x1, m, the proof-mass offset from the centre of mass in the body frame) and R the body-to-accelerometer rotation (\texttt{'RotationBodyToSensor'}, default identity: for GRACE-FO ACT1B is given in the SRF). \texttt{kernel} [] means no filter; then any sample rate is accepted (\texttt{'SampleRate'} 1 here). \texttt{observe(dyn)} takes a struct \texttt{dyn} with \texttt{a}, \texttt{omega} and \texttt{omegaDot} (3 x K each, body frame) and returns \texttt{y.value} (3 x K) and a validity \texttt{y.mask}. With dr = 0 and no rotation the reading is exactly bias + S a.
 
 \begin{lstlisting}[style=tutcode]
 b = [1e-6; -3e-6; 2e-7]; Sc = diag([1.05 0.96 1.01]);
@@ -2273,7 +2273,7 @@ fprintf('filtered minus unfiltered model, RMS per axis [%.2e %.2e %.2e] m/s^2\n'
 
 \begin{lstlisting}[style=tutout]
 5991 samples at 10 Hz -> 600 at 1 Hz, 458 valid (70.3 s lost at each end)
-filtered minus unfiltered model, RMS per axis [1.05e-12 1.65e-12 7.55e-13] m/s^2
+filtered minus unfiltered model, RMS per axis [1.05e-12 1.65e-12 7.56e-13] m/s^2
 \end{lstlisting}
 
 \subsection*{Step 6 - The model against ACT1B: one bias and one scale per axis}
@@ -2386,7 +2386,7 @@ An electrostatic accelerometer does not report the non-gravitational acceleratio
 
 \textbf{Requirements:} none - the real data are the committed excerpts in \texttt{data/}; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:12 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:36 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - A planted truth: app.syntheticPair}
 
@@ -2488,7 +2488,7 @@ noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [
 
 \subsection*{Step 4 - The Calibration object: scale and bias curve}
 
-\texttt{res.calibration} is an \texttt{app.Calibration}. It holds the OBSERVATION direction y = b(t) + S a (\texttt{cal.convention}), the 3x3 \texttt{scale} with its 9x9 covariance \texttt{covScale}, and the bias as a CURVE: \texttt{bias.basis} names the basis, \texttt{bias.coef} (3xP) its coefficients, and \texttt{biasAt(t)} evaluates it at int64 GPS-ns epochs. For the linear basis the coefficients are the value at \texttt{bias.t0} and the slope per day, which can be put beside the planted bias directly. \texttt{summaryTable} lists every parameter with its sigma.
+\texttt{res.calibration} is an \texttt{app.Calibration}. It holds the OBSERVATION direction y = b(t) + S a (\texttt{cal.convention}), the 3x3 \texttt{scale} with its 9x9 covariance \texttt{covScale}, and the bias as a CURVE: \texttt{bias.basis} names the basis, \texttt{bias.coef} (3xP) its coefficients, and \texttt{biasAt(t)} evaluates it at epochs in int64 ns past 2000-01-01 12:00:00 GPS. For the linear basis the coefficients are the value at \texttt{bias.t0} and the slope per day, which can be put beside the planted bias directly. \texttt{summaryTable} lists every parameter with its sigma.
 
 \begin{lstlisting}[style=tutcode]
 fprintf('convention %s, bias basis %s, %d coefficients per axis\n', cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
@@ -2504,15 +2504,15 @@ bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [
     parameter       value         sigma
     _________    ___________    __________
 
-     "S_11"           0.9598    0.00032164
-     "S_21"                0           NaN
-     "S_31"                0           NaN
-     "S_12"                0           NaN
-     "S_22"            0.956      0.010486
-     "S_32"                0           NaN
-     "S_13"                0           NaN
-     "S_23"                0           NaN
-     "S_33"          0.94989    0.00016558
+     "S_xx"           0.9598    0.00032164
+     "S_yx"                0           NaN
+     "S_zx"                0           NaN
+     "S_xy"                0           NaN
+     "S_yy"            0.956      0.010486
+     "S_zy"                0           NaN
+     "S_xz"                0           NaN
+     "S_yz"                0           NaN
+     "S_zz"          0.94989    0.00016558
      "b_x_1"      2.0003e-07    1.4345e-10
      "b_x_2"      3.8352e-10    7.9683e-10
      "b_y_1"     -1.0006e-07    2.4114e-10
@@ -2656,19 +2656,19 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the
-1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was
+shifted.
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
-S_xx 1.0373 +- 0.0634, S_zz 0.8029 +- 0.0392 (bootstrap), S_yy held at 1.0
+S_xx 1.0373 +- 0.0634, S_zz 0.8030 +- 0.0392 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
 residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
 attribution per axis: resolved / resolved / resolved
-                    x           y            z
-                 ________    ________    _________
+                     x           y            z
+                 _________    ________    _________
 
-    drag          -1.4073     -7.3827       6.2293
-    radiation    -0.06264    0.091608     0.009564
-    thermal        2.0789     -0.4724    -0.060261
+    drag           -1.4064     -7.3882       6.2256
+    radiation    -0.062606    0.091607    0.0095583
+    thermal         2.0778    -0.47236    -0.060118
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell10_fig1.png}\end{center}
@@ -2688,10 +2688,10 @@ fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), 
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the
-1 s threshold; nothing was shifted.
-noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8029 (formal sigma 6.57e-03)
-white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8029
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was
+shifted.
+noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8030
 \end{lstlisting}
 
 \clearpage\phantomsection
@@ -2712,11 +2712,11 @@ One arc pins a bias well and a scale poorly: the scale is set by the spread of t
 
 \textbf{Requirements:} none - the real days are the committed excerpts in \texttt{data/samples/multiday}; the rest is generated by \texttt{app.syntheticPair}. Run time: two to three minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:54 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial10MultiDay.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:37 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Three real days as an Arc array}
 
-\texttt{data/samples/multiday} holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one \texttt{timeSeriesPreparation.Arc} (three columns in m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and \texttt{calibrate} evaluate at any epoch of the three.
+\texttt{data/samples/multiday} holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one \texttt{timeSeriesPreparation.Arc} (three columns in m/s2, epochs in int64 ns past 2000-01-01 12:00:00 GPS) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and \texttt{calibrate} evaluate at any epoch of the three.
 
 \begin{lstlisting}[style=tutcode]
 root = fileparts(which('setupNonGravForces'));
@@ -2775,14 +2775,12 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.25 s), lin_accl_y (-11.74 s), lin_accl_z (-11.03 s): lag above the
-1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-2.383 s), lin_accl_y (2.909 s), lin_accl_z (4.467 s): lag above the 1
-s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_y (24.38 s), lin_accl_z (19.13 s): lag above the 1 s threshold; nothing
-was shifted.
-Warning: checkAlignment: lin_accl_x (-60 s): lag above 30 s or at the search edge; check the time systems,
-nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.25 s), lin_accl_y (-11.73 s), lin_accl_z (-11.04 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-2.384 s), lin_accl_y (2.909 s), lin_accl_z (4.476 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_y (24.38 s), lin_accl_z (18.93 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-60 s): lag above 30 s or at the search edge; check the time systems, nothing was shifted.
         day         status
     ____________    ______
 
@@ -2790,11 +2788,11 @@ nothing was shifted.
     "2020-01-02"     "ok"
     "2020-01-03"     "ok"
 
-common scale: S_xx 0.8457 +- 0.0039, S_zz 0.8763 +- 0.0041 (formal), S_yy held at 1.0
+common scale: S_xx 0.8457 +- 0.0039, S_zz 0.8764 +- 0.0041 (formal), S_yy held at 1.0
 day             b_x [m/s^2]    b_z [m/s^2]          rms x          rms z
-2020-01-01      -3.0700e-07    -1.6108e-07      9.093e-10      1.032e-09
-2020-01-02      -3.0512e-07    -1.6058e-07      9.771e-10      5.918e-10
-2020-01-03      -2.9740e-07    -1.6856e-07      1.242e-09      1.465e-09
+2020-01-01      -3.0700e-07    -1.6109e-07      9.093e-10      1.031e-09
+2020-01-02      -3.0512e-07    -1.6057e-07      9.772e-10      5.920e-10
+2020-01-03      -2.9740e-07    -1.6856e-07      1.242e-09      1.462e-09
 \end{lstlisting}
 
 \subsection*{Step 3 - The day bootstrap, on a synthetic campaign of ten days}
@@ -2849,7 +2847,6 @@ fprintf('lowest AIC per axis: %s\n', strjoin(T.name(ka)', ' / '));
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: Matrix is close to singular or badly scaled. Results may be inaccurate. RCOND =  2.169276e-16.
       name                      cvMse                        rank          nParams
     ________    ______________________________________    ___________    ___________
 
@@ -2863,7 +2860,7 @@ lowest AIC per axis: spline / spline / spline
 
 \subsection*{Step 5 - One scale per revolution}
 
-\texttt{app.perRevolution(obs, ref)} cuts the arc into windows of one orbital period ('Period\_s', default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows is gated and reported as NaN with its reason (\texttt{T.gate}), never as a number. The synthetic pair here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution S\_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.
+\texttt{app.perRevolution(obs, ref)} cuts the arc into windows of one orbital period ('OrbitPeriod\_s', default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows is gated and reported as NaN with its reason (\texttt{T.gate}), never as a number. The synthetic pair here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution S\_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.
 
 \begin{lstlisting}[style=tutcode]
 D = zeros(3); D(1, 1) = 0.02;
@@ -2893,11 +2890,11 @@ fprintf('figure "%s"\n', figA.Name);
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-    parameter      verdict               reason             significant       r2       nRows
-    _________    ____________    _______________________    ___________    ________    _____
+    parameter      verdict               reason             significantDrivers       r2       nRows    significant
+    _________    ____________    _______________________    __________________    ________    _____    ___________
 
-     "S_xx"      "sensor"        ""                           "time"         0.9989     30
-     "S_zz"      "unresolved"    "no significant driver"      ""           0.031002     30
+     "S_xx"      "sensor"        ""                               "time"            0.9989     30        "time"
+     "S_zz"      "unresolved"    "no significant driver"          ""              0.031002     30        ""
 
 drivers offered: time
 figure "attribution"
@@ -2923,8 +2920,8 @@ fprintf('figure "%s": the S_xx panel shows the curve and its band\n', figV.Name)
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-S_xx slope 0.0113 +- 0.0013 per day (planted 0.0100)
-drift test: p(S_xx) = 3.76e-17, p(S_zz) = 0.545, significant at 5 %: S_xx 1, S_zz 0
+S_xx slope 0.0113 +- 0.0008 per day (planted 0.0100)
+drift test: p(S_xx) = 7.07e-44, p(S_zz) = 0.609, significant at 5 %: S_xx 1, S_zz 0
 figure "calibration": the S_xx panel shows the curve and its band
 \end{lstlisting}
 
@@ -2948,11 +2945,11 @@ An accelerometer on a low satellite measures, after calibration, the sum of drag
 
 \textbf{Requirements:} none - every file is committed in \texttt{data/}. Run time: about twenty seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial11DensityInversion.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:47 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial11DensityInversion.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:38 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Two models: NRLMSISE-00 with and without the observed scale}
 
-The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the same preset with \texttt{drag.densityScale = "none"}: plain NRLMSISE-00. \texttt{info.rho} (kg/m\textsuperscript{3}) is the density each model flew through, \texttt{info.densityScale} the factor applied (1 for ``none'').
+The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the same preset with \texttt{drag.densityScale = "none"}: plain NRLMSISE-00. \texttt{info.rho} (kg/m\textsuperscript{3}) is the density each model flew through, \texttt{info.densityFactor} the factor applied (1 for ``none'').
 
 \begin{lstlisting}[style=tutcode]
 root = fileparts(which('setupNonGravForces'));
@@ -2977,7 +2974,7 @@ t = (ep.sec(idx) - ep.sec(1))';
 [aS, iS] = Ms.accel(e, rr, vv, qq);
 [aU, iU] = Mu.accel(e, rr, vv, qq);
 fprintf('NRLMSISE-00 density, mean          %.4e kg/m^3\n', mean(iU.rho));
-fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityScale));
+fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityFactor));
 fprintf('modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n', mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
 fprintf('radiation + thermal, mean |a|      %.3e m/s^2\n', mean(vecnorm(iS.radiation + iS.thermal)));
 \end{lstlisting}
@@ -3016,12 +3013,12 @@ fprintf('recovered scale: max |s - %.1f| = %.1e; max residual across u %.1e m/s^
             Time            rho_kg_m3     rho_model_kg_m3    scale    dragProjected_m_s2    dragModel_m_s2    residualPerp_m_s2    usable
     ____________________    __________    _______________    _____    __________________    ______________    _________________    ______
 
-    01-Jan-2020 00:00:00    2.0458e-14      2.9225e-14        0.7         3.4458e-09          4.9225e-09         6.9023e-25        true
-    01-Jan-2020 00:00:01    2.0444e-14      2.9206e-14        0.7         3.4437e-09          4.9196e-09         8.3402e-25        true
-    01-Jan-2020 00:00:02    2.0431e-14      2.9187e-14        0.7         3.4416e-09          4.9166e-09         8.7278e-25        true
+    01-Jan-2020 00:00:00    2.0458e-14      2.9225e-14        0.7         3.4458e-09          4.9225e-09         2.0914e-24        true
+    01-Jan-2020 00:00:01    2.0444e-14      2.9206e-14        0.7         3.4437e-09          4.9196e-09         9.3201e-26        true
+    01-Jan-2020 00:00:02    2.0431e-14      2.9187e-14        0.7         3.4416e-09          4.9166e-09         8.6238e-25        true
 
 600 of 600 epochs usable, 1 chunk(s)
-recovered scale: max |s - 0.7| = 8.9e-16; max residual across u 3.6e-24 m/s^2
+recovered scale: max |s - 0.7| = 1.1e-15; max residual across u 3.9e-24 m/s^2
 \end{lstlisting}
 
 \subsection*{Step 3 - The answer does not depend on the a priori density}
@@ -3037,7 +3034,7 @@ fprintf('scale column: %.4f (scaled a priori) vs %.4f (unscaled a priori), ratio
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-inverted rho, scaled vs unscaled a priori: max relative difference 9.5e-16
+inverted rho, scaled vs unscaled a priori: max relative difference 9.9e-16
 scale column: 0.7000 (scaled a priori) vs 0.2908 (unscaled a priori), ratio 0.4154
 \end{lstlisting}
 
@@ -3150,7 +3147,7 @@ NonGravForces computes forces; it does not integrate orbits. An integrator - her
 
 \textbf{Requirements:} none - every file read is committed in \texttt{data/}. gjToolbox must be installed (\texttt{gjToolboxSetup}) with its native stepping kernel built (\texttt{buildtool mex} in odeSuite), and NonGravForces' MEX target ``rhs'' must be built (\texttt{NonGravForces.buildMex}); the gate's \texttt{ciGate} builds both. Run time: under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:15 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:39 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Check the integrator and the native evaluator}
 
@@ -3200,7 +3197,7 @@ The native evaluator ports the whole chain to C, and an option it does not port 
 
 \begin{itemize}\setlength\itemsep{0pt}
 \item \texttt{drag.density} ``dtm2020'' and \texttt{erp.backend} ``ceresClimatology'' have no native evaluator (\texttt{unsupportedOption}, at construction) - use them through \texttt{Model.accel} or \texttt{series};
-\item the standard preset's TRANSIENT wall temperatures depend on their history, while an integrator calls \texttt{accel} at times out of order and repeatedly at one t. The native path therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by time; without it, or on the MATLAB path ('Native' false), where every call would restart the walls from the steady state, construction is refused (\texttt{inputModel}).
+\item the standard preset's TRANSIENT wall temperatures depend on their history, while an integrator calls \texttt{accel} at times out of order and repeatedly at one t. The native path therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by time; without it, or on the MATLAB path ('Native' false), where every call would restart the walls from the steady state, construction is refused (\texttt{inputModel} without the orbit, \texttt{inputNative} with 'Native' false).
 \end{itemize}
 
 The first two Models use the standard preset unscaled with steady walls, so that the refusal shown is the one about the option named.
@@ -3229,7 +3226,7 @@ end
 dtm2020                refused: NonGravForces:DynamicsSource:unsupportedOption
 ceresClimatology       refused: NonGravForces:DynamicsSource:unsupportedOption
 transient, no orbit    refused: NonGravForces:DynamicsSource:inputModel
-transient, MATLAB      refused: NonGravForces:DynamicsSource:inputModel
+transient, MATLAB      refused: NonGravForces:DynamicsSource:inputNative
 \end{lstlisting}
 
 \subsection*{Step 4 - The standard preset on the native path, with 'ThermalOrbit'}
@@ -3254,14 +3251,14 @@ src.release();
 
 \begin{lstlisting}[style=tutout]
  t [s]       node    |a| [m/s^2]    rel. diff
-   120          1     2.6080e-08     6.61e-16
-   150          0     2.5596e-08     6.84e-12
-   180          1     2.5550e-08     6.99e-16
-   240          1     2.5811e-08     1.25e-16
-   300          1     2.6209e-08     7.69e-16
-   360          1     2.6636e-08     3.98e-16
-   390          0     2.6962e-08     9.56e-12
-   420          1     2.7289e-08     7.79e-16
+   120          1     2.6080e-08     8.34e-16
+   150          0     2.5596e-08     6.85e-12
+   180          1     2.5550e-08     5.67e-16
+   240          1     2.5810e-08     1.70e-16
+   300          1     2.6208e-08     3.79e-16
+   360          1     2.6634e-08     1.28e-16
+   390          0     2.6960e-08     9.56e-12
+   420          1     2.7286e-08     7.58e-16
 native diagnostics at t = 180 s: rho 1.742e-14 kg/m^3 (scale 0.408), shadow factor 1.00, mass 601.214 kg
 \end{lstlisting}
 
@@ -3287,8 +3284,8 @@ srcN.release(); srcM.release();
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.462 ms, MATLAB 27.687 ms (ratio 0.017, this host)
+native vs MATLAB path at t = 180 s: relative difference 7.44e-16
+one state: native 0.256 ms, MATLAB 12.664 ms (ratio 0.020, this host)
 \end{lstlisting}
 
 \subsection*{Step 6 - Propagate five minutes with both bindings}
@@ -3317,14 +3314,12 @@ fprintf('height above the start: %+.1f km after %d s (no gravity)\n', (norm(solC
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own
-discontinuities are should declare them as breakpoints; a multistep method silently loses its order across
-one it did not know about.
-Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own
-discontinuities are should declare them as breakpoints; a multistep method silently loses its order across
-one it did not know about.
-vectorized: 61 nodes, 163 force evaluations, 5.69 s
-native:     61 nodes, 163 force evaluations, 0.43 s
+Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own discontinuities are should declare
+them as breakpoints; a multistep method silently loses its order across one it did not know about.
+Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own discontinuities are should declare
+them as breakpoints; a multistep method silently loses its order across one it did not know about.
+vectorized: 61 nodes, 163 force evaluations, 2.56 s
+native:     61 nodes, 163 force evaluations, 0.21 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
 \end{lstlisting}
@@ -3357,7 +3352,7 @@ xlabel('t (s from the run epoch)'), ylabel('relative difference')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-native vs Model.accel along the arc: worst 2.06e-15 at table nodes, 8.12e-12 between them
+native vs Model.accel along the arc: worst 1.24e-15 at table nodes, 8.12e-12 between them
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial12OrbitIntegration/cell08_fig1.png}\end{center}
@@ -3378,7 +3373,7 @@ The physics core of NonGravForces returns TRUE dynamics: the non-gravitational a
 
 \textbf{Requirements:} none - the acceleration is the standard Model's along the committed ten minutes of 2020-01-01. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:15 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:39 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true acceleration on a 10 Hz grid}
 
@@ -3476,10 +3471,10 @@ phase ASD at 1e-3 / 0.1 / 1 Hz: [0.001 0.001 Inf] rad/rtHz (Inf above half the c
 
 \subsection*{Step 4 - The Coriolis phase}
 
-A rotating instrument reads the transverse velocity of the ATOMS as an acceleration: -2 k\_eff T\textsuperscript{2} \textless{}n, omega x v\_at\textgreater{}. v\_at is the velocity of the atom cloud RELATIVE TO THE INSTRUMENT - its launch and release residual, millimetres per second - and NOT the orbital velocity, which atoms and satellite share. With 'Rotation' true the class needs \texttt{dyn.omega} and \texttt{dyn.atomVelocity} (3xK, body frame, m/s); here 1 mm/s along z, perpendicular to both the beam (x) and the rotation (y), the worst case. The printed equivalent acceleration is to be read against the drag of Step 1: the rotation term is not a small correction.
+A rotating instrument reads the transverse velocity of the ATOMS as an acceleration: -2 k\_eff T\textsuperscript{2} \textless{}n, omega x v\_at\textgreater{}. v\_at is the velocity of the atom cloud RELATIVE TO THE INSTRUMENT - its launch and release residual, of order 1e-3 m/s - and NOT the orbital velocity, which atoms and satellite share. With 'Coriolis' true the class needs \texttt{dyn.omega} and \texttt{dyn.atomVelocity} (3xK, body frame, m/s); here 1e-3 m/s along z, perpendicular to both the beam (x) and the rotation (y), the worst case. The printed equivalent acceleration is to be read against the drag of Step 1: the rotation term is not a small correction.
 
 \begin{lstlisting}[style=tutcode]
-sr = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], 'SampleRate', fs, 'Rotation', true);
+sr = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], 'SampleRate', fs, 'Coriolis', true);
 dynR = dyn;
 dynR.atomVelocity = repmat([0; 0; 1e-3], 1, K);
 yr = sr.observe(dynR);
@@ -3516,7 +3511,7 @@ fprintf('thruster noise ASD at the same f (x axis): %s m/s^2/rtHz\n', mat2str(nz
 
 \begin{lstlisting}[style=tutout]
 settling: 80 samples masked; |S| at f_c = 0.7071 (one section: 1/sqrt(2) = 0.7071)
-RMS of the true a: [1.131e-08 2.259e-08 9.854e-09], of the residual: [5.574e-11 1.372e-11 4.932e-11] m/s^2
+RMS of the true a: [1.131e-08 2.259e-08 9.849e-09], of the residual: [5.574e-11 1.372e-11 4.932e-11] m/s^2
 |S(f)| at 1/rev, 0.01, 0.1, 1 Hz: [0.00177 0.0995 0.707 0.995]
 thruster noise ASD at the same f (x axis): [1e-11 9.95e-12 7.07e-12 9.95e-13] m/s^2/rtHz
 \end{lstlisting}
@@ -3583,7 +3578,7 @@ The committed excerpts are minutes long; a calibration that means something is d
 
 \textbf{Requirements:} the data pool, with 2020-01 of GRACE-FO Level-1B (days 2020-01-22..26 of C and D), the Swarm DNSxPOD month 2020-01 and CLS F30; the EOP and space weather are taken from the pool when it has them, from the committed excerpts otherwise. Run time: about 15 to 25 minutes on the CI runner (the standard Model at 1 Hz over whole days dominates).
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 15:28 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial14RealMonth.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3312084 (R2026a) Update 4, 2026-12-05 18:47 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Resolve the pool}
 
@@ -3615,14 +3610,14 @@ days: 2020-01-22, 2020-01-23, 2020-01-24, 2020-01-25, 2020-01-26
 
 \subsection*{Step 2 - The auxiliary data and the density scale}
 
-The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the preset's.
+The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'DensityModel' names the density backend the scale is formed for, and it must be the preset's.
 
 \begin{lstlisting}[style=tutcode]
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
 o = NonGravForces.Options("standard");
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback', D);
+S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D);
 fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
 \end{lstlisting}
 
@@ -3715,22 +3710,29 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s), lin_accl_z (1.167 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above the 1 s threshold; nothing was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
-GRACE-C (261 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
-   residual RMS over the days [1.95 0.53 2.14] nm/s^2
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z (8.197 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z (5.982 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z (5.57 s): lag above the 1 s threshold; nothing was shifted.
-Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10 days or more
-GRACE-D (224 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
-   residual RMS over the days [1.86 0.62 2.36] nm/s^2
+Warning: checkAlignment: lin_accl_x (-4.385 s), lin_accl_y (-1.589 s), lin_accl_z (1.14 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-5.278 s), lin_accl_z (2.389 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-5.063 s), lin_accl_z (1.831 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-4.455 s), lin_accl_z (1.406 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-6.002 s), lin_accl_z (2.21 s): lag above the 1 s threshold; nothing was shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10
+days or more
+GRACE-C (151 s): S_xx 1.0083 +- 0.0033, S_zz 1.0952 +- 0.0039 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.95 0.53 2.13] nm/s^2
+Warning: checkAlignment: lin_accl_x (-3.482 s), lin_accl_y (-1.106 s), lin_accl_z (2.204 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-3.545 s), lin_accl_z (3.984 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.632 s), lin_accl_y (2.232 s), lin_accl_z (8.138 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-3.389 s), lin_accl_y (2.45 s), lin_accl_z (5.937 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-2.747 s), lin_accl_y (3.095 s), lin_accl_z (5.522 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: a bootstrap over 5 days estimates the common scale's spread from 5 independent draws -> read its sigma as indicative, or use 10
+days or more
+GRACE-D (132 s): S_xx 1.0101 +- 0.0013, S_zz 1.1101 +- 0.0034 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.86 0.62 2.35] nm/s^2
 \end{lstlisting}
 
 \subsection*{Step 5 - The residual day by day}
@@ -3768,16 +3770,16 @@ legend(["GRACE-C" "GRACE-D"], 'Location', 'best')
 
 \begin{lstlisting}[style=tutout]
 sat  day             rms x     rms y     rms z      b_x(t0)      b_z(t0)
-C    2020-01-22       2.01      0.52      2.10   -3.049e-07   -1.628e-07
-C    2020-01-23       1.82      0.52      2.30   -3.048e-07   -1.617e-07
+C    2020-01-22       2.01      0.52      2.09   -3.049e-07   -1.628e-07
+C    2020-01-23       1.82      0.52      2.30   -3.048e-07   -1.618e-07
 C    2020-01-24       2.02      0.59      2.18   -3.040e-07   -1.618e-07
 C    2020-01-25       1.96      0.51      2.05   -3.044e-07   -1.627e-07
 C    2020-01-26       1.95      0.52      2.01   -3.041e-07   -1.634e-07
-D    2020-01-22       1.98      0.55      2.09    3.036e-07   -1.622e-07
+D    2020-01-22       1.98      0.55      2.08    3.036e-07   -1.622e-07
 D    2020-01-23       1.76      0.57      2.40    3.046e-07   -1.617e-07
-D    2020-01-24       1.85      0.69      2.72    3.043e-07   -1.623e-07
-D    2020-01-25       1.87      0.65      2.24    3.049e-07   -1.632e-07
-D    2020-01-26       1.89      0.63      2.19    3.043e-07   -1.634e-07
+D    2020-01-24       1.85      0.69      2.71    3.043e-07   -1.623e-07
+D    2020-01-25       1.87      0.65      2.23    3.049e-07   -1.632e-07
+D    2020-01-26       1.89      0.63      2.18    3.043e-07   -1.634e-07
 (rms in nm/s^2, bias in m/s^2)
 \end{lstlisting}
 
@@ -3819,8 +3821,9 @@ end
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s), lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted.
-Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-3.482 s), lin_accl_y (-1.106 s), lin_accl_z (2.204 s): lag above the 1 s threshold; nothing was
+shifted.
+Warning: checkAlignment: lin_accl_x (-5.019 s), lin_accl_z (25.7 s): lag above the 1 s threshold; nothing was shifted.
 Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search edge; check the time systems, nothing was shifted.
 GRACE-D 2020-01-22, residual RMS [x y z] in nm/s^2:
    THR1B masked:     [1.98 0.55 2.07], 11136 samples with zero weight

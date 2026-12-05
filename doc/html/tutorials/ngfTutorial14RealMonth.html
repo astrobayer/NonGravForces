@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 14 - A real month from the data pool</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-04">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial14RealMonth.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -146,12 +146,12 @@ space weather <pool>\SpaceWeather\SW-All.csv
 days: 2020-01-22, 2020-01-23, 2020-01-24, 2020-01-25, 2020-01-26
 </pre>
 <h2 id="2">Step 2 - The auxiliary data and the density scale</h2>
-<p>The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the preset's.</p>
+<p>The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'DensityModel' names the density backend the scale is formed for, and it must be the preset's.</p>
 <pre class="codeinput">eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
 o = NonGravForces.Options(<span class="string">"standard"</span>);
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Model'</span>, o.drag.density, <span class="string">'Fallback'</span>, D);
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'DensityModel'</span>, o.drag.density, <span class="string">'Fallback'</span>, D);
 fprintf(<span class="string">'preset standard: density %s x scale %s, thermal %s\n'</span>, o.drag.density, o.drag.densityScale, o.thermal.model);
 </pre>
 <pre class="codeoutput">preset standard: density msis00 x scale combined, thermal transient
@@ -230,34 +230,34 @@ GRACE-D: 5 days read (2020-01-22 2020-01-23 2020-01-24 2020-01-25 2020-01-26), A
     fprintf(<span class="string">'   residual RMS over the days [%.2f %.2f %.2f] nm/s^2\n'</span>, 1e9 * c.uncertainty.residualRms);
 <span class="keyword">end</span>
 </pre>
-<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-4.386 s), lin_accl_y (-1.596 s),
-lin_accl_z (1.167 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-5.279 s), lin_accl_z (2.425 s): lag above
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-4.385 s), lin_accl_y (-1.589 s),
+lin_accl_z (1.14 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-5.278 s), lin_accl_z (2.389 s): lag above
 the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-5.064 s), lin_accl_z (1.857 s): lag above
+Warning: checkAlignment: lin_accl_x (-5.063 s), lin_accl_z (1.831 s): lag above
 the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-4.456 s), lin_accl_z (1.444 s): lag above
+Warning: checkAlignment: lin_accl_x (-4.455 s), lin_accl_z (1.406 s): lag above
 the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-6.003 s), lin_accl_z (2.262 s): lag above
+Warning: checkAlignment: lin_accl_x (-6.002 s), lin_accl_z (2.21 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (247 s): S_xx 1.0083 +- 0.0033, S_zz 1.0957 +- 0.0039 (day bootstrap), 5 of 5 days used
-   residual RMS over the days [1.95 0.53 2.14] nm/s^2
-Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
-lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-3.546 s), lin_accl_z (4.016 s): lag above
+GRACE-C (151 s): S_xx 1.0083 +- 0.0033, S_zz 1.0952 +- 0.0039 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.95 0.53 2.13] nm/s^2
+Warning: checkAlignment: lin_accl_x (-3.482 s), lin_accl_y (-1.106 s),
+lin_accl_z (2.204 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.545 s), lin_accl_z (3.984 s): lag above
 the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-3.633 s), lin_accl_y (2.222 s), lin_accl_z
-(8.197 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-3.39 s), lin_accl_y (2.439 s), lin_accl_z
-(5.982 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-2.748 s), lin_accl_y (3.082 s), lin_accl_z
-(5.57 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.632 s), lin_accl_y (2.232 s), lin_accl_z
+(8.138 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-3.389 s), lin_accl_y (2.45 s), lin_accl_z
+(5.937 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-2.747 s), lin_accl_y (3.095 s), lin_accl_z
+(5.522 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (214 s): S_xx 1.0101 +- 0.0013, S_zz 1.1106 +- 0.0034 (day bootstrap), 5 of 5 days used
-   residual RMS over the days [1.86 0.62 2.36] nm/s^2
+GRACE-D (133 s): S_xx 1.0101 +- 0.0013, S_zz 1.1101 +- 0.0034 (day bootstrap), 5 of 5 days used
+   residual RMS over the days [1.86 0.62 2.35] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
 <p>
@@ -290,16 +290,16 @@ ax = [<span class="string">"x"</span> <span class="string">"y"</span> <span clas
 legend([<span class="string">"GRACE-C"</span> <span class="string">"GRACE-D"</span>], <span class="string">'Location'</span>, <span class="string">'best'</span>)
 </pre>
 <pre class="codeoutput">sat  day             rms x     rms y     rms z      b_x(t0)      b_z(t0)
-C    2020-01-22       2.01      0.52      2.10   -3.049e-07   -1.628e-07
-C    2020-01-23       1.82      0.52      2.30   -3.048e-07   -1.617e-07
+C    2020-01-22       2.01      0.52      2.09   -3.049e-07   -1.628e-07
+C    2020-01-23       1.82      0.52      2.30   -3.048e-07   -1.618e-07
 C    2020-01-24       2.02      0.59      2.18   -3.040e-07   -1.618e-07
 C    2020-01-25       1.96      0.51      2.05   -3.044e-07   -1.627e-07
 C    2020-01-26       1.95      0.52      2.01   -3.041e-07   -1.634e-07
-D    2020-01-22       1.98      0.55      2.09    3.036e-07   -1.622e-07
+D    2020-01-22       1.98      0.55      2.08    3.036e-07   -1.622e-07
 D    2020-01-23       1.76      0.57      2.40    3.046e-07   -1.617e-07
-D    2020-01-24       1.85      0.69      2.72    3.043e-07   -1.623e-07
-D    2020-01-25       1.87      0.65      2.24    3.049e-07   -1.632e-07
-D    2020-01-26       1.89      0.63      2.19    3.043e-07   -1.634e-07
+D    2020-01-24       1.85      0.69      2.71    3.043e-07   -1.623e-07
+D    2020-01-25       1.87      0.65      2.23    3.049e-07   -1.632e-07
+D    2020-01-26       1.89      0.63      2.18    3.043e-07   -1.634e-07
 (rms in nm/s^2, bias in m/s^2)
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial14RealMonth_01.png" alt=""> <h2 id="6">Step 6 - What the firings do to one day</h2>
@@ -333,9 +333,9 @@ D    2020-01-26       1.89      0.63      2.19    3.043e-07   -1.634e-07
     legend([<span class="string">"THR1B not masked"</span> <span class="string">"THR1B masked"</span>]), title(<span class="string">'GRACE-D, 2020-01-22'</span>)
 <span class="keyword">end</span>
 </pre>
-<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-3.483 s), lin_accl_y (-1.115 s),
-lin_accl_z (2.238 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-5.021 s), lin_accl_z (25.72 s): lag above
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-3.482 s), lin_accl_y (-1.106 s),
+lin_accl_z (2.204 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-5.019 s), lin_accl_z (25.7 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: checkAlignment: lin_accl_y (60 s): lag above 30 s or at the search
 edge; check the time systems, nothing was shifted. 
@@ -431,13 +431,13 @@ fprintf('days: %s\n', strjoin(days, ', '));
 % The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The
 % standard preset multiplies the density by an observed daily scale: Swarm's density over
 % NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise
-% ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the
+% ('Fallback'). 'DensityModel' names the density backend the scale is formed for, and it must be the
 % preset's.
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
 o = NonGravForces.Options("standard");
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback', D);
+S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D);
 fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
 
 %% Step 3 - Read the days of both satellites

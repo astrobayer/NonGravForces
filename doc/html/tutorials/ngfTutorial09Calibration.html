@@ -216,7 +216,7 @@ noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [
 </pre>
 <h2 id="4">Step 4 - The Calibration object: scale and bias curve</h2>
 <p>
-<tt>res.calibration</tt> is an <tt>app.Calibration</tt>. It holds the OBSERVATION direction y = b(t) + S a (<tt>cal.convention</tt>), the 3x3 <tt>scale</tt> with its 9x9 covariance <tt>covScale</tt>, and the bias as a CURVE: <tt>bias.basis</tt> names the basis, <tt>bias.coef</tt> (3xP) its coefficients, and <tt>biasAt(t)</tt> evaluates it at int64 GPS-ns epochs. For the linear basis the coefficients are the value at <tt>bias.t0</tt> and the slope per day, which can be put beside the planted bias directly. <tt>summaryTable</tt> lists every parameter with its sigma.</p>
+<tt>res.calibration</tt> is an <tt>app.Calibration</tt>. It holds the OBSERVATION direction y = b(t) + S a (<tt>cal.convention</tt>), the 3x3 <tt>scale</tt> with its 9x9 covariance <tt>covScale</tt>, and the bias as a CURVE: <tt>bias.basis</tt> names the basis, <tt>bias.coef</tt> (3xP) its coefficients, and <tt>biasAt(t)</tt> evaluates it at epochs in int64 ns past 2000-01-01 12:00:00 GPS. For the linear basis the coefficients are the value at <tt>bias.t0</tt> and the slope per day, which can be put beside the planted bias directly. <tt>summaryTable</tt> lists every parameter with its sigma.</p>
 <pre class="codeinput">fprintf(<span class="string">'convention %s, bias basis %s, %d coefficients per axis\n'</span>, cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
 b0 = cal.biasAt(obs.t(1));
 bTrue0 = truth.bias(:, 1);
@@ -228,15 +228,15 @@ bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [
     parameter       value         sigma   
     _________    ___________    __________
 
-     "S_11"           0.9598    0.00032164
-     "S_21"                0           NaN
-     "S_31"                0           NaN
-     "S_12"                0           NaN
-     "S_22"            0.956      0.010486
-     "S_32"                0           NaN
-     "S_13"                0           NaN
-     "S_23"                0           NaN
-     "S_33"          0.94989    0.00016558
+     "S_xx"           0.9598    0.00032164
+     "S_yx"                0           NaN
+     "S_zx"                0           NaN
+     "S_xy"                0           NaN
+     "S_yy"            0.956      0.010486
+     "S_zy"                0           NaN
+     "S_xz"                0           NaN
+     "S_yz"                0           NaN
+     "S_zz"          0.94989    0.00016558
      "b_x_1"      2.0003e-07    1.4345e-10
      "b_x_2"      3.8352e-10    7.9683e-10
      "b_y_1"     -1.0006e-07    2.4114e-10
@@ -351,16 +351,16 @@ legend([<span class="string">"ACT1B"</span> <span class="string">"b + S H a (fit
 <pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
 lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was shifted. 
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
-S_xx 1.0373 +- 0.0634, S_zz 0.8029 +- 0.0392 (bootstrap), S_yy held at 1.0
+S_xx 1.0373 +- 0.0634, S_zz 0.8030 +- 0.0392 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
 residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
 attribution per axis: resolved / resolved / resolved
-                    x           y            z    
-                 ________    ________    _________
+                     x           y            z    
+                 _________    ________    _________
 
-    drag          -1.4073     -7.3827       6.2293
-    radiation    -0.06264    0.091608     0.009564
-    thermal        2.0789     -0.4724    -0.060261
+    drag           -1.4064     -7.3882       6.2256
+    radiation    -0.062606    0.091607    0.0095583
+    thermal         2.0778    -0.47236    -0.060118
 
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial09Calibration_04.png" alt=""> <h2 id="10">Step 10 - A declared noise law</h2>
@@ -375,8 +375,8 @@ fprintf(<span class="string">'white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n
 </pre>
 <pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
 lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was shifted. 
-noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8029 (formal sigma 6.57e-03)
-white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8029
+noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8030
 </pre>
 <p class="footer">
 <br>
@@ -499,9 +499,9 @@ fprintf('noise model %s, %d replicates; gates: %s (condition numbers %s)\n', u.n
 % |res.calibration| is an |app.Calibration|. It holds the OBSERVATION direction y = b(t) + S a
 % (|cal.convention|), the 3x3 |scale| with its 9x9 covariance |covScale|, and the bias as a CURVE:
 % |bias.basis| names the basis, |bias.coef| (3xP) its coefficients, and |biasAt(t)| evaluates it at
-% int64 GPS-ns epochs. For the linear basis the coefficients are the value at |bias.t0| and the
-% slope per day, which can be put beside the planted bias directly. |summaryTable| lists every
-% parameter with its sigma.
+% epochs in int64 ns past 2000-01-01 12:00:00 GPS. For the linear basis the coefficients are the
+% value at |bias.t0| and the slope per day, which can be put beside the planted bias directly.
+% |summaryTable| lists every parameter with its sigma.
 fprintf('convention %s, bias basis %s, %d coefficients per axis\n', cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
 b0 = cal.biasAt(obs.t(1));
 bTrue0 = truth.bias(:, 1);

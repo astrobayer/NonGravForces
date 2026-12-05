@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 10 - Several days, one scale; does the scale vary?</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-04">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial10MultiDay.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -124,7 +124,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Three real days as an Arc array</h2>
 <p>
-<tt>data/samples/multiday</tt> holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one <tt>timeSeriesPreparation.Arc</tt> (three columns in m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and <tt>calibrate</tt> evaluate at any epoch of the three.</p>
+<tt>data/samples/multiday</tt> holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one <tt>timeSeriesPreparation.Arc</tt> (three columns in m/s2, epochs in int64 ns past 2000-01-01 12:00:00 GPS) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and <tt>calibrate</tt> evaluate at any epoch of the three.</p>
 <pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
@@ -173,11 +173,11 @@ fprintf(<span class="string">'%-12s %14s %14s %14s %14s\n'</span>, <span class="
         res.calibration{k}.bias.coef(3, 1), rmsAx);
 <span class="keyword">end</span>
 </pre>
-<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.25 s), lin_accl_y (-11.74 s),
-lin_accl_z (-11.03 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_x (-2.383 s), lin_accl_y (2.909 s), lin_accl_z
-(4.467 s): lag above the 1 s threshold; nothing was shifted. 
-Warning: checkAlignment: lin_accl_y (24.38 s), lin_accl_z (19.13 s): lag above
+<pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.25 s), lin_accl_y (-11.73 s),
+lin_accl_z (-11.04 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_x (-2.384 s), lin_accl_y (2.909 s), lin_accl_z
+(4.476 s): lag above the 1 s threshold; nothing was shifted. 
+Warning: checkAlignment: lin_accl_y (24.38 s), lin_accl_z (18.93 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: checkAlignment: lin_accl_x (-60 s): lag above 30 s or at the search
 edge; check the time systems, nothing was shifted. 
@@ -188,11 +188,11 @@ edge; check the time systems, nothing was shifted.
     "2020-01-02"     "ok" 
     "2020-01-03"     "ok" 
 
-common scale: S_xx 0.8457 +- 0.0039, S_zz 0.8763 +- 0.0041 (formal), S_yy held at 1.0
+common scale: S_xx 0.8457 +- 0.0039, S_zz 0.8764 +- 0.0041 (formal), S_yy held at 1.0
 day             b_x [m/s^2]    b_z [m/s^2]          rms x          rms z
-2020-01-01      -3.0700e-07    -1.6108e-07      9.093e-10      1.032e-09
-2020-01-02      -3.0512e-07    -1.6058e-07      9.771e-10      5.918e-10
-2020-01-03      -2.9740e-07    -1.6856e-07      1.242e-09      1.465e-09
+2020-01-01      -3.0700e-07    -1.6109e-07      9.093e-10      1.031e-09
+2020-01-02      -3.0512e-07    -1.6057e-07      9.772e-10      5.920e-10
+2020-01-03      -2.9740e-07    -1.6856e-07      1.242e-09      1.462e-09
 </pre>
 <h2 id="3">Step 3 - The day bootstrap, on a synthetic campaign of ten days</h2>
 <p>Ten consecutive synthetic "days" (0.1 day of data each, one per calendar day) share one planted scale and carry each its own constant bias. <tt>app.fitCalibration</tt> with a 1x10 Arc array solves the common scale and ten biases; 'NBoot' &gt; 0 now draws DAYS with replacement - days are independent where the samples of one day are not - and refits each replicate from the stored per-day normal equations, so a replicate costs almost nothing. 'ScaleMode' "perArc" instead fits the ten days independently: ten scales, each from a tenth of the data. Their scatter shows what the common fit buys.</p>
@@ -233,9 +233,7 @@ fprintf(<span class="string">'best by CV per axis: %s (planted: linear / constan
 [~, ka] = min(T.aic);
 fprintf(<span class="string">'lowest AIC per axis: %s\n'</span>, strjoin(T.name(ka)', <span class="string">' / '</span>));
 </pre>
-<pre class="codeoutput">Warning: Matrix is close to singular or badly scaled. Results may be inaccurate.
-RCOND =  2.169276e-16. 
-      name                      cvMse                        rank          nParams  
+<pre class="codeoutput">      name                      cvMse                        rank          nParams  
     ________    ______________________________________    ___________    ___________
 
     "const"     2.8945e-20     9.532e-19    1.9213e-20    2    1    2    2    1    2
@@ -247,7 +245,7 @@ lowest AIC per axis: spline / spline / spline
 </pre>
 <h2 id="5">Step 5 - One scale per revolution</h2>
 <p>
-<tt>app.perRevolution(obs, ref)</tt> cuts the arc into windows of one orbital period ('Period_s', default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows is gated and reported as NaN with its reason (<tt>T.gate</tt>), never as a number. The synthetic pair here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution S_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.</p>
+<tt>app.perRevolution(obs, ref)</tt> cuts the arc into windows of one orbital period ('OrbitPeriod_s', default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows is gated and reported as NaN with its reason (<tt>T.gate</tt>), never as a number. The synthetic pair here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution S_xx should climb. 'NBoot' 0 gives formal sigmas, which is enough to see the trend.</p>
 <pre class="codeinput">D = zeros(3); D(1, 1) = 0.02;
 [o2, r2] = NonGravForces.app.syntheticPair(<span class="string">'Days'</span>, 2, <span class="string">'ScaleDrift'</span>, D, <span class="string">'Seed'</span>, 4);
 Trev = NonGravForces.app.perRevolution(o2, r2, <span class="string">'NBoot'</span>, 0);
@@ -268,11 +266,11 @@ fprintf(<span class="string">'drivers offered: %s\n'</span>, strjoin(string(ainf
 figA = NonGravForces.app.plotAttribution(Trev, A, ainfo);
 fprintf(<span class="string">'figure "%s"\n'</span>, figA.Name);
 </pre>
-<pre class="codeoutput">    parameter      verdict               reason             significant       r2       nRows
-    _________    ____________    _______________________    ___________    ________    _____
+<pre class="codeoutput">    parameter      verdict               reason             significantDrivers       r2       nRows    significant
+    _________    ____________    _______________________    __________________    ________    _____    ___________
 
-     "S_xx"      "sensor"        ""                           "time"         0.9989     30  
-     "S_zz"      "unresolved"    "no significant driver"      ""           0.031002     30  
+     "S_xx"      "sensor"        ""                               "time"            0.9989     30        "time"   
+     "S_zz"      "unresolved"    "no significant driver"          ""              0.031002     30        ""       
 
 drivers offered: time
 figure "attribution"
@@ -290,8 +288,8 @@ fprintf(<span class="string">'drift test: p(S_xx) = %.3g, p(S_zz) = %.3g, signif
 figV = NonGravForces.app.plotCalibration(calV, o3.t);
 fprintf(<span class="string">'figure "%s": the S_xx panel shows the curve and its band\n'</span>, figV.Name);
 </pre>
-<pre class="codeoutput">S_xx slope 0.0113 +- 0.0013 per day (planted 0.0100)
-drift test: p(S_xx) = 3.76e-17, p(S_zz) = 0.545, significant at 5 %: S_xx 1, S_zz 0
+<pre class="codeoutput">S_xx slope 0.0113 +- 0.0008 per day (planted 0.0100)
+drift test: p(S_xx) = 7.07e-44, p(S_zz) = 0.609, significant at 5 %: S_xx 1, S_zz 0
 figure "calibration": the S_xx panel shows the curve and its band
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial10MultiDay_03.png" alt=""> <p class="footer">
@@ -333,9 +331,10 @@ figure "calibration": the S_xx panel shows the curve and its band
 %% Step 1 - Three real days as an Arc array
 % |data/samples/multiday| holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02
 % and -03 (GRACE-C). Each day's ACT1B becomes one |timeSeriesPreparation.Arc| (three columns in
-% m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits
-% go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions
-% into ONE attitude provider, which the Model and |calibrate| evaluate at any epoch of the three.
+% m/s2, epochs in int64 ns past 2000-01-01 12:00:00 GPS) and the three are put in a 1x3 array,
+% in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the
+% three days' SCA1B quaternions into ONE attitude provider, which the Model and |calibrate|
+% evaluate at any epoch of the three.
 root = fileparts(which('setupNonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
@@ -435,7 +434,7 @@ fprintf('best by CV per axis: %s (planted: linear / constant / linear)\n', strjo
 fprintf('lowest AIC per axis: %s\n', strjoin(T.name(ka)', ' / '));
 
 %% Step 5 - One scale per revolution
-% |app.perRevolution(obs, ref)| cuts the arc into windows of one orbital period ('Period_s',
+% |app.perRevolution(obs, ref)| cuts the arc into windows of one orbital period ('OrbitPeriod_s',
 % default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows
 % is gated and reported as NaN with its reason (|T.gate|), never as a number. The synthetic pair
 % here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution

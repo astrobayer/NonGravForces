@@ -159,7 +159,7 @@ fprintf(<span class="string">'run epoch (TAI) %s; %d orbit records, t = 0 .. %d 
 <ul>
 <li>
 <tt>drag.density</tt> "dtm2020" and <tt>erp.backend</tt> "ceresClimatology" have no native evaluator (<tt>unsupportedOption</tt>, at construction) - use them through <tt>Model.accel</tt> or <tt>series</tt>;</li>
-<li>the standard preset's TRANSIENT wall temperatures depend on their history, while an integrator calls <tt>accel</tt> at times out of order and repeatedly at one t. The native path therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by time; without it, or on the MATLAB path ('Native' false), where every call would restart the walls from the steady state, construction is refused (<tt>inputModel</tt>).</li>
+<li>the standard preset's TRANSIENT wall temperatures depend on their history, while an integrator calls <tt>accel</tt> at times out of order and repeatedly at one t. The native path therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by time; without it, or on the MATLAB path ('Native' false), where every call would restart the walls from the steady state, construction is refused (<tt>inputModel</tt> without the orbit, <tt>inputNative</tt> with 'Native' false).</li>
 </ul>
 </div>
 <p>The first two Models use the standard preset unscaled with steady walls, so that the refusal shown is the one about the option named.</p>
@@ -184,7 +184,7 @@ cases = {
 <pre class="codeoutput">dtm2020                refused: NonGravForces:DynamicsSource:unsupportedOption
 ceresClimatology       refused: NonGravForces:DynamicsSource:unsupportedOption
 transient, no orbit    refused: NonGravForces:DynamicsSource:inputModel
-transient, MATLAB      refused: NonGravForces:DynamicsSource:inputModel
+transient, MATLAB      refused: NonGravForces:DynamicsSource:inputNative
 </pre>
 <h2 id="4">Step 4 - The standard preset on the native path, with 'ThermalOrbit'</h2>
 <p>The standard preset as shipped, with the reference orbit for its walls. <tt>prepare(context)</tt> binds the source to one run: the context's 'Span' (and the integrator's 'StencilSpan') in seconds from the run epoch, plus 'Margin_s' on either side, is what the tables cover - the attitude and the thermal orbit must cover it too. 'TableStep_s' is the table spacing. The tables are exact at their nodes (every multiple of 60 s here), so at a node the native acceleration and <tt>Model.accel</tt> are two implementations of the same expressions. <tt>Model.accel</tt> is evaluated along the WHOLE orbit, as the table was: the transient walls start from the steady state at the first epoch of a call.</p>
@@ -203,14 +203,14 @@ fprintf(<span class="string">'native diagnostics at t = 180 s: rho %.3e kg/m^3 (
 src.release();
 </pre>
 <pre class="codeoutput"> t [s]       node    |a| [m/s^2]    rel. diff
-   120          1     2.6080e-08     6.61e-16
-   150          0     2.5596e-08     6.84e-12
-   180          1     2.5550e-08     6.99e-16
-   240          1     2.5811e-08     1.25e-16
-   300          1     2.6209e-08     7.69e-16
-   360          1     2.6636e-08     3.98e-16
-   390          0     2.6962e-08     9.56e-12
-   420          1     2.7289e-08     7.79e-16
+   120          1     2.6080e-08     8.34e-16
+   150          0     2.5596e-08     6.85e-12
+   180          1     2.5550e-08     5.67e-16
+   240          1     2.5810e-08     1.70e-16
+   300          1     2.6208e-08     3.79e-16
+   360          1     2.6634e-08     1.28e-16
+   390          0     2.6960e-08     9.56e-12
+   420          1     2.7286e-08     7.58e-16
 native diagnostics at t = 180 s: rho 1.742e-14 kg/m^3 (scale 0.408), shadow factor 1.00, mass 601.214 kg
 </pre>
 <h2 id="5">Step 5 - The two paths of one source</h2>
@@ -230,8 +230,8 @@ t0 = tic; <span class="keyword">for</span> k = 1:n, srcM.accel(180, r(:, 181), v
 fprintf(<span class="string">'one state: native %.3f ms, MATLAB %.3f ms (ratio %.3f, this host)\n'</span>, 1e3 * tN, 1e3 * tM, tN / tM);
 srcN.release(); srcM.release();
 </pre>
-<pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.465 ms, MATLAB 26.983 ms (ratio 0.017, this host)
+<pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 7.44e-16
+one state: native 0.267 ms, MATLAB 11.671 ms (ratio 0.023, this host)
 </pre>
 <h2 id="6">Step 6 - Propagate five minutes with both bindings</h2>
 <p>
@@ -260,8 +260,8 @@ a multistep method silently loses its order across one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
 that knows where its own discontinuities are should declare them as breakpoints;
 a multistep method silently loses its order across one it did not know about. 
-vectorized: 61 nodes, 163 force evaluations, 4.32 s
-native:     61 nodes, 163 force evaluations, 0.18 s
+vectorized: 61 nodes, 163 force evaluations, 2.11 s
+native:     61 nodes, 163 force evaluations, 0.10 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
 </pre>
@@ -288,7 +288,7 @@ subplot(2, 1, 2)
 semilogy(T, max(rel, eps), <span class="string">'.-'</span>), grid <span class="string">on</span>
 xlabel(<span class="string">'t (s from the run epoch)'</span>), ylabel(<span class="string">'relative difference'</span>)
 </pre>
-<pre class="codeoutput">native vs Model.accel along the arc: worst 2.06e-15 at table nodes, 8.12e-12 between them
+<pre class="codeoutput">native vs Model.accel along the arc: worst 1.24e-15 at table nodes, 8.12e-12 between them
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial12OrbitIntegration_01.png" alt=""> <p class="footer">
 <br>
@@ -372,7 +372,7 @@ fprintf('run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n', string(tai), nu
 %   integrator calls |accel| at times out of order and repeatedly at one t. The native path
 %   therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by
 %   time; without it, or on the MATLAB path ('Native' false), where every call would restart the
-%   walls from the steady state, construction is refused (|inputModel|).
+%   walls from the steady state, construction is refused (|inputModel| without the orbit, |inputNative| with 'Native' false).
 %
 % The first two Models use the standard preset unscaled with steady walls, so that the refusal
 % shown is the one about the option named.
