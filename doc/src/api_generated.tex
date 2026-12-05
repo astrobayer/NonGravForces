@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 1.0.0.
+\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 1.1.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -198,8 +198,8 @@ c.\allowbreak{}grace & 1x1 & struct & - & Launch mass (Bettadpur 2012, GRACE 327
 
 \begin{lstlisting}
 v = NonGravForces.toolboxVersion            % struct
-s = NonGravForces.toolboxVersion("string")  % "1.0.0", a string
-c = NonGravForces.toolboxVersion("char")    % '1.0.0', a char row
+s = NonGravForces.toolboxVersion("string")  % "1.1.0", a string
+c = NonGravForces.toolboxVersion("char")    % '1.1.0', a char row
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
@@ -233,7 +233,7 @@ format & 1x1 & string & - & "struct" (default), "string" or "char". \\
 \endfoot
 \bottomrule
 \endlastfoot
-v & 1x1 & struct & - & .major .minor .patch (uint16), .semantic (string, composed), .date (string, ISO: the release date), .concept (uint8, 3 = this redesign), .model (string: authoring model of this revision). With "string": the string "1.0.0"; with "char": the char row '1.0.0'. Changed 1.1.0: "string" returned a char until then; "char" keeps that form. \\
+v & 1x1 & struct & - & .major .minor .patch (uint16), .semantic (string, composed), .date (string, ISO: the release date), .concept (uint8, 3 = this redesign), .model (string: authoring model of this revision). With "string": the string "1.1.0"; with "char": the char row '1.1.0'. Changed 1.1.0: "string" returned a char until then; "char" keeps that form. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}

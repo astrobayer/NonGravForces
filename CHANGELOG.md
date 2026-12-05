@@ -4,7 +4,7 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
-## Unreleased
+## 1.1.0 (2026-12-05, MINOR)
 
 - Readability review of 1.0.0 (2026-12-05). Renames, each with the old name kept as a deprecated alias that
   warns (`NonGravForces:<unit>:deprecatedName`) until 2.0.0:
