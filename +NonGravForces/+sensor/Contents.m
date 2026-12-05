@@ -1,5 +1,5 @@
 % SENSOR  NonGravForces.sensor - L6 layer.
-% Version 1.0.0  30-Nov-2026
+% Version 1.1.0  05-Dec-2026
 %
 %   Sensor               - Abstract measurement model: observe / partials / noiseModel [interface]
 %   Electrostatic        - Electrostatic accelerometer: bias scale matrix proof-mass offset coupling; L1B CRN filter by default

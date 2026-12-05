@@ -276,6 +276,12 @@ classdef tNgfFitCalibration < NgfTestCase
             ce = NonGravForces.app.fitCalibration(obs, ref, 'Noise', "estimate", 'NBoot', 0);
             tc.verifyTrue(all(isfinite(ce.scale), 'all'));
             tc.verifyEqual(ce.uncertainty.noise, "estimate");
+            % The VCE's trace probes are seeded from 'Seed' (lsqvce TraceSeed): unseeded, lsqvce drew them
+            % from a shuffled stream and two identical calls differed (3e-11 in scale, 1e-5 relative in Qxx).
+            [ce1, ie1] = NonGravForces.app.fitCalibration(obs, ref, 'Noise', "estimate", 'NBoot', 0);
+            [ce2, ie2] = NonGravForces.app.fitCalibration(obs, ref, 'Noise', "estimate", 'NBoot', 0);
+            tc.verifyEqual(ce2.scale, ce1.scale, 'the estimated law must be reproducible');
+            tc.verifyEqual(ie2.Qxx, ie1.Qxx);
             ca = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0, ...
                 'Noise', lsqvce.Noise.arma([1 -0.5], 1));
             tc.verifyTrue(all(isfinite(ca.scale), 'all'));

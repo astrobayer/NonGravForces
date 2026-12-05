@@ -2,8 +2,8 @@ function v = toolboxVersion(format)
 %TOOLBOXVERSION Semantic version of NonGravForces - the single authority.
 %
 %   v = NonGravForces.toolboxVersion            % struct
-%   s = NonGravForces.toolboxVersion("string")  % "1.0.0", a string
-%   c = NonGravForces.toolboxVersion("char")    % '1.0.0', a char row
+%   s = NonGravForces.toolboxVersion("string")  % "1.1.0", a string
+%   c = NonGravForces.toolboxVersion("char")    % '1.1.0', a char row
 %
 %   THE NUMERIC FIELDS ARE THE AUTHORITY AND THE STRING IS COMPOSED FROM THEM
 %   (rule R1): an edit changes major/minor/patch below and nothing else. Every
@@ -31,8 +31,8 @@ function v = toolboxVersion(format)
 %                                release date), .concept (uint8, 3 = this
 %                                redesign), .model (string: authoring model of
 %                                this revision).
-%                                With "string": the string "1.0.0"; with "char":
-%                                the char row '1.0.0'. Changed 1.1.0: "string"
+%                                With "string": the string "1.1.0"; with "char":
+%                                the char row '1.1.0'. Changed 1.1.0: "string"
 %                                returned a char until then; "char" keeps that form.
 %
 % ACCURACY
@@ -54,10 +54,10 @@ function v = toolboxVersion(format)
 arguments
     format (1,1) string {mustBeMember(format, ["struct","string","char"])} = "struct"
 end
-major = uint16(1); minor = uint16(0); patch = uint16(0);
+major = uint16(1); minor = uint16(1); patch = uint16(0);
 v = struct('major', major, 'minor', minor, 'patch', patch, ...
            'semantic', string(sprintf('%d.%d.%d', major, minor, patch)), ...
-           'date', "2026-11-30", 'concept', uint8(3), ...
+           'date', "2026-12-05", 'concept', uint8(3), ...
            'model', "Claude Opus 5.5 (Anthropic)");
 if format == "string"
     v = v.semantic;

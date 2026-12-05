@@ -199,7 +199,8 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %                            or lsqvce.Noise law, declared for every axis
 %   NBoot              1x1   double  -      Bootstrap replicates, 0 for none, 1 refused; below 20
 %                                           it warns (fewReplicates); default 200
-%   Seed               1x1   double  -      Bootstrap seed; default 0
+%   Seed               1x1   double  -      Bootstrap seed, and under 'Noise' "estimate" the seed of
+%                                           lsqvce's trace probes (TraceSeed); default 0
 %   VifMax             1x1   double  -      VIF gate for a row with several model columns;
 %                                           default 10
 %   MinWeightFraction  1x1   double  -      Minimum-data gate of observability; default 0.5
@@ -412,7 +413,7 @@ for i = 1:3
         ": the shear is not separable on this arc -> use 'Scale' ""diag"" or a longer arc");
 
     % the solve: lsqvce.fit, kind A, one arc per contiguous run
-    [x, Qxx, Cxx, R] = localSolve(X, yRed, ok, obs.t, options.Noise, options.Robust);
+    [x, Qxx, Cxx, R] = localSolve(X, yRed, ok, obs.t, options.Noise, options.Robust, options.Seed);
     info.results{i} = R; info.Qxx{i} = Qxx; info.names{i} = names;
     stopReason(i) = string(R.stopReason);
     v = nan(nObs, 1); v(ok) = yRed(ok) - X(ok, :) * x;
@@ -879,7 +880,7 @@ for i = 1:3
     gates = localJointGate(gates, i, A, B, yDays, ok, dayCols, sNames, nnz(mask(i, :)), tCol, options, unit);
 
     % the joint solve, and the bootstrap over days on its per-day reduced contributions
-    [x, y, Cxx, Cyy, Rr, Qc, equil] = localJoint(A, B, yDays, ok, tS, options.Noise, options.Robust);
+    [x, y, Cxx, Cyy, Rr, Qc, equil] = localJoint(A, B, yDays, ok, tS, options.Noise, options.Robust, options.Seed);
     results{i} = Rr; Qxx{i} = Qc; stopReason(i) = localStopReason(Rr);
     for k = 1:N
         v = nan(numel(yDays{k}), 1);
@@ -1138,7 +1139,7 @@ out = lsqvce.solveContributions(Cn, c);
 x = out.x(:) * equil.sl ./ equil.sA(:);
 end
 
-function [x, y, Cxx, Cyy, R, Qc, equil] = localJoint(A, B, yDays, ok, tS, noise, robust)
+function [x, y, Cxx, Cyy, R, Qc, equil] = localJoint(A, B, yDays, ok, tS, noise, robust, seed)
 %LOCALJOINT The common columns with each day's bias as lsqvce 'day' locals: one kind-A system.
 %   x the common parameters, y (P x days) the biases, Cxx and Cyy their covariances, R the
 %   lsqvce.Results, Qc the common cofactor, equil the column (sA) and observation (sl) equilibration.
@@ -1150,7 +1151,7 @@ if size(A{1}, 2) == 0
     x = zeros(0, 1);
     P = size(B{1}, 2); y = zeros(P, nd); Cyy = cell(1, nd); R = cell(1, nd);
     for k = 1:nd
-        [xk, ~, Ck, R{k}] = localSolve(B{k}, yDays{k}, ok{k}, int64(round(tS{k} * 1e9)), noise, robust);
+        [xk, ~, Ck, R{k}] = localSolve(B{k}, yDays{k}, ok{k}, int64(round(tS{k} * 1e9)), noise, robust, seed);
         y(:, k) = xk; Cyy{k} = Ck;
     end
     Cxx = zeros(0); Qc = zeros(0); equil = struct('sA', zeros(1, 0), 'sl', 1);
@@ -1178,7 +1179,7 @@ for k = 1:nd
     D{k} = Dk;
 end
 p = size(Ac, 2);
-R = lsqvce.fit(localTask(p, P, nd, @(day, ctx) localBuildDay(ctx, D{day}, P), noise), localFitOptions(noise, robust));
+R = lsqvce.fit(localTask(p, P, nd, @(day, ctx) localBuildDay(ctx, D{day}, P), noise), localFitOptions(noise, robust, seed));
 x = R.x(:) * sl ./ sA(:);
 equil = struct('sA', sA, 'sl', sl);
 Cxx = R.sol.Cxx .* (sl^2 ./ (sA(:) * sA(:).'));
@@ -1194,7 +1195,7 @@ end
 end
 
 % ========================================================================================= solvers
-function [x, Qxx, Cxx, R] = localSolve(X, y, ok, t, noise, robust)
+function [x, Qxx, Cxx, R] = localSolve(X, y, ok, t, noise, robust, seed)
 %LOCALSOLVE One axis through lsqvce.fit, kind A: one system, one day, one arc per run of rows.
 s = sqrt(mean(X(ok, :).^2, 1)); s(s == 0) = 1;
 sl = sqrt(mean(y(ok).^2)); if sl == 0, sl = 1; end
@@ -1209,7 +1210,7 @@ for k = 1:nArc
     D.A{k} = Xe(r, :); D.B{k} = zeros(numel(r), 0); D.l{k} = ye(r); D.t{k} = tSec(r);
 end
 p = size(X, 2);
-R = lsqvce.fit(localTask(p, 0, 1, @(day, ctx) localBuildDay(ctx, D, 0), noise), localFitOptions(noise, robust));
+R = lsqvce.fit(localTask(p, 0, 1, @(day, ctx) localBuildDay(ctx, D, 0), noise), localFitOptions(noise, robust, seed));
 % Back to the unscaled parameters. Q is the solve's own cofactor (sol.Cxx = sol.s0sq * Q), read
 % from the accumulator rather than divided out of Cxx, which a noise-free arc leaves 0 or NaN.
 % The cofactor (X'X)^-1 scales with the COLUMNS only; the covariance also carries the observation
@@ -1250,10 +1251,14 @@ for a = 1:numel(D.A)
 end
 end
 
-function o = localFitOptions(noise, robust)
+function o = localFitOptions(noise, robust, seed)
 %LOCALFITOPTIONS One GLS solve under the declared law, or lsqvce's joint VCE with an AR whitener.
+%   The VCE estimates its traces with random probes; unseeded, lsqvce draws them from a shuffled
+%   private stream, so two identical calls differed (~3e-11 in scale, 1e-5 relative in Qxx).
+%   'Seed' pins them (TraceSeed), as it pins the bootstrap.
 if ~isa(noise, 'lsqvce.Noise') && noise == "estimate"
-    o = lsqvce.Options(Estimate = "noise", Pool = "stream", ArcFactors = false, Robust = robust, Verbose = false);
+    o = lsqvce.Options(Estimate = "noise", Pool = "stream", ArcFactors = false, Robust = robust, Verbose = false, ...
+        TraceSeed = seed);
     o.NoiseEstimation = struct('Whitener', "ar");    % lsqvce >= 8.0's option group
 else
     o = lsqvce.Options(Robust = robust, Verbose = false);

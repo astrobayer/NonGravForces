@@ -68,10 +68,10 @@ fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(v
 %   wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 %
 % Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
-% the penumbra between them. Against ACT1B, SOLAARS-CF put both shadow edges within about 1 s and the
-% conical model's entry about 4 s late (CLAUDE.md, PR #129); that was measured with the earlier
-% ecliptic-normal mapping, which differs from the exact spin-axis silhouette by up to 1.2 s per edge,
-% and the exact mapping has not yet been measured against ACT1B (HANDOVER O-75).
+% the penumbra between them. Against ACT1B (five days of 2020-01, GRACE-C and -D, measured with
+% the exact spin-axis silhouette, HANDOVER O-75), SOLAARS-CF puts the shadow exit within -0.8..+0.2 s
+% on the along- and cross-track axes and most entries within about 1 s, while the conical shadow exits
+% 1.5-2.2 s late: the real shadow is wider, by the atmosphere.
 models = ["cylindrical" "conical" "solaarsCF"];
 nu = zeros(numel(models), numel(t));
 for k = 1:numel(models)
