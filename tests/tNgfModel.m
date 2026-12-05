@@ -763,16 +763,19 @@ classdef tNgfModel < NgfTestCase
         function modelTorqueT0Contract(tc)
             % torque TAKES 'T0_K' AS accel AND evaluate DO (until 1.1.0 it had no such option, so its transient
             % walls always started from the steady state at the call's first epoch): the torque from given walls
-            % is evaluate's, bitwise, and differs from the steady start.
+            % is evaluate's, bitwise, and differs from the steady start (5 K warmer walls: 1.2e-7 N m of
+            % thermal torque on this arc, measured 2026-12-05).
+            Mtr = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+                'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);       % transient walls (standardUnscaled is steady)
             [e, rr, vv] = tc.arc(5);
-            [~, i0] = tc.M.accel(e, rr, vv);
+            [~, i0] = Mtr.accel(e, rr, vv);
             T0 = i0.temperature_K(:, 1) + 5;
-            [t1, i1] = tc.M.torque(e, rr, vv, [], 'T0_K', T0);
-            [~, t2, i2] = tc.M.evaluate(e, rr, vv, [], 'T0_K', T0);
+            [t1, i1] = Mtr.torque(e, rr, vv, [], 'T0_K', T0);
+            [~, t2, i2] = Mtr.evaluate(e, rr, vv, [], 'T0_K', T0);
             tc.verifyEqual(t1, t2, 'torque and evaluate from the same walls');
             tc.verifyEqual(i1.temperature_K, i2.temperature_K);
             tc.verifyEqual(i1.torque, i2.torque);
-            [~, iSteady] = tc.M.torque(e, rr, vv);
+            [~, iSteady] = Mtr.torque(e, rr, vv);
             tc.verifyGreaterThan(max(abs(i1.torque.thermal - iSteady.torque.thermal), [], 'all'), 0, ...
                 'T0_K must reach the walls of torque');
         end
