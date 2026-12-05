@@ -4,7 +4,7 @@ classdef AttitudeProvider
 %   ap = NonGravForces.geom.AttitudeProvider(epochNodes, qNodes)                 % from io.readSCA1B
 %   ap = NonGravForces.geom.AttitudeProvider(epochNodes, qNodes, 'Method', "squad")
 %   q  = ap.at(epoch)                                                            % 4xK BODY->GCRS
-%   q  = NonGravForces.geom.AttitudeProvider.nominal(r, v, xAlongVelocity)       % 4xK from the state
+%   q  = NonGravForces.geom.AttitudeProvider.nominal(r, v, alongVelocity)        % 4xK from the state
 %   ap = NonGravForces.geom.AttitudeProvider.fromItsg(files)                     % TU Graz's attitude product
 %
 %   The attitude source of NonGravForces.Model (HANDOVER D.4: attitude is
@@ -15,8 +15,9 @@ classdef AttitudeProvider
 %   queryOutOfRange error unwrapped, because nothing in the series
 %   constrains the attitude there (HANDOVER E.2 rule 5).
 %
-%   NOMINAL ATTITUDE. nominal(r, v, xAlongVelocity) builds the ideal
-%   Earth-pointing frame from the GCRS state: body +Z to nadir (-r/|r|), body
+%   NOMINAL ATTITUDE. nominal(r, v, alongVelocity) builds the ideal
+%   Earth-pointing frame from the GCRS state (r in m, v in m/s, 3xK each; only
+%   their directions enter): body +Z to nadir (-r/|r|), body
 %   +X along the in-plane horizontal direction, with the sign the caller
 %   states (GRACE-C flew with +X against the velocity on 2020-01-01, measured
 %   by tests/tNgfIo.m; GRACE-D the other way), body +Y completing the
@@ -51,14 +52,18 @@ classdef AttitudeProvider
 %   qNodes       4xM double, as given (sign continuity is the interpolator's)
 %   nodeCount    double
 %   scale        string   time scale of the nodes; queries are converted to it
-%   span         1x2 double decimal day numbers of the first and last node, in .scale
+%   span         1x2 double day + sec/86400 of the first and last node, in .scale: a LABEL of
+%                           each end (provenance), not a duration; on UTC a node inside a leap
+%                           second reads past the next midnight
 %   convention   struct   referenceSystem.attitudeConvention()
 %   provenance   struct
 %
 % METHODS
 %   q = at(epoch)              4xK unit quaternions BODY->GCRS at the query epochs
 %   [q, info] = at(epoch)      info from interpolateQuaternions plus .converted (logical)
-%   q = nominal(r, v, xAlongVelocity)   static, 4xK from a 3xK state and a logical
+%   q = nominal(r, v, alongVelocity)    static, 4xK BODY->GCRS from r [m] and v [m/s], 3xK GCRS, and a
+%                                       logical: true puts body +X along the velocity (the positional
+%                                       counterpart of geom.attitudeQuality's 'AlongVelocity')
 %   ap = fromItsg(files, 'Method', m)   static, a provider over TU Graz's attitude files (one satellite, in
 %                                       any order: sorted, an epoch held twice with the same rotation kept
 %                                       once), conjugated once; source "itsg"
@@ -70,7 +75,8 @@ classdef AttitudeProvider
 %   1 s nodes over a fast synthetic turn; a GRACE-FO attitude turning at the
 %   orbital rate 1.1e-3 rad/s is linear to 1e-7 rad over 1 s). squad is C^1
 %   in the rate. Nominal: exact geometry; the real attitude differs from it by
-%   the pointing offsets (~1 deg on the sample, tests/tNgfGeom.m).
+%   the pointing offsets (~1 deg on the sample; 0.86 deg measured in tests/tNgfGeometry.m
+%   attitudeProviderReference).
 %
 % ERRORS
 %   NonGravForces:AttitudeProvider:inputNodes      qNodes not 4xM, epochNodes not an epoch struct with M entries, M < 2
@@ -86,14 +92,15 @@ classdef AttitudeProvider
 %   HANDOVER D.4; referenceSystem.interpolateQuaternions, .quaternionFromRotation, .attitudeConvention.
 %
 % EXAMPLE
-%   [ep, q] = NonGravForces.io.readSCA1B(file);
-%   ap = NonGravForces.geom.AttitudeProvider(ep, q);
+%   root = fileparts(which('setupNonGravForces'));
+%   [ep, q] = NonGravForces.io.readSCA1B(fullfile(root, 'data', 'samples', 'SCA1B_2020-01-01_C_04.txt'));
+%   ap = NonGravForces.geom.AttitudeProvider(ep, q);                 % 600 nodes from 00:00:00 GPS
 %   qk = ap.at(referenceSystem.daySecondToEpoch([58849 100.5], "GPS"));
 %
 % See also NonGravForces.io.readSCA1B, NonGravForces.geom.checkAttitudeSense, referenceSystem.interpolateQuaternions.
 %
 % KEYWORDS attitude provider quaternion interpolation slerp squad nominal
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); help completed 2026-12-05 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         source (1,1) string = "nodes"
         method (1,1) string = "slerp"
@@ -153,10 +160,10 @@ classdef AttitudeProvider
                 options.Method (1,1) string {mustBeMember(options.Method, ["slerp","squad"])} = "slerp"
             end
             t = zeros(0, 2); qf = zeros(0, 4);
-            for k = 1:numel(files)
-                [tk, qk] = gracefoReading.readGroopsInstrument(files(k));
+            for iFile = 1:numel(files)
+                [tk, qk] = gracefoReading.readGroopsInstrument(files(iFile));
                 if size(qk, 2) ~= 4
-                    NonGravForces.fail("AttitudeProvider", "dataItsg", "%s carries %d data columns, not the 4 of a quaternion -> pass TU Graz's attitude product", files(k), size(qk, 2));
+                    NonGravForces.fail("AttitudeProvider", "dataItsg", "%s carries %d data columns, not the 4 of a quaternion -> pass TU Graz's attitude product", files(iFile), size(qk, 2));
                 end
                 t = [t; tk]; qf = [qf; qk]; %#ok<AGROW>
             end
@@ -166,11 +173,11 @@ classdef AttitudeProvider
             [t, ord] = sortrows(t); qf = qf(ord, :);
             dup = [false; all(diff(t, 1, 1) == 0, 2)];
             if any(dup)
-                k = find(dup);
-                same = abs(sum(qf(k, :) .* qf(k - 1, :), 2)) >= 1 - 1e-12;     % |q1 . q2| = 1: the same rotation
+                iDup = find(dup);
+                same = abs(sum(qf(iDup, :) .* qf(iDup - 1, :), 2)) >= 1 - 1e-12;     % |q1 . q2| = 1: the same rotation
                 if ~all(same)
                     NonGravForces.fail("AttitudeProvider", "dataItsg", "the files hold epoch (day %d, %.3f s) twice with different attitudes -> pass files that do not overlap, or one version of each day", ...
-                        t(k(find(~same, 1)), 1), t(k(find(~same, 1)), 2));
+                        t(iDup(find(~same, 1)), 1), t(iDup(find(~same, 1)), 2));
                 end
                 t = t(~dup, :); qf = qf(~dup, :);
             end
@@ -179,12 +186,12 @@ classdef AttitudeProvider
             obj.source = "itsg";
             obj.provenance = NonGravForces.provenance("geom.AttitudeProvider.fromItsg", 'Files', files, 'Options', options);
         end
-        function q = nominal(r, v, xAlongVelocity)
-            %NOMINAL Ideal Earth-pointing attitude: +Z nadir, +X along (true) or against (false) the velocity.
+        function q = nominal(r, v, alongVelocity)
+            %NOMINAL Ideal Earth-pointing attitude from r [m], v [m/s] (3xK GCRS): +Z nadir, +X along (true) or against (false) the velocity.
             arguments
                 r double
                 v double
-                xAlongVelocity (1,1) logical
+                alongVelocity (1,1) logical
             end
             unit = "AttitudeProvider";
             K = size(r, 2);
@@ -197,7 +204,7 @@ classdef AttitudeProvider
                 NonGravForces.fail(unit, "inputShape", "r x v vanishes at column %d -> a radial velocity has no orbit frame", find(vecnorm(h) < 1e-6 * vecnorm(r) .* vecnorm(v), 1));
             end
             along = cross(h ./ vecnorm(h), r ./ vecnorm(r), 1);     % in-plane horizontal, sense of motion
-            if xAlongVelocity, xb = along; else, xb = -along; end
+            if alongVelocity, xb = along; else, xb = -along; end
             yb = cross(zb, xb, 1);
             R = zeros(3, 3, K);
             R(:, 1, :) = reshape(xb, 3, 1, K); R(:, 2, :) = reshape(yb, 3, 1, K); R(:, 3, :) = reshape(zb, 3, 1, K);   % columns: body axes in GCRS

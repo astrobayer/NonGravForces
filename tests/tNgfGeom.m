@@ -22,7 +22,33 @@ classdef tNgfGeom < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.geom.MacroModel(ps), 'NonGravForces:MacroModel:inputPanels');
             ps = mm.panels; [ps.internalShare] = deal([]); ps(7).internalShare = 1;
             tc.verifyErrorId(@() NonGravForces.geom.MacroModel(ps), 'NonGravForces:MacroModel:inputPanels');
-            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(mm.panels, 'Mass_kg', -1), 'NonGravForces:MacroModel:inputPanels');
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(mm.panels, 'Mass_kg', -1), 'NonGravForces:MacroModel:inputMass');
+        end
+        function macroModelInputContract(tc)
+            % Readability review 2026-12-05 (D-005 and the review's outside items). A kind other than "plate" was
+            % accepted and computed as a plate; it is refused, with the plate table beside it accepted. An infinite
+            % heat capacity was accepted here and refused only by thermalState "transient"; it is refused at
+            % construction, as is an infinite area (its message named no panel). NaN stays "unknown".
+            mm = NonGravForces.geom.graceFO("C");
+            p = mm.panels; p(2).kind = "cylinder";
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(p), 'NonGravForces:MacroModel:unsupportedKind');
+            p = mm.panels; p(2).kind = 'plate';                                   % a char kind is the same kind
+            tc.verifyEqual(NonGravForces.geom.MacroModel(p).A, mm.A);
+            p = mm.panels; p(4).heatCapacity_J_m2K = Inf;
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(p), 'NonGravForces:MacroModel:inputPanels');
+            p = mm.panels; p(4).heatCapacity_J_m2K = NaN;
+            tc.verifyTrue(isnan(NonGravForces.geom.MacroModel(p).heatCapacity_J_m2K(4)));
+            p = mm.panels; p(3).area_m2 = Inf;
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(p), 'NonGravForces:MacroModel:inputPanels');
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(mm.panels, 'Mass_kg', Inf), 'NonGravForces:MacroModel:inputMass');
+        end
+        function macroModelHeatCapacityAlias(tc)
+            % The property heatCapacity (until 1.1.0) is a deprecated, hidden alias of heatCapacity_J_m2K: it warns
+            % and returns the same values bitwise.
+            mm = NonGravForces.geom.graceFO("C");
+            old = tc.verifyWarning(@() mm.heatCapacity, 'NonGravForces:MacroModel:deprecatedName');
+            tc.verifyTrue(isequal(old, mm.heatCapacity_J_m2K), 'alias and new name are bitwise equal');
+            tc.verifyFalse(any(properties(mm) == "heatCapacity"), 'the alias is hidden');
         end
         function graceFOContract(tc)
             tc.verifyError(@() NonGravForces.geom.graceFO("E"), 'MATLAB:validators:mustBeMember');
@@ -188,13 +214,26 @@ classdef tNgfGeom < NgfTestCase
             tc.verifyNotEqual(a.name, b.name);
         end
         function graceMetamorphicAcrossDocuments(tc)
-            % R-5 Sec. I.5.3.5 and JPL D-56935 Table 5 print the same surface table. The two factories
-            % transcribe them independently, so this compares two transcriptions of one fact; the
-            % geometry, mass and origin differ by document and are NOT compared.
+            % R-5 Sec. I.5.3.5 and JPL D-56935 Table 5 print the same surface table, and since 2026-12-05 both
+            % factories build it in ONE private helper (+geom/private/graceBody.m), so comparing the two factories
+            % alone would compare that helper with itself. The table is therefore transcribed once more HERE, from
+            % the documents, and both factories are compared with this transcription; the geometry, mass and origin
+            % differ by document and are NOT compared.
+            s50 = 0.766044; c50 = 0.642787;
+            names = ["Front" "Rear" "StarboardOuter" "StarboardInner" "PortOuter" "PortInner" "Nadir" "Zenith"];
+            area = [0.9551567 0.9551567 3.1554792 0.2282913 3.1554792 0.2282913 6.0711120 2.1673620];
+            nrm = [1 -1 0 0 0 0 0 0; 0 0 s50 -s50 -s50 s50 0 0; 0 0 -c50 c50 -c50 c50 1 -1];
+            kap = [0.34; 0.40; 0.26]; arr = [0.65; 0.05; 0.30]; tef = [0.12; 0.68; 0.20];
+            vis = [kap kap arr kap arr kap tef arr];
+            ir = [repmat([0.62; 0.23; 0.15], 1, 2), [0.81; 0.03; 0.16], [0.62; 0.23; 0.15], [0.81; 0.03; 0.16], [0.62; 0.23; 0.15], [0.75; 0.19; 0.06], [0.81; 0.03; 0.16]];
+            for m = {NonGravForces.geom.grace("A"), NonGravForces.geom.graceFO("C")}
+                mm = m{1};
+                tc.verifyEqual([mm.panels.name], names); tc.verifyEqual(mm.A, area);
+                tc.verifyEqual(reshape([mm.panels.normal], 3, []), nrm);
+                tc.verifyEqual(mm.optVis, vis, 'AbsTol', 1e-15); tc.verifyEqual(mm.optIR, ir, 'AbsTol', 1e-15);
+            end
             a = NonGravForces.geom.grace("A"); c = NonGravForces.geom.graceFO("C");
-            tc.verifyEqual([a.panels.name], [c.panels.name]);
-            tc.verifyEqual(a.A, c.A); tc.verifyEqual(a.N, c.N);
-            tc.verifyEqual(a.optVis, c.optVis); tc.verifyEqual(a.optIR, c.optIR); tc.verifyEqual(a.heatCapacity, c.heatCapacity);
+            tc.verifyEqual(a.heatCapacity_J_m2K, c.heatCapacity_J_m2K);
             tc.verifyNotEqual(a.mass_kg, c.mass_kg);
         end
     end
