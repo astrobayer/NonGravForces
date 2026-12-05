@@ -2,7 +2,7 @@ function pool = dataPool(explicit, options)
 %DATAPOOL The root of the shared data pool: the argument, else DATAPOOL, else the preference astrobayer/dataPool.
 %
 %   pool = NonGravForces.dataPool
-%   pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool")
+%   pool = NonGravForces.dataPool(options.DataPool, 'Option', "DataPool")
 %   pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', true)
 %
 %   EVERYTHING DOWNLOADED THAT IS DATA LIVES IN THE POOL, never in the toolbox (owner,
@@ -23,18 +23,18 @@ function pool = dataPool(explicit, options)
 %   Every file stays as it was downloaded: nothing is unpacked, renamed or sorted (DATA_POOL.md
 %   section 2, revision of 2026-12-01).
 %   No setup downloads (1.0.0): the user places every product, by hand or by calling
-%   NonGravForces.downloadData (2026-12-01); NonGravForces.fetchCatalog says where from. Compiled MEX and the files committed to the repository stay in the toolbox.
+%   NonGravForces.downloadData; NonGravForces.dataCatalog says where from. Compiled MEX and the files
+%   committed to the repository stay in the toolbox.
 %
 %   THE ROOT IS RESOLVED IN ONE ORDER, here and nowhere else (R1; DATA_POOL.md section 1):
-%     1. explicit, when it is not empty (a caller's 'DataPool' or 'Pool');
+%     1. explicit, when it is not empty (a caller's 'DataPool');
 %     2. getenv("DATAPOOL");
 %     3. the MATLAB preference astrobayer/dataPool, which every astrobayer setup writes when it is
 %        given 'DataPool' (here: 'Remember' true with a non-empty explicit);
 %     4. otherwise REFUSE. Nothing is ever written into the toolbox folder as a fallback.
-%   No old name is read: READING_DATA_POOL, read for one release with a warning, was removed after
-%   1.0.0 (O-65), and NonGravForces never had a preference of its own. A value of
-%   blanks only counts as unset. The folder is not required to exist: setup creates the product
-%   folders it fills, and a reader checks the file it needs.
+%   No old name is read, and NonGravForces never had a preference of its own. A value of blanks
+%   only counts as unset. The folder is not required to exist: a reader checks the file it needs.
+%   Changed 2026-11-30: READING_DATA_POOL, read with a warning in 0.22, is no longer read.
 %
 % INPUT ARGUMENTS
 %   Name      Size  Type    Units  Description
@@ -78,7 +78,7 @@ function pool = dataPool(explicit, options)
 %   pool = NonGravForces.dataPool("", 'Required', false);
 %   kernel = fullfile(NonGravForces.dataPool(), "SPICE", "de440s.bsp");
 %
-% See also setupNonGravForces, NonGravForces.fetchCatalog.
+% See also setupNonGravForces, NonGravForces.dataCatalog.
 %
 % KEYWORDS data pool DATAPOOL preference astrobayer environment
 % Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference astrobayer/dataPool and READING_DATA_POOL as a deprecated fallback 2026-11-28 by Claude Opus 5.5 (Anthropic); the fallback removed 2026-11-30 by Claude Opus 5.5 (Anthropic).

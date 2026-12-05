@@ -6,8 +6,13 @@ classdef tNgfCore < NgfTestCase
             v = NonGravForces.toolboxVersion;
             % R1: the string is composed from the numeric fields; no literal is pinned here.
             tc.verifyEqual(v.semantic, string(sprintf('%d.%d.%d', v.major, v.minor, v.patch)));
-            tc.verifyEqual(NonGravForces.toolboxVersion('string'), char(v.semantic));
+            % "string" returns a string (a char until 1.1.0, which "char" keeps)
+            tc.verifyEqual(NonGravForces.toolboxVersion("string"), v.semantic);
+            tc.verifyClass(NonGravForces.toolboxVersion("string"), 'string');
+            tc.verifyEqual(NonGravForces.toolboxVersion("char"), char(v.semantic));
             tc.verifyClass(v.major, 'uint16');
+            % the release date is the date of the Contents.m "Version" line (auditPackage compares it too)
+            tc.verifyEqual(string(v.date), string(datetime(v.date, 'InputFormat', 'yyyy-MM-dd'), 'yyyy-MM-dd'), '.date is ISO');
             % Every Contents.m carries a copy of the version; the copies must agree (R1, mechanical).
             here = fileparts(mfilename('fullpath'));
             cfiles = dir(fullfile(fileparts(here), '+NonGravForces', '**', 'Contents.m'));
@@ -17,8 +22,10 @@ classdef tNgfCore < NgfTestCase
             tc.verifyEqual(numel(cfiles), 1 + nnz([pkgs.isdir]));
             for k = 1:numel(cfiles)
                 txt = fileread(fullfile(cfiles(k).folder, cfiles(k).name));
-                tok = regexp(txt, '^% Version (\S+)', 'tokens', 'once', 'lineanchors');
-                tc.verifyEqual(string(tok), v.semantic, sprintf('%s disagrees with toolboxVersion', fullfile(cfiles(k).folder, cfiles(k).name)));
+                tok = regexp(txt, '^% Version (\S+)\s+(\S+)', 'tokens', 'once', 'lineanchors');
+                tc.verifyEqual(string(tok{1}), v.semantic, sprintf('%s disagrees with toolboxVersion', fullfile(cfiles(k).folder, cfiles(k).name)));
+                tc.verifyEqual(datetime(tok{2}, 'InputFormat', 'dd-MMM-yyyy', 'Locale', 'en_US'), datetime(v.date, 'InputFormat', 'yyyy-MM-dd'), ...
+                    sprintf('%s: its date is not toolboxVersion''s .date', fullfile(cfiles(k).folder, cfiles(k).name)));
             end
             tc.verifyEqual(v.concept, uint8(3));
             tc.verifyError(@() NonGravForces.toolboxVersion('xml'), 'MATLAB:validators:mustBeMember');

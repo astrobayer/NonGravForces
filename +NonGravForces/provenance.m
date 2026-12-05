@@ -28,14 +28,15 @@ function p = provenance(unit, options)
 %                                  (string, 8 hex) .files
 %                                  .warnings .note .created (datetime UTC)
 %
-% ERRORS
-%   None of its own; MATLAB:validators:* for arguments of the wrong class or size.
-%
 % ACCURACY
-%   .optionHash is the 32-bit FNV-1a digest (exact since 2026-10-31) of jsonencode(Options): it tells
-%   option sets apart, it is not a cryptographic hash. "00000000" for no options.
+%   .optionHash is the 32-bit FNV-1a digest of jsonencode(Options): it tells option sets
+%   apart, it is not a cryptographic hash. "00000000" for no options.
+%   Changed 2026-10-31: before, the product was rounded in a double and the hash was not FNV-1a.
 %   The dependency versions are read ONCE per MATLAB session and cached; after
 %   swapping a dependency, `clear functions` before trusting .dependencies.
+%
+% ERRORS
+%   None of its own; MATLAB:validators:* for arguments of the wrong class or size.
 %
 % REFERENCES
 %   HANDOVER rule R2; Fowler, Noll and Vo, FNV hash (IETF draft-eastlake-fnv).
@@ -55,7 +56,7 @@ arguments
     options.Note (1,1) string = ""
 end
 % The dependency versions are read once per MATLAB session and cached: dependencyReport
-% shells out to each toolbox and is far too slow to run per provenance record. A session
+% calls each dependency's version function and is far too slow to run per provenance record. A session
 % that swaps a dependency underneath itself must `clear functions` to see the new version.
 persistent depCache
 if isempty(depCache)
@@ -79,9 +80,8 @@ txt = uint8(char(jsonencode(s)));
 x = uint32(2166136261);
 for b = txt
     x = bitxor(x, uint32(b));
-    % x * 16777619 mod 2^32, EXACTLY: 16777619 = 2^24 + 403, and x * 2^24 mod 2^32 needs only x's low byte. Until
-    % 2026-10-31 the product was formed in one double, up to 7.2e16 > 2^53, so its low bits were rounded away
-    % before the mod and the hash was not FNV-1a.
+    % x * 16777619 mod 2^32, EXACTLY: 16777619 = 2^24 + 403, and x * 2^24 mod 2^32 needs only x's low byte
+    % (one double product would reach 7.2e16 > 2^53 and round its low bits away).
     lo = mod(double(x) * 403, 2^32);                       % < 1.8e12: exact in double
     hi = mod(double(bitand(x, uint32(255))) * 2^24, 2^32);  % (x mod 2^8) * 2^24: exact
     x = uint32(mod(lo + hi, 2^32));

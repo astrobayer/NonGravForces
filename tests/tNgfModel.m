@@ -759,6 +759,48 @@ classdef tNgfModel < NgfTestCase
             end
         end
     end
+    methods (Test, TestTags = {'contract'})
+        function modelTorqueT0Contract(tc)
+            % torque TAKES 'T0_K' AS accel AND evaluate DO (until 1.1.0 it had no such option, so its transient
+            % walls always started from the steady state at the call's first epoch): the torque from given walls
+            % is evaluate's, bitwise, and differs from the steady start.
+            [e, rr, vv] = tc.arc(5);
+            [~, i0] = tc.M.accel(e, rr, vv);
+            T0 = i0.temperature_K(:, 1) + 5;
+            [t1, i1] = tc.M.torque(e, rr, vv, [], 'T0_K', T0);
+            [~, t2, i2] = tc.M.evaluate(e, rr, vv, [], 'T0_K', T0);
+            tc.verifyEqual(t1, t2, 'torque and evaluate from the same walls');
+            tc.verifyEqual(i1.temperature_K, i2.temperature_K);
+            tc.verifyEqual(i1.torque, i2.torque);
+            [~, iSteady] = tc.M.torque(e, rr, vv);
+            tc.verifyGreaterThan(max(abs(i1.torque.thermal - iSteady.torque.thermal), [], 'all'), 0, ...
+                'T0_K must reach the walls of torque');
+        end
+
+        function modelInfoNamesContract(tc)
+            % THE RENAMED INFO FIELDS (1.1.0) and their deprecated old names, with the same values: densityFactor
+            % (densityScale), nSources (sources), torque's info.torque (its .drag .radiation .thermal), and partials'
+            % scalarParameters in 'WithRespectTo' order (analytic: the same, sorted). drag.density "exponential"
+            % without 'Exponential' is dependExponential (dependWeather until 1.1.0).
+            [e, rr, vv] = tc.arc(3);
+            [~, ia] = tc.M.accel(e, rr, vv);
+            tc.verifyEqual(ia.densityFactor, ia.densityScale);
+            tc.verifyEqual(ia.densityFactor, ones(1, 3), 'drag.densityScale "none" applies no factor');
+            tc.verifyEqual(ia.nSources, ia.sources);
+            tc.verifyTrue(isscalar(ia.nSources) && ia.nSources > 1 && mod(ia.nSources, 2) == 1, ...
+                'the Sun and two sources (albedo, longwave) per Earth tile');
+            [~, it] = tc.M.torque(e, rr, vv);
+            tc.verifyEqual(it.torque, struct('drag', it.drag, 'radiation', it.radiation, 'thermal', it.thermal));
+            [~, ~, ip] = tc.M.partials(e, rr, vv, [], 'WithRespectTo', ["crScale" "cdScale"]);
+            tc.verifyEqual(ip.scalarParameters, ["crScale" "cdScale"]);
+            tc.verifyEqual(ip.analytic, ["cdScale" "crScale"]);
+            [~, ~, ipf] = tc.M.partials(e, rr, vv, [], 'WithRespectTo', ["crScale" "cdScale"], 'Method', "finiteDiff");
+            tc.verifyEqual(ipf.scalarParameters, ["crScale" "cdScale"], 'the same under finiteDiff');
+            noExp = NonGravForces.Model(tc.macro, NonGravForces.Options("fast"), 'Attitude', tc.att, 'Eop', tc.eop);
+            tc.verifyErrorId(@() noExp.accel(e, rr, vv), 'NonGravForces:Model:dependExponential');
+        end
+    end
+
     methods (Test, TestTags = {'precision'})
         function modelPartialsTransientCallStart(tc)
             % Under transient walls the temperature at epoch k is the arc's history, not a function of the state at k,

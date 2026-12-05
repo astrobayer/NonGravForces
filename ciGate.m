@@ -138,7 +138,7 @@ end
 % when one is absent. Setup's data catalogue is printed for the log; a missing product is not a failure.
 info = setupNonGravForces('Verbose', true, 'Build', "never", 'Save', false);   % ciGate builds below; a gate never writes pathdef.m or the pool preference
 mexReport = NonGravForces.buildMex();          % O-14: a runner without a compiler turns the gate red here, by design
-for m = 1:numel(mexReport)                     % one element per target (msis, msis21, hwm14, dtm2020, rhs, kernel)
+for m = 1:numel(mexReport)                     % one element per target (nrlmsise00, nrlmsis21, hwm14, dtm2020, rhs, kernel)
     fprintf("ciGate: MEX %s (%s) present=%d, built with %s\n", mexReport(m).file, mexReport(m).target, ...
         mexReport(m).upToDate, mexReport(m).compiler);
     if strlength(mexReport(m).message) > 0, fprintf("ciGate:   %s\n", mexReport(m).message); end
