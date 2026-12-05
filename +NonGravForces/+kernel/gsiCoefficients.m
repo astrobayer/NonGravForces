@@ -9,13 +9,13 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %   Force per unit plate area, in the (1/2) rho U^2 convention that the drag
 %   coefficient uses:
 %
-%       f = (1/2) rho U^2 ( Cp (-n) + Ctau t ),      g = -n.v,  t = (g + gamma n) / l,
+%       f = (1/2) rho U^2 ( Cp (-n) + Ctau t ),   g = -v,  gamma = n.v,  t = (g + gamma n) / l,
 %
 %   where n is the outward plate normal, v the unit vector of the satellite's
-%   velocity relative to the gas, g = -v the direction the gas streams in,
-%   theta the angle between n and v (0: head-on, > pi/2: leeward),
-%   gamma = cos theta = n.v and l = sin theta; t is the tangential part of the
-%   gas stream. Cp > 0 pushes the plate inward, Ctau > 0 drags it along the
+%   velocity relative to the gas, g = -v the direction the gas streams in (a
+%   vector), theta the angle between n and v (0: head-on, > pi/2: leeward),
+%   gamma = cos theta = n.v and l = sin theta; t is the unit tangential part of
+%   the gas stream. Cp > 0 pushes the plate inward, Ctau > 0 drags it along the
 %   tangential stream. The drag (along g) and lift (in the n-g plane) of the
 %   plate follow as CD = Cp gamma + Ctau l and CL = Cp l - Ctau gamma; both are
 %   returned in info. dragPanelForce does the body-frame assembly.
@@ -33,10 +33,9 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %                 temperature is T_i - alpha (T_i - Tw) with the energy-equivalent
 %                 incident temperature T_i = m U^2/(4 k)). Cp gamma + Ctau l is
 %                 Doornbos' (2011, eqs 3.55-3.56) C_D and Cp l - Ctau gamma his
-%                 C_L. The theory document (§2.3) labelled that drag/lift pair
-%                 Cp/Ctau until 0.10.0 and now derives both pairs; the
-%                 hyperthermal limit (2 gamma^2 normal, 2 gamma l tangential,
-%                 2 gamma drag) shows which is which. Species enter through s: one call per species
+%                 C_L; the hyperthermal limit (2 gamma^2 normal, 2 gamma l
+%                 tangential, 2 gamma drag) shows which pair is which. Species
+%                 enter through s: one call per species
 %                 and a density-weighted sum (dragPanelForce does this).
 %     maxwell     A fraction SpecularFraction of the molecules reflects
 %                 specularly (incident normal momentum doubled, no shear, no
@@ -72,7 +71,7 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %                                          two cannot drift apart (rule R1); kernel.partials assembles them.
 %   Provenance        1x1   logical -      Build info.provenance when info is requested (default true); a
 %                                          kernel that calls this per species passes false, because the record
-%                                          costs more than the coefficients (HANDOVER LP-C, finding F12).
+%                                          costs more than the coefficients.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size     Type    Units  Description
@@ -84,7 +83,8 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %                                    momentum, including a specular fraction, and the diffusely
 %                                    re-emitted one, which is proportional to the incident NUMBER
 %                                    flux; geom.flowShadow scales the two differently), .vRatio
-%                                    (re-emission speed ratio; empty for constantCd), .provenance.
+%                                    (v_re/v_inc, the mean re-emitted over the incident molecular
+%                                    speed -- NOT the speed ratio s; empty for constantCd), .provenance.
 %                                    With 'Derivatives': .dCp_dalpha, .dCtau_dalpha (identically zero:
 %                                    alpha enters only the re-emitted normal momentum),
 %                                    .dCp_ds, .dCtau_ds, .dCpIncident_ds, .dCpReemitted_ds, all the size of Cp.
@@ -153,8 +153,7 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %   new perspectives on the satellite drag environments, JSR 45(6). Wöske F.
 %   (2019) PhD thesis, eq. 5.20. March G., van den IJssel J., Siemes C., Visser P.N.A.M.,
 %   Doornbos E.N., Pilinski M. (2021) J. Space Weather Space Clim. 11, 54,
-%   DOI 10.1051/swsc/2021035 (corrected 2026-09-17; this block cited "9, A36", which
-%   resolves to no paper, HANDOVER O-42).
+%   DOI 10.1051/swsc/2021035.
 %
 % EXAMPLE
 %   [Cp, Ctau, info] = NonGravForces.kernel.gsiCoefficients("sentman", 8, 0, 1, 300, 1000);
@@ -190,102 +189,141 @@ end
 if any(theta(:) < 0 | theta(:) > pi)
     NonGravForces.fail(unit, "inputRange", "theta must lie in [0, pi] rad -> take atan2(|n x u|, n.u), not a signed angle");
 end
-g = cos(theta);
+gamma = cos(theta);                                 % n.v, the cosine of the incidence angle
 l = sin(theta);
 info.model = model;
 if model == "constantCd"
-    if isempty(options.Cd) || ~isscalar(options.Cd) || ~(options.Cd > 0) || ~isfinite(options.Cd)
-        NonGravForces.fail(unit, "inputCd", "constantCd needs a positive scalar 'Cd' -> pass 'Cd', 2.2 for a GRACE-class body");
-    end
-    Cp = options.Cd .* max(g, 0) .* g;
-    Ctau = options.Cd .* max(g, 0) .* l;
-    info.vRatio = [];
-    info.CpIncident = Cp;
-    info.CpReemitted = zeros(size(Cp));
-    if options.Derivatives
-        % constantCd has neither an accommodation coefficient nor a speed ratio.
-        info.dCp_dalpha = zeros(size(Cp)); info.dCtau_dalpha = zeros(size(Cp));
-        info.dCp_ds = zeros(size(Cp));     info.dCtau_ds = zeros(size(Cp));
-        info.dCpIncident_ds = zeros(size(Cp)); info.dCpReemitted_ds = zeros(size(Cp));
-    end
+    [Cp, Ctau, info] = localConstantCd(unit, info, gamma, l, options);
 else
-    for v = {s, alpha, Tw_K, Tinf_K}
-        if any(~isfinite(v{1}(:)))
-            NonGravForces.fail(unit, "numericNaN", "s, alpha, Tw_K or Tinf_K contain NaN/Inf -> check the density and temperature inputs");
-        end
-    end
-    try
-        probe = s + theta + alpha + Tw_K + Tinf_K; %#ok<NASGU>
-    catch
-        NonGravForces.fail(unit, "inputShape", "s, theta, alpha, Tw_K, Tinf_K must be compatible for implicit expansion -> got %s, %s, %s, %s, %s", ...
-            mat2str(size(s)), mat2str(size(theta)), mat2str(size(alpha)), mat2str(size(Tw_K)), mat2str(size(Tinf_K)));
-    end
-    if any(s(:) <= 0) || any(alpha(:) < 0 | alpha(:) > 1) || any(Tw_K(:) <= 0) || any(Tinf_K(:) <= 0)
-        NonGravForces.fail(unit, "inputRange", "s > 0, alpha in [0, 1], Tw_K > 0, Tinf_K > 0 are required -> check the inputs");
-    end
-    P = exp(-(g .* s).^2) ./ s;
-    Z = erfc(-g .* s);                              % = 1 + erf(g s) without cancellation on leeward plates (g s << 0)
-    CpInc = g .* P / sqrt(pi) + (g.^2 + 1 ./ (2 * s.^2)) .* Z;
-    CtauInc = l .* (P / sqrt(pi) + g .* Z);
-    vRatio = sqrt(0.5 * ((1 - alpha) + alpha .* 2 .* Tw_K ./ (Tinf_K .* s.^2)));   % = sqrt((1/2)[1 + alpha(2Tw/(Tinf s^2) - 1)]) without the 1 - 1 cancellation at alpha = 1
-    CpRe = 0.5 * vRatio .* (g * sqrt(pi) .* Z + P);
-    switch model
-        case "sentman"
-            Cp = CpInc + CpRe;
-            Ctau = CtauInc + zeros(size(Cp));
-            info.CpIncident = CpInc + zeros(size(Cp));
-            info.CpReemitted = CpRe + zeros(size(Cp));
-        case "maxwell"
-            sig = options.SpecularFraction;
-            if isempty(sig) || ~isscalar(sig) || ~isfinite(sig) || sig < 0 || sig > 1
-                NonGravForces.fail(unit, "inputSpecular", "maxwell needs a scalar 'SpecularFraction' in [0, 1] -> pass 'SpecularFraction', 0.1");
-            end
-            % the diffuse part (1 - sig) carries incident and re-emitted momentum, the specular part doubles the
-            % incident normal momentum: incident (1 + sig) CpInc, re-emitted (1 - sig) CpRe
-            grid = zeros(size(CpInc)) + zeros(size(CpRe));      % the broadcast shape of the two parts
-            info.CpIncident = (1 + sig) * CpInc + grid;
-            info.CpReemitted = (1 - sig) * CpRe + grid;
-            Cp = info.CpIncident + info.CpReemitted;
-            Ctau = (1 - sig) * CtauInc + zeros(size(Cp));
-    end
-    info.vRatio = vRatio + zeros(size(Cp));
+    localCheckKinetic(unit, s, theta, alpha, Tw_K, Tinf_K);
+    x = struct('s', s, 'gamma', gamma, 'l', l, 'alpha', alpha, 'Tw_K', Tw_K, 'Tinf_K', Tinf_K);
+    [Cp, Ctau, info, kin] = localKineticCoefficients(unit, info, model, x, options.SpecularFraction);
     if options.Derivatives
-        % Differentiated from the lines above, in the same order, so a change to one is visible
-        % against the other. E = exp(-(g s)^2) is the exponential inside P and dZ/ds.
-        E = exp(-(g .* s).^2);
-        dP_ds = -E .* (2 * (g .* s).^2 + 1) ./ s.^2;
-        dZ_ds = 2 * g .* E / sqrt(pi);
-        dCpInc_ds = g / sqrt(pi) .* dP_ds - Z ./ s.^3 + (g.^2 + 1 ./ (2 * s.^2)) .* dZ_ds;
-        dCtauInc_ds = l .* (dP_ds / sqrt(pi) + g .* dZ_ds);
-        b = 2 * Tw_K ./ (Tinf_K .* s.^2);                 % the alpha-weighted term inside vRatio^2
-        vSafe = max(vRatio, realmin);                     % vRatio = 0 only at alpha = 1, Tw = 0
-        dv_dalpha = 0.25 * (b - 1) ./ vSafe;
-        dv_ds = -alpha .* b ./ (2 * s .* vSafe);
-        bracket = g * sqrt(pi) .* Z + P;
-        dCpRe_dalpha = 0.5 * dv_dalpha .* bracket;
-        dCpRe_ds = 0.5 * dv_ds .* bracket + 0.5 * vRatio .* (g * sqrt(pi) .* dZ_ds + dP_ds);
-        switch model
-            case "sentman"
-                info.dCp_ds = dCpInc_ds + dCpRe_ds;
-                info.dCtau_ds = dCtauInc_ds + zeros(size(Cp));
-                info.dCp_dalpha = dCpRe_dalpha + zeros(size(Cp));
-                info.dCpIncident_ds = dCpInc_ds + zeros(size(Cp));
-                info.dCpReemitted_ds = dCpRe_ds + zeros(size(Cp));
-            case "maxwell"
-                info.dCpIncident_ds = (1 + sig) * dCpInc_ds + zeros(size(Cp));
-                info.dCpReemitted_ds = (1 - sig) * dCpRe_ds + zeros(size(Cp));
-                info.dCp_ds = info.dCpIncident_ds + info.dCpReemitted_ds;
-                info.dCtau_ds = (1 - sig) * dCtauInc_ds + zeros(size(Cp));
-                info.dCp_dalpha = (1 - sig) * dCpRe_dalpha + zeros(size(Cp));
-        end
-        % alpha reaches the tangential coefficient through nothing: the re-emitted molecules leave
-        % diffusely and carry no net tangential momentum.
-        info.dCtau_dalpha = zeros(size(Cp));
+        info = localDerivatives(info, model, x, kin, size(Cp));
     end
 end
-info.CD = Cp .* g + Ctau .* l;
-info.CL = Cp .* l - Ctau .* g;
+info.CD = Cp .* gamma + Ctau .* l;
+info.CL = Cp .* l - Ctau .* gamma;
 if nargout > 2 && options.Provenance
     info.provenance = NonGravForces.provenance("kernel.gsiCoefficients", 'Options', struct('model', model, 'Cd', options.Cd, 'SpecularFraction', options.SpecularFraction));
 end
+end
+
+% ---------------------------------------------------------------------------------------
+function [Cp, Ctau, info] = localConstantCd(unit, info, gamma, l, options)
+%LOCALCONSTANTCD Every windward plate pushed along the gas stream; s, alpha, Tw and Tinf are not read.
+if isempty(options.Cd) || ~isscalar(options.Cd) || ~(options.Cd > 0) || ~isfinite(options.Cd)
+    NonGravForces.fail(unit, "inputCd", "constantCd needs a positive scalar 'Cd' -> pass 'Cd', 2.2 for a GRACE-class body");
+end
+Cp = options.Cd .* max(gamma, 0) .* gamma;
+Ctau = options.Cd .* max(gamma, 0) .* l;
+info.vRatio = [];
+info.CpIncident = Cp;
+info.CpReemitted = zeros(size(Cp));
+if options.Derivatives
+    % constantCd has neither an accommodation coefficient nor a speed ratio.
+    info.dCp_dalpha = zeros(size(Cp)); info.dCtau_dalpha = zeros(size(Cp));
+    info.dCp_ds = zeros(size(Cp));     info.dCtau_ds = zeros(size(Cp));
+    info.dCpIncident_ds = zeros(size(Cp)); info.dCpReemitted_ds = zeros(size(Cp));
+end
+end
+
+% ---------------------------------------------------------------------------------------
+function localCheckKinetic(unit, s, theta, alpha, Tw_K, Tinf_K)
+%LOCALCHECKKINETIC Finiteness, shape and range of the inputs sentman and maxwell read, in that order.
+for v = {s, alpha, Tw_K, Tinf_K}
+    if any(~isfinite(v{1}(:)))
+        NonGravForces.fail(unit, "numericNaN", "s, alpha, Tw_K or Tinf_K contain NaN/Inf -> check the density and temperature inputs");
+    end
+end
+localCheckExpansion(unit, s, theta, alpha, Tw_K, Tinf_K);
+if any(s(:) <= 0) || any(alpha(:) < 0 | alpha(:) > 1) || any(Tw_K(:) <= 0) || any(Tinf_K(:) <= 0)
+    NonGravForces.fail(unit, "inputRange", "s > 0, alpha in [0, 1], Tw_K > 0, Tinf_K > 0 are required -> check the inputs");
+end
+end
+
+% ---------------------------------------------------------------------------------------
+function localCheckExpansion(unit, varargin)
+%LOCALCHECKEXPANSION Refuse arrays that implicit expansion cannot combine: in every dimension the
+%   sizes other than 1 must agree. Exactly the rule of MATLAB's elementwise operators, checked from the
+%   sizes alone (no array is allocated, and no other error is mistaken for a shape error).
+nd = max(cellfun(@ndims, varargin));
+for d = 1:nd
+    n = cellfun(@(a) size(a, d), varargin);
+    if numel(unique(n(n ~= 1))) > 1
+        sz = cellfun(@(a) mat2str(size(a)), varargin, 'UniformOutput', false);
+        NonGravForces.fail(unit, "inputShape", "s, theta, alpha, Tw_K, Tinf_K must be compatible for implicit expansion -> got %s, %s, %s, %s, %s", sz{:});
+    end
+end
+end
+
+% ---------------------------------------------------------------------------------------
+function [Cp, Ctau, info, kin] = localKineticCoefficients(unit, info, model, x, sig)
+%LOCALKINETICCOEFFICIENTS Sentman's closed forms, and maxwell's specular split of them.
+%   kin carries the intermediate terms P, Z and vRatio that localDerivatives differentiates, and sig.
+gamma = x.gamma; l = x.l; s = x.s;
+P = exp(-(gamma .* s).^2) ./ s;
+Z = erfc(-gamma .* s);                              % = 1 + erf(gamma s) without cancellation on leeward plates (gamma s << 0)
+CpInc = gamma .* P / sqrt(pi) + (gamma.^2 + 1 ./ (2 * s.^2)) .* Z;
+CtauInc = l .* (P / sqrt(pi) + gamma .* Z);
+vRatio = sqrt(0.5 * ((1 - x.alpha) + x.alpha .* 2 .* x.Tw_K ./ (x.Tinf_K .* s.^2)));   % = sqrt((1/2)[1 + alpha(2Tw/(Tinf s^2) - 1)]) without the 1 - 1 cancellation at alpha = 1
+CpRe = 0.5 * vRatio .* (gamma * sqrt(pi) .* Z + P);
+switch model
+    case "sentman"
+        Cp = CpInc + CpRe;
+        Ctau = CtauInc + zeros(size(Cp));
+        info.CpIncident = CpInc + zeros(size(Cp));
+        info.CpReemitted = CpRe + zeros(size(Cp));
+    case "maxwell"
+        if isempty(sig) || ~isscalar(sig) || ~isfinite(sig) || sig < 0 || sig > 1
+            NonGravForces.fail(unit, "inputSpecular", "maxwell needs a scalar 'SpecularFraction' in [0, 1] -> pass 'SpecularFraction', 0.1");
+        end
+        % the diffuse part (1 - sig) carries incident and re-emitted momentum, the specular part doubles the
+        % incident normal momentum: incident (1 + sig) CpInc, re-emitted (1 - sig) CpRe
+        grid = zeros(size(CpInc)) + zeros(size(CpRe));      % the broadcast shape of the two parts
+        info.CpIncident = (1 + sig) * CpInc + grid;
+        info.CpReemitted = (1 - sig) * CpRe + grid;
+        Cp = info.CpIncident + info.CpReemitted;
+        Ctau = (1 - sig) * CtauInc + zeros(size(Cp));
+end
+info.vRatio = vRatio + zeros(size(Cp));
+kin = struct('P', P, 'Z', Z, 'vRatio', vRatio, 'sig', sig);
+end
+
+% ---------------------------------------------------------------------------------------
+function info = localDerivatives(info, model, x, kin, sz)
+%LOCALDERIVATIVES d/ds and d/dalpha of the coefficients of localKineticCoefficients.
+%   Differentiated from its lines, in the same order, so a change to one is visible against the
+%   other. E = exp(-(gamma s)^2) is the exponential inside P and dZ/ds.
+gamma = x.gamma; l = x.l; s = x.s; alpha = x.alpha;
+P = kin.P; Z = kin.Z; vRatio = kin.vRatio; sig = kin.sig;
+E = exp(-(gamma .* s).^2);
+dP_ds = -E .* (2 * (gamma .* s).^2 + 1) ./ s.^2;
+dZ_ds = 2 * gamma .* E / sqrt(pi);
+dCpInc_ds = gamma / sqrt(pi) .* dP_ds - Z ./ s.^3 + (gamma.^2 + 1 ./ (2 * s.^2)) .* dZ_ds;
+dCtauInc_ds = l .* (dP_ds / sqrt(pi) + gamma .* dZ_ds);
+b = 2 * x.Tw_K ./ (x.Tinf_K .* s.^2);               % the alpha-weighted term inside vRatio^2
+vSafe = max(vRatio, realmin);                       % vRatio = 0 only at alpha = 1, Tw = 0
+dv_dalpha = 0.25 * (b - 1) ./ vSafe;
+dv_ds = -alpha .* b ./ (2 * s .* vSafe);
+bracket = gamma * sqrt(pi) .* Z + P;
+dCpRe_dalpha = 0.5 * dv_dalpha .* bracket;
+dCpRe_ds = 0.5 * dv_ds .* bracket + 0.5 * vRatio .* (gamma * sqrt(pi) .* dZ_ds + dP_ds);
+switch model
+    case "sentman"
+        info.dCp_ds = dCpInc_ds + dCpRe_ds;
+        info.dCtau_ds = dCtauInc_ds + zeros(sz);
+        info.dCp_dalpha = dCpRe_dalpha + zeros(sz);
+        info.dCpIncident_ds = dCpInc_ds + zeros(sz);
+        info.dCpReemitted_ds = dCpRe_ds + zeros(sz);
+    case "maxwell"
+        info.dCpIncident_ds = (1 + sig) * dCpInc_ds + zeros(sz);
+        info.dCpReemitted_ds = (1 - sig) * dCpRe_ds + zeros(sz);
+        info.dCp_ds = info.dCpIncident_ds + info.dCpReemitted_ds;
+        info.dCtau_ds = (1 - sig) * dCtauInc_ds + zeros(sz);
+        info.dCp_dalpha = (1 - sig) * dCpRe_dalpha + zeros(sz);
+end
+% alpha reaches the tangential coefficient through nothing: the re-emitted molecules leave
+% diffusely and carry no net tangential momentum.
+info.dCtau_dalpha = zeros(sz);
 end
