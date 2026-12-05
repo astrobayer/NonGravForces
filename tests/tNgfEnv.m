@@ -316,6 +316,11 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [0 24], r), 'NonGravForces:earthRadiance:inputGrid');
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r(:, 1)), 'NonGravForces:earthRadiance:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], [r(:, 1) [1e6; 0; 0]]), 'NonGravForces:earthRadiance:inputRange');
+            % knocke's optional rotation: the identity leaves the latitude in the frame of r, bitwise; misuse is refused
+            tI = NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(2));
+            tc.verifyEqual(tI.albedo, t.albedo); tc.verifyEqual(tI.lat_rad, t.lat_rad);
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("knocke", ep, [12 24], r, 'RotationItrsToGcrs', tc.eyes(3)), 'NonGravForces:earthRadiance:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.earthRadiance("pointSource", ep, [], r, 'RotationItrsToGcrs', tc.eyes(2)), 'NonGravForces:earthRadiance:inputCeres');
             % ceres: the same cap tiles on the 20 km reference sphere, the measured fields in place of Knocke's
             [tC, rC] = deal(NonGravForces.env.earthRadiance("ceres", ep, [12 24], r, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(2)), r);
             tc.verifyEqual(tC.M, 288); tc.verifySize(tC.albedo, [288 2]); tc.verifySize(tC.exitanceLw_W_m2, [288 2]); tc.verifyEmpty(tC.emissivity);
@@ -524,6 +529,39 @@ classdef tNgfEnv < NgfTestCase
         end
     end
     methods (Test, TestTags = {'reference'})
+        function earthRadianceItrsLatitudeReference(tc)
+            % S-06 of the numerics review (2026-12-05): Knocke's zonal latitude belongs to the EARTH'S pole.
+            % Oracle: each tile normal solved back into the ITRS by R \ n (LU, not the transpose product the
+            % unit forms), its geocentric latitude by atan2(z, hypot(x, y)) (the unit: asin), and Table 1 from
+            % the independent knocke_coefficients.csv at that latitude. The GCRS z axis is 0.109 deg from
+            % the ITRS pole on 2020-01-01, so a latitude from the GCRS z component misses by up to 1.9e-3 rad.
+            [ep, r, ~, eop] = tc.sampleState();
+            idx = [1 300 600]; e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale); r = r(:, idx); K = 3;
+            R = referenceSystem.rotationItrsToGcrs(e, 'Eop', eop);
+            t = NonGravForces.env.earthRadiance("knocke", e, [12 24], r, 'RotationItrsToGcrs', R);
+            latO = zeros(t.M, K);
+            for k = 1:K
+                nE = R(:, :, k) \ t.n(:, :, k);
+                latO(:, k) = atan2(nE(3, :), hypot(nE(1, :), nE(2, :)))';
+            end
+            % asin has condition |tan(phi)| in phi, so the bound scales with the steepest tile
+            bound = 64 * eps * max(1, max(abs(tan(latO(:)))));
+            tc.verifyBoundAndRecord("Knocke tile latitude from the ITRS pole vs an LU solve and atan2", max(abs(t.lat_rad(:) - latO(:))), bound, "rad", ...
+                "the GCRS z component instead misses by up to 1.9e-3 rad (S-06)");
+            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
+            kv = split(Lc, ","); names = strtrim(kv(:, 1)); values = strtrim(kv(:, 2));
+            val = @(n) str2double(values(names == n));
+            x = sin(latO); seasonal = cos(2 * pi / val("period_days") * t.daysSinceT0);
+            aExp = val("a0") + val("a1") * (x .* seasonal) + val("a2") * 0.5 * (3 * x.^2 - 1);
+            tc.verifyBoundAndRecord("Knocke albedo at the ITRS latitude vs Table 1 (3 real epochs)", max(abs(t.albedo(:) - aExp(:))), 1e-13, "-", ...
+                "from the GCRS z latitude the difference is up to 7.0e-4 (measured 2026-12-05)");
+            % the size of the defect the fix removes, recorded
+            tG = NonGravForces.env.earthRadiance("knocke", e, [12 24], r);
+            dG = max(abs(tG.albedo(:) - t.albedo(:)));
+            tc.verifyBoundAndRecord("Knocke albedo, GCRS z vs ITRS pole latitude (S-06, 3 epochs)", dG, 1e-3, "-", ...
+                "the defect's size; it must stay well above rounding or the test above checks nothing");
+            tc.verifyGreaterThan(dG, 1e-4, 'the GCRS-z latitude must be distinguishable');
+        end
         function densityDtm2020Reference(tc)
             % CNES's benchmark, every printed number: tz and tinf to 3 decimals, ro to 5 significant digits.
             [ep, lla, drv, lst, ref] = tc.dtmBenchmark();

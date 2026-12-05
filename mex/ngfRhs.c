@@ -823,7 +823,9 @@ static int ngfTiles(ngfRhsContext *c, const double *r, const double *Ritrs, doub
         /* Knocke, Ries & Tapley (1988) Table 1, t0 = 1981-12-22 UTC (MJD 44960) */
         double days = (utcDay - 44960.0) + utcSec / 86400.0, seasonal = cos(2.0 * NGF_PI / 365.25 * days);
         for (ti = 0; ti < Mt; ti++) {
-            double x = c->tileN[3 * ti + 2], P2 = 0.5 * (3.0 * (x * x) - 1.0);
+            /* sin(latitude) from the Earth's pole: (Ritrs' n)_3, as earthRadiance with 'RotationItrsToGcrs' */
+            const double *nt = c->tileN + 3 * ti;
+            double x = (Ritrs[6] * nt[0] + Ritrs[7] * nt[1]) + Ritrs[8] * nt[2], P2 = 0.5 * (3.0 * (x * x) - 1.0);
             c->tileAlb[ti] = 0.34 + 0.10 * (x * seasonal) + 0.29 * P2;
             c->tileLw[ti] = (0.68 + (-0.07) * (x * seasonal) + (-0.18) * P2) * (Searth / 4.0);
         }
