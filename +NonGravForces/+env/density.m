@@ -11,8 +11,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   The position is GEODETIC ON WGS-84 (latitude, longitude, height), which
 %   the caller obtains from referenceSystem.cartesianToGeodetic with
 %   'Ellipsoid', "WGS84" passed explicitly (its default is GRS80): a spherical
-%   Earth is 21.4 km wrong at the poles and a factor 1.40 in density (HANDOVER
-%   C.1, defect D2).
+%   Earth is 21.4 km wrong at the poles and a factor 1.40 in density.
 %
 %   BACKENDS
 %     msis00       NRLMSISE-00 (Picone et al. 2002) through the MEX of the
@@ -50,18 +49,19 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                  celestrak-family spaceWeather struct: previous-day observed F10.7, the
 %                  81-day mean ENDING at the day (not centred), the Kp of the 3-h interval
 %                  three hours back and the mean Kp of the eight intervals ending with the
-%                  current one; or from 'Drivers' (.f107 .f107bar .kp3 .kp24). Local time is
-%                  sec/3600 + lon/15 as for msis00, and 'LocalSolarTime_h' overrides it (CNES's
-%                  benchmark sets 3.1415 rad). Composition He O N2 O2 H N; Ar and anomalous O
+%                  current one (spaceWeather's query fields f107, f107Last81, kpDelayed3h,
+%                  kpMean24h); or from 'Drivers' with the same four names. Local time is
+%                  sec/3600 + lon/15 as for msis00, wrapped to [0, 24) h, and 'LocalSolarTime_h'
+%                  overrides it (CNES's benchmark sets 3.1415 rad). Composition He O N2 O2 H N; Ar and anomalous O
 %                  are 0, because the model has neither. Refused below 150 km, where the MCM
 %                  copy of the subroutine blends towards the Met Office's whole-atmosphere
 %                  model and is no longer DTM2020 as published.
 %                  CNES LICENCE: academic, non-commercial use only; no modification, no
 %                  redistribution (THIRD-PARTY-NOTICES.md).
-%   JB2008 is not provided (owner ruling 2026-09-15, HANDOVER Part I).
+%   JB2008 is not provided.
 %
 %   NaN POLICY: a NaN anywhere in lla or in the drivers raises numericNaN,
-%   because a NaN density silently zeroes the drag (HANDOVER E.2 rule 7).
+%   because a NaN density silently zeroes the drag.
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units      Description
@@ -76,24 +76,29 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 % NAME-VALUE ARGUMENTS
 %   Name              Size  Type     Units    Description
 %   ----              ----  ----     -----    -----------
-%   Drivers           1x1   struct   -        .f107 (1xK, previous-day observed
-%                                             F10.7), .f107a (1xK, 81-day
-%                                             centred), .ap (1xK daily Ap, or 7xK
-%                                             NRLMSISE history). Overrides sw.
-%                                             dtm2020 instead: .f107 (previous day),
-%                                             .f107bar (81 days ending at the day),
-%                                             .kp3 (Kp 3 h back), .kp24 (24 h mean).
+%   Drivers           1x1   struct   -        msis00, msis21: .f107 (1xK, previous-day
+%                                             observed F10.7 [sfu]), .f107a (1xK, 81-day
+%                                             centred mean [sfu]), .ap (1xK daily Ap, or 7xK
+%                                             NRLMSISE ap history, spaceWeather's apHistory).
+%                                             dtm2020: .f107 (previous day [sfu]),
+%                                             .f107Last81 (81-day mean ending at the day [sfu]),
+%                                             .kpDelayed3h (Kp of the 3-h interval 3 h back),
+%                                             .kpMean24h (mean Kp of the last 24 h); the names
+%                                             of spaceWeather's query. Each field 1xK or scalar.
+%                                             Overrides sw.
+%                                             dtm2020 aliases (deprecated since 1.1.0, removed
+%                                             in 2.0.0): .f107bar, .kp3, .kp24.
 %   AnomalousOxygen   1x1   logical  -        true (default): the mass density includes
 %                                             anomalous oxygen (msis00: gtd7d; msis21: the
 %                                             model's default); false: it does not (gtd7).
 %   Exponential       1x1   struct   -        .rho0_kg_m3, .h0_m, .H_m; required
 %                                             for "exponential", ignored otherwise.
-%   LocalSolarTime_h  1xK   double   h        msis00 and dtm2020. Override of the local solar time
-%                                             handed to the model. Default [] = sec/3600 + lon/15,
-%                                             the consistent choice the reference
-%                                             recommends. The published test cases
-%                                             set an inconsistent 16 h and are
-%                                             reproduced only with this override.
+%   LocalSolarTime_h  1xK|1x1 double h        msis00 and dtm2020. Override of the local solar time
+%                                             handed to the model (a scalar serves every epoch).
+%                                             Default [] = sec/3600 + lon/15 [h], the consistent
+%                                             choice the reference recommends. The published test
+%                                             cases set an inconsistent 16 h and are reproduced
+%                                             only with this override.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units    Description
@@ -106,7 +111,9 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                                   NaN for "exponential".
 %   info     1x1   struct  -        .backend, .drivers (struct actually used:
 %                                   f107 f107a ap for the msis backends, f107
-%                                   f107bar kp3 kp24 for dtm2020, and .source
+%                                   f107Last81 kpDelayed3h kpMean24h for dtm2020
+%                                   (plus f107bar kp3 kp24, the same values under
+%                                   the deprecated names), and .source
 %                                   "spaceWeather" | "caller" | "none"),
 %                                   .anomalousOxygen (false for exponential and
 %                                   dtm2020), .msisInput (struct doy sec alt_km
@@ -121,8 +128,13 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   mass density) is one multiplication. The published 17-case table is
 %   reproduced to its printed 7 digits every run (tests/tNgfEnv.m). Local
 %   solar time is sec/3600 + lon/15 as the reference documents; the equation
-%   of time (< 17 min) is neglected, as the reference recommends. The model
-%   itself is uncertain by 10-30 % (HANDOVER C.4).
+%   of time (< 17 min) is neglected, as the reference recommends. It is handed
+%   over unwrapped (-12 to 36 h), as the compiled right-hand side does: the C
+%   accepts any real value and uses it only through sin/cos(0.2618 lst), and
+%   0.2618 h^-1 is not exactly pi/12, so lst and lst - 24 differ by 1.5e-5 rad in
+%   those phases: up to 1.3e-5 relative in rho and 2 mK in the exospheric
+%   temperature at 490 km (measured over a UT x longitude grid; a quarter of the
+%   epochs lie outside [0, 24) h). The model itself is uncertain by 10-30 %.
 %   msis21 returns the model's SI outputs unconverted. NRL's 200 reference cases
 %   (msis2.1_test_ref_dp.txt, printed to 4 significant digits) are reproduced
 %   within half a unit of the last printed digit every run. The model error of
@@ -137,10 +149,12 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   1-sigma model uncertainty CNES gives is not returned.
 %
 % ERRORS
-%   NonGravForces:density:inputShape        lla not 3xK or K differs from epoch
+%   NonGravForces:density:inputShape        epoch not an epoch struct (.day .sec .scale);
+%                                           lla not 3xK or K differs from epoch
 %   NonGravForces:density:inputDrivers      no sw and no Drivers; sw not of the
 %                                           celestrak family; Drivers or
-%                                           LocalSolarTime_h malformed
+%                                           LocalSolarTime_h malformed; a dtm2020 driver
+%                                           given under both its name and its deprecated alias
 %   NonGravForces:density:inputExponential  "exponential" without a complete
 %                                           Exponential struct
 %   NonGravForces:density:numericNaN        NaN in lla or in the drivers, or a non-finite
@@ -152,11 +166,13 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   NonGravForces:density:inputRange        |latitude| > pi/2 (degrees passed as radians);
 %                                           msis00 or msis21 below 0 km, dtm2020 below
 %                                           150 km; a driver outside its physical range
-%                                           (f107, f107a, f107bar <= 0; ap, kp3, kp24 < 0)
+%                                           (f107, f107a, f107Last81 <= 0; ap, Kp < 0)
 %   NonGravForces:dtm2020Gateway:*          path, coefficient file and screening errors of the gateway, unwrapped
 %   NonGravForces:msis21Gateway:*           path, parameter file and screening errors of the gateway, unwrapped
 %   NonGravForces:spaceWeather:*            from sw.query, unwrapped
 %   referenceSystem:*                       propagated unwrapped
+%   WARNINGS
+%   NonGravForces:density:deprecatedName    a dtm2020 driver passed as f107bar, kp3 or kp24
 %
 % REFERENCES
 %   Picone, Hedin, Drob, Aikin (2002) JGR 107(A12) 1468, NRLMSISE-00.
@@ -199,12 +215,12 @@ if any(~isfinite(lla(:)))
     NonGravForces.fail(unit, "numericNaN", "lla contains NaN/Inf at column %d -> screen the positions first; a NaN density would silently zero the drag", find(any(~isfinite(lla), 1), 1));
 end
 if any(abs(lla(1, :)) > pi / 2)
-    % degrees passed as radians were accepted until 2026-12-04: lat 60 gave msis00 +43 % (numerics review)
+    % degrees passed as radians would otherwise be accepted: latitude 60 gives msis00 +43 %
     NonGravForces.fail(unit, "inputRange", "latitude %.4g rad at column %d is outside [-pi/2, pi/2] -> lla is in radians (deg2rad)", ...
         lla(1, find(abs(lla(1, :)) > pi / 2, 1)), find(abs(lla(1, :)) > pi / 2, 1));
 end
 if any(model == ["msis00" "msis21"]) && any(lla(3, :) < 0)
-    % the published test cases start at 0 km; below the ellipsoid the model extrapolates (msis00 accepted -1 km)
+    % the published test cases start at 0 km; below the ellipsoid the model extrapolates
     NonGravForces.fail(unit, "inputRange", "%s below 0 km (%.3f km at column %d) is outside the model -> check the height (metres above the ellipsoid)", ...
         model, min(lla(3, :)) / 1e3, find(lla(3, :) < 0, 1));
 end
@@ -221,94 +237,11 @@ switch model
         info.anomalousOxygen = false;
         info.exponential = p;
     case "msis00"
-        drv = localDrivers(unit, epoch, sw, options.Drivers, K);
-        gw = fullfile(fileparts(mfilename('fullpath')), 'private', "msisGateway." + mexext);
-        if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the NRLMSISE-00 MEX %s is not built -> place its source in <pool>/ModelSources/nrlmsise00 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
-        end
-        utc = referenceSystem.convertTimeScale(epoch, "UTC");
-        dt = referenceSystem.epochTo(utc, "datetime");
-        in.doy     = double(day(dt, 'dayofyear'))';
-        in.sec     = double(utc.sec(:))';
-        in.alt_km  = lla(3, :) / 1000;
-        in.lat_deg = rad2deg(lla(1, :));
-        in.lon_deg = rad2deg(lla(2, :));
-        if isempty(options.LocalSolarTime_h)
-            in.lst_h = in.sec / 3600 + in.lon_deg / 15;      % the consistent choice the reference recommends
-        else
-            lst = double(options.LocalSolarTime_h(:)');
-            if isscalar(lst), lst = repmat(lst, 1, K); end
-            if numel(lst) ~= K || any(~isfinite(lst))
-                NonGravForces.fail(unit, "inputDrivers", "LocalSolarTime_h must be 1x%d finite hours -> match the epoch count", K);
-            end
-            in.lst_h = lst;
-        end
-        [d, t] = msisGateway(in.doy, in.sec, in.alt_km, in.lat_deg, in.lon_deg, in.lst_h, drv.f107a, drv.f107, drv.ap, double(options.AnomalousOxygen));
-        rho = d(6, :) * 1e3;                                   % g/cm^3 -> kg/m^3
-        species = d([1 2 3 4 5 7 8 9], :) * 1e6;               % cm^-3 -> m^-3, He O N2 O2 Ar H N O_anom
-        T = t;
-        info.drivers = drv;
-        info.anomalousOxygen = options.AnomalousOxygen;
-        info.msisInput = in;
+        [rho, species, T, info] = localMsis00(unit, epoch, lla, sw, options, K, info);
     case "msis21"
-        if ~isempty(options.LocalSolarTime_h)
-            NonGravForces.fail(unit, "inputOption", "msis21 forms the local solar time from UT and longitude itself -> remove 'LocalSolarTime_h' (it serves msis00's published test cases only)");
-        end
-        drv = localDrivers(unit, epoch, sw, options.Drivers, K);
-        here = fullfile(fileparts(mfilename('fullpath')), 'private');
-        gw = fullfile(here, "msis21Gateway." + mexext);
-        if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the NRLMSIS 2.1 MEX %s is not built -> place its source in <pool>/ModelSources/nrlmsis21 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
-        end
-        utc = referenceSystem.convertTimeScale(epoch, "UTC");
-        dt = referenceSystem.epochTo(utc, "datetime");
-        in = struct('doy', double(day(dt, 'dayofyear'))', 'sec', double(utc.sec(:))', 'alt_km', lla(3, :) / 1000, ...
-                    'lat_deg', rad2deg(lla(1, :)), 'lon_deg', rad2deg(lla(2, :)));
-        [d, t] = msis21Gateway([here filesep], double(options.AnomalousOxygen), in.doy, in.sec, in.alt_km, in.lat_deg, in.lon_deg, drv.f107a, drv.f107, drv.ap);
-        dmissing = 9.999e-38;                                  % msis_constants.F90: the model's marker for "not modelled here"
-        d(d == dmissing) = 0;
-        rho = d(1, :);                                         % kg/m^3, SI from the model
-        species = d([5 4 2 3 7 6 8 9], :);                     % MSIS 2.1 order rho N2 O2 O He H Ar N Oanom NO -> He O N2 O2 Ar H N Oanom
-        T = t;
-        info.drivers = drv;
-        info.anomalousOxygen = options.AnomalousOxygen;
-        info.msisInput = in;
+        [rho, species, T, info] = localMsis21(unit, epoch, lla, sw, options, K, info);
     case "dtm2020"
-        if any(lla(3, :) < 150e3)
-            NonGravForces.fail(unit, "inputRange", "dtm2020 below 150 km (%.1f km at column %d) is the MCM blend towards another model, not DTM2020 -> use msis21 there", ...
-                min(lla(3, :)) / 1e3, find(lla(3, :) < 150e3, 1));
-        end
-        drv = localDriversDtm(unit, epoch, sw, options.Drivers, K);
-        here = fullfile(fileparts(mfilename('fullpath')), 'private');
-        gw = fullfile(here, "dtm2020Gateway." + mexext);
-        if ~isfile(gw)
-            NonGravForces.fail(unit, "depMissing", "the DTM2020 MEX %s is not built -> place its source in <pool>/ModelSources/dtm2020 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", gw);
-        end
-        utc = referenceSystem.convertTimeScale(epoch, "UTC");
-        dt = referenceSystem.epochTo(utc, "datetime");
-        doy = double(day(dt, 'dayofyear'))';
-        if isempty(options.LocalSolarTime_h)
-            lst = double(utc.sec(:))' / 3600 + rad2deg(lla(2, :)) / 15;
-        else
-            lst = double(options.LocalSolarTime_h(:)');
-            if isscalar(lst), lst = repmat(lst, 1, K); end
-            if numel(lst) ~= K || any(~isfinite(lst))
-                NonGravForces.fail(unit, "inputDrivers", "LocalSolarTime_h must be 1x%d finite hours -> match the epoch count", K);
-            end
-        end
-        in = struct('doy', doy, 'alt_km', lla(3, :) / 1000, 'lst_h', mod(lst, 24), 'lat_rad', lla(1, :), 'lon_rad', lla(2, :));
-        [d, t] = dtm2020Gateway(char(fullfile(here, 'DTM_2020_F107_Kp.dat')), in.doy, in.alt_km, in.lst_h * pi / 12, ...
-            in.lat_rad, in.lon_rad, drv.f107, drv.f107bar, drv.kp3, drv.kp24);
-        c = NonGravForces.const();
-        mass_kg = c.speciesMass * 1e3 * c.amu;                % kg per particle, He O N2 O2 Ar H N O_anom
-        rho = d(1, :) * 1e3;                                   % g/cm^3 -> kg/m^3
-        partial = d(2:7, :) * 1e3;                             % H He O N2 O2 N, kg/m^3
-        species = zeros(8, K);
-        species([6 1 2 3 4 7], :) = partial ./ mass_kg([6 1 2 3 4 7])';   % Ar and anomalous O are not modelled: 0
-        T = t;
-        info.drivers = drv;
-        info.anomalousOxygen = false;
-        info.dtmInput = in;
+        [rho, species, T, info] = localDtm2020(unit, epoch, lla, sw, options, K, info);
 end
 if model ~= "exponential" && (any(~isfinite(rho)) || any(~isfinite(species(:))) || any(~isfinite(T(:))))
     % the NaN policy: a non-finite density silently zeroes the drag, so a backend that returns one is refused
@@ -318,12 +251,109 @@ end
 info.provenance = NonGravForces.provenance("env.density", 'Options', struct('model', model, 'anomalousOxygen', options.AnomalousOxygen, 'lstOverride', ~isempty(options.LocalSolarTime_h)));
 end
 
+function [rho, species, T, info] = localMsis00(unit, epoch, lla, sw, options, K, info)
+%LOCALMSIS00 NRLMSISE-00 through the MEX of the Brodowski C (gtd7d, or gtd7 without anomalous oxygen).
+drv = localDrivers(unit, epoch, sw, options.Drivers, K);
+localGatewayPath(unit, "msisGateway", "NRLMSISE-00", "nrlmsise00");
+[utc, in.doy] = localUtcDayOfYear(epoch);
+in.sec     = double(utc.sec(:))';
+in.alt_km  = lla(3, :) / 1000;
+in.lat_deg = rad2deg(lla(1, :));
+in.lon_deg = rad2deg(lla(2, :));
+in.lst_h   = localSolarTime(unit, options.LocalSolarTime_h, in.sec, in.lon_deg, K);   % not wrapped: see ACCURACY
+[d, t] = msisGateway(in.doy, in.sec, in.alt_km, in.lat_deg, in.lon_deg, in.lst_h, drv.f107a, drv.f107, drv.ap, double(options.AnomalousOxygen));
+rho = d(6, :) * 1e3;                                   % g/cm^3 -> kg/m^3
+species = d([1 2 3 4 5 7 8 9], :) * 1e6;               % cm^-3 -> m^-3, He O N2 O2 Ar H N O_anom
+T = t;
+info.drivers = drv;
+info.anomalousOxygen = options.AnomalousOxygen;
+info.msisInput = in;
+end
+
+function [rho, species, T, info] = localMsis21(unit, epoch, lla, sw, options, K, info)
+%LOCALMSIS21 NRLMSIS 2.1 through the MEX of NRL's Fortran; the model forms local time itself.
+if ~isempty(options.LocalSolarTime_h)
+    NonGravForces.fail(unit, "inputOption", "msis21 forms the local solar time from UT and longitude itself -> remove 'LocalSolarTime_h' (it serves msis00's published test cases only)");
+end
+drv = localDrivers(unit, epoch, sw, options.Drivers, K);
+here = localGatewayPath(unit, "msis21Gateway", "NRLMSIS 2.1", "nrlmsis21");
+[utc, doy] = localUtcDayOfYear(epoch);
+in = struct('doy', doy, 'sec', double(utc.sec(:))', 'alt_km', lla(3, :) / 1000, ...
+            'lat_deg', rad2deg(lla(1, :)), 'lon_deg', rad2deg(lla(2, :)));
+[d, t] = msis21Gateway([here filesep], double(options.AnomalousOxygen), in.doy, in.sec, in.alt_km, in.lat_deg, in.lon_deg, drv.f107a, drv.f107, drv.ap);
+dmissing = 9.999e-38;                                  % msis_constants.F90: the model's marker for "not modelled here"
+d(d == dmissing) = 0;
+rho = d(1, :);                                         % kg/m^3, SI from the model
+species = d([5 4 2 3 7 6 8 9], :);                     % MSIS 2.1 order rho N2 O2 O He H Ar N Oanom NO -> He O N2 O2 Ar H N Oanom
+T = t;
+info.drivers = drv;
+info.anomalousOxygen = options.AnomalousOxygen;
+info.msisInput = in;
+end
+
+function [rho, species, T, info] = localDtm2020(unit, epoch, lla, sw, options, K, info)
+%LOCALDTM2020 DTM2020 operational through the MEX of CNES's subroutines; partial densities to number densities.
+if any(lla(3, :) < 150e3)
+    NonGravForces.fail(unit, "inputRange", "dtm2020 below 150 km (%.1f km at column %d) is the MCM blend towards another model, not DTM2020 -> use msis21 there", ...
+        min(lla(3, :)) / 1e3, find(lla(3, :) < 150e3, 1));
+end
+drv = localDriversDtm(unit, epoch, sw, options.Drivers, K);
+here = localGatewayPath(unit, "dtm2020Gateway", "DTM2020", "dtm2020");
+[utc, doy] = localUtcDayOfYear(epoch);
+lst = localSolarTime(unit, options.LocalSolarTime_h, double(utc.sec(:))', rad2deg(lla(2, :)), K);
+in = struct('doy', doy, 'alt_km', lla(3, :) / 1000, 'lst_h', mod(lst, 24), 'lat_rad', lla(1, :), 'lon_rad', lla(2, :));
+[d, t] = dtm2020Gateway(char(fullfile(here, 'DTM_2020_F107_Kp.dat')), in.doy, in.alt_km, in.lst_h * pi / 12, ...
+    in.lat_rad, in.lon_rad, drv.f107, drv.f107Last81, drv.kpDelayed3h, drv.kpMean24h);
+c = NonGravForces.const();
+mass_kg = c.speciesMass * 1e3 * c.amu;                % kg per particle, He O N2 O2 Ar H N O_anom
+rho = d(1, :) * 1e3;                                   % g/cm^3 -> kg/m^3
+partial = d(2:7, :) * 1e3;                             % H He O N2 O2 N, kg/m^3
+species = zeros(8, K);
+species([6 1 2 3 4 7], :) = partial ./ mass_kg([6 1 2 3 4 7])';   % Ar and anomalous O are not modelled: 0
+T = t;
+info.drivers = drv;
+info.anomalousOxygen = false;
+info.dtmInput = in;
+end
+
+function [utc, doy] = localUtcDayOfYear(epoch)
+%LOCALUTCDAYOFYEAR The epochs in UTC and their integer UTC day of year (1xK), as every compiled backend takes it.
+utc = referenceSystem.convertTimeScale(epoch, "UTC");
+dt = referenceSystem.epochTo(utc, "datetime");
+doy = double(day(dt, 'dayofyear'))';
+end
+
+function lst = localSolarTime(unit, override, sec, lonDeg, K)
+%LOCALSOLARTIME Local solar time [h], 1xK: sec/3600 + lon/15, or the caller's override (1xK or scalar).
+if isempty(override)
+    lst = sec / 3600 + lonDeg / 15;                    % the consistent choice the reference recommends
+else
+    lst = double(override(:)');
+    if isscalar(lst), lst = repmat(lst, 1, K); end
+    if numel(lst) ~= K || any(~isfinite(lst))
+        NonGravForces.fail(unit, "inputDrivers", "LocalSolarTime_h must be 1x%d finite hours -> match the epoch count", K);
+    end
+end
+end
+
+function here = localGatewayPath(unit, gateway, label, folder)
+%LOCALGATEWAYPATH The folder of the compiled gateways (env/private); depMissing when this gateway is not built.
+here = fullfile(fileparts(mfilename('fullpath')), 'private');
+gw = fullfile(here, gateway + "." + mexext);
+if ~isfile(gw)
+    NonGravForces.fail(unit, "depMissing", "the %s MEX %s is not built -> place its source in <pool>/ModelSources/%s as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", label, gw, folder);
+end
+end
+
 function drv = localDriversDtm(unit, epoch, sw, drivers, K)
 %LOCALDRIVERSDTM DTM2020's four drivers from 'Drivers' or a celestrak-family spaceWeather struct.
-names = ["f107" "f107bar" "kp3" "kp24"];
+%   The fields carry spaceWeather's query names; f107bar, kp3 and kp24 are deprecated aliases. The
+%   returned struct holds both spellings (the old ones deprecated, same values) and .source.
+names = ["f107" "f107Last81" "kpDelayed3h" "kpMean24h"];
 if ~isempty(drivers)
+    drivers = localDtmAliases(unit, drivers);
     if ~(isstruct(drivers) && all(isfield(drivers, names)))
-        NonGravForces.fail(unit, "inputDrivers", "dtm2020 Drivers must have fields f107, f107bar, kp3, kp24 -> see the help");
+        NonGravForces.fail(unit, "inputDrivers", "dtm2020 Drivers must have fields f107, f107Last81, kpDelayed3h, kpMean24h -> see the help");
     end
     for n = names
         v = double(drivers.(n)(:)');
@@ -339,32 +369,49 @@ elseif isstruct(sw) && isfield(sw, 'format') && isfield(sw, 'query')
         NonGravForces.fail(unit, "inputDrivers", "spaceWeather family %s does not drive DTM2020 operational -> load the CelesTrak SW-All file (family celestrak)", sw.format);
     end
     q = sw.query(epoch);
-    drv = struct('f107', q.f107, 'f107bar', q.f107Last81, 'kp3', q.kpDelayed3h, 'kp24', q.kpMean24h, 'source', "spaceWeather");
+    drv = struct('f107', q.f107, 'f107Last81', q.f107Last81, 'kpDelayed3h', q.kpDelayed3h, 'kpMean24h', q.kpMean24h, 'source', "spaceWeather");
 else
-    NonGravForces.fail(unit, "inputDrivers", "dtm2020 needs drivers -> pass a celestrak spaceWeather struct as sw, or 'Drivers', struct('f107', .., 'f107bar', .., 'kp3', .., 'kp24', ..)");
+    NonGravForces.fail(unit, "inputDrivers", "dtm2020 needs drivers -> pass a celestrak spaceWeather struct as sw, or 'Drivers', struct('f107', .., 'f107Last81', .., 'kpDelayed3h', .., 'kpMean24h', ..)");
 end
-if any(~isfinite([drv.f107 drv.f107bar drv.kp3 drv.kp24]))
+if any(~isfinite([drv.f107 drv.f107Last81 drv.kpDelayed3h drv.kpMean24h]))
     NonGravForces.fail(unit, "numericNaN", "a DTM2020 driver is NaN/Inf -> spaceWeather never returns NaN; check the caller's Drivers");
 end
-if any([drv.f107 drv.f107bar] <= 0) || any([drv.kp3 drv.kp24] < 0)
-    NonGravForces.fail(unit, "inputRange", "a DTM2020 driver is outside its physical range (f107, f107bar > 0 sfu; kp3, kp24 >= 0) -> check the caller's Drivers");
+if any([drv.f107 drv.f107Last81] <= 0) || any([drv.kpDelayed3h drv.kpMean24h] < 0)
+    NonGravForces.fail(unit, "inputRange", "a DTM2020 driver is outside its physical range (f107, f107Last81 > 0 sfu; kpDelayed3h, kpMean24h >= 0) -> check the caller's Drivers");
+end
+drv.f107bar = drv.f107Last81;                          % the deprecated names, same values (removed in 2.0.0)
+drv.kp3 = drv.kpDelayed3h;
+drv.kp24 = drv.kpMean24h;
+end
+
+function drivers = localDtmAliases(unit, drivers)
+%LOCALDTMALIASES Map the deprecated dtm2020 driver names onto spaceWeather's, warning once per call.
+if ~isstruct(drivers)
+    return
+end
+old = ["f107bar" "kp3" "kp24"];
+new = ["f107Last81" "kpDelayed3h" "kpMean24h"];
+used = isfield(drivers, old);
+if ~any(used)
+    return
+end
+both = used & isfield(drivers, new);
+if any(both)
+    NonGravForces.fail(unit, "inputDrivers", "dtm2020 Drivers holds both %s and its deprecated alias %s -> keep %s only", ...
+        new(find(both, 1)), old(find(both, 1)), new(find(both, 1)));
+end
+warning("NonGravForces:" + unit + ":deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", ...
+    strjoin(old(used), "', '"), strjoin(new(used), "', '"));
+for k = find(used)
+    drivers.(new(k)) = drivers.(old(k));
+    drivers = rmfield(drivers, old(k));
 end
 end
 
 function drv = localDrivers(unit, epoch, sw, drivers, K)
+%LOCALDRIVERS The NRLMSIS drivers f107, f107a (1xK) and ap (1xK or 7xK) from 'Drivers' or spaceWeather.
 if ~isempty(drivers)
-    if ~(isstruct(drivers) && all(isfield(drivers, ["f107","f107a","ap"])))
-        NonGravForces.fail(unit, "inputDrivers", "Drivers must have fields f107, f107a, ap -> see the help");
-    end
-    f107 = double(drivers.f107(:)'); f107a = double(drivers.f107a(:)'); ap = double(drivers.ap);
-    if isscalar(f107), f107 = repmat(f107, 1, K); end
-    if isscalar(f107a), f107a = repmat(f107a, 1, K); end
-    if isscalar(ap), ap = repmat(ap, 1, K); end
-    if isvector(ap) && numel(ap) == 7 && K == 1, ap = ap(:); end
-    if isrow(ap) && numel(ap) == K && size(ap, 1) == 1, ap = reshape(ap, 1, K); end
-    if ~(numel(f107) == K && numel(f107a) == K && size(ap, 2) == K && any(size(ap, 1) == [1 7]))
-        NonGravForces.fail(unit, "inputDrivers", "Drivers must be 1x%d (f107, f107a) and 1x%d or 7x%d (ap) -> match the epoch count", K, K, K);
-    end
+    [f107, f107a, ap] = localCallerDrivers(unit, drivers, K);
     src = "caller";
 elseif isstruct(sw) && isfield(sw, 'format') && isfield(sw, 'query')
     if sw.format ~= "celestrak"
@@ -380,8 +427,24 @@ if any(~isfinite([f107(:); f107a(:); ap(:)]))
     NonGravForces.fail(unit, "numericNaN", "a driver is NaN/Inf -> spaceWeather never returns NaN; check the caller's Drivers");
 end
 if any([f107(:); f107a(:)] <= 0) || any(ap(:) < 0)
-    % f107 = -150 gave msis00 NaN and msis21 Inf without an error until 2026-12-04 (numerics review)
+    % a negative flux gives msis00 NaN and msis21 Inf without an error of their own
     NonGravForces.fail(unit, "inputRange", "a driver is outside its physical range (f107, f107a > 0 sfu; ap >= 0) -> check the caller's Drivers");
 end
 drv = struct('f107', f107, 'f107a', f107a, 'ap', ap, 'source', src);
+end
+
+function [f107, f107a, ap] = localCallerDrivers(unit, drivers, K)
+%LOCALCALLERDRIVERS The caller's NRLMSIS drivers expanded to the epoch count: scalars repeated, a 7-vector one history.
+if ~(isstruct(drivers) && all(isfield(drivers, ["f107","f107a","ap"])))
+    NonGravForces.fail(unit, "inputDrivers", "Drivers must have fields f107, f107a, ap -> see the help");
+end
+f107 = double(drivers.f107(:)'); f107a = double(drivers.f107a(:)'); ap = double(drivers.ap);
+if isscalar(f107), f107 = repmat(f107, 1, K); end
+if isscalar(f107a), f107a = repmat(f107a, 1, K); end
+if isscalar(ap), ap = repmat(ap, 1, K); end
+if isvector(ap) && numel(ap) == 7 && K == 1, ap = ap(:); end
+if isrow(ap) && numel(ap) == K && size(ap, 1) == 1, ap = reshape(ap, 1, K); end
+if ~(numel(f107) == K && numel(f107a) == K && size(ap, 2) == K && any(size(ap, 1) == [1 7]))
+    NonGravForces.fail(unit, "inputDrivers", "Drivers must be 1x%d (f107, f107a) and 1x%d or 7x%d (ap) -> match the epoch count", K, K, K);
+end
 end
