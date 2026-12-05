@@ -10,15 +10,15 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %   K-band horn, +Z to nadir) as a 3xK array, with the epochs as a
 %   referenceSystem GPS epoch struct. ACT1B (transplant-calibrated, the
 %   GRACE-FO standard), ACH1B (GRACE-D's 1 Hz hybrid transplant from the .ACX
-%   archives, ACU + ACS + ACM + AC0, linear accelerations only -- "high rate"
-%   until 2026-10-20, which it is not) and classic ACC1B share one layout;
-%   the product actually read is reported in aux.product and comes from the
-%   file header, never from the file name (rule R3).
+%   archives, ACU + ACS + ACM + AC0, linear accelerations only; it is not a
+%   high-rate product) and classic ACC1B share one layout; the product
+%   actually read is reported in aux.product and comes from the file header,
+%   never from the file name (HANDOVER E.3 rule R3: measured, never declared).
 %
 %   NOTHING IS CALIBRATED HERE. The values are the product's, bias and scale
 %   included; calibration is NonGravForces.app.calibrate. Quality flags are
 %   returned (aux.qualflgBits), not applied, unless 'QualityBitMask' names the
-%   bits whose records are removed (rule R5: the caller decides).
+%   bits whose records are removed (HANDOVER E.3 rule R5: the caller decides).
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -31,8 +31,9 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %   ----            ----  ----              -----  -----------
 %   TimeRange       1x2   double|datetime   -      Inclusive window forwarded
 %                                                  to gracefoReading.readL1b:
-%                                                  decimal MJD, or datetime on
-%                                                  the GPS scale. Default []
+%                                                  decimal MJD ON THE GPS SCALE,
+%                                                  or an unzoned datetime read
+%                                                  on the GPS scale. Default []
 %                                                  (whole files).
 %   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0
 %                                                  rightmost) whose records are
@@ -52,7 +53,9 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %   aux      1x1   struct  -       .angular_rad_s2 (3xK, ang_accl_*),
 %                                  .residual_m_s2 (3xK acl_*_res, or [] if the
 %                                  product has none), .qualflgBits (Kx8
-%                                  logical), .product, .satellite ("C"|"D"),
+%                                  logical, column j = qualflg bit j-1),
+%                                  .product, .satellite ("C" = GRACE-C, "D" =
+%                                  GRACE-D; the L1B GRACEFO_id),
 %                                  .files, .numRecords, .sampling_s (median
 %                                  spacing), .obsNames, .units, .provenance.
 %
@@ -72,13 +75,15 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %                                           files out of order)
 %   NonGravForces:readACC1B:dataColumn      lin_accl_* or ang_accl_* missing from the header
 %   gracefoReading:*                        propagated unwrapped (missing file,
-%                                           malformed record, column mismatch)
+%                                           malformed record, column mismatch,
+%                                           badTimeRange)
 %
 % REFERENCES
 %   GRACE-FO Level-1 Data Product User Handbook, JPL D-56935, ACT1B format.
 %
 % EXAMPLE
-%   f = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'data', 'samples', 'ACT1B_2020-01-01_C_04.txt');
+%   root = fileparts(which('setupNonGravForces'));
+%   f = fullfile(root, 'data', 'samples', 'ACT1B_2020-01-01_C_04.txt');
 %   [ep, a, aux] = NonGravForces.io.readACC1B(f); size(a), aux.product
 %
 % See also NonGravForces.io.readSCA1B, NonGravForces.io.readGNV1B, gracefoReading.readL1bMulti.

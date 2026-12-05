@@ -12,17 +12,20 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   referenceSystem.applyRotation, which carries the frame-rate term
 %   (Rdot r, about 470 m/s) into the velocity; this function never forms
 %   omega x r by hand. The rotation needs Earth orientation parameters, and
-%   there is no default series: pass 'Eop' (rule R5). With 'Frame' "ITRS" the
-%   state is returned as printed and no EOP is needed.
+%   there is no default series: pass 'Eop' (HANDOVER E.3 rule R5: do not
+%   overrule the user). With 'Frame' "ITRS" the state is returned as printed
+%   and no EOP is needed.
 %
-%   EOP SERIES NOTE (re-measured 2026-09-07 against referenceSystem 2.1.216,
-%   HANDOVER O-10 closed): a series carrying rows before 1972-01-01 is now accepted.
-%   referenceSystem trims those rows and warns
-%   (referenceSystem:interpolateEop:*), because UTC before that date is a rate-based
-%   fractional offset it does not model; until 2.1.216 it refused outright. The
-%   IERS file eopc04.1962-now (EOP 20 C04) therefore works read whole, with 3652 of 23562 rows
-%   ignored. finals2000A.all and the trimmed C04 agree to 9 mm on the
-%   2020-01-01 arc.
+%   THE FORMAL ERRORS STAY IN THE ITRS whatever 'Frame' says: aux.sigma_r_m and
+%   aux.sigma_v_m_s are the file's per-axis sigmas, Earth-fixed, beside r and v
+%   in aux.frame (ACCURACY says why they are not rotated).
+%
+%   EOP SERIES: a series carrying rows before 1972-01-01 is accepted;
+%   referenceSystem trims those rows and warns (referenceSystem:interpolateEop:*),
+%   because UTC before that date is a rate-based fractional offset it does not
+%   model. The IERS file eopc04.1962-now (EOP 20 C04) therefore works read
+%   whole. finals2000A.all and the trimmed C04 agree to 9 mm on the 2020-01-01
+%   arc (measured 2026-09-07).
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -41,8 +44,13 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %                                                  ignored for "ITRS". Default
 %                                                  [] (none).
 %   Frame           1x1   string            -      "GCRS" (default) or "ITRS".
-%   TimeRange       1x2   double|datetime   -      Forwarded to readL1b. Default [].
-%   QualityBitMask  1xQ   double            -      Forwarded to readL1b. Default [].
+%   TimeRange       1x2   double|datetime   -      Inclusive window forwarded to
+%                                                  readL1b: decimal MJD ON THE GPS
+%                                                  SCALE, or an unzoned datetime
+%                                                  read on the GPS scale. Default [].
+%   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0
+%                                                  rightmost) removing a record;
+%                                                  forwarded. Default [].
 %   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
@@ -54,13 +62,17 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   epoch    1x1   struct  -      referenceSystem epoch struct, K entries, "GPS".
 %   r        3xK   double  m      Position in aux.frame.
 %   v        3xK   double  m/s    Velocity in aux.frame (GCRS: includes Rdot r).
-%   aux      1x1   struct  -      .frame ("GCRS"|"ITRS"), .sigma_r_m (3xK,
-%                                 xpos_err.., ITRS as printed), .sigma_v_m_s
-%                                 (3xK), .rotation (info struct of
+%   aux      1x1   struct  -      .frame ("GCRS"|"ITRS", the frame of r and v),
+%                                 .sigma_r_m (3xK m, xpos_err.., ALWAYS ITRS
+%                                 as printed, whatever .frame), .sigma_v_m_s
+%                                 (3xK m/s, xvel_err.., ALWAYS ITRS),
+%                                 .rotation (info struct of
 %                                 rotationItrsToGcrs; [] for ITRS),
 %                                 .eopSeries (eop.meta.series or the file
-%                                 path; "" for ITRS), .qualflgBits, .product,
-%                                 .satellite, .files, .numRecords,
+%                                 path; "" for ITRS), .qualflgBits (Kx8
+%                                 logical, column j = qualflg bit j-1),
+%                                 .product, .satellite ("C" = GRACE-C, "D" =
+%                                 GRACE-D), .files, .numRecords,
 %                                 .sampling_s, .obsNames, .units, .provenance.
 %
 % ACCURACY
@@ -75,7 +87,9 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   stay in the ITRS and are labelled so.
 %
 % ERRORS
-%   NonGravForces:readGNV1B:inputEop        Frame "GCRS" without a usable Eop
+%   NonGravForces:readGNV1B:inputEop        Frame "GCRS" without a usable Eop (the message says
+%                                           what 'Eop' was: absent, a struct without the
+%                                           readEop fields, a path that is not a file)
 %   NonGravForces:readGNV1B:dataProduct     a file is not a GNV1B product
 %   NonGravForces:readGNV1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
@@ -95,7 +109,8 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 % EXAMPLE
 %   [~, loc] = referenceSystem.dataPool();                    % loc.EOP = <pool>/EOP
 %   eop = referenceSystem.readEop(fullfile(loc.EOP, 'finals2000A.all'));
-%   f = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'data', 'samples', 'GNV1B_2020-01-01_C_04.txt');
+%   root = fileparts(which('setupNonGravForces'));
+%   f = fullfile(root, 'data', 'samples', 'GNV1B_2020-01-01_C_04.txt');
 %   [ep, r, v, aux] = NonGravForces.io.readGNV1B(f, 'Eop', eop);   % GCRS
 %
 % See also NonGravForces.io.readSCA1B, referenceSystem.rotationItrsToGcrs, referenceSystem.applyRotation.
@@ -124,7 +139,8 @@ if options.Frame == "GCRS"
         eopSeries = string(e);
     else
         NonGravForces.fail(unit, "inputEop", ...
-            "Frame GCRS needs Earth orientation parameters -> pass 'Eop', referenceSystem.readEop(file) or the file path (finals2000A.all, or a C04 series from 1972 on), or request Frame ITRS");
+            "Frame GCRS needs Earth orientation parameters and 'Eop' is %s -> pass 'Eop', referenceSystem.readEop(file) or the file path (finals2000A.all, or a C04 series from 1972 on), or request Frame ITRS", ...
+            localDescribeEop(e));
     end
 end
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "GNV1B", options);
@@ -153,4 +169,17 @@ if all(iSr > 0), aux.sigma_r_m = obs(:, iSr)'; else, aux.sigma_r_m = []; end
 if all(iSv > 0), aux.sigma_v_m_s = obs(:, iSv)'; else, aux.sigma_v_m_s = []; end
 optRec = options; optRec.Eop = eopSeries;   % the hash must not swallow a 23k-row table
 aux.provenance = NonGravForces.provenance("io.readGNV1B", 'Files', aux.files, 'Options', optRec);
+end
+
+function d = localDescribeEop(e)
+%LOCALDESCRIBEEOP What an unusable 'Eop' is, for the inputEop message.
+if isempty(e)
+    d = "not given";
+elseif isstruct(e)
+    d = "a struct without the fields mjd xp yp dut1 lod dX dY meta of referenceSystem.readEop";
+elseif (isstring(e) || ischar(e)) && isscalar(string(e))
+    d = "the path '" + string(e) + "', which is not a file";
+else
+    d = "a " + class(e) + " of size " + strjoin(string(size(e)), "x");
+end
 end

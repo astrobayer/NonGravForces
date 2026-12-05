@@ -2,7 +2,7 @@ function mass = massModel(satellite, options)
 %MASSMODEL Spacecraft mass model: handbook constant, or MAS1B-driven variation about it.
 %
 %   mass = NonGravForces.io.massModel("C")
-%   mass = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epMas, 'GasMass_kg', tank.total_kg)
+%   mass = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epMas, 'GasMass_kg', tank.total_kg)
 %   m_kg = mass.at(epoch)                        % 1xK
 %
 %   Returns the object NonGravForces.Model consumes for the mass. Two modes:
@@ -18,10 +18,9 @@ function mass = massModel(satellite, options)
 %   evaluator holds the nearest sample value for up to two median sample
 %   intervals, AT MOST 2 h, beyond either end (the first MAS1B record of a day
 %   falls at 3599.99 s, so the first hour would otherwise be unreachable) and
-%   refuses any epoch further out. The 2 h cap (2026-12-04) keeps a short series
-%   with a long gap from stretching the hold: three samples with an 11-day gap
-%   have a median interval of 5.5 d, and were held 11 days past their end.
-%   An INTERIOR gap is bridged linearly whatever its length: the tank mass
+%   refuses any epoch further out. The 2 h cap keeps a short series with a
+%   long gap from stretching the hold (three samples with an 11-day gap have a
+%   median interval of 5.5 d). An INTERIOR gap is bridged linearly whatever its length: the tank mass
 %   falls by about 1e-6 of the spacecraft mass per day (MAS1B of 2020-01-01 C:
 %   1.2e-6 over the day), so a linear bridge over days is still far inside the anchor's
 %   own uncertainty (ACCURACY).
@@ -33,22 +32,25 @@ function mass = massModel(satellite, options)
 % INPUT ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   satellite   1x1   string  -      "C" or "D".
+%   satellite   1x1   string  -      "C" (GRACE-C) or "D" (GRACE-D), as the L1B readers' aux.satellite.
 %
 % NAME-VALUE ARGUMENTS
 %   Name         Size  Type    Units  Description
 %   ----         ----  ----    -----  -----------
 %   Mode         1x1   string  -      "constant" (default) or "mas1b".
-%   Epoch        1x1   struct  -      referenceSystem epoch struct of the MAS1B
-%                                     samples (mas1b only; strictly increasing).
+%   GasEpoch     1x1   struct  -      referenceSystem epoch struct of the MAS1B
+%                                     samples, i.e. readMAS1B's epoch (mas1b
+%                                     only; strictly increasing). The time at
+%                                     which the mass is evaluated is .at's
+%                                     argument, not this.
 %   GasMass_kg   1xN   double  kg     Tank total at those epochs (mas1b only;
 %                                     finite; readMAS1B's tank.total_kg).
 %   Anchor_kg    1x1   double  kg     Mass at the anchor (constant: the value;
 %                                     mas1b: the mass at the first sample).
 %                                     Default: the handbook constant. One value:
-%                                     a vector is refused (inputAnchor), it was
-%                                     silently cut to its first element until
-%                                     2026-12-04.
+%                                     a vector is refused (inputAnchor).
+%   Epoch        1x1   struct  -      DEPRECATED name of GasEpoch (since 1.1.0, removed
+%                                     in 2.0.0); warns NonGravForces:massModel:deprecatedName.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -71,15 +73,17 @@ function mass = massModel(satellite, options)
 %   noise (mass_tnk_err, a few grams).
 %
 % ERRORS
-%   NonGravForces:massModel:inputMas1b    Mode "mas1b" without Epoch/GasMass_kg,
+%   NonGravForces:massModel:inputMas1b    Mode "mas1b" without GasEpoch/GasMass_kg,
 %                                         mismatched lengths, non-finite gas
-%                                         mass, or non-increasing epochs
+%                                         mass, non-increasing epochs, or both
+%                                         GasEpoch and its deprecated name Epoch
 %   NonGravForces:massModel:inputAnchor   Anchor_kg not one value, not finite or <= 500 kg
 %   NonGravForces:massModel:inputEpoch    (from .at) query epoch further than two
 %                                         median sample intervals (at most 2 h)
 %                                         beyond the series, or not an epoch struct
 %   NonGravForces:massModel:numericRange  (from .at) a resulting mass <= 500 kg
 %   referenceSystem:*                     propagated unwrapped (scale conversion)
+%   WARNINGS: NonGravForces:massModel:deprecatedName   'Epoch' given (use 'GasEpoch')
 %
 % REFERENCES
 %   JPL D-56935 (masses); HANDOVER C.1, C.3.
@@ -87,6 +91,10 @@ function mass = massModel(satellite, options)
 % EXAMPLE
 %   m = NonGravForces.io.massModel("C");
 %   m.at(referenceSystem.mjdToEpoch(58849.5, "GPS"))   % 601.214
+%   root = fileparts(which('setupNonGravForces'));
+%   [epMas, tank] = NonGravForces.io.readMAS1B(fullfile(root, 'data', 'samples', 'MAS1B_2020-01-01_C_04.txt'));
+%   v = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epMas, 'GasMass_kg', tank.total_kg);
+%   v.at(referenceSystem.mjdToEpoch(58849.5, "GPS"))   % 601.214 minus the gas used since the first sample
 %
 % See also NonGravForces.io.readMAS1B, NonGravForces.const, NonGravForces.Model.
 %
@@ -95,11 +103,21 @@ function mass = massModel(satellite, options)
 arguments
     satellite (1,1) string {mustBeMember(satellite, ["C","D"])}
     options.Mode (1,1) string {mustBeMember(options.Mode, ["constant","mas1b"])} = "constant"
-    options.Epoch = []
+    options.GasEpoch = []
     options.GasMass_kg (1,:) double = []
     options.Anchor_kg double = []
+    options.Epoch = []                              % deprecated name of GasEpoch
 end
 unit = "massModel";
+minSpacecraft_kg = 500;     % a GRACE-FO satellite weighs ~601 kg, its cold gas ~30 kg: the bound separates them
+if ~isempty(options.Epoch)
+    warning("NonGravForces:massModel:deprecatedName", "'Epoch' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'GasEpoch'");
+    if ~isempty(options.GasEpoch)
+        NonGravForces.fail(unit, "inputMas1b", "both 'GasEpoch' and its deprecated name 'Epoch' were given -> pass 'GasEpoch' only");
+    end
+    options.GasEpoch = options.Epoch;
+end
+options = rmfield(options, 'Epoch');
 c = NonGravForces.const;
 if isempty(options.Anchor_kg)
     anchor = c.graceFO.("mass" + satellite);
@@ -111,8 +129,8 @@ end
 if ~isscalar(anchor)
     NonGravForces.fail(unit, "inputAnchor", "Anchor_kg holds %d values -> pass one mass in kg (the mass at the anchor)", numel(anchor));
 end
-if ~(isfinite(anchor) && anchor > 500)
-    NonGravForces.fail(unit, "inputAnchor", "Anchor_kg = %g must be a finite mass above 500 kg -> a GRACE-FO satellite weighs about 601 kg; tank masses (~30 kg) are not a spacecraft mass", anchor);
+if ~(isfinite(anchor) && anchor > minSpacecraft_kg)
+    NonGravForces.fail(unit, "inputAnchor", "Anchor_kg = %g must be a finite mass above %g kg -> a GRACE-FO satellite weighs about 601 kg; tank masses (~30 kg) are not a spacecraft mass", anchor, minSpacecraft_kg);
 end
 mass.kind = options.Mode;
 mass.satellite = satellite;
@@ -124,22 +142,22 @@ switch options.Mode
         mass.scale = "";
         mass.at = @(epoch) localConstant(epoch, anchor, unit);
     case "mas1b"
-        ep = options.Epoch; gas = options.GasMass_kg;
+        ep = options.GasEpoch; gas = options.GasMass_kg;
         if ~(isstruct(ep) && all(isfield(ep, ["day","sec","scale"]))) || isempty(gas)
-            NonGravForces.fail(unit, "inputMas1b", "Mode mas1b needs 'Epoch' (referenceSystem epoch struct) and 'GasMass_kg' -> pass readMAS1B's epoch and tank.total_kg");
+            NonGravForces.fail(unit, "inputMas1b", "Mode mas1b needs 'GasEpoch' (referenceSystem epoch struct) and 'GasMass_kg' -> pass readMAS1B's epoch and tank.total_kg");
         end
         tGas = double(ep.day(:)) + double(ep.sec(:)) / 86400;
         if numel(tGas) ~= numel(gas) || ~all(isfinite(gas)) || numel(tGas) < 2 || any(diff(tGas) <= 0)
-            NonGravForces.fail(unit, "inputMas1b", "GasMass_kg (%d) and Epoch (%d) must have equal length >= 2, finite masses and strictly increasing epochs -> screen the MAS1B series first", ...
+            NonGravForces.fail(unit, "inputMas1b", "GasMass_kg (%d) and GasEpoch (%d) must have equal length >= 2, finite masses and strictly increasing epochs -> screen the MAS1B series first", ...
                 numel(gas), numel(tGas));
         end
         step = min(median(diff(tGas)), 1 / 24);   % the hold is two steps, at most 2 h (see the help)
         mass.source = "MAS1B about " + source;
         mass.span = [tGas(1) tGas(end)];
         mass.scale = string(ep.scale);
-        mass.at = @(epoch) localMas1b(epoch, anchor, tGas, gas(:), 2 * step, string(ep.scale), unit);
+        mass.at = @(epoch) localMas1b(epoch, anchor, tGas, gas(:), 2 * step, string(ep.scale), unit, minSpacecraft_kg);
 end
-optRec = options; optRec.Epoch = mass.span;   % hash the span, not the series
+optRec = options; optRec.GasEpoch = mass.span;   % hash the span, not the series
 mass.provenance = NonGravForces.provenance("io.massModel", 'Options', optRec);
 end
 
@@ -148,7 +166,7 @@ K = localCount(epoch, unit);
 m = repmat(anchor, 1, K);
 end
 
-function m = localMas1b(epoch, anchor, tGas, gas, hold, scale, unit)
+function m = localMas1b(epoch, anchor, tGas, gas, hold, scale, unit, minSpacecraft_kg)
 localCount(epoch, unit);
 if string(epoch.scale) ~= scale
     epoch = referenceSystem.convertTimeScale(epoch, scale);
@@ -164,7 +182,7 @@ end
 tc = min(max(t, tGas(1)), tGas(end));          % hold the end values inside the margin
 m = anchor + (interp1(tGas, gas, tc, 'linear') - gas(1));
 m = m(:)';
-if any(m <= 500)
+if any(m <= minSpacecraft_kg)
     NonGravForces.fail(unit, "numericRange", "a mass of %.3f kg resulted -> the anchor or the gas series is wrong; MAS1B totals are ~30 kg, the spacecraft ~601 kg", min(m));
 end
 end

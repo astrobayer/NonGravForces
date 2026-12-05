@@ -2,7 +2,7 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %READMAS1B MAS1B reader: cold-gas TANK masses (kg) with GPS epochs. NOT the spacecraft mass.
 %
 %   [epoch, tank, aux] = NonGravForces.io.readMAS1B(file)
-%   [epoch, tank, aux] = NonGravForces.io.readMAS1B(files, 'TimeRange', tr)
+%   [epoch, tank, aux] = NonGravForces.io.readMAS1B(files, 'TimeRange', tr, 'QualityBitMask', bits)
 %
 %   Reads GRACE-FO MAS1B files through gracefoReading. MAS1B REPORTS THE
 %   PROPELLANT (cold gas) MASS: about 15 kg per tank, 30 kg in total, hourly.
@@ -26,8 +26,12 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
-%   TimeRange   1x2   double|datetime   -      Forwarded to readL1b. Default [].
-%   CacheDir    1x1   string            -      Folder of gracefoReading's content-hashed
+%   TimeRange       1x2   double|datetime   -  Inclusive window forwarded to readL1b: decimal
+%                                              MJD ON THE GPS SCALE, or an unzoned datetime read
+%                                              on the GPS scale. Default [].
+%   QualityBitMask  1xQ   double            -  qualflg bits (0-based, bit 0 rightmost) removing
+%                                              a record; forwarded. Default [] (nothing removed).
+%   CacheDir        1x1   string            -  Folder of gracefoReading's content-hashed
 %                                              parse cache, forwarded to readL1b (created if
 %                                              absent; a hit returns the parse's own bits).
 %                                              Default "" (no cache).
@@ -36,16 +40,21 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
 %   epoch    1x1   struct  -      referenceSystem epoch struct, K entries, "GPS".
-%   tank     1x1   struct  kg     .total_kg (1xK: tank1 + tank2 where both are
-%                                 present, else mass_tnk), .tank_kg (2xK:
-%                                 gas_mass_tnk1, gas_mass_tnk2), .thruster_kg
+%   tank     1x1   struct  kg     .total_kg (1xK, THE VALUE TO USE, e.g. as
+%                                 massModel's 'GasMass_kg': tank1 + tank2
+%                                 where both are present, else mass_tnk),
+%                                 .tank_kg (2xK: gas_mass_tnk1,
+%                                 gas_mass_tnk2, the per-tank columns
+%                                 total_kg sums), .thruster_kg
 %                                 (2xK: gas_mass_thr1, _thr2), .tankTotal_kg
-%                                 (1xK mass_tnk), .thrusterTotal_kg (1xK
+%                                 (1xK mass_tnk, the file's own aggregate,
+%                                 total_kg's fallback), .thrusterTotal_kg (1xK
 %                                 mass_thr), .sigma_kg (1xK mass_tnk_err),
 %                                 .present (struct of logicals per column: any
 %                                 record has it). NaN where the flag says absent.
-%   aux      1x1   struct  -      .prodFlagBits, .qualflgBits, .product,
-%                                 .satellite, .files, .numRecords, .sampling_s,
+%   aux      1x1   struct  -      .prodFlagBits, .qualflgBits (Kx8 logical,
+%                                 column j = qualflg bit j-1), .product,
+%                                 .satellite ("C"|"D"), .files, .numRecords, .sampling_s,
 %                                 .obsNames, .units, .provenance.
 %
 % ACCURACY
@@ -57,7 +66,7 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   NonGravForces:readMAS1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
-%   NonGravForces:readMAS1B:dataEmpty       no record survives TimeRange
+%   NonGravForces:readMAS1B:dataEmpty       no record survives TimeRange/QualityBitMask
 %   NonGravForces:readMAS1B:dataOrder       an epoch not later than the one before it (a file twice,
 %                                           files out of order)
 %   NonGravForces:readMAS1B:dataColumn      gas_mass_tnk1 or gas_mass_tnk2 missing
@@ -72,7 +81,8 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   JPL D-56935, MAS1B format; HANDOVER C.1 (v1 defect: MAS1B as mass).
 %
 % EXAMPLE
-%   f = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'data', 'samples', 'MAS1B_2020-01-01_C_04.txt');
+%   root = fileparts(which('setupNonGravForces'));
+%   f = fullfile(root, 'data', 'samples', 'MAS1B_2020-01-01_C_04.txt');
 %   [ep, tank] = NonGravForces.io.readMAS1B(f); tank.total_kg(1)   % ~30.5
 %
 % See also NonGravForces.io.massModel, NonGravForces.const.
@@ -82,18 +92,12 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
+    options.QualityBitMask (1,:) double = []
     options.CacheDir (1,1) string = ""
 end
 unit = "readMAS1B";
-loadOpt = struct('TimeRange', options.TimeRange, 'QualityBitMask', [], ...
-    'CacheDir', options.CacheDir);
-[epoch, obs, raw, aux] = l1bLoad(unit, files, "MAS1B", loadOpt);
-if isfield(raw, 'time_ref')
-    tr = unique(string(raw.time_ref));
-    if ~(isscalar(tr) && tr == "G")
-        NonGravForces.fail(unit, "dataTimeRef", "time_ref is %s, expected 'G' (GPS) -> a non-GPS time reference needs a new code path", strjoin(tr, ","));
-    end
-end
+maxTankTotal_kg = 100;      % a GRACE-FO tank total is about 30 kg; the spacecraft is about 601 kg
+[epoch, obs, raw, aux] = l1bLoad(unit, files, "MAS1B", options, "file");
 cols = ["gas_mass_tnk1","gas_mass_tnk2","gas_mass_thr1","gas_mass_thr2","mass_tnk","mass_thr","mass_tnk_err"];
 idx = l1bColumns(unit, raw, cols(1:2));
 idxOpt = l1bColumns(unit, raw, cols(3:end), false);
@@ -119,9 +123,9 @@ if ~any(isfinite(tank.total_kg))
     NonGravForces.fail(unit, "dataMissing", "no record carries gas_mass_tnk1+2 or mass_tnk (prod_flag) -> this file has no usable tank total; check aux.prodFlagBits");
 end
 finiteTotal = tank.total_kg(isfinite(tank.total_kg));
-if any(finiteTotal >= 100) || any(finiteTotal <= 0)
-    NonGravForces.fail(unit, "dataRange", "tank total %.3f kg is outside (0, 100) kg: MAS1B is propellant mass, about 30 kg -> this is not a GRACE-FO MAS1B file, or the columns are not gas masses", ...
-        finiteTotal(find(finiteTotal >= 100 | finiteTotal <= 0, 1)));
+if any(finiteTotal >= maxTankTotal_kg) || any(finiteTotal <= 0)
+    NonGravForces.fail(unit, "dataRange", "tank total %.3f kg is outside (0, %g) kg: MAS1B is propellant mass, about 30 kg -> this is not a GRACE-FO MAS1B file, or the columns are not gas masses", ...
+        finiteTotal(find(finiteTotal >= maxTankTotal_kg | finiteTotal <= 0, 1)), maxTankTotal_kg);
 end
 if isfield(raw, 'prodFlagBits'), aux.prodFlagBits = logical(raw.prodFlagBits); else, aux.prodFlagBits = false(K, 0); end
 aux.provenance = NonGravForces.provenance("io.readMAS1B", 'Files', aux.files, 'Options', options);
