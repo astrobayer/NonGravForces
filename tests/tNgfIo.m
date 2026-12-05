@@ -152,7 +152,8 @@ classdef tNgfIo < NgfTestCase
             tc.verifySize(fld.magnitude_T, [1 K]);
             tc.verifyEqual(aux.torquerBranchNames, ["torque1A","torque2A","torque3A","torque1B","torque2B","torque3B"]);
             tc.verifySize(aux.calibration.magField, [3 K]);
-            tc.verifySize(aux.qualityBits, [8 K]);
+            tc.verifySize(aux.qualflgBits, [K 8]);
+            tc.verifyEqual(aux.qualityBits, aux.qualflgBits', 'the deprecated qualityBits (until 2.0.0) is the transpose of qualflgBits');
             tc.verifyEqual(aux.provenance.files, reshape(string(aux.files), 1, []), 'the files read are recorded, as by every L1B reader (2026-10-31)');
             tc.verifyEqual(aux.product, "MAG1B");
             tc.verifyEqual(aux.satellite, "C");
@@ -721,7 +722,7 @@ classdef tNgfIo < NgfTestCase
             % Quality bits are reported even when every one of them is clear, which is the case
             % on this day: an empty report and an all-clear report are different statements.
             [~, ~, aux] = NonGravForces.io.readMAG1B(tc.f.mag);
-            tc.verifySize(aux.qualityBits, [8 600]);
+            tc.verifySize(aux.qualflgBits, [600 8]);
         end
         function readACC1BRobustness(tc)
             % A quality mask naming a bit no record sets removes nothing; two files of different products refuse (foreign id).

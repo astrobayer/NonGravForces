@@ -84,15 +84,15 @@ function sw = spaceWeather(files, options)
 %     81-day CENTRED mean of F10.7      F10.7_OBS_CENTER81   f107ObservedCentre81  f107a
 %     81-day mean ENDING at the day     F10.7_OBS_LAST81     f107ObservedLast81    f107Last81 (DTM2020's
 %                                                                                  fbar; env.density
-%                                                                                  Drivers.f107bar)
+%                                                                                  Drivers.f107Last81)
 %     81-day centred mean of F10/S10..  F81c, S81c, ...      f10b, s10b, ...       f10b, s10b, ... (jb2008)
 %     81-day centred mean of F30        (computed here)      --                    f30Mean81
 %     daily Ap                          AP_AVG               apDaily               ap
 %     3-hourly ap                       AP1..AP8             ap3h (Nx8)            apHistory rows 2-5
 %     3-hourly Kp                       KP1..KP8 (tenths)    kp3h (Nx8, /10)       kp, kpDelayed3h
 %                                                                                  (env.density
-%                                                                                  Drivers.kp3),
-%                                                                                  kpMean24h (Drivers.kp24)
+%                                                                                  Drivers.kpDelayed3h),
+%                                                                                  kpMean24h (Drivers.kpMean24h)
 %
 %   So query f107 (celestrak) is CelesTrak's observed F10.7 of the PREVIOUS day,
 %   while sw.index.f107 of the f30 family is CLS's own 10.7 cm flux of the day.

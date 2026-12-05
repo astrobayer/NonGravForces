@@ -142,8 +142,8 @@ Data (pool E:\DATAPOOL)
   [ok]      IGRF-14 coefficients (IAGA V-MOD)   E:\DATAPOOL\IGRF\
 ```
 
-The authority for every row is `NonGravForces.fetchCatalog` (columns `id`, `folder`, `from`, `files`,
-`owner`, `licence`; also `unpack`, which since 2026-12-01 says "save as it is" for every row but the git
+The authority for every row is `NonGravForces.dataCatalog` (columns `id`, `folder`, `from`, `files`,
+`owner`, `licence`; also `afterDownload`, which since 2026-12-01 says "save as it is" for every row but the git
 clone of NRLMSISE-00, the pins in `pin`, the files `[ok]` looks for in `probe`, and the
 published span in `first`/`last`); `tNgfDataPool/dataPoolDocReference` compares this table with it, row
 by row. Folders are below the pool. Licence classes are those `THIRD-PARTY-NOTICES.md` records (`open`,
@@ -182,7 +182,7 @@ every file it needs by name below the model's folder and extracts an archive it 
 `tempdir` when the pool is not writable). Its search order per model is the option (`MsisSource`, ...),
 the environment variable (`NGF_NRLMSISE00`, `NGF_NRLMSIS21`, `NGF_HWM14`, `NGF_DTM2020`), then
 `<pool>/ModelSources/<id>`; the unpacked copies of 0.x (`mex/<id>`, an unpacked NRLMSIS 2.1,
-`LICENSE_MCM_DTM.txt`) are no longer read. The pins in `fetchCatalog`'s column `pin` (a git commit, SHA-256 per file)
+`LICENSE_MCM_DTM.txt`) are no longer read. The pins in `dataCatalog`'s column `pin` (a git commit, SHA-256 per file)
 are those every 0.x download was checked against. A model left out is not built, and a call that needs
 it refuses with a named error.
 

@@ -107,12 +107,12 @@ title('An atom interferometer samples once per cycle')
 %% Step 4 - The Coriolis phase
 % A rotating instrument reads the transverse velocity of the ATOMS as an acceleration:
 % -2 k_eff T^2 <n, omega x v_at>. v_at is the velocity of the atom cloud RELATIVE TO THE
-% INSTRUMENT - its launch and release residual, millimetres per second - and NOT the orbital
-% velocity, which atoms and satellite share. With 'Rotation' true the class needs |dyn.omega| and
-% |dyn.atomVelocity| (3xK, body frame, m/s); here 1 mm/s along z, perpendicular to both the beam
+% INSTRUMENT - its launch and release residual, of order 1e-3 m/s - and NOT the orbital
+% velocity, which atoms and satellite share. With 'Coriolis' true the class needs |dyn.omega| and
+% |dyn.atomVelocity| (3xK, body frame, m/s); here 1e-3 m/s along z, perpendicular to both the beam
 % (x) and the rotation (y), the worst case. The printed equivalent acceleration is to be read
 % against the drag of Step 1: the rotation term is not a small correction.
-sr = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], 'SampleRate', fs, 'Rotation', true);
+sr = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], 'SampleRate', fs, 'Coriolis', true);
 dynR = dyn;
 dynR.atomVelocity = repmat([0; 0; 1e-3], 1, K);
 yr = sr.observe(dynR);

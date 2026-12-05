@@ -55,7 +55,7 @@ fprintf('   drag      %.4e   (%.1f %% of the total RMS)\n', rmsOf(info.drag), 10
 fprintf('   radiation %.4e\n', rmsOf(info.radiation));
 fprintf('   thermal   %.4e\n', rmsOf(info.thermal));
 fprintf('info fields: %s\n', strjoin(string(fieldnames(info)), ", "));
-fprintf('density %.4e kg/m^3 (scale %.3f), |v_rel| %.1f m/s\n', mean(info.rho), mean(info.densityScale), mean(vecnorm(info.vrel_body)));
+fprintf('density %.4e kg/m^3 (scale %.3f), |v_rel| %.1f m/s\n', mean(info.rho), mean(info.densityFactor), mean(vecnorm(info.vrel_body)));
 
 head("Step 6: the per-effect budget");
 B = M.budget(e, r(:, idx), v(:, idx));

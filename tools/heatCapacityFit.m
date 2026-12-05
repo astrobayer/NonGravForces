@@ -73,7 +73,7 @@ out = fullfile(root, 'tools', 'heat_capacity_fit.csv');
 if strlength(options.Output) > 0, out = options.Output; end
 monthDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(options.Month, 5));
 if strlength(options.Pool) == 0 || ~isfolder(monthDir)
-    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.fetchCatalog row l1b)", monthDir);
+    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.dataCatalog row l1b)", monthDir);
 end
 eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -86,11 +86,11 @@ oTr = NonGravForces.Options("standard", "thermal.model", "transient");
 swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
 f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~all(isfile(swarm)) || ~isfile(f30)
-    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.fetchCatalog)", ...
+    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
         strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
 end
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'Model', oSS.drag.density, 'Fallback', D)};
+scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', oSS.drag.density, 'Fallback', D)};
 K = timeSeriesPreparation.crnKernel("ACC");
 ids = ["timeSeriesPreparation:checkAlignment:offset" "timeSeriesPreparation:checkAlignment:grossOffset" ...
     "timeSeriesPreparation:checkAlignment:undetermined"];

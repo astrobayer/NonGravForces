@@ -28,7 +28,7 @@ function [cer, aux] = importCERES(files, options)
 %   is a pair of MJD numbers on the GPS scale, the GROOPS files' axis.
 %
 %   The files: NonGravForces.downloadData('Items', "ceres") puts them into
-%   <DATAPOOL>/CERES/EBAF (NonGravForces.fetchCatalog row ceres names the URL);
+%   <DATAPOOL>/CERES/EBAF (NonGravForces.dataCatalog row ceres names the URL);
 %   or fetch them anonymously from ESGF (obs4MIPs, source_id CERES-EBAF-4-2-1)
 %   and check each against the SHA-256 ESGF publishes. SYN1deg-3Hour is not
 %   read (HANDOVER O-3).

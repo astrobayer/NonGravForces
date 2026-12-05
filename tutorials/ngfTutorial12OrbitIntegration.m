@@ -72,7 +72,7 @@ fprintf('run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n', string(tai), nu
 %   integrator calls |accel| at times out of order and repeatedly at one t. The native path
 %   therefore integrates the walls ONCE along a reference orbit, 'ThermalOrbit', and reads them by
 %   time; without it, or on the MATLAB path ('Native' false), where every call would restart the
-%   walls from the steady state, construction is refused (|inputModel|).
+%   walls from the steady state, construction is refused (|inputModel| without the orbit, |inputNative| with 'Native' false).
 %
 % The first two Models use the standard preset unscaled with steady walls, so that the refusal
 % shown is the one about the option named.

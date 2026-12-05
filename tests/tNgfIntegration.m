@@ -396,7 +396,7 @@ classdef tNgfIntegration < NgfTestCase
                     d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
                     epk = referenceSystem.daySecondToEpoch([tc.ep.day(k) tc.ep.sec(k)], tc.ep.scale);
                     [~, info] = M.accel(epk, tc.r(:, k), tc.v(:, k), [], 'Frame', "body");
-                    worstF = max(worstF, abs(d.densityScale / info.densityScale - 1));
+                    worstF = max(worstF, abs(d.densityScale / info.densityFactor - 1));
                 end
                 src.release();
             end
@@ -505,7 +505,7 @@ classdef tNgfIntegration < NgfTestCase
                 worst = max(worst, norm(a1 - aG(:, k)) / norm(aG(:, k)));
                 d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
                 worstTh = max(worstTh, norm(d.rotationBodyToGcrs * d.thermal - iG.thermal(:, k)) / norm(iG.thermal(:, k)));
-                worstF = max(worstF, abs(d.densityScale / iG.densityScale(k) - 1));
+                worstF = max(worstF, abs(d.densityScale / iG.densityFactor(k) - 1));
             end
             tc.verifyBoundAndRecord("fast tier: native vs Model.accel at the table nodes, standard preset as shipped", worst, 1e-13, "-", ...
                 "the same parity as DynamicsSourceReference's seven configurations");
@@ -519,7 +519,7 @@ classdef tNgfIntegration < NgfTestCase
                 t = double(tc.ep.sec(k) - tc.ep.sec(1));
                 [~, ik] = Md.accel(tc.slice1(k), tc.r(:, k), tc.v(:, k), [], 'Frame', "gcrs");
                 d = sd.diagnostics(t, tc.r(:, k), tc.v(:, k));
-                worstF = max(worstF, abs(d.densityScale / ik.densityScale - 1));
+                worstF = max(worstF, abs(d.densityScale / ik.densityFactor - 1));
             end
             tc.verifyBoundAndRecord("fast tier: native density scale vs Model's at the table nodes", worstF, 1e-14, "rel", ...
                 "the same factor of the same day: Swarm's bracket (combined) and the driver's day factor");

@@ -83,11 +83,11 @@ jobs:
         what = string(getenv("RELEASE_WHAT"));
         switch what
             case "baseline-freeze"
-                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 R = regressionBaseline('Mode', "freeze");
                 out = fullfile(pwd, "tools", "baseline_reference.json");
             case "baseline-compare"
-                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 R = regressionBaseline();
                 disp(R.compare);
                 assert(R.pass, "releaseChecks:baseline", "the regression baseline did not pass");
@@ -96,7 +96,7 @@ jobs:
                 if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(char(fullfile(ws, "odeSuite"))).Stale   % gjToolbox >= 0.11: a stale kernel refuses "run"
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
-                for target = ["msis" "rhs" "kernel"]
+                for target = ["nrlmsise00" "rhs" "kernel"]
                     rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
                 end
                 T = benchmark();
@@ -104,9 +104,9 @@ jobs:
                 out = fullfile(pwd, "tools", "benchmark_reference.csv");
             case "alignment"
                 preset = string(getenv("RELEASE_PRESET")); if strlength(preset) == 0, preset = "standard"; end
-                targets = "msis";
+                targets = "nrlmsise00";
                 if preset == "precise"   % msis21 (from <pool>/ModelSources) and the DE440 kernel (<pool>/SPICE), placed by hand
-                    targets = ["msis" "msis21"];
+                    targets = ["nrlmsise00" "nrlmsis21"];
                 end
                 for target = targets
                     rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
@@ -119,18 +119,18 @@ jobs:
                 alignmentMonth('Preset', preset, 'Days', days);
                 out = fullfile(pwd, "tools", "alignment_month.csv");
             case "transcript"
-                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 userGuideTranscript();   % prints the user guide's Steps 1-8 on the committed excerpt
                 out = "";
             case "daydiag"
-                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 dayDiagnosis();   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
                 out = "";
             case "tutorials"
                 if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(char(fullfile(ws, "odeSuite"))).Stale   % gjToolbox >= 0.11: a stale kernel refuses "run"
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
-                for target = ["msis" "rhs" "kernel"]
+                for target = ["nrlmsise00" "rhs" "kernel"]
                     rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
                 end
                 names = strip(string(getenv("TUTORIAL_NAMES")));
@@ -158,7 +158,7 @@ jobs:
                 if ~isempty(failed), fprintf("TUTORIALS FAILED: %s\n", strjoin(failed, " ")); end
                 out = "";
             case "heatcapacity"
-                rep = NonGravForces.buildMex('Target', "msis"); assert(rep.upToDate, "releaseChecks:mex", "MEX target msis did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 heatCapacityFit();
                 out = fullfile(pwd, "tools", "heat_capacity_fit.csv");
             otherwise

@@ -317,7 +317,7 @@ classdef Model
             % The self-shadow table costs a ray cast per cube-map node, so it is built once here.
             if options.geom.selfShadow == "lut"
                 obj.lut = struct('built', true, 'table', ...
-                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'LutResolution', options.geom.lutResolution));
+                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', options.geom.lutResolution));
             else
                 obj.lut = struct('built', false, 'table', []);
             end
@@ -564,7 +564,7 @@ classdef Model
             end
             % The ITRS rotation is computed once and serves the co-rotation, the geodetic height and the Earth tiles
             [Ritrs, RdotItrs] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
-            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'Rotation', {Ritrs, RdotItrs}, windArgs{:});
+            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'RotationItrsToGcrs', Ritrs, 'RotationRateItrsToGcrs', RdotItrs, windArgs{:});
             R = referenceSystem.rotationFromQuaternion(q);                 % body -> GCRS
             vrelBody = reshape(pagemtimes(pagetranspose(R), reshape(vrel, 3, 1, K)), 3, K);
             % 2. geodetic height from the ITRS position
@@ -694,7 +694,7 @@ classdef Model
                 rBody = reshape(pagemtimes(pagetranspose(st.R), reshape(st.r, 3, 1, [])), 3, []);
                 tB = NonGravForces.kernel.bodyTorques(obj.macro, rBody, ...
                     'GravityGradient', o.gravityGradient, 'Magnetic', o.magnetic, ...
-                    'B_body', B_body, 'Dipole_Am2', dipole);
+                    'Bbody_T', B_body, 'Dipole_Am2', dipole);
             else
                 tB = zeros(3, st.K);
             end
@@ -754,7 +754,7 @@ classdef Model
                 case "sesam"
                     % SESAM's pressure is a RAM pressure, so it needs the flow. vrelBody is already
                     % the gas-relative velocity (env.wind), which is exactly the V_r of its eq. (15).
-                    acc = NonGravForces.kernel.accommodation("sesam", species, Tgas, 'RelativeSpeed_ms', vecnorm(vrelBody, 2, 1));
+                    acc = NonGravForces.kernel.accommodation("sesam", species, Tgas, 'RelativeSpeed_m_s', vecnorm(vrelBody, 2, 1));
             end
             extra = {};
             if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
@@ -865,7 +865,7 @@ classdef Model
                         extra = {};
                         if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
                         dF = o.drag.cdScale * NonGravForces.kernel.partials("drag", "alpha", obj.macro, ...
-                            'Rho', st.rho, 'Species', st.species, 'T_K', st.Tgas, 'Vrel_body', st.vrelBody, ...
+                            'Rho_kg_m3', st.rho, 'Species', st.species, 'T_K', st.Tgas, 'VrelBody_m_s', st.vrelBody, ...
                             'Model', o.drag.gsi, 'Alpha', st.acc, 'Tw_K', o.drag.Tw_K, extra{:}, shadowArgs{:});
                     end
             end
@@ -959,7 +959,7 @@ if S.kind ~= o.drag.densityScale
     NonGravForces.fail("Model", "inputOptions", "the density scale is of kind %s and drag.densityScale is %s -> pass env.densityScale for swarm, env.densityDriverScale for driver", S.kind, o.drag.densityScale);
 end
 if S.model ~= o.drag.density
-    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and drag.density is %s -> form it with 'Model', ""%s""", S.model, o.drag.density, o.drag.density);
+    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and drag.density is %s -> form it with 'DensityModel', ""%s""", S.model, o.drag.density, o.drag.density);
 end
 end
 

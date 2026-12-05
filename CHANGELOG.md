@@ -23,6 +23,28 @@ measurements, run ids); this file says what changed for a user. Versions follow 
     `setupNonGravForces:removedOption`) and the warning `NonGravForces:setupNonGravForces:depSavepath` (was
     `setupNonGravForces:savepathFailed`); `setupNonGravForces('Verbose', false)` prints nothing, the MEX build
     included.
+  - `io.readSwarmDensity` is `io.readHapiDensity` (it reads TOLEOS too); the old name forwards and keeps its
+    identifiers. `io.massModel`'s `'Epoch'` is `'GasEpoch'`; `io.readMAG1B`'s `aux.qualityBits` is the
+    transpose of `aux.qualflgBits`, which every L1B reader returns.
+  - `env.densityScale` and `env.densityDriverScale`: `'Model'` is `'DensityModel'`; the scale's `.low`/`.high`
+    are `.factorLow`/`.factorHigh`. `env.wind`: `'Rotation', {R, Rdot}` is `'RotationItrsToGcrs', R,
+    'RotationRateItrsToGcrs', Rdot`, `'Ap'` is `'Ap3h'`. `env.magneticField`: `'Rotation'` is
+    `'RotationFromItrs'`. `env.density`'s dtm2020 drivers take spaceWeather's names (`f107Last81`,
+    `kpDelayed3h`, `kpMean24h`). `env.eclipseFactor` and `env.radiationSources` no longer read
+    `'EclipticNormal'` (SOLAARS-CF maps the oblateness along `'SpinAxis'`); passing it warns.
+  - `geom.MacroModel.heatCapacity` is `heatCapacity_J_m2K`; `geom.boxWing`'s `'Array'` is `'SolarArray'`;
+    `geom.selfShadow` and `geom.flowShadow` build the table alone with `'TableOnly', true` (the `[]` forms
+    warn).
+  - `kernel.accommodation`: `'RelativeSpeed_ms'` is `'RelativeSpeed_m_s'`; `kernel.assemble` and
+    `kernel.singleEpoch`: `'CentreOfMass'` is `'CentreOfMass_m'`; `kernel.bodyTorques`: `'B_body'` is
+    `'Bbody_T'`; `kernel.partials`: `'Rho'`, `'Vrel_body'`, `'RadShadow'`, `'Temperature_K'` are
+    `'Rho_kg_m3'`, `'VrelBody_m_s'`, `'RadiationShadow'`, `'Tpanel_K'`.
+  - `sensor.Electrostatic`: `'Rotation'` is `'RotationBodyToSensor'`; `sensor.AtomInterferometer`: `'Rotation'`
+    is `'Coriolis'`; `app.DynamicsSource`: `'Attitude'` is `'AttitudeSource'`.
+  - `app.calibrate`: `'Jumps'` is `'FitDetectedJumps'`, `'VifMax'` is `'AttributionVifMax'`;
+    `app.attributeRevolutions`: `'MaxVif'` is `'VifMax'`, the column `significant` is `significantDrivers`;
+    `app.perRevolution`: `'Period_s'` is `'OrbitPeriod_s'`, the column `usable` is `usableFraction`.
+    `app.Calibration.summaryTable` names the parameters `S_xx`, `S_xy`, ... (was `S_11`, ...; no alias).
 
 ## 1.0.0 (2026-11-30, MAJOR)
 

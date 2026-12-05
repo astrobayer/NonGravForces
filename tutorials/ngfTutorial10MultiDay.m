@@ -29,9 +29,10 @@
 %% Step 1 - Three real days as an Arc array
 % |data/samples/multiday| holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02
 % and -03 (GRACE-C). Each day's ACT1B becomes one |timeSeriesPreparation.Arc| (three columns in
-% m/s2, epochs in int64 GPS ns) and the three are put in a 1x3 array, in time order. The orbits
-% go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions
-% into ONE attitude provider, which the Model and |calibrate| evaluate at any epoch of the three.
+% m/s2, epochs in int64 ns past 2000-01-01 12:00:00 GPS) and the three are put in a 1x3 array,
+% in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the
+% three days' SCA1B quaternions into ONE attitude provider, which the Model and |calibrate|
+% evaluate at any epoch of the three.
 root = fileparts(which('setupNonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
@@ -131,7 +132,7 @@ fprintf('best by CV per axis: %s (planted: linear / constant / linear)\n', strjo
 fprintf('lowest AIC per axis: %s\n', strjoin(T.name(ka)', ' / '));
 
 %% Step 5 - One scale per revolution
-% |app.perRevolution(obs, ref)| cuts the arc into windows of one orbital period ('Period_s',
+% |app.perRevolution(obs, ref)| cuts the arc into windows of one orbital period ('OrbitPeriod_s',
 % default 5640 s) and fits a bias and a diagonal scale in each; a window with too few usable rows
 % is gated and reported as NaN with its reason (|T.gate|), never as a number. The synthetic pair
 % here spans two days and its along-track scale DRIFTS by 0.02 per day, so the per-revolution

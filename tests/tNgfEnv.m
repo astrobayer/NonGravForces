@@ -34,7 +34,7 @@ classdef tNgfEnv < NgfTestCase
             % checked against its own table. Since 2026-09-09 that source is not in this
             % repository (O-34): it is read from where buildMex found it (option, NGF_NRLMSISE00
             % or <pool>/ModelSources/nrlmsise00 since 1.0.0), never from a path guessed here.
-            r00 = NonGravForces.buildMex('Check', true, 'Target', "msis");
+            r00 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
             docPath = fullfile(r00.sourceDir, 'DOCUMENTATION');
             tc.assertTrue(isfile(docPath), ...
                 sprintf(['the NRLMSISE-00 source is not at %s. It is not redistributed with this ' ...
@@ -54,9 +54,9 @@ classdef tNgfEnv < NgfTestCase
             tc.knocke  = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_oracle.csv'), 'VariableNamingRule', 'preserve');
             tc.au = NonGravForces.const().au;
             tc.cLight = referenceSystem.iersConstants().speedOfLight;
-            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "msis").present, 'the MSIS MEX must be built before this class runs (ciGate builds it)');
+            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00").present, 'the MSIS MEX must be built before this class runs (ciGate builds it)');
             % NRLMSIS 2.1: the oracle is read from the package the MEX was built from (buildMex reports where).
-            r21 = NonGravForces.buildMex('Check', true, 'Target', "msis21");
+            r21 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21");
             tc.assertTrue(r21.upToDate, 'the NRLMSIS 2.1 MEX must be built and current before this class runs (its package in <pool>/ModelSources/nrlmsis21, ciGate builds it)');
             tc.msis21In = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_in.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
             tc.msis21Ref = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_ref_dp.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
@@ -406,14 +406,14 @@ classdef tNgfEnv < NgfTestCase
         function buildMexContract(tc)
             % 'Target' names one gateway and the report is scalar; the default "all" returns one
             % element per target and is asserted at the end of this method.
-            rep = NonGravForces.buildMex('Check', true, 'Target', "msis");
+            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
             tc.verifyTrue(rep.present); tc.verifyTrue(rep.upToDate); tc.verifyFalse(rep.built); tc.verifyEqual(rep.compiler, "");
             tc.verifyEqual(strlength(rep.sourceDigest), 64); tc.verifyEqual(rep.sourceDigest, rep.binaryDigest);
             tc.verifyTrue(all(isfile(rep.sources))); tc.verifyEqual(numel(rep.sources), 4);
             tc.verifyTrue(endsWith(rep.file, "msisGateway." + mexext));
-            tc.verifyEqual(rep.target, "msis");
+            tc.verifyEqual(rep.target, "nrlmsise00");
             all2 = NonGravForces.buildMex('Check', true);
-            tc.verifyEqual([all2.target], ["msis" "msis21" "hwm14" "dtm2020" "rhs" "kernel"]);
+            tc.verifyEqual([all2.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             rh = all2(3);
             % 7 = the gateway, the shared chdir-guarded loader ngfHwm14Load.c (which the rhs target
             % links too), NRL's hwm14.f90, this toolbox's shim, and the three data files.
@@ -1255,15 +1255,15 @@ classdef tNgfEnv < NgfTestCase
         end
         function buildMexRobustness(tc)
             % A tampered digest makes the state STALE by content; restoring it makes it current again.
-            rep = NonGravForces.buildMex('Check', true, 'Target', "msis");
+            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
             digestFile = fullfile(fileparts(rep.file), 'msisGateway.digest.txt');
             original = fileread(digestFile);
             tc.addTeardown(@() writelines(string(strtrim(original)), digestFile));
             writelines("0000", digestFile);
-            tampered = NonGravForces.buildMex('Check', true, 'Target', "msis");
+            tampered = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
             tc.verifyTrue(tampered.present); tc.verifyFalse(tampered.upToDate); tc.verifyEqual(tampered.binaryDigest, "0000");
             writelines(string(strtrim(original)), digestFile);
-            tc.verifyTrue(NonGravForces.buildMex('Check', true, 'Target', "msis").upToDate);
+            tc.verifyTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00").upToDate);
         end
     end
 
@@ -1669,7 +1669,7 @@ classdef tNgfEnv < NgfTestCase
             % Swarm A's) against NRLMSISE-00 at Swarm A's own positions must show the same ratio ESA's POD densities
             % show, to the 10-30 % both are uncertain by; the month gave 0.53 (DTM2020) against 0.49 (Swarm).
             [S, files, sw] = tc.swarmScale();
-            [ep, lla, ~, aux] = NonGravForces.io.readSwarmDensity(files(1));
+            [ep, lla, ~, aux] = NonGravForces.io.readHapiDensity(files(1));
             k = find(aux.valid & ep.day(:)' == 58849); k = k(1:10:end);
             e = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], "UTC");
             rD = NonGravForces.env.density("dtm2020", e, lla(:, k), sw);
@@ -1689,7 +1689,7 @@ classdef tNgfEnv < NgfTestCase
             [S, files, sw] = tc.swarmScale();
             f = zeros(1, 3); h = zeros(1, 3); nU = zeros(1, 3);
             for j = 1:3
-                [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(files(j));
+                [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(files(j));
                 dd = double(ep.day(:)); ss = double(ep.sec(:)); ok = logical(aux.valid(:));
                 [~, o] = sort(dd * 86400 + ss);
                 v = o(ok(o) & dd(o) == 58850);
@@ -1960,7 +1960,7 @@ classdef tNgfEnv < NgfTestCase
             mkdir(e);
             tc.addTeardown(@() rmdir(e, 's'));
             r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e);
-            tc.verifyEqual([r.target], ["msis" "msis21" "hwm14" "dtm2020" "rhs" "kernel"]);
+            tc.verifyEqual([r.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             tc.verifyClass(r(1).message, 'string');
             tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
             tc.verifyTrue(startsWith(r(4).message, "skipped:") && contains(r(4).message, "dtm2020") && contains(r(4).message, "ModelSources"), r(4).message);
@@ -1986,7 +1986,7 @@ classdef tNgfEnv < NgfTestCase
             % unchanged (an edit to a cached file survives a second call) and REDONE when it changes. (3) A
             % damaged archive refuses with dataArchive naming it, and leaves no partial cache. (4) HWM14 with
             % gfortran.txt in Check/ and DTM2020 with src/libswamif/, data/ and LICENSE are found by name; a
-            % DTM2020 copy holding only the 0.x name LICENSE_MCM_DTM.txt is not read. (5) fetchCatalog's [ok]
+            % DTM2020 copy holding only the 0.x name LICENSE_MCM_DTM.txt is not read. (5) dataCatalog's [ok]
             % agrees on all three.
             pool = string(tempname);
             mkdir(pool);
@@ -2002,7 +2002,7 @@ classdef tNgfEnv < NgfTestCase
             arc = fullfile(product, "nrlmsis2.1.tar.gz");
             localTarball(arc, names, "! first");
             cacheDir = string(fullfile(pool, "cache", "NonGravForces", "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"));
-            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(r1.sourcesPresent, strjoin(r1.sources, ", "));
             tc.verifyTrue(startsWith(r1.sourceDir, cacheDir), r1.sourceDir);
             tc.verifyTrue(all(startsWith(r1.sources(contains(r1.sources, "msis_")), cacheDir)), 'the Fortran is read from the cache');
@@ -2010,18 +2010,18 @@ classdef tNgfEnv < NgfTestCase
             % (2) reuse, then re-extraction
             cached = r1.sourceDir + filesep + "msis_calc.F90";
             fid = fopen(cached, 'a'); fprintf(fid, '! edited in the cache\n'); fclose(fid);
-            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyNotEqual(r2.sourceDigest, r1.sourceDigest, 'an unchanged archive was extracted again (the cache edit is gone)');
             localTarball(arc, names, "! second, longer: " + string(repmat('x', 1, 4000)));
-            r3 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r3 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(contains(string(fileread(cached)), "second"), 'a changed archive was not extracted again');
             tc.verifyFalse(contains(string(fileread(cached)), "edited in the cache"));
             tc.verifyNotEqual(r3.sourceDigest, r1.sourceDigest);
             % (3) a damaged archive
             fid = fopen(arc, 'w'); fwrite(fid, uint8(1:200)); fclose(fid);
-            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool), 'NonGravForces:buildMex:dataArchive');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool), 'NonGravForces:buildMex:dataArchive');
             try
-                NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+                NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             catch err
                 tc.verifyTrue(contains(err.message, "nrlmsis2.1.tar.gz"), err.message);
             end
@@ -2030,19 +2030,19 @@ classdef tNgfEnv < NgfTestCase
             % (4) HWM14 and DTM2020 as downloaded
             hwm = fullfile(pool, "ModelSources", "hwm14");
             localFiles(fullfile(hwm, ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat" "Check/gfortran.txt"]));
-            rh = NonGravForces.buildMex('Check', true, 'Target', "hwm14", 'Pool', pool);
+            rh = NonGravForces.buildMex('Check', true, 'Target', "hwm14", 'DataPool', pool);
             tc.verifyTrue(rh.sourcesPresent, strjoin(rh.sources, ", "));
             tc.verifyEqual(rh.sourceDir, string(hwm));
             dtm = fullfile(pool, "ModelSources", "dtm2020");
             localFiles(fullfile(dtm, ["src/libswamif/dtm2020_F107_Kp-subr_MCM.f90" "data/DTM_2020_F107_Kp.dat" "LICENSE_MCM_DTM.txt"]));
-            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'Pool', pool);
+            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'DataPool', pool);
             tc.verifyFalse(rd.sourcesPresent, 'the 0.x name LICENSE_MCM_DTM.txt was accepted for LICENSE');
             localFiles(fullfile(dtm, "LICENSE"));
-            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'Pool', pool);
+            rd = NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'DataPool', pool);
             tc.verifyTrue(rd.sourcesPresent, strjoin(rd.sources, ", "));
             tc.verifyTrue(any(endsWith(rd.sources, filesep + "LICENSE")), 'CNES''s licence is read under its name LICENSE');
             % (5) the catalogue's probes say the same (nrlmsis21 by its tarball, whatever its content)
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyTrue(all(T.present(ismember(T.id, ["nrlmsis21" "hwm14" "dtm2020"]))));
         end
     end
@@ -2066,7 +2066,7 @@ classdef tNgfEnv < NgfTestCase
             % Stored (level-0) gzip of an uncompressed tar: the size depends on the members' sizes only.
             localTarball(fullfile(pool, "a", "nrlmsis2.1.tar"), names, "! 66666666");
             localStoredGzip(fullfile(pool, "a", "nrlmsis2.1.tar"), arc);
-            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(contains(string(fileread(r1.sourceDir + filesep + "msis_calc.F90")), "66666666"));
             before = dir(arc);
             ms = java.io.File(char(arc)).lastModified();
@@ -2078,7 +2078,7 @@ classdef tNgfEnv < NgfTestCase
             java.io.File(char(arc)).setLastModified(ms);
             after = dir(arc);
             tc.verifyEqual([after.bytes after.datenum], [before.bytes before.datenum], 'the replacement keeps size and time');
-            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(contains(string(fileread(r2.sourceDir + filesep + "msis_calc.F90")), "88888888"), ...
                 'an archive replaced with the same size and time reused the stale extraction');
             tc.verifyNotEqual(r2.sourceDigest, r1.sourceDigest);
@@ -2107,7 +2107,7 @@ classdef tNgfEnv < NgfTestCase
             theirs = parent + filesep + "nrlmsis2.1.tar.gz.partial-othersession";
             localFiles(theirs + filesep + "nrlmsis2.1" + filesep + "msis_calc.F90");
             localFiles(cacheDir + filesep + ["nrlmsis2.1" + filesep + "msis_calc.F90", "junk.txt"]);
-            r1 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r1 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(r1.sourcesPresent, strjoin(r1.sources, ", "));
             tc.verifyTrue(startsWith(r1.sourceDir, cacheDir + filesep), r1.sourceDir);
             tc.verifyTrue(contains(string(fileread(r1.sourceDir + filesep + "msis_calc.F90")), "! v1"));
@@ -2120,7 +2120,7 @@ classdef tNgfEnv < NgfTestCase
                 'a session left a folder of its own behind');
             % a complete extraction is reused as it stands
             localFiles(cacheDir + filesep + "sentinel.txt");
-            r2 = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r2 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyEqual(r2.sourceDigest, r1.sourceDigest);
             tc.verifyTrue(isfile(cacheDir + filesep + "sentinel.txt"), 'a complete extraction was extracted again');
         end
@@ -2145,16 +2145,16 @@ classdef tNgfEnv < NgfTestCase
             for n = names                               % the stale unpacked copy, same layout as the archive's
                 fid = fopen(product + filesep + "nrlmsis2.1" + filesep + n, 'w'); fprintf(fid, '%s %s\n', "! stale", n); fclose(fid);
             end
-            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool), 'NonGravForces:buildMex:dataAmbiguous');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool), 'NonGravForces:buildMex:dataAmbiguous');
             try
-                NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+                NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             catch err
                 tc.verifyTrue(contains(err.message, product + filesep + "nrlmsis2.1" + filesep + "msis_") && contains(err.message, "cache"), err.message);
             end
             for n = names                               % the same bytes as the archive's: one file
                 fid = fopen(product + filesep + "nrlmsis2.1" + filesep + n, 'w'); fprintf(fid, '%s %s\n', "! fresh", n); fclose(fid);
             end
-            r = NonGravForces.buildMex('Check', true, 'Target', "msis21", 'Pool', pool);
+            r = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', pool);
             tc.verifyTrue(r.sourcesPresent, strjoin(r.sources, ", "));
             tc.verifyTrue(contains(string(fileread(r.sourceDir + filesep + "msis_calc.F90")), "! fresh"));
         end

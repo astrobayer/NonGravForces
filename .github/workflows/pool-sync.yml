@@ -1,7 +1,7 @@
 # Bring the runner's data pool to the layout of docs/DATA_POOL.md (the data pool as downloaded,
 # 2026-12-01; HANDOVER O-72). NonGravForces.downloadData writes every file exactly as the server
 # serves it, so this is the same as downloading by hand:
-#   ModelSources/nrlmsis21   nrlmsis2.1.tar.gz (FetchMsis "force": the unpacked copy is not read)
+#   ModelSources/nrlmsis21   nrlmsis2.1.tar.gz (FetchModels "force": the unpacked copy is not read)
 #   ModelSources/hwm14       with Check/gfortran.txt
 #   ModelSources/dtm2020     src/libswamif/, data/ and CNES's LICENSE
 #   GRACEFO/L1B/RL04/2020/   the Level-1B day archives of 2020-01 (tools, tutorial 14, drag-month)
@@ -50,7 +50,7 @@ jobs:
         addpath(pwd);
         want = ["nrlmsis21" "hwm14" "dtm2020" "pool-l1b"];
         info = NonGravForces.downloadData('DataPool', pool, 'Items', want, ...
-            'FetchMsis', "force", 'PoolMonths', "2020-01");
+            'FetchModels', "force", 'PoolMonths', "2020-01");
         % sources and items carry different fields: keep id, name and action of each
         s = info.sources(:); d = info.items(:);
         id = [string({s.id}), string({d.id})];
@@ -65,7 +65,7 @@ jobs:
             fprintf(2, 'NOT DONE: %s  %s\n', name(k), act(k));
         end
         fprintf('%d of %d item(s) present or fetched\n', nnz(~bad), numel(act));
-        [~, txt] = NonGravForces.fetchCatalog('Pool', pool);
+        [~, txt] = NonGravForces.dataCatalog('DataPool', pool);
         disp(txt);
         assert(~any(bad), 'poolSync:incomplete', '%d item(s) not done, named above', nnz(bad));
         % PRUNE (the owner, 2026-12-01: "You can delete old files"). Each old copy goes only

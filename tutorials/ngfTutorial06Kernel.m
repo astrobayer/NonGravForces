@@ -153,7 +153,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, Tg, 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, Tg);
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, Tg, 'SurfaceMass_amu', 263.3223);
-[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_ms', U);
+[aS, iSe] = NonGravForces.kernel.accommodation("sesam", sp, Tg, 'RelativeSpeed_m_s', U);
 warning(ws);
 fprintf('%-13s %8s %9s %10s %10s\n', 'model', 'alpha', 'coverage', 'alpha_sub', 'insideFit');
 fprintf('%-13s %8.4f %9s %10s %10d\n', 'fixed', aF.alpha, '-', '-', iF.insideFit);
@@ -277,7 +277,7 @@ end
 % force is LINEAR in the parameter - a density scale (that is why |app.densityInversion| is a
 % division, Tutorial 11) and a radiation pressure scale - and two are not: the accommodation
 % alpha and the speed |v_rel|. Each is compared with a central difference of the force itself.
-args = {'Rho', rho, 'Species', sp, 'T_K', Tg, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
+args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', Tg, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', alpha, 'Tw_K', Tw};
 drag = @(da, fU, fR) NonGravForces.kernel.assemble(NonGravForces.kernel.dragPanelForce(macro, rho * fR, sp * fR, Tg, ...
     vb * fU, 'Model', "sentman", 'Alpha', alpha + da, 'Tw_K', Tw), macro);
 rel = @(x, y) norm(x - y) / norm(y);

@@ -5,7 +5,7 @@ function S = densityScale(files, sw, options)
 %   S = NonGravForces.env.densityScale(files, sw, 'DensityModel', "msis00", 'Stride', 10)
 %   f = S.at(epoch, h_m)          % 1xK factor; h_m GEODETIC height above WGS-84 [m]
 %
-%   Turns ESA's Swarm thermosphere densities (io.readSwarmDensity) into a factor on a
+%   Turns ESA's Swarm thermosphere densities (io.readHapiDensity) into a factor on a
 %   model density that a Model applies to its drag (Options drag.densityScale "swarm").
 %   For each Swarm satellite and UTC day,
 %
@@ -42,12 +42,12 @@ function S = densityScale(files, sw, options)
 %   'DensityScale'.
 %
 %   Only Swarm's satellites enter: a file of a TOLEOS dataset (CHAMP, GRACE, GRACE-FO), which
-%   io.readSwarmDensity also reads, is REFUSED (inputSatellites).
+%   io.readHapiDensity also reads, is REFUSED (inputSatellites).
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      Swarm DNSxPOD HAPI CSV files (io.readSwarmDensity), any
+%   files    1xF   string  -      Swarm DNSxPOD HAPI CSV files (io.readHapiDensity), any
 %                                 months, of B and of A and/or C. Files of one satellite are
 %                                 read together; an epoch in two files counts once.
 %   sw       1x1   struct  -      io.spaceWeather result (celestrak family), the drivers of
@@ -106,7 +106,7 @@ function S = densityScale(files, sw, options)
 %   NonGravForces:densityDriverScale:*          propagated from the fallback on a day without Swarm
 %   NonGravForces:densityScale:inputRange       S.at at a height further outside the bracket than
 %                                               its width, h not 1xK, or h not finite
-%   NonGravForces:readSwarmDensity:*, NonGravForces:density:*   propagated unwrapped
+%   NonGravForces:readHapiDensity:*, NonGravForces:density:*   propagated unwrapped
 %   WARNINGS
 %   NonGravForces:densityScale:deprecatedName   'Model' passed (renamed DensityModel)
 %
@@ -121,7 +121,7 @@ function S = densityScale(files, sw, options)
 %   S = NonGravForces.env.densityScale(f, sw);
 %   S.at(referenceSystem.mjdToEpoch(58849.5, "UTC"), 490e3)
 %
-% See also NonGravForces.io.readSwarmDensity, NonGravForces.env.density, NonGravForces.Model, NonGravForces.Options.
+% See also NonGravForces.io.readHapiDensity, NonGravForces.env.density, NonGravForces.Model, NonGravForces.Options.
 %
 % KEYWORDS density scale Swarm observed correction drag thermosphere
 % Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt.
@@ -152,13 +152,13 @@ options = rmfield(options, 'Fallback');
 % read every file once, group by satellite
 sat = strings(1, numel(files)); data = cell(1, numel(files));
 for k = 1:numel(files)
-    [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(files(k));
+    [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(files(k));
     sat(k) = aux.satellite;
     data{k} = struct('day', ep.day(:)', 'sec', ep.sec(:)', 'lla', lla, 'rho', rho, 'valid', aux.valid);
 end
 notSwarm = ~ismember(sat, ["A" "B" "C"]);
 if any(notSwarm)
-    % io.readSwarmDensity also reads ESA's TOLEOS densities (CHAMP, GRACE, GRACE-FO). They are not a Swarm A/B/C
+    % io.readHapiDensity also reads ESA's TOLEOS densities (CHAMP, GRACE, GRACE-FO). They are not a Swarm A/B/C
     % bracket: never degrade silently, refuse them.
     NonGravForces.fail(unit, "inputSatellites", "%s is %s, not Swarm A, B or C -> pass only the DNSxPOD files of Swarm", ...
         files(find(notSwarm, 1)), sat(find(notSwarm, 1)));

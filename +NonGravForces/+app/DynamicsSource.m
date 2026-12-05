@@ -677,8 +677,8 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 noon = referenceSystem.daySecondToEpoch([days(k) 43200], "UTC");
                 if any(S.kind == ["swarm" "combined"])
                     j = find(S.day == days(k), 1);
-                    if ~isempty(j) && ~isnan(S.low(j)) && ~isnan(S.high(j))
-                        tab(:, k) = [1; 0; S.low(j); S.high(j); S.hLow_m(j); S.hHigh_m(j)];
+                    if ~isempty(j) && ~isnan(S.factorLow(j)) && ~isnan(S.factorHigh(j))
+                        tab(:, k) = [1; 0; S.factorLow(j); S.factorHigh(j); S.hLow_m(j); S.hHigh_m(j)];
                         continue
                     end
                     if S.kind == "swarm", continue, end   % kind 0, missing
@@ -837,7 +837,7 @@ end
 [s.ftHalfWidthTan, s.ftT0, s.ftH, s.ftS0, s.ftHs] = deal(0);
 [s.ftShaded, s.ftPlus, s.ftMinus] = deal([]);
 if s.shadow && o.geom.flowShadow == "table" && o.drag.gsi ~= "constantCd"
-    tb = NonGravForces.geom.flowShadow(M.macro, [], [], 'Method', "table", 'Lut', M.lut.table);
+    tb = NonGravForces.geom.flowShadow(M.macro, [], [], 'Method', "table", 'TableOnly', true, 'Lut', M.lut.table);
     s.flowTable = 1; s.ftN = tb.n; s.ftNs = tb.ns; s.ftNShaded = numel(tb.shaded);
     s.ftHalfWidthTan = tb.halfWidthTan; s.ftT0 = tb.t0; s.ftH = tb.h; s.ftS0 = tb.s0; s.ftHs = tb.hs;
     s.ftShaded = double(tb.shaded); s.ftPlus = tb.plus; s.ftMinus = tb.minus;

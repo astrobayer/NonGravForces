@@ -165,8 +165,8 @@ title('radial thermal recoil, transient walls'), legend("one call", "three calls
 
 %% Step 7 - Torques
 % |M.torque(epoch, r, v)| returns the torque about the centre of mass in N m, body frame: the
-% surface torques of drag, radiation and thermal recoil (|info.drag|, |info.radiation|,
-% |info.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
+% surface torques of drag, radiation and thermal recoil (|info.torque.drag|, |info.torque.radiation|,
+% |info.torque.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
 % which no preset enables. |torques.gravityGradient = true| adds 3 GM/|r|^5 r x (I r) with the
 % handbook inertia, in |info.bodyTorque|; the magnetic torque would also need |'B_body'| and
 % |'Dipole_Am2'| at the call. The gravity gradient acts on the attitude, never on the
@@ -175,9 +175,10 @@ Mg = NonGravForces.Model(macro, optS.set("torques.gravityGradient", true), 'Atti
     'SpaceWeather', sw, 'DensityScale', S);
 [tau, tq] = Mg.torque(e, rr, vv);
 fprintf('%-18s %10s %10s %10s  (RMS, N m)\n', 'torque', 'x', 'y', 'z');
-for nm = ["drag" "radiation" "thermal" "bodyTorque"]
-    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+for nm = ["drag" "radiation" "thermal"]
+    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.torque.(nm) .^ 2, 2)));
 end
+fprintf('%-18s %10.3e %10.3e %10.3e\n', 'bodyTorque', sqrt(mean(tq.bodyTorque .^ 2, 2)));
 fprintf('%-18s %10.3e %10.3e %10.3e\n', 'total', sqrt(mean(tau .^ 2, 2)));
 
 %% Step 8 - Model.partials: derivatives with respect to the model parameters

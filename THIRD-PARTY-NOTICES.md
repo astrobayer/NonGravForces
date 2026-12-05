@@ -17,7 +17,7 @@ often public domain — but *often* is not a legal finding, and this file will n
 make one.
 
 So the source is obtained from its maintainer, by you, once (the URL and the
-pinned commit are `NonGravForces.fetchCatalog`'s, row `nrlmsise00`), and placed in
+pinned commit are `NonGravForces.dataCatalog`'s, row `nrlmsise00`), and placed in
 the data pool:
 
     git clone https://git.linta.de/~brodo/nrlmsise-00.git <pool>/ModelSources/nrlmsise00
@@ -84,7 +84,7 @@ What this repository does about it:
 - **Nothing of NRL's is committed, and nothing is downloaded unless you call
   `NonGravForces.downloadData`** (which checks the same pin). You
   obtain NRL's release tarball (`nrlmsis2.1.tar.gz` of 2022-04-04 from
-  `map.nrl.navy.mil`; the URL and the pin are `NonGravForces.fetchCatalog`'s,
+  `map.nrl.navy.mil`; the URL and the pin are `NonGravForces.dataCatalog`'s,
   row `nrlmsis21`), check that its SHA-256 is
   `41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a6a8`, and
   place it, as the tarball, in `<pool>/ModelSources/nrlmsis21` (since
@@ -114,7 +114,7 @@ or redistribution statement, which this file reads the same way as NRLMSISE-00's
 no grant, and none implied by its absence.
 
 You obtain seven files and place them in `<pool>/ModelSources/hwm14` (the URLs
-and the SHA-256 pins are `NonGravForces.fetchCatalog`'s, row `hwm14`; until 0.22
+and the SHA-256 pins are `NonGravForces.dataCatalog`'s, row `hwm14`; until 0.22
 `setupNonGravForces` fetched them into `mex/hwm14` and kept each only if its
 SHA-256 was the pinned one): `hwm14.f90`, `hwm123114.bin`,
 `checkhwm14.f90`, `Check/gfortran.txt` (kept in its `Check/` folder, as downloaded) and `README.txt`
@@ -148,7 +148,7 @@ What this repository does about it:
   obtain three files of the SWAMI project's repository `swami-h2020-eu/mcm` at
   commit `a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0` and place them in
   `<pool>/ModelSources/dtm2020` (the URL and the SHA-256 pins are
-  `NonGravForces.fetchCatalog`'s, row `dtm2020`): `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90`
+  `NonGravForces.dataCatalog`'s, row `dtm2020`): `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90`
   (the operational DTM2020 subroutines), `data/DTM_2020_F107_Kp.dat` (the
   coefficients) and `LICENSE`, each under its own name (with or without the
   repository's folders; until 2026-12-01 `LICENSE` was renamed `LICENSE_MCM_DTM.txt`
@@ -186,7 +186,7 @@ The toolbox is published **via git only** — `.mltbx` packaging was deprecated 
 2026-09-09 — so the question of what a package may carry does not arise.
 The full products are downloaded by the user into the data pool (`DATAPOOL`; never
 into the toolbox): `setupNonGravForces` prints, for each one missing, where it comes
-from and the folder below the pool where it goes (`NonGravForces.fetchCatalog`,
+from and the folder below the pool where it goes (`NonGravForces.dataCatalog`,
 `docs/DATA_POOL.md` section 6). EOP is documented by referenceSystem and GRACE-FO
 Level-1B by gracefoReading. Until 0.22 setup downloaded them itself; the table records
 what it fetched then.
@@ -207,7 +207,7 @@ needs (GNV1B, SCA1B, MAG1B) and discards the rest. Since 2026-09-15 every fetche
 file must also pass a check of its first lines before it replaces anything.
 
 Since 1.0.0 the toolbox touches the network nowhere; `'FetchData'` is refused
-(`setupNonGravForces:removedOption`).
+(`NonGravForces:setupNonGravForces:inputRemovedOption`).
 
 ### ESA Swarm thermosphere densities (2026-10-27)
 
@@ -237,7 +237,7 @@ toolbox.
 
 ### Licence classes for an installer (2026-11-06)
 
-`NonGravForces.fetchCatalog` gives every product NonGravForces reads a licence class
+`NonGravForces.dataCatalog` gives every product NonGravForces reads a licence class
 and names the heading of this file that records it: `open` (reuse allowed with attribution),
 `academic` (research, academic and non-profit use only), `unstated` (no licence and no grant in
 the package; nothing may be inferred from that) or `unreviewed` (the provider's terms apply and

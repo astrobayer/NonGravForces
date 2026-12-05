@@ -46,13 +46,11 @@ fprintf('%d epochs from %s GPS, %.0f s\n', numel(t), string(datetime(ep.day(1) +
 % |referenceSystem.geocentricBodyState("sun", epoch)| returns the Earth -> Sun position and
 % velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by
 % 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset
-% uses it and only the precise preset reads DE440. The ecliptic normal (SOLAARS-CF no longer reads it, 2026-12-04) is
-% r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane -
+% uses it and only the precise preset reads DE440. The BETA ANGLE - the elevation of the Sun above the orbit plane -
 % decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above
 % about 70 deg it stays in sunlight.
-[rs, vs] = referenceSystem.geocentricBodyState("sun", ep);
+rs = referenceSystem.geocentricBodyState("sun", ep);
 rm = referenceSystem.geocentricBodyState("moon", ep);
-en = cross(rs, vs, 1); en = en ./ vecnorm(en);
 h = cross(r, v, 1); h = h ./ vecnorm(h);
 beta = asind(dot(h, rs ./ vecnorm(rs)));
 c = NonGravForces.const();
@@ -70,12 +68,14 @@ fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(v
 %   wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 %
 % Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
-% the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within
-% about 1 s, the conical model's entry about 4 s late (CLAUDE.md, PR #129).
+% the penumbra between them. Against ACT1B, SOLAARS-CF put both shadow edges within about 1 s and the
+% conical model's entry about 4 s late (CLAUDE.md, PR #129); that was measured with the earlier
+% ecliptic-normal mapping, which differs from the exact spin-axis silhouette by up to 1.2 s per edge,
+% and the exact mapping has not yet been measured against ACT1B (HANDOVER O-75).
 models = ["cylindrical" "conical" "solaarsCF"];
 nu = zeros(numel(models), numel(t));
 for k = 1:numel(models)
-    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, 'Model', models(k), 'EclipticNormal', en);
+    nu(k, :) = NonGravForces.env.eclipseFactor(r, rs, 'Model', models(k));
 end
 fprintf('%-12s %12s %12s %10s\n', 'model', 'nu < 0.99', 'nu < 0.01', 'penumbra');
 for k = 1:numel(models)
@@ -181,7 +181,7 @@ legend("albedo, Knocke", "albedo, CERES", "infrared, Knocke", "infrared, CERES",
 % Not a force on the centre of mass, but a torque: a magnetorquer current in the Earth's field
 % turns the satellite (Tutorial 2, Step 5). |io.igrfCoefficients(file, 'Epoch', year)| reads the
 % IGRF-14 table and evaluates the coefficients at one epoch (nanotesla); |env.magneticField|
-% synthesises the main field at Earth-fixed positions in TESLA and, with |'Rotation'|, rotates it
+% synthesises the main field at Earth-fixed positions in TESLA and, with |'RotationFromItrs'|, rotates it
 % into any frame - here ITRS -> GCRS -> body, to compare with the magnetometer in the SRF. The
 % magnetometer is raw and the model is the main field only (no crust above degree 13, no
 % ionosphere or magnetosphere), so the intensities agree to a few parts per thousand, not exactly.
@@ -195,7 +195,7 @@ k = loc(tf);
 eK = referenceSystem.daySecondToEpoch([double(eG.day(k)) double(eG.sec(k))], string(eG.scale));
 Rig = referenceSystem.rotationItrsToGcrs(eK, 'Eop', eop);                 % ITRS -> GCRS
 Rbg = referenceSystem.rotationFromQuaternion(qG(:, k));                   % BODY -> GCRS
-[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), 'Rotation', pagemtimes(Rbg, 'transpose', Rig, 'none'));
+[Bb, infoB] = NonGravForces.env.magneticField(cf, rI(:, k), 'RotationFromItrs', pagemtimes(Rbg, 'transpose', Rig, 'none'));
 B1 = NonGravForces.env.magneticField(cf, rI(:, k), 'MaxDegree', 1);
 ratio = fld.magnitude_T(tf) ./ infoB.intensity_T;
 fprintf('IGRF-%d at %.1f, degree %d: |B| %.2f .. %.2f microtesla; MAG1B / IGRF intensity %.4f .. %.4f\n', ...

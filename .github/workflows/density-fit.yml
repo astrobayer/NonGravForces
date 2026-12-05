@@ -51,8 +51,8 @@ jobs:
         end
         cd(fullfile(ws, "NonGravForces"));
         setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
-        rep = NonGravForces.buildMex('Target', "msis");
-        assert(rep.upToDate, "densityFit:mex", "MEX target msis did not build");
+        rep = NonGravForces.buildMex('Target', "nrlmsise00");
+        assert(rep.upToDate, "densityFit:mex", "MEX target nrlmsise00 did not build");
         R = densityDriverFit('First', string(getenv("FIT_FIRST")), 'Last', string(getenv("FIT_LAST")), 'Missions', split(strtrim(string(getenv("FIT_MISSIONS"))))');
         disp(R.sets.dayTrimmed.cv);
     secrets:

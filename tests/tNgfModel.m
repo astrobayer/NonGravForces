@@ -664,9 +664,9 @@ classdef tNgfModel < NgfTestCase
             % and the call that must succeed
             M = NonGravForces.Model(tc.macro, oS, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S);
             [~, info] = M.accel(e, rr, vv);
-            tc.verifySize(info.densityScale, [1 3]); tc.verifyTrue(all(info.densityScale > 0.3 & info.densityScale < 0.8));
+            tc.verifySize(info.densityFactor, [1 3]); tc.verifyTrue(all(info.densityFactor > 0.3 & info.densityFactor < 0.8));
             [~, info0] = tc.M.accel(e, rr, vv);
-            tc.verifyEqual(info0.densityScale, ones(1, 3));
+            tc.verifyEqual(info0.densityFactor, ones(1, 3));
             % drag.densityScale "driver" (2026-10-28): the predicted factor of env.densityDriverScale, and a scale of
             % the other kind is refused either way round
             cls = NonGravForces.io.spaceWeather(fullfile(tc.root, 'data', 'spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
@@ -676,8 +676,8 @@ classdef tNgfModel < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', D), 'NonGravForces:Model:inputOptions');
             MD = NonGravForces.Model(tc.macro, oD, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', D);
             [~, infoD] = MD.accel(e, rr, vv);
-            tc.verifyEqual(infoD.densityScale, D.at(e, infoD.lla(3, :)));
-            tc.verifyEqual(infoD.rho, infoD.densityScale .* info0.rho, 'RelTol', 4 * eps);
+            tc.verifyEqual(infoD.densityFactor, D.at(e, infoD.lla(3, :)));
+            tc.verifyEqual(infoD.rho, infoD.densityFactor .* info0.rho, 'RelTol', 4 * eps);
             % drag.densityScale "combined" (2026-10-28): env.densityScale with the driver scale as 'Fallback'; the plain
             % Swarm scale is refused by it, and on a Swarm day it gives the Swarm factor
             files = string(fullfile(tc.root, 'data', 'samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
@@ -687,7 +687,7 @@ classdef tNgfModel < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C), 'NonGravForces:Model:inputOptions');
             MC = NonGravForces.Model(tc.macro, oC, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C);
             [~, infoC] = MC.accel(e, rr, vv);
-            tc.verifyEqual(infoC.densityScale, info.densityScale);
+            tc.verifyEqual(infoC.densityFactor, info.densityFactor);
             % THE STANDARD PRESET AS SHIPPED (0.17.0, owner 2026-10-29) is the combined scale: without
             % 'DensityScale' it refuses to evaluate rather than run unscaled, and with it it is MC bitwise
             oP = NonGravForces.Options("standard");
@@ -713,11 +713,11 @@ classdef tNgfModel < NgfTestCase
             e = tc.slice(idx); rr = tc.r(:, idx); vv = tc.v(:, idx);
             [~, iS] = M.accel(e, rr, vv);
             [~, i0] = tc.M.accel(e, rr, vv);
-            tc.verifyEqual(iS.densityScale, S.at(e, i0.lla(3, :)));
-            rel = max(vecnorm(iS.drag - iS.densityScale .* i0.drag) ./ vecnorm(i0.drag));
+            tc.verifyEqual(iS.densityFactor, S.at(e, i0.lla(3, :)));
+            rel = max(vecnorm(iS.drag - iS.densityFactor .* i0.drag) ./ vecnorm(i0.drag));
             tc.verifyBoundAndRecord("scaled drag / (factor x unscaled drag) - 1", rel, 1e-12, "-", "linear in the densities; a few products' rounding");
             tc.verifyEqual(iS.radiation, i0.radiation); tc.verifyEqual(iS.thermal, i0.thermal);
-            tc.verifyEqual(iS.rho, iS.densityScale .* i0.rho, 'RelTol', 4 * eps);
+            tc.verifyEqual(iS.rho, iS.densityFactor .* i0.rho, 'RelTol', 4 * eps);
         end
     end
 
@@ -753,7 +753,7 @@ classdef tNgfModel < NgfTestCase
                 "linear in the species densities; a few products' rounding");
             tc.verifyEqual(i1.rho, i0.rho .* (1.3 * ones(1, 4)));
             tc.verifyEqual(i1.radiation, i0.radiation); tc.verifyEqual(i1.thermal, i0.thermal);
-            tc.verifyEqual(i1.densityScale, i0.densityScale, 'the factor is not the Model''s density scale');
+            tc.verifyEqual(i1.densityFactor, i0.densityFactor, 'the factor is not the Model''s density scale');
             for bad = {ones(1, 3), [1 1 0 1], [1 NaN 1 1], [1 1 1 -1], ones(4, 1)}
                 tc.verifyErrorId(@() tc.M.accel(e, rr, vv, [], 'DensityFactor', bad{1}), 'NonGravForces:Model:inputState');
             end

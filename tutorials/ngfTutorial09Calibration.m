@@ -111,9 +111,9 @@ fprintf('noise model %s, %d replicates; gates: %s (condition numbers %s)\n', u.n
 % |res.calibration| is an |app.Calibration|. It holds the OBSERVATION direction y = b(t) + S a
 % (|cal.convention|), the 3x3 |scale| with its 9x9 covariance |covScale|, and the bias as a CURVE:
 % |bias.basis| names the basis, |bias.coef| (3xP) its coefficients, and |biasAt(t)| evaluates it at
-% int64 GPS-ns epochs. For the linear basis the coefficients are the value at |bias.t0| and the
-% slope per day, which can be put beside the planted bias directly. |summaryTable| lists every
-% parameter with its sigma.
+% epochs in int64 ns past 2000-01-01 12:00:00 GPS. For the linear basis the coefficients are the
+% value at |bias.t0| and the slope per day, which can be put beside the planted bias directly.
+% |summaryTable| lists every parameter with its sigma.
 fprintf('convention %s, bias basis %s, %d coefficients per axis\n', cal.convention, cal.bias.basis, size(cal.bias.coef, 2));
 b0 = cal.biasAt(obs.t(1));
 bTrue0 = truth.bias(:, 1);
