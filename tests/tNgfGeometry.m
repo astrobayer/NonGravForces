@@ -89,7 +89,7 @@ classdef tNgfGeometry < NgfTestCase
             ep = referenceSystem.daySecondToEpoch([58849 * ones(K, 1), tt'], "GPS");
             T0 = NonGravForces.geom.thermalState(macro, tc.constantSource(d, qfun(0)));
             Tt = NonGravForces.geom.thermalState(macro, src, 'Model', "transient", 'Epoch', ep, 'T0_K', T0');
-            a = macro.optVis(1, 1); e = macro.optIR(1, 1); C1 = macro.heatCapacity(1);
+            a = macro.optVis(1, 1); e = macro.optIR(1, 1); C1 = macro.heatCapacity_J_m2K(1);
             [~, Tc] = ode45(@(t, T) (a * c * qfun(t) - e * sigma * T.^4) / C1, tt, T0(1), odeset('RelTol', 1e-12, 'AbsTol', 1e-10));
             err = max(abs(Tt(1, :) - Tc'));
         end
@@ -110,8 +110,8 @@ classdef tNgfGeometry < NgfTestCase
     methods (Test, TestTags = {'contract', 'extended'})
         function flowShadowTableContract(tc)
             % Method "table": the table itself (both cones), the struct it returns, and what it refuses.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
-            tb = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
+            tb = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'TableOnly', true, 'Lut', lut);
             tc.verifyEqual(tb.shaded, find(~all(lut.f == 1, 2))');
             tc.verifySize(tb.plus, [24 * numel(tb.shaded), tb.n^2 * tb.ns]); tc.verifySize(tb.minus, size(tb.plus));
             vb = [-1 -0.99; 0.02 0.1; 0.01 -0.05]; vb = 7600 * vb ./ vecnorm(vb); T = [950 1000];
@@ -122,7 +122,7 @@ classdef tNgfGeometry < NgfTestCase
             Sb = NonGravForces.geom.flowShadow(tc.mm, vb, [], 'Method', "table", 'Lut', lut);
             tc.verifyEmpty(Sb.number); tc.verifyEqual(Sb.beam, S.beam); tc.verifyEqual(Sb.tableFallback, false(1, 2));
             % every return path fills info (2026-10-31: the table-only and hyperthermal calls returned an empty struct)
-            [~, infoT] = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut);
+            [~, infoT] = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'TableOnly', true, 'Lut', lut);
             [~, infoB] = NonGravForces.geom.flowShadow(tc.mm, vb, [], 'Method', "table", 'Lut', lut);
             tc.verifyEqual(string(fieldnames(infoT))', string(fieldnames(info))'); tc.verifyEqual(string(fieldnames(infoB))', string(fieldnames(info))');
             tc.verifyEqual([infoT.method infoB.method], ["table" "table"]); tc.verifyEqual([infoT.fallbackEpochs infoB.fallbackEpochs], [0 0]);
@@ -139,7 +139,7 @@ classdef tNgfGeometry < NgfTestCase
     end
     methods (Test, TestTags = {'contract'})
         function flowShadowContract(tc)
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4, 'Samples', 10);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 4, 'Samples', 10);
             vb = 7600 * [-1 -0.99; 0.02 0.1; 0.01 -0.05]; vb = 7600 * vb ./ vecnorm(vb); T = [950 1000];
             [S, info] = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "lut", 'Lut', lut);
             tc.verifyEqual(S.kind, "flow"); tc.verifySize(S.beam, [8 2]); tc.verifySize(S.number, [8 2 8]);
@@ -152,7 +152,7 @@ classdef tNgfGeometry < NgfTestCase
             [~, infoI] = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "lut", 'Lut', lut, 'Integrals', true);
             tc.verifySize(infoI.integrals.CpInc, [8 2 8]);
             o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
-            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', struct('area_m2', 2, 'normal', [0; 0; -1], 'centroid_m', [0; 0; -1]));
+            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', struct('area_m2', 2, 'normal', [0; 0; -1], 'centroid_m', [0; 0; -1]));
             g = @(varargin) NonGravForces.geom.flowShadow(varargin{:});
             tc.verifyErrorId(@() g(bwA, vb, T), 'NonGravForces:flowShadow:inputMacro');
             tc.verifyErrorId(@() g(tc.mm, vb(1:2, :), T, 'Method', "lut", 'Lut', lut), 'NonGravForces:flowShadow:inputShape');
@@ -168,15 +168,15 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyClass(bw, 'NonGravForces.geom.MacroModel'); tc.verifyEqual(bw.n, 6); tc.verifyTrue(bw.hasVertices);
             tc.verifyEqual(sum(bw.A), 2 * (1.9*0.7 + 3*0.7 + 3*1.9), 'AbsTol', 1e-12); tc.verifyEqual(bw.silhouetteDefect(), zeros(3, 1), 'AbsTol', 1e-12);
             arr = struct('area_m2', 2, 'normal', [0; 0; -1], 'centroid_m', [0; 0; -1], 'name', "wing");
-            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', arr, 'Name', "Sat", 'HeatCapacity_J_m2K', [3000 6000]);
+            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', arr, 'Name', "Sat", 'HeatCapacity_J_m2K', [3000 6000]);
             tc.verifyEqual(bwA.n, 7); tc.verifyFalse(bwA.hasVertices); tc.verifyEqual(bwA.name, "Sat"); tc.verifyEqual(bwA.panels(7).name, "wing");
-            tc.verifyEqual(bwA.heatCapacity, [3000*ones(1,6) 6000]); tc.verifyEqual(bwA.optVis(:, 7), [0.65; 0.05; 0.30]);
+            tc.verifyEqual(bwA.heatCapacity_J_m2K, [3000*ones(1,6) 6000]); tc.verifyEqual(bwA.optVis(:, 7), [0.65; 0.05; 0.30]);
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 -1 0.7], o), 'NonGravForces:boxWing:inputDims');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1e-300 0.7], o), 'NonGravForces:boxWing:inputDims');   % accepted until 2026-12-04
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 2e3], o), 'NonGravForces:boxWing:inputDims');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('vis', 1)), 'NonGravForces:boxWing:inputOptics');
-            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('bus', o.bus), 'Array', arr), 'NonGravForces:boxWing:inputOptics');
-            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], o, 'Array', struct('area_m2', 2, 'normal', [0; 0; -2], 'centroid_m', [0; 0; -1])), 'NonGravForces:boxWing:inputArray');
+            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('bus', o.bus), 'SolarArray', arr), 'NonGravForces:boxWing:inputOptics');
+            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], o, 'SolarArray', struct('area_m2', 2, 'normal', [0; 0; -2], 'centroid_m', [0; 0; -1])), 'NonGravForces:boxWing:inputArray');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('bus', struct('vis', [0.5 0.5 0.5], 'ir', o.bus.ir))), 'NonGravForces:MacroModel:inputEnergy');
         end
         function selfShadowContract(tc)
@@ -188,14 +188,14 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyTrue(any(f(~lit) > 0), 'back-facing plates carry their mirror value, not a forced 0');
             [fl, infoL] = NonGravForces.geom.selfShadow(tc.mm, d, 'Method', "lut", 'LutResolution', 4);
             tc.verifySize(fl, [8 size(d, 2)]); tc.verifyEqual(infoL.lut.resolution, 4); tc.verifySize(infoL.lut.f, [8 6*25]); tc.verifySize(infoL.lut.nodes, [3 6*25]);
-            tab = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4); tc.verifyEqual(tab.f, infoL.lut.f);
+            tab = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 4); tc.verifyEqual(tab.f, infoL.lut.f);
             % a reused table reports ITS sample count, whatever 'Samples' says (2026-10-31)
-            tab6 = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 6);
+            tab6 = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 6);
             [~, info6] = NonGravForces.geom.selfShadow(tc.mm, d, 'Method', "lut", 'Lut', tab6);
             tc.verifyEqual(info6.samples, 6);
             [~, infoNoLut] = NonGravForces.geom.selfShadow(tc.mm, d); tc.verifyEmpty(infoNoLut.lut); tc.verifyEqual(infoNoLut.provenance.unit, "geom.selfShadow");
             o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
-            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', struct('area_m2', 2, 'normal', [0; 0; -1], 'centroid_m', [0; 0; -1]));
+            bwA = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', struct('area_m2', 2, 'normal', [0; 0; -1], 'centroid_m', [0; 0; -1]));
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(bwA, d), 'NonGravForces:selfShadow:inputMacro');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [1; 1; 0]), 'NonGravForces:selfShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, []), 'NonGravForces:selfShadow:inputShape');
@@ -283,7 +283,7 @@ classdef tNgfGeometry < NgfTestCase
             % The table against the computation it tabulates (Method lut), over GRACE-FO's stream: yaw +-4 deg, pitch
             % +-1 deg about both +x and -x, s_O 7..10. Measured 2026-10-17 on 81952 epochs of ten real days (C and D):
             % 1.2e-3 at most, which moved the drag by 6.7e-13 m/s^2 of 2.1e-8. Bound 4x.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
             rng(11); K = 400;
             sg = [-ones(1, K / 2), ones(1, K / 2)];
             u = [sg; tand(4 * (2 * rand(1, K) - 1)); tand(2 * rand(1, K) - 1)]; vb = 7600 * u ./ vecnorm(u);
@@ -395,7 +395,7 @@ classdef tNgfGeometry < NgfTestCase
             [ep, r, ~, q] = tc.sampleState(); ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS");
             src = NonGravForces.env.radiationSources(ep5, r(:, 1:5), q(:, 1:5), NonGravForces.Options("standard"));
             [~, K] = size(src.P); M = size(src.dir, 2);
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 8, 'Samples', 20);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 8, 'Samples', 20);
             X = reshape(NonGravForces.geom.selfShadow(tc.mm, reshape(src.dir, 3, []), 'Method', "lut", 'Lut', lut), tc.mm.n, M, K);
             X = permute(X, [1 3 2]);                                                     % N x K x M
             [~, it] = NonGravForces.geom.thermalState(tc.mm, src, 'Exposed', X);
@@ -416,8 +416,8 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowTablePrecision(tc)
             % At its own nodes the table returns what it stored, and what it stored is Method lut at that node: a node
             % read back differs from the exact evaluation there only by the rounding of the node's coordinates.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
-            tb = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
+            tb = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'TableOnly', true, 'Lut', lut);
             % interior nodes: a node ON the table's edge comes back from v/|v| an ulp outside it and is, correctly,
             % computed exactly instead (flowShadowTableRobustness)
             ix = [1 12 23 3]; iy = [1 12 23 20]; is = [1 7 13 2]; sg = [1 -1 1 -1];
@@ -441,7 +441,7 @@ classdef tNgfGeometry < NgfTestCase
             % sweep, and measured 3.2e-6 (the 1.6e-6 claimed until 2026-12-04 came from s {1 2 5 8 15} x 9 angles,
             % which records 2.3e-7). Bound 5e-6. On two plates that cannot see each other every ratio is exactly 1.
             far = tc.farPlates(); U = 7500;
-            lut = NonGravForces.geom.selfShadow(far, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 4);
+            lut = NonGravForces.geom.selfShadow(far, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 4);
             [S1, T1] = ndgrid([1 2 3.5 5 12 15], 0:5:180); [S2, T2] = ndgrid(6:0.25:10, [0:1:15 20:5:180]);
             sv = [S1(:); S2(:)]'; th = deg2rad([T1(:); T2(:)]');
             vb = U * [sin(th); zeros(size(th)); cos(th)];
@@ -483,7 +483,7 @@ classdef tNgfGeometry < NgfTestCase
             srcK = struct('dir', repmat(src1.dir, 1, 1, K), 'P', repmat(src1.P, 1, K), 'band', src1.band);
             Ts = NonGravForces.geom.thermalState(tc.mm, src1); T0 = Ts; T0(1) = Ts(1) + 1;
             [Tt, it] = NonGravForces.geom.thermalState(tc.mm, srcK, 'Model', "transient", 'Epoch', epK, 'T0_K', T0');
-            tau = tc.mm.heatCapacity(1) / (4 * tc.mm.optIR(1, 1) * sigma * Ts(1)^3);
+            tau = tc.mm.heatCapacity_J_m2K(1) / (4 * tc.mm.optIR(1, 1) * sigma * Ts(1)^3);
             Tlin = Ts(1) + exp(-(0:K-1) * 5 / tau);
             tc.verifyBoundAndRecord("transient vs linearised relaxation (1 K)", max(abs(Tt(1, :) - Tlin)), 2e-3, "K", "T^4 nonlinearity of a 1 K step; measured 1.1e-3");
             tc.verifyBoundAndRecord("transient: steady plates stay put", max(abs(Tt(2:end, :) - Ts(2:end)), [], 'all'), 1e-12, "K", "fixed point of RK4");
@@ -519,7 +519,7 @@ classdef tNgfGeometry < NgfTestCase
     methods (Test, TestTags = {'vectorization', 'extended'})
         function flowShadowTableVectorization(tc)
             % Element by element, inside and outside the table alike: a batch equals its epochs one at a time, bitwise.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
             u = [-1 -1 1 -1 0.2 -1; 0.03 -0.08 0.05 0.4 1 0; -0.01 0.02 0 0.1 0 0.004]; vb = 7600 * u ./ vecnorm(u);
             T = [900 1000 800 950 1100 4000];
             S = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "table", 'Lut', lut);
@@ -534,7 +534,7 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowVectorization(tc)
             % five epochs at once equal five single epochs, bitwise: every sum runs along a dimension whose length does
             % not depend on the number of epochs
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4, 'Samples', 10);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 4, 'Samples', 10);
             rng(11); vb = [-7600 + 50 * randn(1, 5); 300 * randn(1, 5); 200 * randn(1, 5)]; T = 900 + 100 * rand(1, 5);
             S = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "lut", 'Lut', lut);
             for k = 1:5
@@ -549,7 +549,7 @@ classdef tNgfGeometry < NgfTestCase
             for k = 1:size(d, 2)
                 tc.verifyEqual(fAll(:, k), NonGravForces.geom.selfShadow(tc.mm, d(:, k), 'Samples', 30));
             end
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4, 'Samples', 20);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 4, 'Samples', 20);
             flAll = NonGravForces.geom.selfShadow(tc.mm, d, 'Method', "lut", 'Lut', lut);
             for k = 1:size(d, 2)
                 tc.verifyEqual(flAll(:, k), NonGravForces.geom.selfShadow(tc.mm, d(:, k), 'Method', "lut", 'Lut', lut));
@@ -593,7 +593,7 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowTableRobustness(tc)
             % Outside the table -- a stream 20 deg off the axis, side-on, or a speed ratio beyond [5, 12] -- the epoch is
             % computed exactly, bitwise as Method lut computes it, and flagged; the epochs inside are not disturbed.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
             u = [-1 -1 0.2 -1 1; 0.02 tand(20) 1 0 -0.01; 0 0 0 0 0.01]; vb = 7600 * u ./ vecnorm(u);
             T = [950 950 950 tc.temperatureFor(4, 7600) tc.temperatureFor(13, 7600)];
             S = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "table", 'Lut', lut);
@@ -611,7 +611,7 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowRobustness(tc)
             % the stream exactly along a plate normal (no tangential direction), exactly edge-on, exactly leeward, a very cold
             % and a very hot gas, and no epochs at all: finite ratios in [0, 1], and exactly 1 on GRACE-FO plates nothing screens
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 4, 'Samples', 10);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 4, 'Samples', 10);
             vb = 7600 * [1 0 0 -1 0; 0 0 1 0 0; 0 1 0 0 -1]; T = [900 900 50 1e5 900];
             S = NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "lut", 'Lut', lut);
             v = [S.number(:); S.normal(:)];
@@ -628,7 +628,7 @@ classdef tNgfGeometry < NgfTestCase
             o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
             thin = NonGravForces.geom.boxWing([2 1 0.001], o); tc.verifyEqual(thin.n, 6); tc.verifyTrue(thin.hasVertices);
             tiny = NonGravForces.geom.boxWing([1e-3 1e-3 1e-3], o); tc.verifyEqual(sum(tiny.A), 6e-6, 'AbsTol', 1e-20);
-            bwA = NonGravForces.geom.boxWing([1 1 1], o, 'Array', struct('area_m2', 1, 'normal', [1; 0; 0], 'centroid_m', [2; 0; 0])); tc.verifyEqual(bwA.panels(7).name, "array1");
+            bwA = NonGravForces.geom.boxWing([1 1 1], o, 'SolarArray', struct('area_m2', 1, 'normal', [1; 0; 0], 'centroid_m', [2; 0; 0])); tc.verifyEqual(bwA.panels(7).name, "array1");
             % MacroModel refuses a clockwise polygon, a non-planar one, an area mismatch and a stray centroid
             p = thin.panels; p(1).vertices_m = p(1).vertices_m(:, [1 4 3 2]);
             tc.verifyErrorId(@() NonGravForces.geom.MacroModel(p), 'NonGravForces:MacroModel:inputVertices');
@@ -725,7 +725,7 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowMetamorphic(tc)
             % (1) the beam field IS selfShadow along v_rel, bitwise; (2) mirroring the stream in y swaps starboard and port;
             % (3) as the gas cools (s -> inf) every ratio converges on the beam value: the error falls as s rises.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 8, 'Samples', 20);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 8, 'Samples', 20);
             vb = [-7000; 2500; 1200]; U = norm(vb);
             S = NonGravForces.geom.flowShadow(tc.mm, vb, 900, 'Method', "lut", 'Lut', lut);
             tc.verifyEqual(S.beam, NonGravForces.geom.selfShadow(tc.mm, vb / U, 'Method', "lut", 'Lut', lut));
@@ -761,7 +761,7 @@ classdef tNgfGeometry < NgfTestCase
             [d, ~] = tc.oracleDirections();
             f40 = NonGravForces.geom.selfShadow(tc.mm, d, 'Samples', 40); f100 = NonGravForces.geom.selfShadow(tc.mm, d, 'Samples', 100);
             tc.verifyBoundAndRecord("selfShadow 40 vs 100 samples", max(abs(f40(:) - f100(:))), 2 / 40, "-", "one edge row of the coarser grid");
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 8, 'Samples', 30);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 8, 'Samples', 30);
             fv = NonGravForces.geom.selfShadow(tc.mm, lut.nodes, 'Method', "lut", 'Lut', lut);
             tc.verifyTrue(all(isfinite(fv(:))), 'the interpolation must return a number for every node direction');
             tc.verifyBoundAndRecord("cube map at its nodes vs the table", max(abs(fv - lut.f), [], 'all'), 1e-12, "-", ...
@@ -838,7 +838,7 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowTableSpeed(tc)
             % The table read against the computation it replaces, 200 epochs, after the session's table is built.
             % Measured 2026-10-17: 2-4 us against 450 us per epoch. Budget 5x the measured 0.01.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
             % GRACE-FO's stream (yaw +-4 deg, pitch +-1 deg): every epoch inside the table, so this times the read, not
             % the exact fallback an epoch outside it gets
             rng(6); u = [-ones(1, 200); tand(4 * (2 * rand(1, 200) - 1)); tand(2 * rand(1, 200) - 1)];
@@ -853,7 +853,7 @@ classdef tNgfGeometry < NgfTestCase
             % flowShadow for 32 epochs against the radiation look-up the same Model epoch needs (577 source directions x 32):
             % the gas quadrature must stay within an order of magnitude of the radiation occlusion it sits beside.
             % Measured 2026-09-15: see last_run; budget 3x the measured ratio.
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut");
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
             rng(5); vb = [-7600 + 50 * randn(1, 32); 300 * randn(1, 32); 200 * randn(1, 32)]; T = 900 + 100 * rand(1, 32);
             d = randn(3, 577 * 32); d = d ./ vecnorm(d);
             q = tc.speedRatio(@() NonGravForces.geom.flowShadow(tc.mm, vb, T, 'Method', "lut", 'Lut', lut), ...
@@ -874,7 +874,7 @@ classdef tNgfGeometry < NgfTestCase
             % arctangents and four reads); measured 2026-09-15: 3.6 us per direction against 1.5 ms per direction for the
             % 40-sample cast, ratio 2.4e-3. Budget 3x: 1e-2. (The icosphere it replaced scanned every face per direction.)
             rng(3); d = randn(3, 600); d = d ./ vecnorm(d);
-            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 16, 'Samples', 40);
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 16, 'Samples', 40);
             q = tc.speedRatio(@() NonGravForces.geom.selfShadow(tc.mm, d, 'Method', "lut", 'Lut', lut), @() NonGravForces.geom.selfShadow(tc.mm, d, 'Samples', 40));
             tc.verifyBoundAndRecord("selfShadow cube-map query / ray cast time ratio (600 directions)", q, 1e-2, "-", "O(1) look-up; measured 2.4e-3");
         end
@@ -979,8 +979,8 @@ classdef tNgfGeometry < NgfTestCase
             % the outermost cells in yaw, pitch and s_O, where a frozen edge cell holds its node value across the cell.
             % One point outside the cone exercises the exact fallback.
             macro = tc.mm; q = [4 6];
-            lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'LutResolution', 8, 'Samples', 20);
-            tb = NonGravForces.geom.flowShadow(macro, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q);
+            lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 8, 'Samples', 20);
+            tb = NonGravForces.geom.flowShadow(macro, [], [], 'Method', "table", 'TableOnly', true, 'Lut', lut, 'Quadrature', q);
             W = tb.halfWidthTan; h = tb.h; sTop = tb.s0 + (tb.ns - 1) * tb.hs;
             rng(21); K = 48;
             ty = W * (2 * rand(1, K) - 1); tz = 0.3 * W * (2 * rand(1, K) - 1); sO = tb.s0 + (sTop - tb.s0) * rand(1, K);
@@ -1002,6 +1002,72 @@ classdef tNgfGeometry < NgfTestCase
                 "trilinear at 0.5 deg and 0.5 in s_O; measured 1.1e-3 (2026-12-04); a yaw/pitch swap reads 1.8e-1");
             tc.verifyBoundAndRecord("flowShadow table vs Method lut, outermost cells (fast tier)", max(e(K+1:end)), 1.5e-3, "-", ...
                 "trilinear in the edge cells; measured 3.8e-4 (2026-12-04); a frozen edge cell (any axis) reads 2.6e-3 to 3.2e-3");
+        end
+    end
+
+    % readability review 2026-12-05: the table forms take 'TableOnly' (the [] forms are deprecated), boxWing's
+    % 'Array' is 'SolarArray', and thermalState takes UTC epochs across a leap second through TAI.
+    methods (Test, TestTags = {'contract'})
+        function selfShadowTableOnlyContract(tc)
+            % dir_body = [] without 'TableOnly' still returns the table, warns deprecatedName, and is bitwise the table
+            % 'TableOnly' returns; 'TableOnly' with directions or under the ray cast is refused.
+            lutNew = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 6);
+            lutOld = tc.verifyWarning(@() NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 6), ...
+                'NonGravForces:selfShadow:deprecatedName');
+            tc.verifyTrue(isequal(lutOld, lutNew), 'the deprecated form returns the same table bitwise');
+            tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [0; 0; 1], 'Method', "lut", 'TableOnly', true), 'NonGravForces:selfShadow:inputShape');
+            tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [], 'TableOnly', true), 'NonGravForces:selfShadow:inputShape');
+            f = NonGravForces.geom.selfShadow(tc.mm, zeros(3, 0), 'Method', "lut", 'Lut', lutNew);
+            tc.verifySize(f, [8 0]);                                            % a 3x0 list stays zero directions
+        end
+        function flowShadowTableOnlyContract(tc)
+            % vrel_body = [] and T_K = [] without 'TableOnly' still return the table, warn deprecatedName, and equal
+            % the 'TableOnly' table bitwise; 'TableOnly' with inputs, or outside Method "table", is refused. A coarse
+            % self-shadow table and quadrature (their own cache entry) keep it in the fast tier.
+            lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 4);
+            q = [2 3];
+            tbNew = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q, 'TableOnly', true);
+            tbOld = tc.verifyWarning(@() NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q), ...
+                'NonGravForces:flowShadow:deprecatedName');
+            tc.verifyTrue(isequal(tbOld, tbNew), 'the deprecated form returns the same table bitwise');
+            tc.verifyErrorId(@() NonGravForces.geom.flowShadow(tc.mm, [-7600; 0; 0], 950, 'Method', "table", 'Lut', lut, 'Quadrature', q, 'TableOnly', true), ...
+                'NonGravForces:flowShadow:inputShape');
+            tc.verifyErrorId(@() NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "lut", 'Lut', lut, 'TableOnly', true), 'NonGravForces:flowShadow:inputShape');
+        end
+        function boxWingSolarArrayAlias(tc)
+            % 'Array' (until 1.1.0) is a deprecated alias of 'SolarArray': it warns and builds the same model bitwise;
+            % both at once are refused.
+            o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
+            arr = struct('area_m2', {2, 1}, 'normal', {[0; 0; -1], [0; 1; 0]}, 'centroid_m', {[0; 0; -1], [0; 2; 0]});
+            new = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', arr, 'HeatCapacity_J_m2K', [3000 6000]);
+            old = tc.verifyWarning(@() NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', arr, 'HeatCapacity_J_m2K', [3000 6000]), ...
+                'NonGravForces:boxWing:deprecatedName');
+            for p = string(properties(new))'
+                tc.verifyTrue(isequaln(old.(p), new.(p)), "property " + p + " equal bitwise");
+            end
+            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', arr, 'Array', arr), 'NonGravForces:boxWing:inputArray');
+        end
+    end
+    methods (Test, TestTags = {'robustness'})
+        function thermalStateLeapSecondRobustness(tc)
+            % The transient walls integrate over the elapsed time between epochs. UTC seconds of day across the leap
+            % second 2016-12-31T23:59:60 do not difference to it: until 2026-12-05 the labels 23:59:60 and 00:00:00
+            % collided (a correct, strictly increasing arc was refused) and 23:59:59 -> 00:00:00 read 1 s for 2 s.
+            % A UTC arc across the leap now equals, bitwise, the same instants on GPS (uniform, the old arithmetic).
+            src = tc.constantSource([0; 0; 1], 4.5e-6);
+            K = 5; src.dir = repmat(src.dir, 1, 1, K); src.P = repmat(src.P, 1, K) .* (1 + 0.1 * (1:K));
+            utc = referenceSystem.daySecondToEpoch([57753 86398; 57753 86399; 57753 86400; 57754 0; 57754 1], "UTC");
+            gps = referenceSystem.daySecondToEpoch([60000 0; 60000 1; 60000 2; 60000 3; 60000 4], "GPS");     % 1 s apart
+            T0 = 280 * ones(1, 8);
+            Tu = NonGravForces.geom.thermalState(tc.mm, src, 'Model', "transient", 'Epoch', utc, 'T0_K', T0);
+            Tg = NonGravForces.geom.thermalState(tc.mm, src, 'Model', "transient", 'Epoch', gps, 'T0_K', T0);
+            tc.verifyEqual(Tu, Tg, 'UTC across the leap second integrates the seconds that elapse');
+            % the interval holding the leap second: 23:59:59 -> 00:00:00 UTC lasts 2 s
+            utc2 = referenceSystem.daySecondToEpoch([57753 86399; 57754 0], "UTC");
+            gps2 = referenceSystem.daySecondToEpoch([60000 0; 60000 2], "GPS");
+            s2 = src; s2.dir = src.dir(:, :, 1:2); s2.P = src.P(:, 1:2);
+            tc.verifyEqual(NonGravForces.geom.thermalState(tc.mm, s2, 'Model', "transient", 'Epoch', utc2, 'T0_K', T0), ...
+                NonGravForces.geom.thermalState(tc.mm, s2, 'Model', "transient", 'Epoch', gps2, 'T0_K', T0));
         end
     end
 end

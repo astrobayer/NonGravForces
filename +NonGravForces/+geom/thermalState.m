@@ -54,7 +54,9 @@ function [T, info] = thermalState(macro, src, options)
 %   InternalShare    1xN   double  -      Share of the internal power per panel (>= 0, sums to 1);
 %                                         REQUIRED when InternalPower_W > 0 (rule R5), ignored
 %                                         otherwise; macro.internalShare is NOT read here
-%   Epoch            1x1   struct  -      referenceSystem epoch struct, K entries (transient)
+%   Epoch            1x1   struct  -      referenceSystem epoch struct, K entries (transient), any
+%                                         scale; UTC and GLONASS are converted to TAI first, so an
+%                                         interval holding a leap second lasts the seconds it lasts
 %   T0_K             1xN   double  K      Initial temperatures (transient)
 %
 % OUTPUT ARGUMENTS
@@ -87,11 +89,12 @@ function [T, info] = thermalState(macro, src, options)
 %   did not determine them (geom.graceFO help).
 %
 % ERRORS
-%   NonGravForces:thermalState:inputMacro      not a MacroModel; transient with a NaN or non-positive heat capacity
+%   NonGravForces:thermalState:inputMacro      not a MacroModel; transient with a NaN, infinite or non-positive heat capacity
 %   NonGravForces:thermalState:inputSources    src lacks dir/P/band, its sizes disagree, or a band is not "vis" | "ir"
 %   NonGravForces:thermalState:inputRange      a source pressure src.P < 0
 %   NonGravForces:thermalState:inputShape      Exposed not NxKxM in [0,1]; transient with T0_K not N finite values
 %                                              >= 0, or Epoch not an epoch struct of K strictly increasing entries
+%   referenceSystem:*                          propagated unwrapped (the UTC/GLONASS -> TAI conversion)
 %   NonGravForces:thermalState:inputInternal   InternalPower_W > 0 without a share summing to 1
 %   NonGravForces:thermalState:numericNaN      NaN/Inf in the sources or the result
 %
@@ -100,14 +103,17 @@ function [T, info] = thermalState(macro, src, options)
 %   Rievers B., Lämmerzahl C. (2011) Ann. Phys. 523:439 (thermal recoil modelling).
 %
 % EXAMPLE
-%   % ep: epoch struct (K entries), r: 3xK GCRS position [m], q: 4xK BODY->GCRS quaternions
+%   root = fileparts(which('setupNonGravForces')); d = fullfile(root, 'data', 'samples');
+%   eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
+%   [ep, r] = NonGravForces.io.readGNV1B(fullfile(d, 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);   % 600 s, GCRS
+%   [~, q] = NonGravForces.io.readSCA1B(fullfile(d, 'SCA1B_2020-01-01_C_04.txt'));               % BODY->GCRS
 %   mm = NonGravForces.geom.graceFO("C"); src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"));
-%   T = NonGravForces.geom.thermalState(mm, src);            % 8xK, ~250-330 K in sunlight
+%   T = NonGravForces.geom.thermalState(mm, src);            % 8x600 K, 114-342 K; 0 K where a panel absorbs nothing (zenith, Sun hidden)
 %
 % See also NonGravForces.env.radiationSources, NonGravForces.geom.selfShadow, NonGravForces.kernel.thermalRecoil.
 %
 % KEYWORDS thermal temperature steady state transient TRP
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); UTC epochs through TAI 2026-12-05 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     src (1,1) struct
@@ -120,8 +126,61 @@ arguments
 end
 unit = "thermalState";
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
-    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> geom.graceFO or geom.boxWing");
+    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> geom.graceFO, geom.grace or geom.boxWing");
 end
+localCheckSources(src, unit);
+nPlates = macro.n; M = size(src.dir, 2); K = size(src.dir, 3);
+c = referenceSystem.iersConstants().speedOfLight;
+sigma = NonGravForces.const().sigmaSB;
+isVis = reshape(string(src.band) == "vis", M, 1);
+alphaVis = macro.optVis(1, :)'; epsIR = macro.optIR(1, :)';                  % Nx1
+% cosines n_k . dir_m for every k, m, epoch: NxMxK
+cosI = max(0, reshape(pagemtimes(macro.N', src.dir), nPlates, M, K));
+E = reshape(c * src.P, 1, M, K);                                           % irradiance W/m^2, 1xMxK
+absorptivity = alphaVis .* isVis' + epsIR .* (~isVis');                    % NxM
+w = absorptivity .* cosI .* E;                                             % NxMxK
+if ~isempty(options.Exposed)
+    X = options.Exposed;
+    if ~isequal(size(X, 1:3), [nPlates K M]) || any(~isfinite(X(:))) || any(X(:) < 0 | X(:) > 1)
+        NonGravForces.fail(unit, "inputShape", "Exposed must be %dx%dx%d (plates x epochs x sources) in [0,1] -> geom.selfShadow for every source direction", nPlates, K, M);
+    end
+    w = w .* permute(X, [1 3 2]);                                          % per source, before the sum
+end
+qAbs = reshape(sum(w, 2), nPlates, K);                                     % NxK
+if options.InternalPower_W > 0
+    s = options.InternalShare;
+    if ~(numel(s) == nPlates && all(s >= 0) && abs(sum(s) - 1) < 1e-9)
+        NonGravForces.fail(unit, "inputInternal", "InternalPower_W > 0 needs InternalShare (1x%d, sums to 1) -> e.g. 0.9 on the radiator and the rest spread (Wöske 2019)", nPlates);
+    end
+    qInt = repmat(options.InternalPower_W * s(:) ./ macro.A(:), 1, K);
+else
+    qInt = zeros(nPlates, K);
+end
+q = qAbs + qInt;
+info.model = options.Model;
+info.absorbed_W_m2 = qAbs;
+info.internal_W_m2 = qInt;
+info.heatCapacity_J_m2K = macro.heatCapacity_J_m2K;
+switch options.Model
+    case "steadyState"
+        T = (q ./ (epsIR * sigma)).^(1/4);
+    case "transient"
+        Cw = macro.heatCapacity_J_m2K(:);
+        if any(~isfinite(Cw)) || any(Cw <= 0)
+            NonGravForces.fail(unit, "inputMacro", "transient needs a positive heatCapacity_J_m2K on every panel -> geom.graceFO and geom.grace carry Wöske's; boxWing takes 'HeatCapacity_J_m2K'");
+        end
+        [T, info.substeps] = localTransient(q, Cw, epsIR, sigma, options.Epoch, options.T0_K, unit);
+        info.timeConstant_s = Cw ./ (4 * epsIR * sigma .* max(T, 1).^3);
+end
+if any(~isfinite(T(:)))
+    NonGravForces.fail(unit, "numericNaN", "a temperature is NaN/Inf -> check the optics (eps > 0) and the sources");
+end
+info.emitted_W_m2 = epsIR * sigma .* T.^4;
+info.provenance = NonGravForces.provenance("geom.thermalState", 'Options', struct('model', options.Model, 'internalPower_W', options.InternalPower_W));
+end
+
+function localCheckSources(src, unit)
+% The source list of env.radiationSources: .dir 3xMxK, .P MxK (>= 0), .band 1xM of "vis" | "ir", all finite.
 if ~all(isfield(src, ["dir","P","band"])) || ndims(src.dir) > 3 || size(src.dir, 1) ~= 3 || ~isequal(size(src.P), [size(src.dir, 2), size(src.dir, 3)]) || numel(src.band) ~= size(src.dir, 2)
     NonGravForces.fail(unit, "inputSources", "src must be env.radiationSources output (.dir 3xMxK, .P MxK, .band 1xM) -> build it there");
 end
@@ -134,89 +193,53 @@ end
 if any(src.P(:) < 0)
     NonGravForces.fail(unit, "inputRange", "src.P must be >= 0 (a radiation pressure) -> check the source list; min %.3g Pa", min(src.P(:)));
 end
-N = macro.n; M = size(src.dir, 2); K = size(src.dir, 3);
-c = referenceSystem.iersConstants().speedOfLight;
-sigma = NonGravForces.const().sigmaSB;
-isVis = reshape(string(src.band) == "vis", M, 1);
-alphaVis = macro.optVis(1, :)'; epsIR = macro.optIR(1, :)';                  % Nx1
-% cosines n_k . dir_m for every k, m, epoch: NxMxK
-cosI = max(0, reshape(pagemtimes(macro.N', src.dir), N, M, K));
-E = reshape(c * src.P, 1, M, K);                                           % irradiance W/m^2, 1xMxK
-absorptivity = alphaVis .* isVis' + epsIR .* (~isVis');                    % NxM
-w = absorptivity .* cosI .* E;                                             % NxMxK
-if ~isempty(options.Exposed)
-    X = options.Exposed;
-    if ~isequal(size(X, 1:3), [N K M]) || any(~isfinite(X(:))) || any(X(:) < 0 | X(:) > 1)
-        NonGravForces.fail(unit, "inputShape", "Exposed must be %dx%dx%d (plates x epochs x sources) in [0,1] -> geom.selfShadow for every source direction", N, K, M);
+end
+
+function [T, substeps] = localTransient(q, Cw, epsIR, sigma, ep, T0, unit)
+% C dT/dt = q(t) - eps sigma T^4 per panel (rows), across the K epochs (columns) of q, from T0, by RK4 with
+% substeps from the linearised time constant (dt <= tau/10) and the flux linear in time between epochs.
+[nPlates, K] = size(q);
+if ~(isstruct(ep) && all(isfield(ep, ["day","sec","scale"])) && numel(ep.day) == K)
+    NonGravForces.fail(unit, "inputShape", "transient needs 'Epoch' with %d entries matching the source list -> the epochs of radiationSources", K);
+end
+T0 = T0(:);
+if numel(T0) ~= nPlates || any(~isfinite(T0)) || any(T0 < 0)
+    NonGravForces.fail(unit, "inputShape", "transient needs 'T0_K' (1x%d, finite, >= 0) -> e.g. the steady state of the first epoch", nPlates);
+end
+% Seconds of day on a scale with leap seconds (UTC, GLONASS) do not difference to elapsed time: across
+% 2016-12-31T23:59:60 two UTC labels one second apart in time collide or read one second short. Such an
+% epoch is taken to TAI, which has no leap seconds, before the differences (until 2026-12-05 the labels
+% were differenced as they came). Every other scale is uniform and used as given.
+if any(string(ep.scale) == ["UTC" "GLONASS"])
+    ep = referenceSystem.convertTimeScale(ep, "TAI");
+end
+t = double(ep.day(:)') * 86400 + double(ep.sec(:)');
+if any(diff(t) <= 0)
+    NonGravForces.fail(unit, "inputShape", "Epoch must be strictly increasing for the transient integration -> sort the epochs");
+end
+T = zeros(nPlates, K); T(:, 1) = T0;
+substeps = zeros(1, max(K - 1, 0));
+for j = 1:K-1                                       % interval j: epochs j -> j + 1
+    dt = t(j + 1) - t(j);
+    % The flux is LINEAR in time between the two epochs and read at every RK4 stage time. Until
+    % 2026-12-04 q(:, j) was held over the interval (zero-order hold), which delayed the response
+    % by dt/2: 5 s at the presets' 10 s cadence (numerics review N-007). In difference form, so a
+    % constant flux is read back bitwise (frac * 0 = 0).
+    qj = q(:, j); dq = q(:, j + 1) - qj;
+    Tj = T(:, j);
+    % linearised time constant tau = C / (4 eps sigma T^3) at the larger of the current and the
+    % steady temperature of the larger flux of the interval
+    Tref = max(Tj, (max(max(qj, qj + dq), 0) ./ (epsIR * sigma)).^(1/4));
+    tau = Cw ./ (4 * epsIR * sigma .* max(Tref, 1).^3);
+    n = max(1, ceil(dt / (min(tau) / 10)));
+    substeps(j) = n;
+    h = dt / n;
+    f = @(Tv, frac) ((qj + frac * dq) - epsIR * sigma .* Tv.^4) ./ Cw;
+    for i = 1:n
+        a0 = (i - 1) / n; aH = (i - 0.5) / n; a1 = i / n;     % stage times as fractions of dt
+        k1 = f(Tj, a0); k2 = f(Tj + h/2 * k1, aH); k3 = f(Tj + h/2 * k2, aH); k4 = f(Tj + h * k3, a1);
+        Tj = Tj + h / 6 * (k1 + 2*k2 + 2*k3 + k4);
     end
-    w = w .* permute(X, [1 3 2]);                                          % per source, before the sum
+    T(:, j + 1) = max(0, Tj);
 end
-qAbs = reshape(sum(w, 2), N, K);                                           % NxK
-if options.InternalPower_W > 0
-    s = options.InternalShare;
-    if ~(numel(s) == N && all(s >= 0) && abs(sum(s) - 1) < 1e-9)
-        NonGravForces.fail(unit, "inputInternal", "InternalPower_W > 0 needs InternalShare (1x%d, sums to 1) -> e.g. 0.9 on the radiator and the rest spread (Wöske 2019)", N);
-    end
-    qInt = repmat(options.InternalPower_W * s(:) ./ macro.A(:), 1, K);
-else
-    qInt = zeros(N, K);
-end
-q = qAbs + qInt;
-info.model = options.Model;
-info.absorbed_W_m2 = qAbs;
-info.internal_W_m2 = qInt;
-info.heatCapacity_J_m2K = macro.heatCapacity;
-switch options.Model
-    case "steadyState"
-        T = (q ./ (epsIR * sigma)).^(1/4);
-    case "transient"
-        Cw = macro.heatCapacity(:);
-        if any(~isfinite(Cw)) || any(Cw <= 0)
-            NonGravForces.fail(unit, "inputMacro", "transient needs a positive heatCapacity_J_m2K on every panel -> geom.graceFO carries Wöske's; boxWing takes 'HeatCapacity_J_m2K'");
-        end
-        ep = options.Epoch;
-        if ~(isstruct(ep) && all(isfield(ep, ["day","sec","scale"])) && numel(ep.day) == K)
-            NonGravForces.fail(unit, "inputShape", "transient needs 'Epoch' with %d entries matching the source list -> the epochs of radiationSources", K);
-        end
-        T0 = options.T0_K(:);
-        if numel(T0) ~= N || any(~isfinite(T0)) || any(T0 < 0)
-            NonGravForces.fail(unit, "inputShape", "transient needs 'T0_K' (1x%d, finite, >= 0) -> e.g. the steady state of the first epoch", N);
-        end
-        t = double(ep.day(:)') * 86400 + double(ep.sec(:)');
-        if any(diff(t) <= 0)
-            NonGravForces.fail(unit, "inputShape", "Epoch must be strictly increasing for the transient integration -> sort the epochs");
-        end
-        T = zeros(N, K); T(:, 1) = T0;
-        substeps = zeros(1, max(K - 1, 0));
-        for k = 1:K-1
-            dt = t(k + 1) - t(k);
-            % The flux is LINEAR in time between the two epochs and read at every RK4 stage time. Until
-            % 2026-12-04 q(:, k) was held over the interval (zero-order hold), which delayed the response
-            % by dt/2: 5 s at the presets' 10 s cadence (numerics review N-007). In difference form, so a
-            % constant flux is read back bitwise (frac * 0 = 0).
-            qk = q(:, k); dq = q(:, k + 1) - qk;
-            Tk = T(:, k);
-            % linearised time constant tau = C / (4 eps sigma T^3) at the larger of the current and the
-            % steady temperature of the larger flux of the interval
-            Tref = max(Tk, (max(max(qk, qk + dq), 0) ./ (epsIR * sigma)).^(1/4));
-            tau = Cw ./ (4 * epsIR * sigma .* max(Tref, 1).^3);
-            n = max(1, ceil(dt / (min(tau) / 10)));
-            substeps(k) = n;
-            h = dt / n;
-            f = @(Tv, frac) ((qk + frac * dq) - epsIR * sigma .* Tv.^4) ./ Cw;
-            for i = 1:n
-                a0 = (i - 1) / n; aH = (i - 0.5) / n; a1 = i / n;     % stage times as fractions of dt
-                k1 = f(Tk, a0); k2 = f(Tk + h/2 * k1, aH); k3 = f(Tk + h/2 * k2, aH); k4 = f(Tk + h * k3, a1);
-                Tk = Tk + h / 6 * (k1 + 2*k2 + 2*k3 + k4);
-            end
-            T(:, k + 1) = max(0, Tk);
-        end
-        info.substeps = substeps;
-        info.timeConstant_s = Cw ./ (4 * epsIR * sigma .* max(T, 1).^3);
-end
-if any(~isfinite(T(:)))
-    NonGravForces.fail(unit, "numericNaN", "a temperature is NaN/Inf -> check the optics (eps > 0) and the sources");
-end
-info.emitted_W_m2 = epsIR * sigma .* T.^4;
-info.provenance = NonGravForces.provenance("geom.thermalState", 'Options', struct('model', options.Model, 'internalPower_W', options.InternalPower_W));
 end
