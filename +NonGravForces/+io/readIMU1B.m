@@ -33,8 +33,11 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type              Units  Description
 %   ----            ----  ----              -----  -----------
-%   TimeRange       1x2   double|datetime   -      Forwarded to readL1b: decimal MJD or GPS datetime. Default [].
-%   QualityBitMask  1xQ   double            -      qualflg bits removing a record; forwarded. Default [].
+%   TimeRange       1x2   double|datetime   -      Inclusive window forwarded to readL1b: decimal MJD ON THE
+%                                                  GPS SCALE, or an unzoned datetime read on the GPS scale.
+%                                                  Default [].
+%   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0 rightmost) removing a record;
+%                                                  forwarded. Default [].
 %   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
@@ -47,10 +50,10 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %   angle_rad  1xK   double  rad    FiltAng of the record's gyro, deg2rad of the published value
 %   aux        1x1   struct  -      .gyroId (1xK), .gyros (sorted ids present), .timeRef (1xK string,
 %                                   "G" = GPS; 1x0 when the file has no time_ref), .angleRange_rad ([-1 1]*deg2rad(5758), the header's
-%                                   valid range), .product, .satellite, .files, .numRecords,
-%                                   .sampling_s (median spacing of ALL records, i.e. the gyro
-%                                   interleave, not one gyro's 0.125 s), .obsNames, .units,
-%                                   .qualflgBits, .provenance
+%                                   valid range), .product, .satellite ("C"|"D"), .files,
+%                                   .numRecords, .sampling_s (median spacing of ALL records, i.e.
+%                                   the gyro interleave, not one gyro's 0.125 s), .obsNames, .units,
+%                                   .qualflgBits (Kx8 logical, column j = qualflg bit j-1), .provenance
 %
 % ACCURACY
 %   The conversion is deg2rad of the published decimal value (15 significant digits, so
@@ -74,14 +77,14 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %   gyro_id, FiltAng, qualflg; "8-Hz IMU data").
 %
 % EXAMPLE
-%   root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+%   root = fileparts(which('setupNonGravForces'));
 %   [ep, a, aux] = NonGravForces.io.readIMU1B(fullfile(root, 'data', 'samples', 'multiday', 'IMU1B_2020-01-01_C_04.txt'));
 %   g1 = aux.gyroId == 1;                       % one gyro's accumulated angle
 %
 % See also NonGravForces.geom.attitudeQuality, NonGravForces.io.readSCA1B, gracefoReading.readL1b.
 %
 % KEYWORDS IMU1B gyro angle rate attitude inertial measurement unit
-% Created 2026-10-30 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-30 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
@@ -89,7 +92,7 @@ arguments
     options.CacheDir (1,1) string = ""
 end
 unit = "readIMU1B";
-[epoch, obs, raw, aux] = l1bLoad(unit, files, "IMU1B", options);
+[epoch, obs, raw, aux] = l1bLoad(unit, files, "IMU1B", options, "perRecord");
 iA = l1bColumns(unit, raw, "FiltAng");
 if ~isfield(raw, 'gyro_id')
     NonGravForces.fail(unit, "dataColumn", "gyro_id is missing from %s -> the file is not an RL04 IMU1B product", strjoin(files, ", "));
@@ -99,12 +102,7 @@ aux.gyroId = double(raw.gyro_id(:)');
 aux.gyros = unique(aux.gyroId);
 aux.timeRef = strings(1, 0);
 if isfield(raw, 'time_ref')
-    tr = string(raw.time_ref);
-    aux.timeRef = reshape(tr, 1, []);
-    if any(aux.timeRef ~= "G")
-        NonGravForces.fail(unit, "dataTimeRef", "%d record(s) are not tagged in GPS time (time_ref %s) -> their epochs cannot be placed beside SCA1B's", ...
-            nnz(aux.timeRef ~= "G"), strjoin(unique(aux.timeRef(aux.timeRef ~= "G")), ","));
-    end
+    aux.timeRef = reshape(string(raw.time_ref), 1, []);   % every one "G": l1bLoad refused any other
 end
 aux.angleRange_rad = [-1 1] * deg2rad(5758);
 aux.provenance = NonGravForces.provenance("io.readIMU1B", 'Files', aux.files, 'Options', options);

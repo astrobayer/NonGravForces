@@ -2,7 +2,7 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %READMAG1B MAG1B reader: measured magnetic field and magnetorquer currents in the SRF.
 %
 %   [epoch, field, aux] = NonGravForces.io.readMAG1B(file)
-%   [epoch, field, aux] = NonGravForces.io.readMAG1B(files, 'TimeRange', tr)
+%   [epoch, field, aux] = NonGravForces.io.readMAG1B(files, 'TimeRange', tr, 'QualityBitMask', bits)
 %
 %   Reads GRACE-FO MAG1B files through gracefoReading. Two things travel in this
 %   product and they serve opposite purposes: the magnetometer's MEASUREMENT of
@@ -23,8 +23,8 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   WHAT THIS READER DOES NOT DO IS TURN CURRENTS INTO A TORQUE. That needs the
 %   magnetorquer's turns-area product and its mounting, neither of which is in
 %   the file and neither of which the GRACE-FO handbook section this project has
-%   read supplies (HANDOVER O-37). The magnetic torque model is WP-23/24 and it
-%   will own that conversion; this unit reads.
+%   read supplies. A magnetic torque model would own that conversion; this unit
+%   reads.
 %
 %   THE CALIBRATION COLUMNS ARE RETURNED, NOT APPLIED, and their meaning is not
 %   established. On the 2020-01-01 GRACE-C day MF_BCal is exactly [0, 65000,
@@ -42,8 +42,12 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
-%   TimeRange   1x2   double|datetime   -      Forwarded to readL1b. Default [].
-%   CacheDir    1x1   string            -      Folder of gracefoReading's content-hashed
+%   TimeRange       1x2   double|datetime   -  Inclusive window forwarded to readL1b: decimal
+%                                              MJD ON THE GPS SCALE, or an unzoned datetime read
+%                                              on the GPS scale. Default [].
+%   QualityBitMask  1xQ   double            -  qualflg bits (0-based, bit 0 rightmost) removing
+%                                              a record; forwarded. Default [] (nothing removed).
+%   CacheDir        1x1   string            -  Folder of gracefoReading's content-hashed
 %                                              parse cache, forwarded to readL1b (created if
 %                                              absent; a hit returns the parse's own bits).
 %                                              Default "" (no cache).
@@ -60,9 +64,12 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %                                 .magnitude_T (1xK, |B|)
 %   aux      1x1   struct  -      .epoch (the epoch struct again), .calibration
 %                                 (.magField 3xK, .torquer 1xK, unapplied; NaN when the
-%                                 columns are absent), .qualityBits (8xK logical, bit 0
-%                                 first), .qualflgBits (Kx8, as the other readers),
-%                                 .torquerBranchNames (1x6 string), .product, .satellite,
+%                                 columns are absent), .qualflgBits (Kx8 logical, column
+%                                 j = qualflg bit j-1, as every L1B reader returns it),
+%                                 .qualityBits (DEPRECATED since 1.1.0, removed in 2.0.0:
+%                                 the transpose of .qualflgBits, 8xK, row 1 = bit 0; use
+%                                 .qualflgBits), .torquerBranchNames (1x6 string),
+%                                 .product, .satellite ("C"|"D"),
 %                                 .files, .numRecords, .sampling_s, .obsNames, .units,
 %                                 .provenance.
 %
@@ -75,14 +82,14 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   NonGravForces:readMAG1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
-%   NonGravForces:readMAG1B:dataEmpty       no record survives TimeRange
+%   NonGravForces:readMAG1B:dataEmpty       no record survives TimeRange/QualityBitMask
 %   NonGravForces:readMAG1B:dataOrder       an epoch not later than the one before it (a file twice,
 %                                           files out of order)
 %   NonGravForces:readMAG1B:dataColumn      a MfvX/Y/Z_RAW or torque column is missing
 %   NonGravForces:readMAG1B:dataTimeRef     time_ref is not 'G' for every record
 %   NonGravForces:readMAG1B:dataRange       |B| above 100 microtesla or a branch current above
-%                                           1 A -- an Earth field at 490 km reaches about 50
-%                                           microtesla and the measured currents reach 55 mA,
+%                                           1 A -- an Earth field at 490 km stays below about
+%                                           50 microtesla and the measured currents reach 55 mA,
 %                                           so either bound means the columns were misread;
 %                                           or a non-finite field or current value
 %   gracefoReading:*                        propagated unwrapped
@@ -90,11 +97,12 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % REFERENCES
 %   JPL D-56935 GRACE-FO Level-1 Handbook (MAG1B contents and the SRF);
 %   the product's own YAML header, which names every column and its units.
-%   HANDOVER.md Part G WP-18 and obligation O-37.
+%   HANDOVER.md Part G WP-18.
 %
 % EXAMPLE
-%   [ep, f] = NonGravForces.io.readMAG1B("data/samples/MAG1B_2020-01-01_C_04.txt");
-%   max(f.magnitude_T) * 1e6            % microtesla, about 50 at GRACE-FO altitude
+%   root = fileparts(which('setupNonGravForces'));
+%   [ep, f] = NonGravForces.io.readMAG1B(fullfile(root, 'data', 'samples', 'MAG1B_2020-01-01_C_04.txt'));
+%   max(f.magnitude_T) * 1e6            % microtesla: about 37 on this 10 min excerpt (at most ~50 in orbit)
 %   any(f.torquerNet_A ~= 0, 1)         % where the magnetorquers were commanded
 %
 % See also NonGravForces.io.readACC1B, NonGravForces.io.readTHR1B, NonGravForces.env.magneticField.
@@ -104,18 +112,13 @@ function [epoch, field, aux] = readMAG1B(files, options)
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
+    options.QualityBitMask (1,:) double = []
     options.CacheDir (1,1) string = ""
 end
 unit = "readMAG1B";
-loadOpt = struct('TimeRange', options.TimeRange, 'QualityBitMask', [], ...
-    'CacheDir', options.CacheDir);
-[epoch, obs, raw, aux] = l1bLoad(unit, files, "MAG1B", loadOpt);
-if isfield(raw, 'time_ref')
-    tr = unique(string(raw.time_ref));
-    if ~(isscalar(tr) && tr == "G")
-        NonGravForces.fail(unit, "dataTimeRef", "time_ref is %s, expected 'G' (GPS) -> a non-GPS time reference needs a new code path", strjoin(tr, ","));
-    end
-end
+maxField_T = 100e-6;        % twice the Earth's field at GRACE-FO's height
+maxBranch_A = 1;            % ~18 times the largest measured magnetorquer current (0.055 A)
+[epoch, obs, raw, aux] = l1bLoad(unit, files, "MAG1B", options, "file");
 branchNames = ["torque1A", "torque2A", "torque3A", "torque1B", "torque2B", "torque3B"];
 iB = l1bColumns(unit, raw, ["MfvX_RAW", "MfvY_RAW", "MfvZ_RAW"]);
 iT = l1bColumns(unit, raw, branchNames);
@@ -131,15 +134,15 @@ field.torquerBranch_A = branch_mA * 1e-3;
 % 2020-01-01 GRACE-C day, no record has both non-zero on one axis, and the columns are signed.
 field.torquerNet_A = field.torquerBranch_A(1:3, :) + field.torquerBranch_A(4:6, :);
 
-% Non-finite first: max omits NaN, so a NaN component passed the range check below until 2026-12-04.
+% Non-finite first: max omits NaN, so a NaN component would pass the range checks below.
 kNaN = find(any(~isfinite([field.B_srf_T; field.torquerBranch_A]), 1), 1);
 if ~isempty(kNaN)
     NonGravForces.fail(unit, "dataRange", "record %d holds a non-finite field or magnetorquer value -> the MfvX/Y/Z or torque columns did not parse; check the file", kNaN);
 end
-if max(field.magnitude_T) > 100e-6
+if max(field.magnitude_T) > maxField_T
     NonGravForces.fail(unit, "dataRange", "the field magnitude reaches %.1f microtesla -> the Earth's field at 490 km is about 50, so the MfvX/Y/Z columns were misread", 1e6 * max(field.magnitude_T));
 end
-if max(abs(field.torquerBranch_A), [], 'all') > 1
+if max(abs(field.torquerBranch_A), [], 'all') > maxBranch_A
     NonGravForces.fail(unit, "dataRange", "a magnetorquer branch current reaches %.3f A -> the measured maximum is 0.055 A, so the torque columns were misread", max(abs(field.torquerBranch_A), [], 'all'));
 end
 
@@ -150,11 +153,9 @@ aux.calibration = struct('magField', nan(3, K), 'torquer', nan(1, K));
 if all(iC(1:3) > 0), aux.calibration.magField = obs(:, iC(1:3))'; end
 if iC(4) > 0, aux.calibration.torquer = obs(:, iC(4))'; end
 if isfield(raw, 'qualflgBits')
-    aux.qualityBits = logical(raw.qualflgBits)';
+    aux.qualityBits = logical(raw.qualflgBits)';   % deprecated duplicate of aux.qualflgBits (see the help)
 else
     aux.qualityBits = false(8, K);
 end
-% the files read, as every other L1B reader records them (2026-10-31: only their number was recorded)
-aux.provenance = NonGravForces.provenance("io.readMAG1B", 'Files', aux.files, 'Options', ...
-    struct('files', numel(files), 'records', K));
+aux.provenance = NonGravForces.provenance("io.readMAG1B", 'Files', aux.files, 'Options', options);
 end

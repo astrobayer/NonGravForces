@@ -27,9 +27,12 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type              Units  Description
 %   ----            ----  ----              -----  -----------
-%   TimeRange       1x2   double|datetime   -      Forwarded to readL1b: decimal
-%                                                  MJD or GPS datetime. Default [].
-%   QualityBitMask  1xQ   double            -      qualflg bits removing a record;
+%   TimeRange       1x2   double|datetime   -      Inclusive window forwarded to
+%                                                  readL1b: decimal MJD ON THE GPS
+%                                                  SCALE, or an unzoned datetime
+%                                                  read on the GPS scale. Default [].
+%   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0
+%                                                  rightmost) removing a record;
 %                                                  forwarded. Default [].
 %   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
@@ -48,7 +51,9 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %                                      .qualRss (1xK, qual_rss column),
 %                                      .scaId (1xK), .normDeviationMax (max
 %                                      |norm-1| of the file quaternions),
-%                                      .qualflgBits, .product, .satellite,
+%                                      .qualflgBits (Kx8 logical, column j =
+%                                      qualflg bit j-1), .product, .satellite
+%                                      ("C" = GRACE-C, "D" = GRACE-D),
 %                                      .files, .numRecords, .sampling_s,
 %                                      .obsNames, .units, .provenance.
 %
@@ -79,7 +84,8 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %   referenceSystem.attitudeConvention: scalar-first Hamilton, passive.
 %
 % EXAMPLE
-%   f = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'data', 'samples', 'SCA1B_2020-01-01_C_04.txt');
+%   root = fileparts(which('setupNonGravForces'));
+%   f = fullfile(root, 'data', 'samples', 'SCA1B_2020-01-01_C_04.txt');
 %   [ep, q, aux] = NonGravForces.io.readSCA1B(f);
 %   R = referenceSystem.rotationFromQuaternion(q);   % 3x3xK BODY->GCRS
 %

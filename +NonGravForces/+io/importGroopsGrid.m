@@ -1,5 +1,5 @@
 function [grid, aux] = importGroopsGrid(file, options)
-%IMPORTGROOPSGRID Read a GROOPS binary gridded-data file: global grid, ellipsoid, solid angles and values.
+%IMPORTGROOPSGRID Read a GROOPS binary gridded-data file: global grid (GEOCENTRIC latitudes), solid angles, values.
 %
 %   grid = NonGravForces.io.importGroopsGrid(file)
 %   grid = NonGravForces.io.importGroopsGrid(file, 'TimeRange', [mjd0 mjd1])
@@ -36,6 +36,17 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   month intersects the range are read, by seeking. Reading two months of SYN1deg
 %   costs about 1 MB.
 %
+%   TIME. The node epochs are MJD ON THE GPS TIME SCALE, as GROOPS keeps every
+%   time (TU Graz's products are GPS time as MJD); 'TimeRange' is compared with
+%   them on that scale. It is a pair of numbers, unlike io.importCERES's
+%   'Period' (UTC datetimes): each follows its files' own time axis. For the
+%   monthly climatologies the 18 s between GPS and UTC is immaterial.
+%
+%   THE FILES are not in the repository: NonGravForces.downloadData('Items',
+%   "groops-grid") fetches the two 2.5 degree grids (1.1 MB) and
+%   'Items', "groops-syn1deg" the two SYN1deg climatologies (1.25 GB each) into
+%   <DATAPOOL>/EarthRadiationPressure.
+%
 % INPUT ARGUMENTS
 %   Name    Size  Type    Units  Description
 %   ----    ----  ----    -----  -----------
@@ -44,22 +55,26 @@ function [grid, aux] = importGroopsGrid(file, options)
 % NAME-VALUE ARGUMENTS
 %   Name       Size  Type    Units  Description
 %   ----       ----  ----    -----  -----------
-%   TimeRange  1x2   double  MJD    Read only the grids whose interval intersects [mjd0 mjd1].
-%                                   Time series only; default empty, which reads every grid.
+%   TimeRange  1x2   double  MJD    Read only the grids whose interval intersects [mjd0 mjd1],
+%                                   MJD on the GPS scale (see TIME). Time series only; default
+%                                   empty, which reads every grid.
 %
 % OUTPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
 %   ----   ----  ----    -----  -----------
 %   grid   1x1   struct  -      .type, .version (string); .lon_deg (1xNlon), .lat_deg (1xNlat,
-%                               GEOCENTRIC, decreasing -- see below); .radius_m (1xNlat); .area_sr (NlatxNlon);
+%                               GEOCENTRIC, decreasing -- see ACCURACY); .latitude ("geocentric",
+%                               the kind of .lat_deg, as io.importCERES's cer.latitude says
+%                               "geodetic"); .radius_m (1xNlat); .area_sr (NlatxNlon);
 %                               .values (NlatxNlonxT; for a griddedData T is its C value
-%                               columns); .mjd (1x(T+1) node epochs BOUNDING THE
-%                               GRIDS RETURNED, so after a 'TimeRange' seek it is the subrange and
-%                               not the file's whole node list; [] for griddedData);
-%                               .isTimeSeries (logical)
+%                               columns); .mjd (1x(T+1) node epochs, MJD on the GPS scale,
+%                               BOUNDING THE GRIDS RETURNED, so after a 'TimeRange' seek it is
+%                               the subrange and not the file's whole node list; [] for
+%                               griddedData); .isTimeSeries (logical)
 %   aux    1x1   struct  -      .file, .bytes, .ellipsoid (.a, .b), .pointCount, .gridCount,
 %                               .gridsRead (1xT index of the grids actually read, into the FILE),
-%                               .mjdFile (1x2 first and last node of the file, whatever was read),
+%                               .mjdFile (1x2 first and last node of the file, MJD GPS, whatever
+%                               was read; [] for griddedData),
 %                               .areaSum_sr (must be 4*pi), .provenance
 %
 % ACCURACY
@@ -68,8 +83,7 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   solid angles are the file's own and sum to 4*pi to 4e-6 relative (measured
 %   2026-09-17 on both 2.5 degree grids), which is the file's discretisation of the
 %   sphere, not this reader's error.
-%   THE LATITUDES ARE GEOCENTRIC, and this block said "geodetic" until 2026-09-17.
-%   The grid is laid out uniformly in GEODETIC latitude and the file stores the
+%   THE LATITUDES ARE GEOCENTRIC. The grid is laid out uniformly in GEODETIC latitude and the file stores the
 %   GEOCENTRIC latitude of those same points, which is why the stored centres are
 %   89.4966, 88.4899, ... rather than 89.5, 88.5, ... and why their spacing runs from
 %   0.9933 to 1.0067 instead of being uniform. Two independent measurements settle it:
@@ -85,10 +99,9 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   MEASURED ONCE, NOT RE-TESTED: the 4e-6 area sum, the geocentric latitudes (1e-7 deg,
 %   0.168 m radius spread) and the longitude jitter above were measured on 2026-09-17 on
 %   the two earth_ceres_*_grid2.5.dat files and one SYN1deg file. None of them is in this
-%   repository, in the data pool or elsewhere on the owner's host as of 2026-12-04
-%   (numerics review L-011), and the tests read files written by tNgfIo.writeGroopsGrid
-%   in the layout decoded here: they check the reader against the decoding, not the
-%   decoding against GROOPS. Until a real excerpt is committed these numbers are history.
+%   repository, and the tests read files written by tNgfIo.writeGroopsGrid in the layout
+%   decoded here: they check the reader against the decoding, not the decoding against
+%   GROOPS. Until a real excerpt is committed these numbers are history.
 %
 % ERRORS
 %   NonGravForces:importGroopsGrid:inputFile       the file does not exist or cannot be opened
@@ -109,11 +122,12 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   the CERES products behind them are NASA LaRC's. HANDOVER.md Part G LP-E, WP-E1.
 %
 % EXAMPLE
-%   f = fullfile(getenv('DATAPOOL'), 'EarthRadiationPressure', 'CERES_SYN1deg_albedo_climatology.dat');
-%   g = NonGravForces.io.importGroopsGrid(f, 'TimeRange', [58849 58850]);   % 2020-01-01
-%   size(g.values)
+%   % Needs the 2.5 degree grids in the pool: NonGravForces.downloadData('Items', "groops-grid") (1.1 MB).
+%   f = fullfile(NonGravForces.dataPool(), 'EarthRadiationPressure', 'earth_ceres_reflectivity_grid2.5.dat');
+%   g = NonGravForces.io.importGroopsGrid(f);   % a griddedData: one column per calendar month
+%   size(g.values), g.latitude                  % [72 144 12], "geocentric"
 %
-% See also NonGravForces.io.importCERES, NonGravForces.env.earthRadiance, setupNonGravForces.
+% See also NonGravForces.io.importCERES, NonGravForces.env.earthRadiance, NonGravForces.downloadData.
 %
 % KEYWORDS groops gridded data ceres albedo longwave earth radiation climatology
 % Created 2026-09-17 by Claude Opus 5 (Anthropic).
@@ -123,7 +137,7 @@ arguments
 end
 unit = "importGroopsGrid";
 if ~isfile(file)
-    NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure (setupNonGravForces prints where from)", file);
+    NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure with NonGravForces.downloadData('Items', ""groops-grid"") (the 2.5 degree grids) or 'Items', ""groops-syn1deg"" (the SYN1deg climatologies)", file);
 end
 tr = options.TimeRange;
 if ~isempty(tr) && ~(isequal(size(tr), [1 2]) && all(isfinite(tr)) && tr(2) >= tr(1))
@@ -137,48 +151,13 @@ end
 closer = onCleanup(@() fclose(fid));
 bytes = dir(file).bytes;
 
-% An EMPTY file reads an empty marker, and `[] ~= 'B'` is empty, i.e. false: until 2026-12-04 an
-% empty file passed this check and failed later with a foreign error. Every read below goes through
-% localRead, which refuses a count larger than the bytes left and a short read (dataFormat).
-marker = fread(fid, 1, '*char');
-if isempty(marker) || marker ~= 'B'
-    NonGravForces.fail(unit, "dataFormat", "%s does not start with the GROOPS binary marker 'B' -> it may be an HTML error page saved as .dat, or empty", file);
-end
-type = localString(fid, bytes, file, unit);
-version = localString(fid, bytes, file, unit);
-if ~any(type == ["griddedData", "griddedDataTimeSeries"])
-    NonGravForces.fail(unit, "unsupportedType", "the file holds GROOPS type '%s' -> this reader serves griddedData and griddedDataTimeSeries", type);
-end
-isSeries = type == "griddedDataTimeSeries";
-localSkipSpaces(fid);
-
-% The preamble differs by type; the node count of a series lives in it.
-if isSeries
-    pre = localRead(fid, 4, 'uint64=>double', 8, bytes, file, unit);
-    nNode = pre(2);
-else
-    localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
-    nNode = 0;
-end
-ell = localRead(fid, 2, 'double', 8, bytes, file, unit);
-
-lon = localVector(fid, bytes, file, unit);
-lat = localVector(fid, bytes, file, unit);
-rad = localVector(fid, bytes, file, unit);
-area = localVector(fid, bytes, file, unit);
-nLon = numel(lon); nLat = numel(lat); nPts = numel(area);
-if nPts ~= nLon * nLat
-    NonGravForces.fail(unit, "dataFormat", "the file has %d longitudes and %d latitudes but %d solid angles -> the geometry does not describe a full grid", nLon, nLat, nPts);
-end
-localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);   % a count of 1 ...
-localRead(fid, 1, 'double', 8, bytes, file, unit);           % ... and the value 1.0
-
+hdr = localHeader(fid, bytes, file, unit);
+nPts = numel(hdr.area);
 mjd = [];
-if isSeries
-    mjd = localNodeEpochs(fid, nNode, bytes, file, unit);
+if hdr.isSeries
+    mjd = localNodeEpochs(fid, hdr.nNode, bytes, file, unit);
     % A piecewise-constant series needs STRICTLY increasing nodes; the TimeRange selection below
-    % assumes it, and returned grids that do not cover the range for a disordered node list
-    % (numerics review R-011, 2026-12-04).
+    % assumes it.
     k = find(~(diff(mjd) > 0), 1);
     if ~isempty(k) || any(~isfinite(mjd))
         NonGravForces.fail(unit, "dataFormat", "the time nodes of %s are not finite and strictly increasing (at node %d) -> the file is corrupt", file, max([k 0]) + 1);
@@ -194,24 +173,15 @@ nGrid = (bytes - dataStart) / 8 / nPts;
 if nGrid ~= floor(nGrid) || nGrid < 1
     NonGravForces.fail(unit, "dataFormat", "the values do not fill %s exactly (%g grids of %d points) -> the layout is not what this reader decoded", file, nGrid, nPts);
 end
-if isSeries && nNode ~= nGrid + 1
-    NonGravForces.fail(unit, "dataFormat", "%d time nodes bound %d grids -> a piecewise-constant series needs exactly one more node than grids", nNode, nGrid);
+if hdr.isSeries && hdr.nNode ~= nGrid + 1
+    NonGravForces.fail(unit, "dataFormat", "%d time nodes bound %d grids -> a piecewise-constant series needs exactly one more node than grids", hdr.nNode, nGrid);
 end
-if ~isSeries && nCol ~= nGrid
+if ~hdr.isSeries && nCol ~= nGrid
     NonGravForces.fail(unit, "dataFormat", "the file declares %d value columns but %d fit in it -> the layout is not what this reader decoded", nCol, nGrid);
 end
 
-want = 1:nGrid;
-if ~isempty(tr)
-    if ~isSeries
-        NonGravForces.fail(unit, "inputRange", "'TimeRange' was given but %s carries no time -> it is a griddedData with %d value columns", file, nGrid);
-    end
-    want = find(mjd(1:end-1) <= tr(2) & mjd(2:end) >= tr(1));
-    if isempty(want)
-        NonGravForces.fail(unit, "inputRange", "no grid covers MJD %.4f to %.4f -> the file spans %.4f to %.4f", tr(1), tr(2), mjd(1), mjd(end));
-    end
-end
-
+want = localSelectGrids(unit, file, tr, hdr.isSeries, mjd, nGrid);
+nLon = numel(hdr.lon); nLat = numel(hdr.lat);
 values = zeros(nLat, nLon, numel(want));
 for k = 1:numel(want)
     fseek(fid, dataStart + (want(k) - 1) * nPts * 8, 'bof');
@@ -219,25 +189,74 @@ for k = 1:numel(want)
     values(:, :, k) = reshape(v, nLon, nLat)';      % longitude varies fastest within a latitude row
 end
 
-% .mjd IS TRIMMED TO THE GRIDS RETURNED, so the struct says which months it holds. It used to
-% carry the file's whole node list beside a seeked subset of values, and a consumer could not tell
-% from the struct alone which grid was which -- env.earthRadiance's ceresClimatology backend hit
-% exactly that on 2026-09-17 (2413 nodes beside 2 grids). `want` is contiguous by construction, so
-% the bounding nodes are one run. The file's full span stays in aux, where it is a fact about the
-% FILE rather than about these values (R2: metadata travels with the data it describes).
+% .mjd holds the nodes bounding the grids RETURNED, so the struct says which months it holds; `want`
+% is contiguous by construction, so the bounding nodes are one run. The file's full span is a fact
+% about the FILE and lives in aux (HANDOVER E.3 rule R2: metadata travels with the data it describes).
 nodes = mjd; span = [];
-if isSeries && ~isempty(mjd)
+if hdr.isSeries && ~isempty(mjd)
     nodes = mjd(want(1):want(end) + 1);
     span = mjd([1 end]);
 end
-grid = struct('type', type, 'version', version, ...
-    'lon_deg', rad2deg(lon(:))', 'lat_deg', rad2deg(lat(:))', 'radius_m', rad(:)', ...
-    'area_sr', reshape(area, nLon, nLat)', 'values', values, ...
-    'mjd', nodes, 'isTimeSeries', isSeries);
+grid = struct('type', hdr.type, 'version', hdr.version, ...
+    'lon_deg', rad2deg(hdr.lon(:))', 'lat_deg', rad2deg(hdr.lat(:))', 'latitude', "geocentric", 'radius_m', hdr.rad(:)', ...
+    'area_sr', reshape(hdr.area, nLon, nLat)', 'values', values, ...
+    'mjd', nodes, 'isTimeSeries', hdr.isSeries);
 aux = struct('file', string(file), 'bytes', bytes, ...
-    'ellipsoid', struct('a', ell(1), 'b', ell(2)), 'pointCount', nPts, 'gridCount', nGrid, ...
-    'gridsRead', want, 'mjdFile', span, 'areaSum_sr', sum(area), ...
-    'provenance', NonGravForces.provenance(unit, 'Files', string(file)));
+    'ellipsoid', struct('a', hdr.ell(1), 'b', hdr.ell(2)), 'pointCount', nPts, 'gridCount', nGrid, ...
+    'gridsRead', want, 'mjdFile', span, 'areaSum_sr', sum(hdr.area), ...
+    'provenance', NonGravForces.provenance("io.importGroopsGrid", 'Files', string(file)));
+end
+
+function hdr = localHeader(fid, bytes, file, unit)
+%LOCALHEADER Marker, type, version, preamble, ellipsoid and the four geometry vectors, then the 1 / 1.0 pair.
+%   An EMPTY file reads an empty marker, and `[] ~= 'B'` is empty, i.e. false, so the marker check
+%   tests isempty first. Every read goes through localRead, which refuses a count larger than the
+%   bytes left and a short read (dataFormat).
+marker = fread(fid, 1, '*char');
+if isempty(marker) || marker ~= 'B'
+    NonGravForces.fail(unit, "dataFormat", "%s does not start with the GROOPS binary marker 'B' -> it may be an HTML error page saved as .dat, or empty", file);
+end
+hdr.type = localString(fid, bytes, file, unit);
+hdr.version = localString(fid, bytes, file, unit);
+if ~any(hdr.type == ["griddedData", "griddedDataTimeSeries"])
+    NonGravForces.fail(unit, "unsupportedType", "the file holds GROOPS type '%s' -> this reader serves griddedData and griddedDataTimeSeries", hdr.type);
+end
+hdr.isSeries = hdr.type == "griddedDataTimeSeries";
+localSkipSpaces(fid);
+% The preamble differs by type; the node count of a series lives in it.
+if hdr.isSeries
+    pre = localRead(fid, 4, 'uint64=>double', 8, bytes, file, unit);
+    hdr.nNode = pre(2);
+else
+    localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);
+    hdr.nNode = 0;
+end
+hdr.ell = localRead(fid, 2, 'double', 8, bytes, file, unit);
+hdr.lon = localVector(fid, bytes, file, unit);
+hdr.lat = localVector(fid, bytes, file, unit);
+hdr.rad = localVector(fid, bytes, file, unit);
+hdr.area = localVector(fid, bytes, file, unit);
+nLon = numel(hdr.lon); nLat = numel(hdr.lat); nPts = numel(hdr.area);
+if nPts ~= nLon * nLat
+    NonGravForces.fail(unit, "dataFormat", "the file has %d longitudes and %d latitudes but %d solid angles -> the geometry does not describe a full grid", nLon, nLat, nPts);
+end
+localRead(fid, 1, 'uint64=>double', 8, bytes, file, unit);   % a count of 1 ...
+localRead(fid, 1, 'double', 8, bytes, file, unit);           % ... and the value 1.0
+end
+
+function want = localSelectGrids(unit, file, tr, isSeries, mjd, nGrid)
+%LOCALSELECTGRIDS Indices of the grids to read: every one, or those whose interval meets 'TimeRange'.
+want = 1:nGrid;
+if isempty(tr)
+    return
+end
+if ~isSeries
+    NonGravForces.fail(unit, "inputRange", "'TimeRange' was given but %s carries no time -> it is a griddedData with %d value columns", file, nGrid);
+end
+want = find(mjd(1:end-1) <= tr(2) & mjd(2:end) >= tr(1));
+if isempty(want)
+    NonGravForces.fail(unit, "inputRange", "no grid covers MJD %.4f to %.4f -> the file spans %.4f to %.4f", tr(1), tr(2), mjd(1), mjd(end));
+end
 end
 
 function s = localString(fid, bytes, file, unit)
