@@ -3,7 +3,7 @@
 % DO NOT EDIT: auditPackage.py compares this file by content and refuses a stale one.
 % Regenerate with: python tools/buildDocs.py
 
-\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 582 test methods in 26 classes, 585 recorded bounds, toolbox version 1.0.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
+\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 631 test methods in 26 classes, 587 recorded bounds, toolbox version 1.0.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 0.19.0  run 2026-11-06 16:00 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 516  passed 516  failed 0  incomplete 0  duration 1059.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
 
 \subsection{\texttt{tNgfApp}}
 \noindent Tests of the application layer (LP-7): app.forceBudget, app.densityInversion.
@@ -186,6 +186,9 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item calibrate / (run + fitCalibration): measured 1.1437e+00, bound 1.5 --- \emph{calibrate adds conversions and a merge; an Arc reference has no attribution to fit}
 \end{itemize}
+\item[calibrateJumpsAliasContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- 'Jumps' is the deprecated alias of 'FitDetectedJumps': it warns and gives the same result.
+\item[calibrateVifMaxAliasContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- 'VifMax' is the deprecated alias of 'AttributionVifMax' (the attribution's gate, not the fit's): on the real excerpt against the Model, the same calibration and attribution.
+\item[calibrateJumpListsContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}calibrate}}} --- Readability review, outside item: 'Jumps' true (now 'FitDetectedJumps') together with 'Fit', \{'Jumps', t\} silently REPLACED the detected jumps by t. Refused now, before run.
 \end{description}
 
 \subsection{\texttt{tNgfCalibration}}
@@ -319,8 +322,11 @@
 \item[setupBuildSaveContract] {\small\emph{contract \textperiodcentered\ no unit}} --- 'Build' takes three values, "never" only checks (one record per buildMex target, nothing compiled); 'Save' false writes nothing that outlives the session -- neither pathdef.m (not called: info.saved false) nor the preference, although 'DataPool' is given.
 \item[dataPoolArchiveContract] {\small\emph{contract \textperiodcentered\ \texttt{dataPool}}} --- LEVEL-1B DAY AS DOWNLOADED (docs/DATA\_POOL.md sections 2 and 3, revision of 2026-12-01): a day archive gracefo\_1B\_\textless{}day\textgreater{}\_RL04.ascii.noLRI.tgz built from the committed excerpts (in a sub-folder: the readers must not assume the archive's inner layout) in a temporary pool's year folder. gracefoReading.poolFiles, which the tools and tutorial 14 call, returns its members from the pool's cache; NonGravForces' readers read them to the same numbers as the excerpts; the product folder keeps the archive alone; the catalogue reports the product [ok]; and a day without an archive is refused with gracefoReading's identifier.
 \item[setupWithoutPoolContract] {\small\emph{contract \textperiodcentered\ no unit}} --- A POOL setup does not fail: it prints the catalogue with \textless{}pool\textgreater{} and how to set DATAPOOL. Reachable only when the user's preference astrobayer/dataPool is unset (a test never writes it); the no-pool report itself is asserted on the catalogue, which renders it for setup (dataPoolMetamorphic shows that setup prints the catalogue's report as it is).
+\item[setupVerboseContract] {\small\emph{contract \textperiodcentered\ no unit}} --- 'Verbose' false PRINTS NOTHING, THE MEX BUILD INCLUDED (until 1.1.0 the build lines were printed whatever 'Verbose' said). A gj\_native.h that refuses to compile (NGF\_GJTOOLBOX) makes the rhs target stale with its sources present, so "auto" tries to build it, fails at once and reports it; with 'Verbose' true the same call prints the attempt and the failure.
+\item[buildMexDeprecatedName] {\small\emph{contract \textperiodcentered\ \texttt{buildMex}}} --- OLD NAMES STILL WORK, WITH ONE WARNING (renamed 1.1.0, removed 2.0.0): the targets "msis" and "msis21" are the model ids "nrlmsise00" and "nrlmsis21", and 'Pool' is 'DataPool'; the report is the same bitwise and names the target by its id. 'Pool' and 'DataPool' together are refused.
+\item[buildMexPlainTarRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- A MODEL SOURCE PLACED AS A PLAIN .tar IS READ like a .tgz: poolExtract opens .tar, and until 1.1.0 buildMex did not look for one, so the model read as absent. The four HWM14 files (dummy bytes: 'Check' only digests them) as hwm14.tar in one pool and as hwm14.tgz in another give the same files, the same digest, from the pool's cache.
 \item[dataPoolRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{dataPool}}}
-\item[dataPoolDocReference] {\small\emph{reference \textperiodcentered\ \texttt{dataPool}}} --- docs/DATA\_POOL.md: sections 1-5 are the convention (headings checked here; sections 4 and 5 are the plan of 2026-11-29's text, the same in every repository), and section 6 lists every catalogue id with the catalogue's folder, source, files, owner and licence -- so the document and NonGravForces.fetchCatalog cannot drift apart unnoticed (the plan's D3).
+\item[dataPoolDocReference] {\small\emph{reference \textperiodcentered\ \texttt{dataPool}}} --- docs/DATA\_POOL.md: sections 1-5 are the convention (headings checked here; sections 4 and 5 are the plan of 2026-11-29's text, the same in every repository), and section 6 lists every catalogue id with the catalogue's folder, source, files, owner and licence -- so the document and NonGravForces.dataCatalog cannot drift apart unnoticed (the plan's D3).
 \item[dataPoolMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{dataPool}}} --- (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and DATAPOOL naming the same folder give setup the same root, the same catalogue and the same report. (2) Placing one product's files flips exactly that product to [ok]. (3) setup prints the catalogue's report as it is. (4) The toolbox's data folder is left exactly as it was.
 \end{description}
 
@@ -336,7 +342,9 @@
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[downloadDataContract] {\small\emph{contract \textperiodcentered\ \texttt{downloadData}}}
-\item[downloadDataReference] {\small\emph{reference \textperiodcentered\ \texttt{downloadData}}} --- DOWNLOADS AGREE WITH THE CATALOGUE setup PRINTS (NonGravForces.fetchCatalog, R1): (1) every download id names fetchCatalog products, and every fetchCatalog product is served by some download id; (2) every pin fetchCatalog records is the one this unit checks, and back; (3) de440s.bsp's pin is the digest referenceSystem's own catalogue records (its owner).
+\item[downloadDataFetchMsisDeprecatedName] {\small\emph{contract \textperiodcentered\ \texttt{downloadData}}} --- FetchMsis IS FetchModels UNDER ITS OLD NAME (renamed 1.1.0: it governs all four model sources, not NRLMSISE-00 alone): one warning, the same info bitwise; both together are refused.
+\item[downloadDataCatalogIdsContract] {\small\emph{contract \textperiodcentered\ \texttt{downloadData}}} --- 'Items' TAKES THE IDS setup PRINTS (NonGravForces.dataCatalog) as well as the download ids: a catalogue id stands for every download id that serves the product (until 1.1.0 "l1b" or "toleos-champ" were refused with inputItems). Refused transfers: nothing reaches the network.
+\item[downloadDataReference] {\small\emph{reference \textperiodcentered\ \texttt{downloadData}}} --- DOWNLOADS AGREE WITH THE CATALOGUE setup PRINTS (NonGravForces.dataCatalog, R1): (1) every download id names dataCatalog products, and every dataCatalog product is served by some download id; (2) every pin dataCatalog records is the one this unit checks, and back; (3) de440s.bsp's pin is the digest referenceSystem's own catalogue records (its owner).
 \item[downloadDataPlanPrecision] {\small\emph{precision \textperiodcentered\ \texttt{downloadData}}} --- Counts derived by hand for one selection; each line says how.
 \item[downloadDataAsDownloadedPrecision] {\small\emph{precision \textperiodcentered\ \texttt{downloadData}}} --- FILE IS WRITTEN AS A DOWNLOAD BY HAND GIVES IT (docs/DATA\_POOL.md section 2, revision of 2026-12-01). The Level-1B reference day, served by an injected Downloader as a .tgz built from the committed excerpts (GNV1B, SCA1B, MAG1B of GRACE-C 2020-01-01), lands BYTE FOR BYTE as \textless{}pool\textgreater{}/GRACEFO/L1B/RL04/2020/gracefo\_1B\_2020-01-01\_RL04.ascii.noLRI.tgz, the only file in the pool (no member cut out, no day folder); a second call finds it present and asks for nothing; an archive that lacks a member is discarded and leaves nothing in the pool.
 \item[downloadDataOwnersPrecision] {\small\emph{precision \textperiodcentered\ \texttt{downloadData}}} --- OWNER PER PRODUCT, AND A DOWNLOAD JUDGED BY ITS CONTENT, with a Downloader answering from the committed excerpts: finals2000A is asked of referenceSystem.downloadData (which calls the injected Downloader with IERS's url) and arrives byte for byte in \textless{}pool\textgreater{}/EOP; IGRF arrives byte for byte; an HTML page served for SW-All is discarded; a kernel that is not de440s.bsp never reaches \textless{}pool\textgreater{}/SPICE.
@@ -368,7 +376,7 @@
 \item co-rotation vs a nominal omega x r: measured 1.4123e-06, bound 5e-3 --- \emph{Rdot carries polar motion and the length-of-day term that a nominal rate omits}
 \item co-rotation speed vs omega * sqrt(x\textasciicircum{}2 + y\textasciicircum{}2) over the arc: measured 1.5651e-06, bound 5e-3 --- \emph{the residual is the polar motion and the length-of-day term; measured 2e-6 over 600 epochs spanning 256 to 467 m/s}
 \end{itemize}
-\item[windHwm14Reference] {\small\emph{reference, extended \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from), printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of checkhwm14.f90, whose fixed inputs are transcribed below from that driver. Through THIS unit: epoch, GCRS position, rotation, geodetic conversion and the rotation of the wind back are all in the loop. Quiet columns use 'Disturbed', false; total columns 'Ap'. Rows the unit cannot pose are left out and named: the two poles (north and east undefined by a position), day 0 (no such date), local times whose UT the driver pushes past 86400 s (a date interface normalises them into the next ...
+\item[windHwm14Reference] {\small\emph{reference, extended \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from), printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of checkhwm14.f90, whose fixed inputs are transcribed below from that driver. Through THIS unit: epoch, GCRS position, rotation, geodetic conversion and the rotation of the wind back are all in the loop. Quiet columns use 'Disturbed', false; total columns 'Ap3h'. Rows the unit cannot pose are left out and named: the two poles (north and east undefined by a position), day 0 (no such date), local times whose UT the driver pushes past 86400 s (a date interface normalises them into the next ...
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item \emph{(computed label)}: measured ---, bound 6e-4 m/s --- \emph{half a printed unit (5e-4) plus the model's single-precision response to a geodetic round trip; disturbed = total - quiet carries two roundings, halved}
 \end{itemize}
@@ -439,6 +447,7 @@
 \item[densityPrecision] {\small\emph{precision \textperiodcentered\ \texttt{env.\allowbreak{}density}}} --- Exponential model: rho(h0) = rho0 exactly; rho(h0 + H) = rho0/e to 4 eps (one exp, one multiply).
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item exponential density one scale height: measured 0.0000e+00, bound 4 * eps rel --- \emph{exp and a multiply}
+\item msis00 rho, local time wrapped to [0, 24) h vs unwrapped: measured ---, bound 3e-5 rel --- \emph{the model's hr = 0.2618 is not pi/12; measured 1.3e-5 at 490 km}
 \end{itemize}
 \item[magneticFieldPrecision] {\small\emph{precision \textperiodcentered\ \texttt{env.\allowbreak{}magneticField}}} --- Degree 1 IS a dipole: B = mu0/(4 pi) [3 (m . rhat) rhat - m] / r\textasciicircum{}3 with the moment vector m = (4 pi a\textasciicircum{}3 / mu0) [g11; h11; g10], so B = (a/r)\textasciicircum{}3 [3 (d . rhat) rhat - d], d = [g11; h11; g10].
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
@@ -655,17 +664,29 @@
 \item[buildMexArchiveContentKeyRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- S-07 (a): the extraction of a model's archive is keyed on the archive's CONTENT (SHA-256). Until 2026-12-05 it was keyed on size and datenum, so an archive replaced by another of the same size with its time preserved (copy -p, robocopy, an unpacked backup) kept the stale extraction: built here by swapping two digits that occur nowhere else in the archive, then restoring the first archive's modification time.
 \item[buildMexArchiveConcurrencyRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- S-07 (b): two sessions may build at once on one pool. Each extracts into a folder of its own (\textless{}cache folder\textgreater{}.partial-\textless{}unique\textgreater{}) and RENAMES it into place, marker included, so the cache folder is either absent or complete, and a session never removes a folder another session is writing. Simulated here by what such sessions leave behind: another session's extraction in progress (a .partial- folder, which must be neither read nor removed) and an incomplete cache folder without its marker (a crash before 2026-12-05's protocol, which must be replaced whole). A complete extraction is reused as it stands (a file added to it survives). The race itself was measured with two MATLAB processes ...
 \item[buildMexAmbiguousSourceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{buildMex}}} --- S-07 (c): a model's files are found by NAME below its folder and below the extraction of each archive in it. Two copies of a file with DIFFERENT bytes (a stale unpacked folder next to a newer archive) were resolved by "the shallowest folder wins" until 2026-12-05, which picked the stale copy silently (the product folder is shallower than the cache). They now refuse with dataAmbiguous naming both; copies with identical bytes are one file and are accepted.
+\item[windDeprecatedRotationContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- 'Rotation', \{R, Rdot\} is the deprecated spelling of RotationItrsToGcrs + RotationRateItrsToGcrs: it warns once and gives the new names' result bitwise; together they are refused.
+\item[windDeprecatedApContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- 'Ap' is the deprecated spelling of 'Ap3h' (the 3-hour ap, not the daily Ap): it warns and gives Ap3h's result.
+\item[magneticFieldDeprecatedRotationContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}magneticField}}} --- 'Rotation' is the deprecated spelling of 'RotationFromItrs'.
+\item[eclipseFactorDeprecatedEclipticNormalContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}eclipseFactor}}} --- 'EclipticNormal' is not read (the oblateness is mapped along the spin axis); passing it warns, changes nothing, and a non-unit one is still refused. Removed in 2.0.0.
+\item[radiationSourcesDeprecatedEclipticNormalContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}radiationSources}}} --- radiationSources warns with its own identifier (once: eclipseFactor's is not repeated) and is unchanged.
+\item[densityDtm2020DeprecatedDriversContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}density}}} --- dtm2020's Drivers take spaceWeather's names; f107bar, kp3 and kp24 are deprecated aliases (one warning per call, the same result bitwise); a driver under both names is refused.
+\item[densityScaleDeprecatedModelContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}densityScale}}} --- 'Model' is the deprecated spelling of 'DensityModel'; S.low and S.high are the deprecated names of S.factorLow and S.factorHigh and hold the same values.
+\item[densityDriverScaleDeprecatedModelContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}densityDriverScale}}} --- 'Model' is the deprecated spelling of 'DensityModel'.
+\item[windGivenRotationContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- A caller that gives the rotation and its rate needs no 'Eop' (nothing reads it then), and gets the computed rotation's result bitwise.
+\item[radiationSourcesSpinAxisContract] {\small\emph{contract \textperiodcentered\ \texttt{env.\allowbreak{}radiationSources}}} --- 'SpinAxis' reaches eclipseFactor: the solaarsCF factor is eclipseFactor's with the same axis.
+\item[windGivenRotationRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{env.\allowbreak{}wind}}} --- A given rotation cannot be checked against the epochs without computing it again, but a rotation that is not finite or not orthonormal gives a wrong relative velocity, and is refused.
 \end{description}
 
 \subsection{\texttt{tNgfFetchCatalog}}
-\noindent Tests of NonGravForces.fetchCatalog: the catalogue of every product the toolbox reads.
+\noindent Tests of NonGravForces.dataCatalog (fetchCatalog until 1.1.0, now its deprecated forwarder).
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
-\item[fetchCatalogContract] {\small\emph{contract \textperiodcentered\ \texttt{fetchCatalog}}}
-\item[fetchCatalogReference] {\small\emph{reference \textperiodcentered\ \texttt{fetchCatalog}}} --- The spans against an authority not written here: the HAPI headers of the committed TOLEOS and Swarm excerpts (startDate, stopDate), as the server returned them.
-\item[fetchCatalogPrecision] {\small\emph{precision \textperiodcentered\ \texttt{fetchCatalog}}} --- A pool built by hand: the probe file of igrf, NRL's tarball of nrlmsis21 as downloaded, and one file in a Swarm year folder. Exactly those three are present, and the report says so in the plan's D3 wording: "[ok]" with the folder for each, "[missing]" with from / file / then / to for the rest.
-\item[fetchCatalogRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{fetchCatalog}}} --- a pool that does not exist holds nothing, and asking creates nothing
-\item[fetchCatalogMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{fetchCatalog}}} --- (1) THE POOL'S NAME CHANGES NOTHING BUT ITSELF: two pools with the same content give the same table and the same report up to the root. (2) Adding one product's files flips that product, and only it, from [missing] to [ok].
+\item[dataCatalogContract] {\small\emph{contract \textperiodcentered\ \texttt{dataCatalog}}}
+\item[fetchCatalogDeprecatedName] {\small\emph{contract \textperiodcentered\ \texttt{fetchCatalog}}} --- OLD NAME FORWARDS, WITH ONE WARNING PER CALL (renamed 1.1.0, removed 2.0.0): the same table and report as dataCatalog, bitwise, plus the old column unpack (= afterDownload); 'Pool' is 'DataPool'; both together are refused.
+\item[dataCatalogReference] {\small\emph{reference \textperiodcentered\ \texttt{dataCatalog}}} --- The spans against an authority not written here: the HAPI headers of the committed TOLEOS and Swarm excerpts (startDate, stopDate), as the server returned them.
+\item[dataCatalogPrecision] {\small\emph{precision \textperiodcentered\ \texttt{dataCatalog}}} --- A pool built by hand: the probe file of igrf, NRL's tarball of nrlmsis21 as downloaded, and one file in a Swarm year folder. Exactly those three are present, and the report says so : "[ok]" with the folder for each, "[missing]" with from / file / then / to for the rest.
+\item[dataCatalogRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{dataCatalog}}} --- a pool that does not exist holds nothing, and asking creates nothing
+\item[dataCatalogMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{dataCatalog}}} --- (1) THE POOL'S NAME CHANGES NOTHING BUT ITSELF: two pools with the same content give the same table and the same report up to the root. (2) Adding one product's files flips that product, and only it, from [missing] to [ok].
 \end{description}
 
 \subsection{\texttt{tNgfFigures}}
@@ -686,6 +707,7 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item plotAttribution, 3 driver panels / 1: measured 1.1535e+00, bound 6 --- \emph{panels are drawn once each: about 3 at most}
 \end{itemize}
+\item[plotAttributionPartialLineRowsPrecision] {\small\emph{precision \textperiodcentered\ \texttt{app.\allowbreak{}plotAttribution}}} --- Readability review, outside item: regressDrivers centres the drivers over the rows where P and EVERY driver are finite, and its intercept is the mean of P there. The partial line took the mean of z\_k over the rows where only z\_k and P are finite, so a gap in ANOTHER driver shifted it off the regression. Here g is missing on 6 revolutions.
 \end{description}
 
 \subsection{\texttt{tNgfFitCalibration}}
@@ -791,6 +813,7 @@
 \item fitCalibration multi-arc (fast) per-day biases, relative to the signal: measured ---, bound 1e-9 --- \emph{noise-free; rounding of the joint solve}
 \end{itemize}
 \item[fitCalibrationRegressorOneSampleRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Review R-1: a regressor with ONE finite sample defines no line; it raised MATLAB's griddedInterpolant identifier. Refused now, by this unit's identifier (and by Calibration's in interpolateSeries, apply's path), paired with two samples interpolated exactly.
+\item[fitCalibrationNoCommonColumnContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}fitCalibration}}} --- Readability review, outside item: an axis with no common column (S\_yy held, no K2, no regressor) decouples into per-day fits, and info.results\{i\} held only the LAST day's lsqvce.Results; and uncertainty.bootstrap said "days" (or "spectral" for one arc) where no bootstrap ran and the covariance carried is the formal one.
 \end{description}
 
 \subsection{\texttt{tNgfGeom}}
@@ -798,6 +821,8 @@
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[macroModelContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}}
+\item[macroModelInputContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}} --- Readability review 2026-12-05 (D-005 and the review's outside items). A kind other than "plate" was accepted and computed as a plate; it is refused, with the plate table beside it accepted. An infinite heat capacity was accepted here and refused only by thermalState "transient"; it is refused at construction, as is an infinite area (its message named no panel). NaN stays "unknown".
+\item[macroModelHeatCapacityAlias] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}} --- The property heatCapacity (until 1.1.0) is a deprecated, hidden alias of heatCapacity\_J\_m2K: it warns and returns the same values bitwise.
 \item[graceFOContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}graceFO}}}
 \item[graceFOReference] {\small\emph{reference \textperiodcentered\ \texttt{geom.\allowbreak{}graceFO}}} --- D-56935 Table 5: total area and the nadir-plate optics.
 \item[macroModelReference] {\small\emph{reference \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}} --- Side normals use sin/cos 50 deg as printed (panels), renormalised to unit length in N (O-2, 2026-09-07).
@@ -839,7 +864,7 @@
 \end{itemize}
 \item[graceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- Note 2's non-operating array closes by construction (the printed 0.72/0.05/0.30 would sum to 1.07).
 \item[graceMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- A and B are one table (R-5 Sec. I.5.3.3): everything but the name is identical.
-\item[graceMetamorphicAcrossDocuments] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- R-5 Sec. I.5.3.5 and JPL D-56935 Table 5 print the same surface table. The two factories transcribe them independently, so this compares two transcriptions of one fact; the geometry, mass and origin differ by document and are NOT compared.
+\item[graceMetamorphicAcrossDocuments] {\small\emph{metamorphic \textperiodcentered\ \texttt{geom.\allowbreak{}grace}}} --- R-5 Sec. I.5.3.5 and JPL D-56935 Table 5 print the same surface table, and since 2026-12-05 both factories build it in ONE private helper (+geom/private/graceBody.m), so comparing the two factories alone would compare that helper with itself. The table is therefore transcribed once more HERE, from the documents, and both factories are compared with this transcription; the geometry, mass and origin differ by document and are NOT compared.
 \item[macroModelNonConvexRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}MacroModel}}} --- A dart (concave quadrilateral (0,0) (1,0.4) (2,0) (1,2), area 1.6, centroid (1, 0.8) by the shoelace formula) is accepted with its TRUE centroid: the fan from the first corner has one negatively oriented triangle, and unsigned fan areas (used until 2026-12-04) put the centroid at y = 0.578, 0.22 m off, so the 5 cm centroid check refused a correct plate. An L (six corners) is accepted. A bow-tie (two edges cross) and a polygon with a corner on a non-adjacent edge are refused (inputVertices), with the same panel built as a simple polygon accepted beside each.
 \end{description}
 
@@ -1014,6 +1039,10 @@
 \item flowShadow table vs Method lut, random cone points (fast tier): measured ---, bound 4e-3 --- \emph{trilinear at 0.5 deg and 0.5 in s\_O; measured 1.1e-3 (2026-12-04); a yaw/pitch swap reads 1.8e-1}
 \item flowShadow table vs Method lut, outermost cells (fast tier): measured ---, bound 1.5e-3 --- \emph{trilinear in the edge cells; measured 3.8e-4 (2026-12-04); a frozen edge cell (any axis) reads 2.6e-3 to 3.2e-3}
 \end{itemize}
+\item[selfShadowTableOnlyContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}selfShadow}}} --- dir\_body = [] without 'TableOnly' still returns the table, warns deprecatedName, and is bitwise the table 'TableOnly' returns; 'TableOnly' with directions or under the ray cast is refused.
+\item[flowShadowTableOnlyContract] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}flowShadow}}} --- vrel\_body = [] and T\_K = [] without 'TableOnly' still return the table, warn deprecatedName, and equal the 'TableOnly' table bitwise; 'TableOnly' with inputs, or outside Method "table", is refused. A coarse self-shadow table and quadrature (their own cache entry) keep it in the fast tier.
+\item[boxWingSolarArrayAlias] {\small\emph{contract \textperiodcentered\ \texttt{geom.\allowbreak{}boxWing}}} --- 'Array' (until 1.1.0) is a deprecated alias of 'SolarArray': it warns and builds the same model bitwise; both at once are refused.
+\item[thermalStateLeapSecondRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{geom.\allowbreak{}thermalState}}} --- The transient walls integrate over the elapsed time between epochs. UTC seconds of day across the leap second 2016-12-31T23:59:60 do not difference to it: until 2026-12-05 the labels 23:59:60 and 00:00:00 collided (a correct, strictly increasing arc was refused) and 23:59:59 -\textgreater{} 00:00:00 read 1 s for 2 s. A UTC arc across the leap now equals, bitwise, the same instants on GPS (uniform, the old arithmetic).
 \end{description}
 
 \subsection{\texttt{tNgfIntegration}}
@@ -1064,6 +1093,11 @@
 \item native Gr vs Model.partials at a node, transient walls: measured ---, bound 1e-6 rel --- \emph{one central difference on two implementations at parity 1e-14; the walls held on both (1e-2 when Model.partials re-integrated them)}
 \item native Gv vs Model.partials at a node, transient walls: measured ---, bound 1e-6 rel --- \emph{as Gr}
 \end{itemize}
+\item[DynamicsSourceAttitudeAlias] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- 'Attitude' was renamed 'AttitudeSource' in 1.1.0 (Model's 'Attitude' takes a provider object, this one a string): the old name still works, warns once with its own identifier, and builds the same source, bitwise.
+\item[DynamicsSourceDiagnosticsExponential] {\small\emph{reference \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The exponential density models neither composition nor temperature, and env.density returns both as NaN; the native diagnostics reported 0 there (the C holds them at 0 for the evaluation) until 2026-12-05, a number nothing computed. Now they are NaN like env.density's, while the forces, the density and everything else stay what they were. The frame of the forces is asserted too: BODY, rotationBodyToGcrs times their sum is accel.
+\begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
+\item diagnostics: rotationBodyToGcrs * (drag + radiation + thermal) vs accel, fast preset: measured ---, bound 1e-14 rel --- \emph{the forces are in the BODY frame; one 3x3 product and a sum, against the same evaluation's GCRS result}
+\end{itemize}
 \item[DynamicsSourceVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- An n-by-m block equals m single-column calls, BITWISE: the evaluator loops over columns and carries nothing between them, which is what makes the integrator's ensembles trustworthy.
 \item[DynamicsSourceRobustness] {\small\emph{robustness, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}}
 \item[DynamicsSourceMetamorphicFlowTable] {\small\emph{metamorphic, extended \textperiodcentered\ \texttt{app.\allowbreak{}DynamicsSource}}} --- The reference test's parity covers the flow-shadow table only if BOTH paths read it: the standard preset's native acceleration agrees with Model.accel at a node, and the exact flow shadow moves the result by far more than the two paths differ.
@@ -1087,7 +1121,7 @@
 \end{description}
 
 \subsection{\texttt{tNgfIo}}
-\noindent Tests of the io layer (LP-2): readACC1B, readSCA1B, readGNV1B, readTHR1B, readMAS1B, readMAG1B, igrfCoefficients, importCERES, massModel, spaceWeather, readSwarmDensity.
+\noindent Tests of the io layer (LP-2): readACC1B, readSCA1B, readGNV1B, readTHR1B, readMAS1B, readMAG1B, igrfCoefficients, importCERES, massModel, spaceWeather, readHapiDensity.
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[importCERESContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}importCERES}}}
@@ -1302,35 +1336,40 @@
 \item[spaceWeatherDstF30Vectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}}
 \item[spaceWeatherDstF30Robustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}}
 \item[spaceWeatherDstF30Metamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}}
-\item[readSwarmDensityContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}}
-\item[readSwarmDensityToleosContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- CHAMP, GRACE-A and GRACE-FO 1 accelerometer densities in the same layout, 10 s, six hours each
-\item[readSwarmDensityReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- Oracle: the raw CSV lines, split on commas with str2double (not textscan), and the calendar.
-\item[readSwarmDensityToleosReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- Oracle: the raw lines split with str2double; the fill 9.99e+32 of CHAMP's orbit mean is NaN, the rest unchanged.
-\item[readSwarmDensityPrecision] {\small\emph{precision \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- deg2rad is one multiplication: rad2deg brings every printed degree back to a few ulp.
+\item[readHapiDensityContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}}
+\item[readHapiDensityToleosContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- CHAMP, GRACE-A and GRACE-FO 1 accelerometer densities in the same layout, 10 s, six hours each
+\item[readHapiDensityReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- Oracle: the raw CSV lines, split on commas with str2double (not textscan), and the calendar.
+\item[readHapiDensityToleosReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- Oracle: the raw lines split with str2double; the fill 9.99e+32 of CHAMP's orbit mean is NaN, the rest unchanged.
+\item[readHapiDensityPrecision] {\small\emph{precision \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- deg2rad is one multiplication: rad2deg brings every printed degree back to a few ulp.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item readSwarmDensity degrees round trip / 180: measured 1.5790e-16, bound 4 * eps --- \emph{deg2rad then rad2deg}
+\item readHapiDensity degrees round trip / 180: measured ---, bound 4 * eps --- \emph{deg2rad then rad2deg}
 \end{itemize}
-\item[readSwarmDensityVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- The three days equal the 1.5-day halves read separately, concatenated (bitwise: nothing is computed across records).
-\item[readSwarmDensityRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- the product's own units, status and flags are read, not assumed
-\item[readSwarmDensityToleosRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- CHAMP's orbit mean carries the fill on 359 of these records (validity\_flag\_orbitmean 1): NaN, density kept
-\item[readSwarmDensityMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- Physics the product must show: Swarm A and C fly side by side at the same height (same density), Swarm B \textasciitilde{}65 km higher (several times thinner); an epoch present twice is kept once.
+\item[readHapiDensityVectorization] {\small\emph{vectorization \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- The three days equal the 1.5-day halves read separately, concatenated (bitwise: nothing is computed across records).
+\item[readHapiDensityRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- the product's own units, status and flags are read, not assumed
+\item[readHapiDensityToleosRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- CHAMP's orbit mean carries the fill on 359 of these records (validity\_flag\_orbitmean 1): NaN, density kept
+\item[readHapiDensityMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- Physics the product must show: Swarm A and C fly side by side at the same height (same density), Swarm B \textasciitilde{}65 km higher (several times thinner); an epoch present twice is kept once.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item Swarm A / C median density ratio, \textbar{}log\textbar{}: measured 6.5472e-03, bound log(1.2) --- \emph{side-by-side pair}
 \end{itemize}
-\item[readSwarmDensityToleosMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- Physics the products must show on 2008-01-01: CHAMP \textasciitilde{}130 km below GRACE-A flies in several times the density
-\item[readSwarmDensitySpeed] {\small\emph{speed \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- Against reading the same file's text and splitting it into lines. Bound 20, an estimate on the first run (header decode, one textscan); the measured ratio is in tests/last\_run.txt.
+\item[readHapiDensityToleosMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- Physics the products must show on 2008-01-01: CHAMP \textasciitilde{}130 km below GRACE-A flies in several times the density
+\item[readHapiDensitySpeed] {\small\emph{speed \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- Against reading the same file's text and splitting it into lines. Bound 20, an estimate on the first run (header decode, one textscan); the measured ratio is in tests/last\_run.txt.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
-\item readSwarmDensity / fileread+splitlines time ratio: measured 4.0613e+00, bound 20 --- \emph{first run}
+\item readHapiDensity / fileread+splitlines time ratio: measured ---, bound 20 --- \emph{first run}
 \end{itemize}
 \item[spaceWeatherLeapSecondRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- R-001: inside the leap second 2016-12-31 23:59:60 the UTC second of the day is in [86400, 86401). It belongs to the LAST interval of the day; it used to be given slot 9 / hour 25, and sub2ind failed the whole query batch with a foreign identifier.
 \item[spaceWeatherEmptyFileRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- R-006: a file holding its header and no record is refused as empty, by the unit's own raise point (a header-only SW-All surfaced MATLAB:validators:mustBeNonempty from inside a conversion).
 \item[importGroopsGridShortFileRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}importGroopsGrid}}} --- R-010: an empty file passed the marker check ([] \textasciitilde{}= 'B' is empty, i.e. false) and a file cut inside its header failed with MATLAB:badsize\_mx / badsubscript. R-011: node epochs out of order were accepted, and TimeRange then returned grids that do not cover the range.
-\item[readSwarmDensityTruncatedRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- R-008: a last line cut by an interrupted download was read (textscan fills NaN). R-009: a header-only reply (a period without data) was refused as dataColumn, not dataEmpty.
+\item[readHapiDensityTruncatedRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readHapiDensity}}} --- R-008: a last line cut by an interrupted download was read (textscan fills NaN). R-009: a header-only reply (a period without data) was refused as dataColumn, not dataEmpty.
 \item[massModelInputRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}massModel}}} --- A vector Anchor\_kg was silently cut to its first value; now it is refused (one mass).
 \item[l1bEpochOrderRobustness] {\small\emph{robustness \textperiodcentered\ no unit}} --- The same file twice gave K = 1200 records with only gracefoReading's timeNotMonotonic warning; every L1B reader now refuses an epoch not later than the one before it (l1bLoad).
 \item[readMAG1BNonFiniteRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{io.\allowbreak{}readMAG1B}}} --- max omits NaN, so a component that did not parse passed the 100 microtesla range check.
 \item[spaceWeatherDstBaseMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}spaceWeather}}} --- L-009: the WDC base value (columns 17-20) is in units of 100 nT, Dst = 100 base + hourly. Every committed month has base 0, so a factor of 10 instead of 100 went undetected. A record rewritten with base -1 (or +1) and every hourly value raised (lowered) by 100 holds the same Dst.
 \item[importGroopsGridFractionalNodesReference] {\small\emph{reference \textperiodcentered\ \texttt{io.\allowbreak{}importGroopsGrid}}} --- L-010: every node of the other fixtures is an integer MJD, so a dropped or sign-flipped day fraction went undetected. Nodes 58000.25 + 30 k are exact in binary: the reader must return them bitwise, and TimeRange must select by them (58030.2 lies in the FIRST month).
+\item[massModelDeprecatedNameContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}massModel}}} --- 'Epoch' is the deprecated name of 'GasEpoch' (1.1.0): it warns once and gives the same model
+\item[readSwarmDensityDeprecatedNameContract] {\small\emph{contract \textperiodcentered\ \texttt{io.\allowbreak{}readSwarmDensity}}} --- readSwarmDensity is the deprecated name of readHapiDensity (1.1.0): it warns on every call, returns the same values bitwise, and keeps its old error identifiers
+\item[readTHR1BQualityBitMaskMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readTHR1B}}} --- QualityBitMask removes exactly the records whose named qualflg bits are set (column j = bit j-1)
+\item[readMAS1BQualityBitMaskMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readMAS1B}}}
+\item[readMAG1BQualityBitMaskMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{io.\allowbreak{}readMAG1B}}}
 \end{description}
 
 \subsection{\texttt{tNgfKernel}}
@@ -1546,6 +1585,13 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item bodyTorques: K = 1e4 vs one epoch, time ratio: measured 1.7802e+00, bound 60 --- \emph{budget 3x the expected \textasciitilde{}20; 5 repeats, median}
 \end{itemize}
+\item[accommodationDeprecatedRelativeSpeed] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}accommodation}}}
+\item[partialsDeprecatedRho] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}partials}}}
+\item[partialsDeprecatedVrelBody] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}partials}}}
+\item[partialsDeprecatedRadShadow] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}partials}}}
+\item[partialsDeprecatedTemperature] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}partials}}}
+\item[bodyTorquesDeprecatedBbody] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}bodyTorques}}}
+\item[assembleDeprecatedCentreOfMass] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}assemble}}}
 \end{description}
 
 \subsection{\texttt{tNgfMex}}
@@ -1603,6 +1649,7 @@
 \item single-epoch kernel: compiled / MATLAB chain (median of 5 x 200): measured 4.2501e-01, bound 1.0
 \item single-epoch compiled kernel, absolute cost per epoch: measured 1.0870e+03, bound 10000 us --- \emph{smoke ceiling, not a claim; 901.8 us measured on the CI runner 2026-09-08, MATLAB chain 4149.6 us}
 \end{itemize}
+\item[singleEpochDeprecatedCentreOfMass] {\small\emph{contract \textperiodcentered\ \texttt{kernel.\allowbreak{}singleEpoch}}} --- 'CentreOfMass' became 'CentreOfMass\_m' (readability review 2026-12-05, A-011): the old name warns once, gives the bitwise result of the new one, and is refused together with it.
 \end{description}
 
 \subsection{\texttt{tNgfMirror}}
@@ -1724,6 +1771,8 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item DensityFactor 1.3: drag / (1.3 x drag) - 1: measured ---, bound 1e-14 --- \emph{linear in the species densities; a few products' rounding}
 \end{itemize}
+\item[modelTorqueT0Contract] {\small\emph{contract \textperiodcentered\ \texttt{Model}}} --- torque TAKES 'T0\_K' AS accel AND evaluate DO (until 1.1.0 it had no such option, so its transient walls always started from the steady state at the call's first epoch): the torque from given walls is evaluate's, bitwise, and differs from the steady start (5 K warmer walls: 1.2e-7 N m of thermal torque on this arc, measured 2026-12-05).
+\item[modelInfoNamesContract] {\small\emph{contract \textperiodcentered\ \texttt{Model}}} --- RENAMED INFO FIELDS (1.1.0) and their deprecated old names, with the same values: densityFactor (densityScale), nSources (sources), torque's info.torque (its .drag .radiation .thermal), and partials' scalarParameters in 'WithRespectTo' order (analytic: the same, sorted). drag.density "exponential" without 'Exponential' is dependExponential (dependWeather until 1.1.0).
 \item[modelPartialsTransientCallStart] {\small\emph{precision \textperiodcentered\ \texttt{Model}}} --- Under transient walls the temperature at epoch k is the arc's history, not a function of the state at k, so d a\_k / d r\_k must not depend on where the call started (review MODEL-N-2: 11 \% at an eclipse edge when the whole arc was shifted through the walls' integration). Same epoch, two call starts. The bound is \textasciitilde{}6x the central difference's own truncation (1.6e-7, by h/4): the step h = eps\textasciicircum{}(1/3) x the call's median \textbar{}r\textbar{} differs between the two calls.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item partials at one epoch, transient walls, call starting there vs 29 epochs earlier (r): measured ---, bound 1e-6 rel --- \emph{the walls held: no thermal part, no history}
@@ -1770,6 +1819,8 @@
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item attributeRevolutions, 2x revolutions / 1x: measured 6.9127e-01, bound 4 --- \emph{linear would be 2}
 \end{itemize}
+\item[perRevolutionPeriodAliasContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}perRevolution}}} --- 'Period\_s' is the deprecated alias of 'OrbitPeriod\_s' (syntheticPair's name): it warns and gives the same table, bitwise.
+\item[attributeRevolutionsMaxVifAliasContract] {\small\emph{contract \textperiodcentered\ \texttt{app.\allowbreak{}attributeRevolutions}}} --- 'MaxVif' is the deprecated alias of 'VifMax' (fitCalibration's name for the same gate).
 \end{description}
 
 \subsection{\texttt{tNgfSensor}}
@@ -1777,6 +1828,7 @@
 
 \begin{description}[leftmargin=1em,style=nextline,itemsep=2pt,font=\normalfont\ttfamily\small]
 \item[ElectrostaticContract] {\small\emph{contract \textperiodcentered\ \texttt{sensor.\allowbreak{}Electrostatic}}}
+\item[ElectrostaticRotationAlias] {\small\emph{contract \textperiodcentered\ \texttt{sensor.\allowbreak{}Electrostatic}}} --- 'Rotation' was renamed 'RotationBodyToSensor' in 1.1.0 ('Rotation' means another rotation in env.wind and env.magneticField, and a switch in AtomInterferometer): the old name still works, warns with its own identifier, and builds the same sensor, bitwise.
 \item[ElectrostaticReference] {\small\emph{reference \textperiodcentered\ \texttt{sensor.\allowbreak{}Electrostatic}}} --- COUPLING IS KINEMATICS, so it is checked against kinematics and not against the same formula written a second time. A point rigidly attached at dr in the body frame sits at R(t) dr in the inertial frame; its inertial acceleration is the second derivative of that, and resolved back into the body frame it must be exactly what the sensor computes. The rotation is ANALYTIC -- a fixed axis whose rate ramps, so both the centrifugal and the Euler term are non-zero -- which leaves the second difference with only its own O(dt\textasciicircum{}2) truncation instead of the attitude product's noise.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item proof-mass coupling vs a twice-differentiated analytic rotation: measured 1.9272e-06, bound 1e-5 --- \emph{a centred second difference truncates at (omega dt)\textasciicircum{}2/12 \textasciitilde{} 3e-7 here; the bound is the oracle's error, not the model's}
@@ -1830,6 +1882,7 @@
 \item the CRN-filtered reading is linear in the acceleration: measured 4.9792e-15, bound bound --- \emph{one convolution, linear by construction; the bound is computed: three Nf-term dot products, ten times their rounding each}
 \end{itemize}
 \item[AtomInterferometerContract] {\small\emph{contract \textperiodcentered\ \texttt{sensor.\allowbreak{}AtomInterferometer}}}
+\item[AtomInterferometerRotationAlias] {\small\emph{contract \textperiodcentered\ \texttt{sensor.\allowbreak{}AtomInterferometer}}} --- 'Rotation' was renamed 'Coriolis' in 1.1.0 (everywhere else 'Rotation' is a matrix): the old name still works, warns with its own identifier, and builds the same instrument, bitwise.
 \item[AtomInterferometerReference] {\small\emph{reference \textperiodcentered\ \texttt{sensor.\allowbreak{}AtomInterferometer}}} --- IDENTITY IS THE ORACLE: for a CONSTANT acceleration the triangular weighting has unit sum, so the phase must be exactly k\_eff a T\textasciicircum{}2 -- the textbook result, and the thing that would break first if the kernel were normalised wrongly.
 \begin{itemize}[leftmargin=1.2em,itemsep=0pt,topsep=1pt]\small
 \item constant acceleration gives exactly k\_eff a T\textasciicircum{}2: measured 1.7239e-16, bound 1e-15 --- \emph{the kernel is normalised to unit sum, so a constant passes through untouched}
