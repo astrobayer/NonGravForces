@@ -5149,7 +5149,7 @@ ScaleApriori & 3x3 & double & - & Values of the entries not estimated; default e
 Quadratic & 1x1 & logical & - & Estimate K2 per axis; default false \\
 Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate"; or one lsqvce.Noise or lsqvce.Noise law, declared for every axis \\
 NBoot & 1x1 & double & - & Bootstrap replicates, 0 for none, 1 refused; below 20 it warns (fewReplicates); default 200 \\
-Seed & 1x1 & double & - & Bootstrap seed; default 0 \\
+Seed & 1x1 & double & - & Bootstrap seed, and under 'Noise' "estimate" the seed of lsqvce's trace probes (TraceSeed); default 0 \\
 VifMax & 1x1 & double & - & VIF gate for a row with several model columns; default 10 \\
 MinWeightFraction & 1x1 & double & - & Minimum-data gate of observability; default 0.5 \\
 Jumps & 1xJ & int64 & ns & Epochs of steps in the bias (int64 ns past 2000-01-01 12:00:00 GPS, as Span), one Heaviside column each, filtered like the basis; default none \\

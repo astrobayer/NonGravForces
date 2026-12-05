@@ -6,6 +6,23 @@ measurements, run ids); this file says what changed for a user. Versions follow 
 
 ## 1.1.0 (2026-12-05, MINOR)
 
+- Numerics review of 1.0.0 (2026-12-04/05). Results that move:
+  - SOLAARS-CF (the `precise` preset's shadow) maps the Earth's oblateness with the exact WGS-84 silhouette
+    along the spin axis (`'SpinAxis'`); the ecliptic-normal stretch was up to 8.5 km off, +-1.2 s per shadow
+    edge. Against ACT1B the shadow exit now sits within -0.8..+0.2 s on the along- and cross-track axes.
+  - Transient walls (`standard`, `precise`) take the absorbed flux linearly between epochs instead of holding
+    it (a dt/2 lag, 5 s at 10 s steps). The January 2020 regression baseline moves by at most 0.22 sigma.
+  - `app.fitCalibration`: the single-arc uncertainty comes from a spectral bootstrap (sigmas calibrated to
+    0.85-1.25 of the true scatter, the drift test's size 0.04); held scale entries carry NaN covariance; the
+    quadratic term carries its sigma; under `'Noise', "estimate"` the `'Seed'` also pins lsqvce's trace
+    probes, so the estimate is reproducible (two identical calls differed by ~1e-11).
+  - `app.densityInversion` iterates under a computed accommodation (biased 0.2-1.4 % before).
+  - `app.DynamicsSource`: wall temperatures on their own grid (`'ThermalStep_s'`, 5 s); `Model.partials`
+    holds the wall temperatures; `sensor.AtomInterferometer` exact triangle taps; `sensor.DragFree` prewarped.
+  - `env.earthRadiance` (Knocke) takes latitude from the ITRS pole (`'RotationItrsToGcrs'`), <= 6e-12 m/s^2.
+  - Refused now instead of silently wrong: a query across a leap second in `io.spaceWeather` (crashed),
+    non-convex plates (now shadowed correctly), negative species densities, complex inputs, invalid density
+    drivers, malformed Swarm/GROOPS files, backward L1B epochs, and more (HANDOVER Part I).
 - Readability review of 1.0.0 (2026-12-05). Renames, each with the old name kept as a deprecated alias that
   warns (`NonGravForces:<unit>:deprecatedName`) until 2.0.0:
   - `NonGravForces.fetchCatalog` is `NonGravForces.dataCatalog` (it never fetched); its `'Pool'` is

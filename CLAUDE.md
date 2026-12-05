@@ -179,7 +179,15 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-12-01, release 1.0.0 and two unreleased PRs)
+## 5. Current status (2026-12-05, release 1.1.0)
+
+- **2026-12-05, release 1.1.0 (MINOR: the numerics and readability reviews, #170-#175):** version, Contents, README, CHANGELOG.
+  `app.fitCalibration`'s `'Seed'` now pins lsqvce's VCE trace probes (`TraceSeed`) under `'Noise' "estimate"`: unseeded, lsqvce draws
+  them from a shuffled private stream (its documented contract), and two identical calls differed by ~3e-11 in scale; asserted in
+  fitCalibrationRobustness (fault-injected). Tutorial 04 quotes the measured shadow edges. Release measurements on the OWNER'S HOST
+  (owner: not on A8): **baseline PASSED at 1.1.0** (C S_xx 0.003 / S_zz 0.220 / worst bias 0.187 sigma, D 0.004 / 0.090 / 0.194);
+  the benchmark is O-75 (5), PARKED by the owner, so auditPackage's one warning (benchmark measured at 1.0.0) stands. ☑ fast tier
+  487/487, Code Analyzer 0. **Merging this PR is the release** (release.yml tags it).
 
 - **2026-12-05, the readability review fixed (owner: "Fix all the findings and investigate items outside the review"):** every finding of the
   readability review of 284757c (15 High, 23 Medium, ~120 Low) by seven groups, then one pass over the callers. Numbers bitwise unchanged
