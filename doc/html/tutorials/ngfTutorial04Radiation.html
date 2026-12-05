@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 4 - Sunlight, shadow and Earth radiation</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial04Radiation.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -141,7 +141,7 @@ fprintf(<span class="string">'%d epochs from %s GPS, %.0f s\n'</span>, numel(t),
 </pre>
 <h2 id="2">Step 2 - The Sun and the Moon</h2>
 <p>
-<tt>referenceSystem.geocentricBodyState("sun", epoch)</tt> returns the Earth -&gt; Sun position and velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset uses it and only the precise preset reads DE440. The ecliptic normal, needed by SOLAARS-CF, is r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane - decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above about 70 deg it stays in sunlight.</p>
+<tt>referenceSystem.geocentricBodyState("sun", epoch)</tt> returns the Earth -&gt; Sun position and velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset uses it and only the precise preset reads DE440. The ecliptic normal (SOLAARS-CF no longer reads it, 2026-12-04) is r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane - decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above about 70 deg it stays in sunlight.</p>
 <pre class="codeinput">[rs, vs] = referenceSystem.geocentricBodyState(<span class="string">"sun"</span>, ep);
 rm = referenceSystem.geocentricBodyState(<span class="string">"moon"</span>, ep);
 en = cross(rs, vs, 1); en = en ./ vecnorm(en);
@@ -159,7 +159,7 @@ fprintf(<span class="string">'Sun at %.5f au, Moon at %.0f km; beta angle %.2f .
 <ul>
 <li>"cylindrical": 0 or 1, the shadow of a cylinder - no penumbra at all;</li>
 <li>"conical" (the standard preset): two discs, the Sun's and the Earth's, overlapping (Montenbruck &amp; Gill 2000, 3.4.2) - a geometric penumbra of a few seconds;</li>
-<li>"solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow wider and its edge softer. It needs the ecliptic normal.</li>
+<li>"solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow wider and its edge softer. It maps the oblateness along the Earth's spin axis.</li>
 </ul>
 </div>
 <p>Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within about 1 s, the conical model's entry about 4 s late (CLAUDE.md, PR #129).</p>
@@ -187,7 +187,7 @@ legend(models, <span class="string">'Location'</span>, <span class="string">'sou
 <pre class="codeoutput">model           nu &lt; 0.99    nu &lt; 0.01   penumbra
 cylindrical         750 s        750 s        0 s
 conical             742 s        758 s       16 s
-solaarsCF           713 s        768 s       55 s
+solaarsCF           713 s        769 s       56 s
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial04Radiation_01.png" alt=""> <h2 id="4">Step 4 - The Moon's shadow</h2>
 <p>With <tt>'Moon'</tt> the factor also includes a lunar eclipse (always geometric-conical) and multiplies the Earth's and the Moon's factors; <tt>info.moon</tt> is the lunar factor alone. Lunar eclipses of a LEO satellite are rare and short - the option exists (<tt>srp.lunarEclipse</tt>), the presets leave it off. On this arc:</p>
@@ -351,7 +351,7 @@ fprintf('%d epochs from %s GPS, %.0f s\n', numel(t), string(datetime(ep.day(1) +
 % |referenceSystem.geocentricBodyState("sun", epoch)| returns the Earth -> Sun position and
 % velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by
 % 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset
-% uses it and only the precise preset reads DE440. The ecliptic normal, needed by SOLAARS-CF, is
+% uses it and only the precise preset reads DE440. The ecliptic normal (SOLAARS-CF no longer reads it, 2026-12-04) is
 % r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane -
 % decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above
 % about 70 deg it stays in sunlight.
@@ -372,7 +372,7 @@ fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(v
 %   (Montenbruck & Gill 2000, 3.4.2) - a geometric penumbra of a few seconds;
 % * "solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the
 %   Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow
-%   wider and its edge softer. It needs the ecliptic normal.
+%   wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 %
 % Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
 % the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within
