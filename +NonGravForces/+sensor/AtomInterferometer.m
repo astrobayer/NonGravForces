@@ -1,8 +1,8 @@
 classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %ATOMINTERFEROMETER Cold-atom interferometer: phase = k_eff a T^2, with dead time, rotation and the 2 pi ambiguity.
 %
-%   s = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, axis)
-%   s = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, axis, 'Rotation', true, 'SampleRate', 10)
+%   s = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, beam)
+%   s = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, beam, 'Coriolis', true, 'SampleRate', 10)
 %   y = s.observe(dyn);  [J, names] = s.partials(dyn);  asd = s.noiseModel(f)
 %
 %   WHAT A MACH-ZEHNDER ATOM INTERFEROMETER READS is a phase, not an
@@ -17,15 +17,14 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   acceleration, which is why an atom interferometer on a satellite needs the
 %   attitude rate as an input and not only the acceleration.
 %
-%   v_at IS THE VELOCITY OF THE ATOM CLOUD RELATIVE TO THE INSTRUMENT, in the body
-%   frame -- its launch velocity and the residual of its release, millimetres to
-%   centimetres per second -- and NOT the orbital velocity. Satellite and atoms
-%   share the orbital velocity, so it cancels from the phase. Until 2026-09-15
-%   the field was called `velocity`, the demo fed it 7.6 km/s, and this toolbox
-%   recorded an apparent 16.7 m/s^2 that no instrument would see (HANDOVER LP-C,
-%   finding F6). At 1.1 mrad/s, 1 mm/s of atom velocity is an apparent 2.2e-6
-%   m/s^2, still seven times a 3e-7 drag: the term remains essential, at the
-%   right size.
+%   v_at IS THE VELOCITY OF THE ATOM CLOUD RELATIVE TO THE INSTRUMENT, in m/s in
+%   the body frame -- its launch velocity and the residual of its release,
+%   typically 1e-3 to 1e-2 m/s -- and NOT the orbital velocity. Satellite and
+%   atoms share the orbital velocity, so it cancels from the phase; fed the
+%   orbital 7.6 km/s, the phase would read an apparent 16.7 m/s^2 that no
+%   instrument sees. At 1.1 mrad/s, 1e-3 m/s of atom velocity is an apparent
+%   2.2e-6 m/s^2, still seven times a 3e-7 drag: the term remains essential, at
+%   the right size.
 %
 %   ONE: THE PHASE IS AN AVERAGE, NOT A SAMPLE. The pulse sequence responds to
 %   a(t) through a triangular sensitivity of half-width T about the mirror pulse,
@@ -36,9 +35,8 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   which is the identity the reference test asserts -- and the gain at a
 %   frequency f is the continuous sinc^2(f T) to within the grid: measured
 %   2026-12-04 at T = 0.5 s and 1 s on a 10 Hz grid, 4.1e-5 relative at 0.05 Hz
-%   and 1.0e-3 at 0.25 Hz (the taps 1 - |k|/(h + 1) used until then had half-
-%   width T + 1/fs and were 2.1e-2 and 4.2e-2 off at 0.25 Hz). A triangle that
-%   fits inside one cell (T <= 1/(2 fs)) is the sample itself.
+%   and 1.0e-3 at 0.25 Hz. A triangle that fits inside one cell
+%   (T <= 1/(2 fs)) is the sample itself.
 %
 %   TWO: DEAD TIME. The instrument is blind between cycles. A measurement exists
 %   only once per cycle time, and `y.mask` is true only on those epochs and only
@@ -62,13 +60,14 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %                                D2 line is 4 pi / 780.24 nm = 1.610e7 rad/m
 %   T       1x1   double  s      Interrogation time (half the pulse separation), > 0
 %   cycle   1x1   double  s      Cycle time, >= 2 T. The dead time is cycle - 2 T
-%   axis    3x1   double  -      Raman beam direction in the body frame; normalised on entry
+%   beam    3x1   double  -      Raman beam direction in the body frame; normalised on entry
 %
 % NAME-VALUE ARGUMENTS
 %   Name         Size  Type     Units      Description
 %   ----         ----  ----     -----      -----------
-%   Rotation     1x1   logical  -          Include the Coriolis phase; default false. When true,
-%                                          dyn must carry .omega and .atomVelocity
+%   Coriolis     1x1   logical  -          Include the Coriolis phase; default false. When true,
+%                                          dyn must carry .omega and .atomVelocity.
+%                                          Deprecated alias 'Rotation' (warns; removed in 2.0.0)
 %   SampleRate   1x1   double   Hz         Sample rate of dyn, > 0; default 1. Sets the grid the
 %                                          triangular weighting and the cycle are counted on
 %   PhaseBias    1x1   double   rad        Additive phase offset; default 0
@@ -76,11 +75,24 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   PhaseAsd     1x1   double   rad/rtHz   White phase noise floor; default 1e-3
 %   Name         1x1   string   -          Instrument label; default "atomInterferometer"
 %
+% PROPERTIES (read-only)
+%   Name         Size  Units     Description
+%   ----         ----  -----     -----------
+%   kEff         1x1   rad/m     effective wave vector
+%   T_s          1x1   s         interrogation time
+%   cycle_s      1x1   s         cycle time
+%   beam         3x1   -         unit Raman beam direction, body frame
+%   useRotation  1x1   -         logical: the Coriolis phase is included ('Coriolis')
+%   phaseBias    1x1   rad       additive phase offset
+%   gainError    1x1   -         relative error of k_eff T^2
+%   phaseAsd     1x1   rad/rtHz  white phase noise floor
+%   name, axes ("beam"), sampleRate [Hz]   see sensor.Sensor
+%
 % METHODS
-%   y          = observe(obj, dyn)     dyn: .a 3xK body [m/s^2]; when 'Rotation', .omega 3xK
+%   y          = observe(obj, dyn)     dyn: .a 3xK body [m/s^2]; with 'Coriolis', .omega 3xK
 %                                      [rad/s] and .atomVelocity 3xK [m/s], the atom cloud
 %                                      relative to the instrument, body frame.
-%                                      dyn.velocity (retired 2026-09-15) is refused.
+%                                      dyn.velocity (a retired field name) is refused.
 %                                      y: .value 1xK full phase [rad], .mask 1xK,
 %                                      .frame "beam", .epoch (dyn.epoch if given, else []),
 %                                      .info (.wrapped .fringe .weighted .coriolis
@@ -93,14 +105,16 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   n          = numParameters(obj)    2
 %
 % ERRORS
-%   NonGravForces:AtomInterferometer:inputShape   axis or dyn.a has the wrong size, or noiseModel's
-%                                                 f_Hz is not positive and finite
+%   NonGravForces:AtomInterferometer:inputShape   beam or dyn.a has the wrong size, dyn.omega or
+%                                                 dyn.atomVelocity is not 3xK like dyn.a, or
+%                                                 noiseModel's f_Hz is not positive and finite
 %   NonGravForces:AtomInterferometer:inputRange   kEff <= 0, T <= 0, cycle < 2T, SampleRate <= 0,
-%                                                 PhaseAsd < 0, or the axis has zero length
+%                                                 PhaseAsd < 0, or the beam has zero length
 %   NonGravForces:AtomInterferometer:inputDyn     dyn lacks a, or lacks omega/atomVelocity when
-%                                                 'Rotation' is on, or their epoch counts differ, or
-%                                                 it carries the retired field velocity
+%                                                 'Coriolis' is on, or it carries the retired field
+%                                                 velocity
 %   NonGravForces:AtomInterferometer:numericNaN   an input contains NaN or Inf
+%   WARNINGS: NonGravForces:AtomInterferometer:deprecatedName  the deprecated alias 'Rotation' was used
 %
 % REFERENCES
 %   Kasevich M., Chu S. (1991) Phys. Rev. Lett. 67:181 (the pulse sequence);
@@ -113,6 +127,8 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   HANDOVER.md Part G LP-7 (WP-29).
 %
 % EXAMPLE
+%   t = (0:2999) / 10;                                          % 300 s at 10 Hz
+%   aBody = [1e-7 * sin(2 * pi * t / 5400); 3e-8 * ones(1, 3000); zeros(1, 3000)];
 %   s = NonGravForces.sensor.AtomInterferometer(1.610e7, 0.5, 2, [1; 0; 0], 'SampleRate', 10);
 %   y = s.observe(struct('a', aBody));
 %   phaseAtCycles = y.value(y.mask);        % one reading per cycle, nothing between
@@ -133,13 +149,14 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
         phaseAsd (1,1) double = 1e-3
     end
     methods
-        function obj = AtomInterferometer(kEff, T, cycle, axis, options)
+        function obj = AtomInterferometer(kEff, T, cycle, beam, options)
             arguments
                 kEff (1,1) double = 1.610e7
                 T (1,1) double = 0.5
                 cycle (1,1) double = 2
-                axis double = [1; 0; 0]
-                options.Rotation (1,1) logical = false
+                beam double = [1; 0; 0]
+                options.Coriolis logical {mustBeScalarOrEmpty} = logical([])
+                options.Rotation logical {mustBeScalarOrEmpty} = logical([])
                 options.SampleRate (1,1) double = 1
                 options.PhaseBias (1,1) double = 0
                 options.GainError (1,1) double = 0
@@ -147,9 +164,9 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
                 options.Name (1,1) string = "atomInterferometer"
             end
             unit = "AtomInterferometer";
-            n = axis(:);
+            n = beam(:);
             if ~isequal(size(n), [3 1])
-                NonGravForces.fail(unit, "inputShape", "axis must be 3x1, the Raman beam direction in the body frame -> got %s", mat2str(size(axis)));
+                NonGravForces.fail(unit, "inputShape", "beam must be 3x1, the Raman beam direction in the body frame -> got %s", mat2str(size(beam)));
             end
             if any(~isfinite([kEff; T; cycle; n; options.SampleRate; options.PhaseBias; options.GainError; options.PhaseAsd]))
                 NonGravForces.fail(unit, "numericNaN", "a constructor argument contains NaN/Inf -> screen the instrument parameters before building it");
@@ -158,7 +175,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
                 NonGravForces.fail(unit, "inputRange", "kEff, T and 'SampleRate' must be positive and 'PhaseAsd' non-negative -> got %g, %g, %g, %g", kEff, T, options.SampleRate, options.PhaseAsd);
             end
             if norm(n) == 0
-                NonGravForces.fail(unit, "inputRange", "the beam axis has zero length -> it has no direction to project the acceleration on");
+                NonGravForces.fail(unit, "inputRange", "the beam has zero length -> it has no direction to project the acceleration on");
             end
             if cycle < 2 * T
                 NonGravForces.fail(unit, "inputRange", "the cycle time %g s is shorter than the interrogation 2T = %g s -> a sequence cannot finish before it ends; the dead time is cycle - 2T and cannot be negative", cycle, 2 * T);
@@ -167,7 +184,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
             obj.T_s = T;
             obj.cycle_s = cycle;
             obj.beam = n / norm(n);
-            obj.useRotation = options.Rotation;
+            obj.useRotation = localCoriolis(options);
             obj.phaseBias = options.PhaseBias;
             obj.gainError = options.GainError;
             obj.phaseAsd = options.PhaseAsd;
@@ -179,14 +196,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
         function y = observe(obj, dyn)
             %OBSERVE The interferometer phase for the given true dynamics.
             [a, w, vel, K] = obj.checkDyn(dyn);
-            [aw, valid] = obj.weight(obj.beam' * a);
-            cor = zeros(1, K);
-            if obj.useRotation
-                % -2 <n, omega x v_at>: a rotating instrument reads the atoms' transverse velocity as an
-                % acceleration. It goes through the SAME weighting, because it is part of the
-                % acceleration the sequence integrates, not a correction applied afterwards.
-                cor = obj.weight(-2 * (obj.beam' * cross(w, vel)));
-            end
+            [aw, cor, valid] = obj.weightedAccel(a, w, vel, K);
             gain = (1 + obj.gainError) * obj.kEff * obj.T_s^2;
             phase = obj.phaseBias + gain * (aw + cor);
             mask = valid & obj.cycleMask(K);
@@ -202,35 +212,45 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
         function [J, names] = partials(obj, dyn)
             %PARTIALS d(phase)/d([phaseBias; gainError]), Kx2. Both enter linearly.
             [a, w, vel, K] = obj.checkDyn(dyn);
-            aw = obj.weight(obj.beam' * a);
-            cor = zeros(1, K);
-            if obj.useRotation
-                cor = obj.weight(-2 * (obj.beam' * cross(w, vel)));
-            end
+            [aw, cor] = obj.weightedAccel(a, w, vel, K);
             J = [ones(K, 1), (obj.kEff * obj.T_s^2 * (aw + cor))'];
             names = ["phaseBias", "gainError"];
         end
 
-        function S = noiseModel(obj, f_Hz)
+        function asd = noiseModel(obj, f_Hz)
             %NOISEMODEL Phase ASD, 1xN. White to the cycle rate; above it there is no measurement.
             f = f_Hz(:)';
             if isempty(f) || any(f <= 0) || any(~isfinite(f))
                 NonGravForces.fail("AtomInterferometer", "inputShape", "f_Hz must be positive and finite -> the ASD is not defined at or below zero frequency");
             end
-            S = obj.phaseAsd * ones(1, numel(f));
-            S(f > 1 / (2 * obj.cycle_s)) = Inf;   % beyond the Nyquist of the cycle rate nothing is measured
+            asd = obj.phaseAsd * ones(1, numel(f));
+            asd(f > 1 / (2 * obj.cycle_s)) = Inf;   % beyond the Nyquist of the cycle rate nothing is measured
         end
 
         function n = numParameters(~)
+            %NUMPARAMETERS The number of calibration parameters, 2: phaseBias and gainError.
             n = 2;
         end
     end
 
     methods (Access = private)
+        function [aw, cor, valid] = weightedAccel(obj, a, w, vel, K)
+            %WEIGHTEDACCEL The weighted acceleration along the beam and, with 'Coriolis', the weighted Coriolis term.
+            % -2 <n, omega x v_at>: a rotating instrument reads the atoms' transverse velocity as an
+            % acceleration. It goes through the SAME weighting, because it is part of the
+            % acceleration the sequence integrates, not a correction applied afterwards.
+            [aw, valid] = obj.weight(obj.beam' * a);
+            cor = zeros(1, K);
+            if obj.useRotation
+                cor = obj.weight(-2 * (obj.beam' * cross(w, vel)));
+            end
+        end
+
         function [a, w, vel, K] = checkDyn(obj, dyn)
+            %CHECKDYN The acceleration and, with 'Coriolis', the body rate and the atom velocity; their shapes.
             unit = "AtomInterferometer";
             if ~isstruct(dyn) || ~isscalar(dyn) || ~isfield(dyn, 'a')
-                NonGravForces.fail(unit, "inputDyn", "dyn must be a 1x1 struct with field a (3xK) -> and with omega and atomVelocity when 'Rotation' is on");
+                NonGravForces.fail(unit, "inputDyn", "dyn must be a 1x1 struct with field a (3xK) -> and with omega and atomVelocity when 'Coriolis' is on");
             end
             a = dyn.a;
             if ~ismatrix(a) || size(a, 1) ~= 3
@@ -241,15 +261,15 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
             if isfield(dyn, 'velocity')
                 % Refused, not ignored: a caller still passing the orbital velocity under the old name
                 % would otherwise get a phase without the Coriolis term and no sign of why.
-                NonGravForces.fail(unit, "inputDyn", "dyn.velocity was retired on 2026-09-15 -> pass dyn.atomVelocity, the atom cloud's velocity RELATIVE TO THE INSTRUMENT (mm/s to cm/s), not the orbital velocity, which atoms and instrument share");
+                NonGravForces.fail(unit, "inputDyn", "dyn.velocity was retired on 2026-09-15 -> pass dyn.atomVelocity, the atom cloud's velocity RELATIVE TO THE INSTRUMENT in m/s (typically 1e-3 to 1e-2), not the orbital velocity, which atoms and instrument share");
             end
             if obj.useRotation
                 if ~all(isfield(dyn, {'omega', 'atomVelocity'}))
-                    NonGravForces.fail(unit, "inputDyn", "'Rotation' is on, so dyn needs omega and atomVelocity (3xK each) -> the Coriolis phase is -2 k_eff T^2 <n, omega x v_at> and neither term is optional");
+                    NonGravForces.fail(unit, "inputDyn", "'Coriolis' is on, so dyn needs omega and atomVelocity (3xK each) -> the Coriolis phase is -2 k_eff T^2 <n, omega x v_at> and neither term is optional");
                 end
                 w = dyn.omega; vel = dyn.atomVelocity;
                 if ~isequal(size(w), [3 K]) || ~isequal(size(vel), [3 K])
-                    NonGravForces.fail(unit, "inputDyn", "dyn.omega and dyn.atomVelocity must be 3x%d to match dyn.a -> got %s and %s", K, mat2str(size(w)), mat2str(size(vel)));
+                    NonGravForces.fail(unit, "inputShape", "dyn.omega and dyn.atomVelocity must be 3x%d to match dyn.a -> got %s and %s", K, mat2str(size(w)), mat2str(size(vel)));
                 end
             end
             if any(~isfinite([a(:); w(:); vel(:)]))
@@ -260,22 +280,21 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
         function [out, valid] = weight(obj, x)
             %WEIGHT The triangular sensitivity of the pulse sequence, normalised to unit sum.
             % Half-width T, integrated over each sample's cell [(k - 1/2), (k + 1/2)]/fs: the tap of
-            % sample k is the area of the triangle inside its cell. Until 2026-12-04 the taps were
-            % 1 - |k|/(h + 1), a triangle of half-width T + 1/fs, 2.1e-2 off sinc^2(f T) at 0.25 Hz
-            % (T = 0.5 s, 10 Hz); the cell integral is 1.0e-3 off there, half of what the sampled
-            % 1 - |k|/h leaves (2.1e-3), and it needs no integer T fs. The normalisation is what
-            % makes a constant acceleration give back exactly k_eff a T^2.
+            % sample k is the area of the triangle inside its cell. The cell integral is 1.0e-3 off
+            % sinc^2(f T) at 0.25 Hz (T = 0.5 s, 10 Hz), half of what the sampled 1 - |k|/h leaves
+            % (2.1e-3), and it needs no integer T fs. The normalisation is what makes a constant
+            % acceleration give back exactly k_eff a T^2.
             K = numel(x);
-            T = obj.T_s * obj.sampleRate;          % half-width in samples, not necessarily an integer
-            h = ceil(T + 0.5) - 1;                 % the last cell the triangle reaches into
+            halfWidth = obj.T_s * obj.sampleRate;  % the triangle's half-width in SAMPLES, not necessarily an integer
+            h = ceil(halfWidth + 0.5) - 1;         % the last cell the triangle reaches into
             valid = true(1, K);
             if h < 1
                 out = x;                       % the triangle lies inside one sample's cell: it IS a sample
                 return
             end
             k = -h:h;
-            lo = max(min(k - 0.5, T), -T); hi = max(min(k + 0.5, T), -T);   % each cell clipped to [-T, T]
-            ker = triArea(hi, T) - triArea(lo, T);
+            lo = max(min(k - 0.5, halfWidth), -halfWidth); hi = max(min(k + 0.5, halfWidth), -halfWidth);   % each cell clipped to the triangle
+            ker = triArea(hi, halfWidth) - triArea(lo, halfWidth);
             ker = ker / sum(ker);
             out = conv(x, ker, 'same');
             if K <= 2 * h
@@ -294,7 +313,21 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
     end
 end
 
-function F = triArea(t, T)
-%TRIAREA Antiderivative of the unit triangle max(0, 1 - |t|/T) on [-T, T], zero at t = 0.
-F = t - sign(t) .* t.^2 / (2 * T);
+function F = triArea(t, halfWidth)
+%TRIAREA Antiderivative of the unit triangle max(0, 1 - |t|/halfWidth) on [-halfWidth, halfWidth], zero at t = 0.
+F = t - sign(t) .* t.^2 / (2 * halfWidth);
+end
+
+function tf = localCoriolis(options)
+%LOCALCORIOLIS 'Coriolis', or its deprecated alias 'Rotation' (warned); false when neither is given.
+tf = options.Coriolis;
+if ~isempty(options.Rotation)
+    warning("NonGravForces:AtomInterferometer:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'Coriolis'");
+    if isempty(tf)
+        tf = options.Rotation;
+    end
+end
+if isempty(tf)
+    tf = false;
+end
 end

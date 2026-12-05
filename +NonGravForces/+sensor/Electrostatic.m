@@ -4,8 +4,11 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %   s = NonGravForces.sensor.Electrostatic(bias, S, dr)                       % CRN-filtered, 10 Hz input
 %   s = NonGravForces.sensor.Electrostatic(bias, S, dr, "crn", 'OutputRate', 1) % as ACT1B: 1 Hz samples
 %   s = NonGravForces.sensor.Electrostatic(bias, S, dr, [])                   % unfiltered, any rate
-%   s = NonGravForces.sensor.Electrostatic(bias, S, dr, kernel, 'Rotation', R, 'SampleRate', fs)
+%   s = NonGravForces.sensor.Electrostatic(bias, S, dr, kernel, 'RotationBodyToSensor', R, 'SampleRate', fs)
 %   y = s.observe(dyn);  [J, names] = s.partials(dyn);  asd = s.noiseModel(f)
+%
+%   The bias, scale and offset are positional here; sensor.DragFree takes its bias
+%   as the name-value 'Bias'.
 %
 %   WHAT AN ELECTROSTATIC ACCELEROMETER READS. Its proof mass sits at a point
 %   that is never exactly the satellite's centre of mass, and the satellite
@@ -48,16 +51,17 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %
 %   THE GRAVITY GRADIENT TERM IS NOT COMPUTED HERE, and its absence is not an
 %   approximation this class makes quietly. T = d(g)/d(r) needs a gravity field,
-%   and this toolbox models no gravity at all (HANDOVER D.7 C4): one authority
-%   per fact, and that authority is elsewhere. A caller who has T passes it in
-%   `dyn.gravityGradient` and it enters exactly where the equation above puts
-%   it; a caller who does not gets the other three terms and a `info.gradient`
+%   and this toolbox models no gravity at all: one authority per fact, and that
+%   authority is elsewhere. A caller who has T passes it in `dyn.gravityGradient`,
+%   in the BODY frame (rotate a GCRS gradient first: R' T_gcrs R for R body ->
+%   GCRS), and it enters exactly where the equation above puts it; a caller who
+%   does not gets the other three terms and a `info.gradient`
 %   of "none" saying so. For GRACE-FO's few-hundred-micrometre offset the term
 %   is of order 1e-12 m/s^2 and is usually left out, but that is the caller's
 %   judgement to make with a number, not this class's to make by omission.
 %
-%   THE DEFAULT FILTER IS THE L1B CRN KERNEL, AND IT IS NOT BUILT HERE (N-04,
-%   owner ruling 2026-10-14). L1B accelerations are the 10 Hz ACT1A stream
+%   THE DEFAULT FILTER IS THE L1B CRN KERNEL, AND IT IS NOT BUILT HERE. L1B
+%   accelerations are the 10 Hz ACT1A stream
 %   through the CRN low-pass of the GRACE L1B ATBD (Wu et al. 2006, App. B), and
 %   a model compared against them must go through the same filter or the
 %   comparison is between two different bandwidths. The kernel's one authority
@@ -90,47 +94,65 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %                                   [] = no filter
 %
 % NAME-VALUE ARGUMENTS
-%   Name         Size  Type    Units       Description
-%   ----         ----  ----    -----       -----------
-%   Rotation     3x3   double  -           Body -> accelerometer frame; default eye(3)
-%   SampleRate   1x1   double  Hz          Rate of dyn; must equal a CRN kernel's fs; default 10
-%   OutputRate   1x1   double  Hz          Rate of y: every (SampleRate/OutputRate)-th filtered
-%                                          sample from the first, an integer ratio; default
-%                                          'SampleRate' (no sampling). 1 reproduces ACT1B's rate
-%   NoiseAsd     3x1   double  m/s^2/rtHz  White floor per axis; default [1e-10; 1e-9; 1e-10],
-%                                          the GRACE-FO order with the cross-track axis ten
-%                                          times worse (Kornfeld et al. 2019)
-%   NoiseCorner  1x1   double  Hz          Below it the ASD rises as 1/f; default 5e-3
-%   Name         1x1   string  -           Instrument label; default "electrostatic"
+%   Name                  Size  Type    Units       Description
+%   ----                  ----  ----    -----       -----------
+%   RotationBodyToSensor  3x3   double  -           Body -> accelerometer frame; default eye(3).
+%                                                   Deprecated alias 'Rotation' (warns; removed in 2.0.0)
+%   SampleRate            1x1   double  Hz          Rate of dyn; must equal a CRN kernel's fs; default 10
+%   OutputRate            1x1   double  Hz          Rate of y: every (SampleRate/OutputRate)-th filtered
+%                                                   sample from the first, an integer ratio; default []
+%                                                   = 'SampleRate' (no sampling). 1 reproduces ACT1B's rate
+%   NoiseAsd              3x1   double  m/s^2/rtHz  White floor per axis; default [1e-10; 1e-9; 1e-10],
+%                                                   the GRACE-FO order with the cross-track axis ten
+%                                                   times worse (Kornfeld et al. 2019)
+%   NoiseCorner           1x1   double  Hz          Below it the ASD rises as 1/f; default 5e-3
+%   Name                  1x1   string  -           Instrument label; default "electrostatic"
+%
+% PROPERTIES (read-only)
+%   Name          Size  Units       Description
+%   ----          ----  -----       -----------
+%   bias          3x1   m/s^2       additive bias, accelerometer frame
+%   scale         3x3   -           scale matrix S
+%   dr_m          3x1   m           proof-mass offset from the CoM, body frame
+%   rotation      3x3   -           body -> accelerometer frame ('RotationBodyToSensor')
+%   kernel        1xL   -           FIR taps ([] = no filter)
+%   kernelSource  1x1   -           "crn ACC" | "crn <preset>" | "user" | "none"
+%   outputRate    1x1   Hz          rate of y
+%   noiseAsd      3x1   m/s^2/rtHz  white floor per axis
+%   noiseCorner   1x1   Hz          1/f corner of the noise model
+%   name, axes, sampleRate [Hz]     see sensor.Sensor
 %
 % METHODS
-%   y          = observe(obj, dyn)     dyn: .a 3xK body, .omega 3xK body, .omegaDot 3xK body,
+%   y          = observe(obj, dyn)     dyn (every field in the BODY frame): .a 3xK [m/s^2],
+%                                      .omega 3xK [rad/s], .omegaDot 3xK [rad/s^2],
 %                                      .epoch (1xK s, datetime, or a referenceSystem epoch with
 %                                      .day/.sec; REQUIRED with a CRN kernel, optional otherwise),
-%                                      optional .gravityGradient 3x3xK.
-%                                      y: .value 3xM (accelerometer frame, M = ceil(K/stride)),
+%                                      optional .gravityGradient 3x3xK [1/s^2], BODY frame.
+%                                      y: .value 3xM [m/s^2] (accelerometer frame, M = ceil(K/stride)),
 %                                      .mask 3xM logical, .frame, .epoch (sampled like .value),
 %                                      .info (.K, .filtered, .kernel "crn ACC" | "crn <preset>" |
 %                                      "user" | "none", .edgeSamples, .outputStride, .gradient
 %                                      "none" | "supplied", .provenance)
 %   [J, names] = partials(obj, dyn)    d(y)/d(theta), (3M)x15, theta = [bias; S(:); dr].
 %                                      Row (k-1)*3+i is axis i of epoch k: axis fastest
-%   asd        = noiseModel(obj, f_Hz) 3xN one-sided amplitude spectral density
+%   asd        = noiseModel(obj, f_Hz) 3xN one-sided amplitude spectral density [m/s^2/rtHz]
 %   n          = numParameters(obj)    15
-%   S          = Electrostatic.skew(v) static: the 3x3 matrix with S w = v x w
+%   W          = Electrostatic.skew(v) static: the 3x3 matrix with W w = v x w
 %
 % ERRORS
-%   NonGravForces:Electrostatic:inputShape   an argument or a dyn field has the wrong size, 'OutputRate'
+%   NonGravForces:Electrostatic:inputShape   an argument or a dyn field has the wrong size (dyn.omega or
+%                                            dyn.omegaDot not 3xK like dyn.a included), 'OutputRate'
 %                                            does not divide 'SampleRate' by a whole number, 'NoiseAsd'
 %                                            is negative, or noiseModel's f_Hz is not positive and finite
 %   NonGravForces:Electrostatic:inputKernel  the kernel is empty-summed, of even length, not a vector,
 %                                            text other than "crn", a struct without .F/.fs, or a
 %                                            CRN kernel whose .fs differs from 'SampleRate'
 %   NonGravForces:Electrostatic:depMissing   "crn" asked for and timeSeriesPreparation is not on the path
-%   NonGravForces:Electrostatic:inputDyn     dyn lacks a, omega or omegaDot, or their epoch counts differ;
-%                                            with a CRN kernel: dyn.epoch missing, of the wrong length
-%                                            or type, or not on the kernel's grid
+%   NonGravForces:Electrostatic:inputDyn     dyn is not a 1x1 struct with a, omega and omegaDot; with a CRN
+%                                            kernel: dyn.epoch missing, of the wrong length or type, or
+%                                            not on the kernel's grid
 %   NonGravForces:Electrostatic:numericNaN   an input contains NaN or Inf
+%   WARNINGS: NonGravForces:Electrostatic:deprecatedName  the deprecated alias 'Rotation' was used
 %
 % REFERENCES
 %   Montenbruck O., Gill E. (2000) Satellite Orbits, sect. 3.7 (specific force at
@@ -144,17 +166,20 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %   Kornfeld R. et al. (2019) J. Spacecraft Rockets 56:931 (noise floor).
 %
 % EXAMPLE
-%   % 10 Hz dynamics through the L1B CRN kernel, sampled at 1 Hz like ACT1B:
+%   % 300 s of synthetic 10 Hz dynamics through the L1B CRN kernel, sampled at 1 Hz like ACT1B
+%   % (needs timeSeriesPreparation on the path for the kernel):
+%   t10Hz_s = (0:2999) / 10;
+%   aBody = [1e-7 * sin(2 * pi * t10Hz_s / 5400); 3e-8 * ones(1, 3000); 2e-8 * ones(1, 3000)];
+%   w = repmat([0; 1.1e-3; 0], 1, 3000);  wdot = zeros(3, 3000);   % Earth-pointing: once per orbit
 %   s = NonGravForces.sensor.Electrostatic([1e-6; -3e-6; 2e-7], diag([1.05 0.96 1.01]), ...
 %           [2e-4; 0; -1e-4], "crn", 'OutputRate', 1);
-%   dyn = struct('a', aBody, 'omega', w, 'omegaDot', wdot, 'epoch', t10Hz_s);
-%   y = s.observe(dyn);
-%   r = timeSeriesPreparation.qc.residuals(measured', y.value', 'Whitening', "highpass", 'Window', 601);
+%   y = s.observe(struct('a', aBody, 'omega', w, 'omegaDot', wdot, 'epoch', t10Hz_s));
+%   valid = y.value(:, y.mask(1, :));      % 1 Hz samples clear of the kernel's 70.3 s edges
 %
 % See also timeSeriesPreparation.crnKernel, NonGravForces.sensor.Sensor, timeSeriesPreparation.qc.residuals, NonGravForces.app.calibrate, referenceSystem.angularVelocityFromRotationRate.
 %
 % KEYWORDS accelerometer electrostatic bias scale factor centre of mass offset calibration
-% Created 2026-09-08 by Claude Opus 5 (Anthropic); CRN default kernel (N-04) 2026-10-14 by Claude (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); CRN default kernel 2026-10-14 by Claude (Anthropic).
     properties (SetAccess = private)
         bias (3,1) double = zeros(3, 1)
         scale (3,3) double = eye(3)
@@ -173,57 +198,26 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
                 S double = eye(3)
                 dr double = zeros(3, 1)
                 kernel = "crn"
-                options.Rotation double = eye(3)
+                options.RotationBodyToSensor double = []
+                options.Rotation double = []
                 options.SampleRate (1,1) double {mustBePositive, mustBeFinite} = 10
-                options.OutputRate (1,1) double = NaN
+                options.OutputRate double {mustBeScalarOrEmpty} = []
                 options.NoiseAsd double = [1e-10; 1e-9; 1e-10]
                 options.NoiseCorner (1,1) double {mustBePositive} = 5e-3
                 options.Name (1,1) string = "electrostatic"
             end
-            unit = "Electrostatic";
-            b = bias(:);
-            if ~isequal(size(b), [3 1])
-                NonGravForces.fail(unit, "inputShape", "bias must be 3x1 -> got %s", mat2str(size(bias)));
-            end
-            if isvector(S) && numel(S) == 3
-                S = diag(S(:));                 % a 3x1 is the diagonal, as timeSeriesPreparation.qc.residuals also accepts
-            end
-            if ~isequal(size(S), [3 3])
-                NonGravForces.fail(unit, "inputShape", "S must be 3x3 or 3x1 (its diagonal) -> got %s", mat2str(size(S)));
-            end
-            d = dr(:);
-            if ~isequal(size(d), [3 1])
-                NonGravForces.fail(unit, "inputShape", "dr must be 3x1 -> got %s", mat2str(size(dr)));
-            end
-            if ~isequal(size(options.Rotation), [3 3])
-                NonGravForces.fail(unit, "inputShape", "'Rotation' must be 3x3 -> got %s", mat2str(size(options.Rotation)));
-            end
+            rotation = localRotation(options);
+            [b, S, d, asd] = localCheckArgs(bias, S, dr, rotation, options.NoiseAsd);
             [k, src] = NonGravForces.sensor.Electrostatic.resolveKernel(kernel, options.SampleRate);
-            outRate = options.OutputRate;
-            if isnan(outRate), outRate = options.SampleRate; end
-            stride = options.SampleRate / outRate;
-            if ~(isfinite(stride) && stride >= 1 && abs(stride - round(stride)) <= 1e-9 * stride)
-                NonGravForces.fail(unit, "inputShape", "'OutputRate' must divide 'SampleRate' (%g Hz) by a whole number -> got %g Hz", options.SampleRate, outRate);
-            end
-            if ~isempty(k)
-                if ~isvector(kernel) || mod(numel(k), 2) ~= 1
-                    NonGravForces.fail(unit, "inputKernel", "the filter kernel must be a vector of ODD length so it has a centre sample -> got %s", mat2str(size(kernel)));
-                end
-                if ~all(isfinite(k)) || sum(k) == 0
-                    NonGravForces.fail(unit, "inputKernel", "the filter kernel must be finite and must not sum to zero -> a zero-sum kernel removes the signal this sensor measures");
-                end
-            end
-            asd = options.NoiseAsd(:);
-            if ~isequal(size(asd), [3 1]) || any(asd < 0)
-                NonGravForces.fail(unit, "inputShape", "'NoiseAsd' must be 3x1 and non-negative -> got %s", mat2str(size(options.NoiseAsd)));
-            end
-            if any(~isfinite([b; S(:); d; options.Rotation(:); asd]))
-                NonGravForces.fail(unit, "numericNaN", "a constructor argument contains NaN/Inf -> screen the calibration before building the sensor");
+            outRate = localOutputRate(options.OutputRate, options.SampleRate);
+            localCheckKernel(kernel, k);
+            if any(~isfinite([b; S(:); d; rotation(:); asd]))
+                NonGravForces.fail("Electrostatic", "numericNaN", "a constructor argument contains NaN/Inf -> screen the calibration before building the sensor");
             end
             obj.bias = b;
             obj.scale = S;
             obj.dr_m = d;
-            obj.rotation = options.Rotation;
+            obj.rotation = rotation;
             obj.kernel = k;
             obj.kernelSource = src;
             obj.outputRate = outRate;
@@ -252,7 +246,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
         end
 
         function [J, names] = partials(obj, dyn)
-            %PARTIALS d(reading)/d(bias, scale, proof-mass offset), (3K)x15, axis fastest.
+            %PARTIALS d(reading)/d(bias, scale, proof-mass offset), (3M)x15 with M the output samples, axis fastest.
             [a, w, wd, K, T] = obj.checkDyn(dyn);
             aSensed = obj.sensedAcceleration(a, w, wd, T);
             aAf = obj.rotation * aSensed;                      % 3xK, what the scale multiplies
@@ -304,16 +298,17 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
                 "scale_13", "scale_23", "scale_33", "dr_x", "dr_y", "dr_z"];
         end
 
-        function S = noiseModel(obj, f_Hz)
+        function asd = noiseModel(obj, f_Hz)
             %NOISEMODEL One-sided amplitude spectral density, 3xN: white above the corner, 1/f below.
             f = f_Hz(:)';
             if isempty(f) || any(f <= 0) || any(~isfinite(f))
                 NonGravForces.fail("Electrostatic", "inputShape", "f_Hz must be positive and finite -> the ASD is not defined at or below zero frequency");
             end
-            S = obj.noiseAsd .* sqrt(1 + (obj.noiseCorner ./ f).^2);
+            asd = obj.noiseAsd .* sqrt(1 + (obj.noiseCorner ./ f).^2);
         end
 
         function n = numParameters(~)
+            %NUMPARAMETERS The number of calibration parameters, 15: bias (3), scale (9), offset (3).
             n = 15;
         end
     end
@@ -331,7 +326,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
             end
             K = size(a, 2);
             if ~isequal(size(w), [3 K]) || ~isequal(size(wd), [3 K])
-                NonGravForces.fail(unit, "inputDyn", "dyn.omega and dyn.omegaDot must be 3x%d to match dyn.a -> got %s and %s", K, mat2str(size(w)), mat2str(size(wd)));
+                NonGravForces.fail(unit, "inputShape", "dyn.omega and dyn.omegaDot must be 3x%d to match dyn.a -> got %s and %s", K, mat2str(size(w)), mat2str(size(wd)));
             end
             T = [];
             if isfield(dyn, 'gravityGradient') && ~isempty(dyn.gravityGradient)
@@ -471,19 +466,82 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
     end
 
     methods (Static)
-        function S = skew(v)
-            %SKEW The 3x3 matrix with S w = v x w.
-            S = [0, -v(3), v(2); v(3), 0, -v(1); -v(2), v(1), 0];
+        function skewMat = skew(v)
+            %SKEW The 3x3 matrix with skewMat w = v x w.
+            skewMat = [0, -v(3), v(2); v(3), 0, -v(1); -v(2), v(1), 0];
         end
     end
 
     methods (Static, Access = private)
-        function S = skewPages(v)
+        function skewMat = skewPages(v)
             %SKEWPAGES skew of every column of a 3xK array, as 3x3xK pages.
             K = size(v, 2);
             z = zeros(1, 1, K);
             x = reshape(v(1, :), 1, 1, K); y = reshape(v(2, :), 1, 1, K); w = reshape(v(3, :), 1, 1, K);
-            S = [z, -w, y; w, z, -x; -y, x, z];
+            skewMat = [z, -w, y; w, z, -x; -y, x, z];
         end
     end
+end
+
+function rotation = localRotation(options)
+%LOCALROTATION 'RotationBodyToSensor', or its deprecated alias 'Rotation' (warned); eye(3) when neither is given.
+rotation = options.RotationBodyToSensor;
+if ~isempty(options.Rotation)
+    warning("NonGravForces:Electrostatic:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'RotationBodyToSensor'");
+    if isempty(rotation)
+        rotation = options.Rotation;
+    end
+end
+if isempty(rotation)
+    rotation = eye(3);
+end
+end
+
+function [b, S, d, asd] = localCheckArgs(bias, S, dr, rotation, noiseAsd)
+%LOCALCHECKARGS The sizes of the calibration arguments, the rotation and the noise floor; a 3x1 S is its diagonal.
+unit = "Electrostatic";
+b = bias(:);
+if ~isequal(size(b), [3 1])
+    NonGravForces.fail(unit, "inputShape", "bias must be 3x1 -> got %s", mat2str(size(bias)));
+end
+if isvector(S) && numel(S) == 3
+    S = diag(S(:));                 % a 3x1 is the diagonal, as timeSeriesPreparation.qc.residuals also accepts
+end
+if ~isequal(size(S), [3 3])
+    NonGravForces.fail(unit, "inputShape", "S must be 3x3 or 3x1 (its diagonal) -> got %s", mat2str(size(S)));
+end
+d = dr(:);
+if ~isequal(size(d), [3 1])
+    NonGravForces.fail(unit, "inputShape", "dr must be 3x1 -> got %s", mat2str(size(dr)));
+end
+if ~isequal(size(rotation), [3 3])
+    NonGravForces.fail(unit, "inputShape", "'RotationBodyToSensor' must be 3x3 -> got %s", mat2str(size(rotation)));
+end
+asd = noiseAsd(:);
+if ~isequal(size(asd), [3 1]) || any(asd < 0)
+    NonGravForces.fail(unit, "inputShape", "'NoiseAsd' must be 3x1 and non-negative -> got %s", mat2str(size(noiseAsd)));
+end
+end
+
+function outRate = localOutputRate(outputRate, sampleRate)
+%LOCALOUTPUTRATE 'OutputRate', or 'SampleRate' when it is [] (or NaN); it must divide 'SampleRate' by a whole number.
+outRate = outputRate;
+if isempty(outRate) || isnan(outRate), outRate = sampleRate; end
+stride = sampleRate / outRate;
+if ~(isfinite(stride) && stride >= 1 && abs(stride - round(stride)) <= 1e-9 * stride)
+    NonGravForces.fail("Electrostatic", "inputShape", "'OutputRate' must divide 'SampleRate' (%g Hz) by a whole number -> got %g Hz", sampleRate, outRate);
+end
+end
+
+function localCheckKernel(kernel, k)
+%LOCALCHECKKERNEL A filter kernel has a centre sample and does not remove the signal.
+if isempty(k)
+    return
+end
+if ~isvector(kernel) || mod(numel(k), 2) ~= 1
+    NonGravForces.fail("Electrostatic", "inputKernel", "the filter kernel must be a vector of ODD length so it has a centre sample -> got %s", mat2str(size(kernel)));
+end
+if ~all(isfinite(k)) || sum(k) == 0
+    NonGravForces.fail("Electrostatic", "inputKernel", "the filter kernel must be finite and must not sum to zero -> a zero-sum kernel removes the signal this sensor measures");
+end
 end

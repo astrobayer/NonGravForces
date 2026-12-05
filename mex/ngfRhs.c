@@ -1150,12 +1150,15 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
     }
     mul33(Rb, aB, aG);
     if (pt != NULL) {
+        /* the exponential density models neither composition nor temperature: env.density returns both as
+           NaN, and so do the diagnostics (the evaluation above holds them at 0) */
+        int modelled = (S->density != NGF_DENS_EXPONENTIAL);
         for (i = 0; i < 3; i++) {
             pt->aD[i] = FdSum[i] / mass; pt->aR[i] = FrSum[i] / mass; pt->aT[i] = FtSum[i] / mass;
             pt->vB[i] = vB[i]; pt->lla[i] = lla[i];
         }
-        pt->rho = rho; pt->Tgas = Tg; pt->nu = nu; pt->mass = mass; pt->fScale = fScale;
-        for (j = 0; j < NGF_SPECIES; j++) { pt->species[j] = sp[j]; }
+        pt->rho = rho; pt->Tgas = modelled ? Tg : NAN; pt->nu = nu; pt->mass = mass; pt->fScale = fScale;
+        for (j = 0; j < NGF_SPECIES; j++) { pt->species[j] = modelled ? sp[j] : NAN; }
         for (i = 0; i < 9; i++) { pt->Rb[i] = Rb[i]; }
     }
     return NGF_OK;
