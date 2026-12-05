@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 3 - The atmosphere: density, its observed scale and the wind</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial03Atmosphere.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -155,7 +155,7 @@ height above a SPHERE of the equatorial radius instead: 507.2 .. 510.4 km
 </pre>
 <h2 id="2">Step 2 - NRLMSISE-00 along the arc</h2>
 <p>
-<tt>env.density("msis00", epoch, lla, sw)</tt> evaluates NRLMSISE-00 (Picone et al. 2002) at every epoch. The drivers are read from the space-weather struct: the observed F10.7 of the previous day, its 81-day centred mean and the 7-element ap history; <tt>info.drivers</tt> shows what was used. Outputs: <tt>rho</tt> (1 x K, kg/m^3, total mass density, anomalous oxygen included), <tt>species</tt> (8 x K, number densities in 1/m^3, in the order of <tt>NonGravForces.const().speciesName</tt>) and <tt>T</tt> (2 x K, K: exospheric temperature and temperature at the satellite). The other backends, NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from sources that <tt>setupNonGravForces</tt> fetches; the loop below uses them when they are built and prints the refusal otherwise.</p>
+<tt>env.density("msis00", epoch, lla, sw)</tt> evaluates NRLMSISE-00 (Picone et al. 2002) at every epoch. The drivers are read from the space-weather struct: the observed F10.7 of the previous day, its 81-day centred mean and the 7-element ap history; <tt>info.drivers</tt> shows what was used. Outputs: <tt>rho</tt> (1 x K, kg/m^3, total mass density, anomalous oxygen included), <tt>species</tt> (8 x K, number densities in 1/m^3, in the order of <tt>NonGravForces.const().speciesName</tt>) and <tt>T</tt> (2 x K, K: exospheric temperature and temperature at the satellite). The other backends, NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from sources you place in the data pool (<tt>setupNonGravForces</tt> prints where from); the loop below uses them when they are built and prints the refusal otherwise.</p>
 <pre class="codeinput">[rho, sp, T, info] = NonGravForces.env.density(<span class="string">"msis00"</span>, ep, lla, sw);
 fprintf(<span class="string">'msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n'</span>, min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));
 fprintf(<span class="string">'drivers (%s): F10.7 %.1f sfu, F10.7A %.1f sfu, daily Ap %g\n'</span>, info.drivers.source, <span class="keyword">...</span>
@@ -175,8 +175,8 @@ grid <span class="string">on</span>, xlabel(<span class="string">'seconds since 
 </pre>
 <pre class="codeoutput">msis00: rho 3.249e-14 .. 5.058e-14 kg/m^3, exospheric T 763 K, T at h 763 K
 drivers (spaceWeather): F10.7 70.9 sfu, F10.7A 71.4 sfu, daily Ap 3
-msis21 is not available here: NonGravForces:density:depMissing
-dtm2020 is not available here: NonGravForces:density:depMissing
+msis21 / msis00 along the arc: mean 0.906
+dtm2020 / msis00 along the arc: mean 0.374
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_01.png" alt=""> <h2 id="3">Step 3 - Composition: which gas the satellite flies through</h2>
 <p>At GRACE-FO's height in solar minimum the air is mostly atomic oxygen and helium, not "air". The drag kernel works per species (each has its own thermal speed, so its own speed ratio), which is why the species matter, not just the total. Below: the mean number density of each species, its share of the mass (number density times molar mass over Avogadro's number) and the mean molar mass of the mixture.</p>
@@ -230,7 +230,7 @@ fprintf(<span class="string">'%-6s'</span>, <span class="string">'day'</span>); 
 hq = 420e3:5e3:560e3;
 eQ = referenceSystem.mjdToEpoch(repmat(58849.5, numel(hq), 1), <span class="string">"UTC"</span>);
 figure
-plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.low(1) S.high(1)], <span class="string">'o'</span>), grid <span class="string">on</span>
+plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.factorLow(1) S.factorHigh(1)], <span class="string">'o'</span>), grid <span class="string">on</span>
 xline(mean(lla(3, :)) / 1e3, <span class="string">'--'</span>, <span class="string">'GRACE-C'</span>);
 xlabel(<span class="string">'geodetic height (km)'</span>), ylabel(<span class="string">'factor on NRLMSISE-00'</span>), title(<span class="string">'Swarm density scale, 2020-01-01'</span>)
 legend(<span class="string">"S.at (log-linear in height)"</span>, <span class="string">"the bracket: A+C and B"</span>, <span class="string">'Location'</span>, <span class="string">'best'</span>)
@@ -283,7 +283,7 @@ the standard preset: drag.density msis00, drag.densityScale combined
 </pre>
 <h2 id="8">Step 8 - An independent check: GRACE-FO's own densities</h2>
 <p>TU Delft derives thermosphere densities from the GRACE-FO 1 (GRACE-C) accelerometer itself (ESA TOLEOS, 10 s); six hours of 2020-01-01 are committed. They are not the input of the scale above, so they test it: if Swarm's factor is right at GRACE-FO, the TOLEOS density over the NRLMSISE-00 density at the same positions should be close to <tt>C.at</tt> there. They are not expected to agree exactly - TOLEOS densities rest on their own aerodynamic model of the satellite, and the GRACE-FO offset of Step 6 is this very difference measured over years.</p>
-<pre class="codeinput">[eT, llaT, rhoT, auxT] = NonGravForces.io.readSwarmDensity(f(<span class="string">'samples'</span>, <span class="string">'toleos'</span>, <span class="string">'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'</span>));
+<pre class="codeinput">[eT, llaT, rhoT, auxT] = NonGravForces.io.readHapiDensity(f(<span class="string">'samples'</span>, <span class="string">'toleos'</span>, <span class="string">'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'</span>));
 use = find(auxT.valid); use = use(1:6:end);                           <span class="comment">% one record a minute</span>
 eU = referenceSystem.daySecondToEpoch([double(eT.day(use)) double(eT.sec(use))], <span class="string">"UTC"</span>);
 rhoM = NonGravForces.env.density(<span class="string">"msis00"</span>, eU, llaT(:, use), sw);
@@ -299,7 +299,7 @@ legend(<span class="string">"TOLEOS (accelerometer)"</span>, <span class="string
 <pre class="codeoutput">GRACE-C (GF_OPER_DNS1ACC_2_), 360 records: TOLEOS / msis00 = 0.461; the combined scale there 0.425; TOLEOS / scaled msis00 = 1.066
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_05.png" alt=""> <h2 id="9">Step 9 - The wind: the air co-rotates with the Earth</h2>
-<p>The drag acts along the velocity of the satellite RELATIVE TO THE GAS, not along its inertial velocity. The atmosphere co-rotates with the Earth, up to about 470 m/s at the equator, which turns the relative velocity by a few degrees cross-track. <tt>env.wind("corotation", ...)</tt> removes it as v - Rdot (R' r), with R and Rdot from the same <tt>referenceSystem</tt> rotation that made the GCRS state - never a hand-written omega x r, which would miss polar motion and the length of day. Inputs and outputs are GCRS, m and m/s. "hwm14" adds NRL's Horizontal Wind Model 14 (quiet-time winds of 40-80 m/s); it is compiled from sources <tt>setupNonGravForces</tt> fetches and is the precise preset's choice, so it is not used in this offline tutorial.</p>
+<p>The drag acts along the velocity of the satellite RELATIVE TO THE GAS, not along its inertial velocity. The atmosphere co-rotates with the Earth, up to about 470 m/s at the equator, which turns the relative velocity by a few degrees cross-track. <tt>env.wind("corotation", ...)</tt> removes it as v - Rdot (R' r), with R and Rdot from the same <tt>referenceSystem</tt> rotation that made the GCRS state - never a hand-written omega x r, which would miss polar motion and the length of day. Inputs and outputs are GCRS, m and m/s. "hwm14" adds NRL's Horizontal Wind Model 14 (quiet-time winds of 40-80 m/s); it is compiled from sources you place in the data pool and is the precise preset's choice, so it is not used in this offline tutorial.</p>
 <pre class="codeinput">[vrel, winfo] = NonGravForces.env.wind(<span class="string">"corotation"</span>, ep, r, v, <span class="string">'Eop'</span>, eop);
 turn = atan2d(vecnorm(cross(v, vrel)), dot(v, vrel));
 fprintf(<span class="string">'co-rotation removed: %.1f .. %.1f m/s; |v_rel| %.1f m/s against |v| %.1f m/s; direction turned by up to %.2f deg\n'</span>, <span class="keyword">...</span>
@@ -316,7 +316,7 @@ xlabel(<span class="string">'geodetic latitude (deg)'</span>), ylabel(<span clas
 [aF, iF] = NonGravForces.kernel.accommodation(<span class="string">"fixed"</span>, sp, T(2, :), <span class="string">'Alpha'</span>, 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation(<span class="string">"pilinski2010"</span>, sp, T(2, :));
 [aW, iW] = NonGravForces.kernel.accommodation(<span class="string">"walker2014"</span>, sp, T(2, :), <span class="string">'SurfaceMass_amu'</span>, 263.3223);
-[aS, iS] = NonGravForces.kernel.accommodation(<span class="string">"sesam"</span>, sp, T(2, :), <span class="string">'RelativeSpeed_ms'</span>, winfo.speed_m_s);
+[aS, iS] = NonGravForces.kernel.accommodation(<span class="string">"sesam"</span>, sp, T(2, :), <span class="string">'RelativeSpeed_m_s'</span>, winfo.speed_m_s);
 warning(ws);
 effW = aW.coverage + (1 - aW.coverage) .* aW.alphaSubstrate;
 effS = aS.coverage + (1 - aS.coverage) .* aS.alphaSubstrate;
@@ -401,7 +401,7 @@ fprintf('height above a SPHERE of the equatorial radius instead: %.1f .. %.1f km
 % (8 x K, number densities in 1/m^3, in the order of |NonGravForces.const().speciesName|) and
 % |T| (2 x K, K: exospheric temperature and temperature at the satellite). The other backends,
 % NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from
-% sources that |setupNonGravForces| fetches; the loop below uses them when they are built and
+% sources you place in the data pool (|setupNonGravForces| prints where from); the loop below uses them when they are built and
 % prints the refusal otherwise.
 [rho, sp, T, info] = NonGravForces.env.density("msis00", ep, lla, sw);
 fprintf('msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n', min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));
@@ -476,7 +476,7 @@ end
 hq = 420e3:5e3:560e3;
 eQ = referenceSystem.mjdToEpoch(repmat(58849.5, numel(hq), 1), "UTC");
 figure
-plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.low(1) S.high(1)], 'o'), grid on
+plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.factorLow(1) S.factorHigh(1)], 'o'), grid on
 xline(mean(lla(3, :)) / 1e3, 'REPLACE_WITH_DASH_DASH', 'GRACE-C');
 xlabel('geodetic height (km)'), ylabel('factor on NRLMSISE-00'), title('Swarm density scale, 2020-01-01')
 legend("S.at (log-linear in height)", "the bracket: A+C and B", 'Location', 'best')
@@ -532,7 +532,7 @@ fprintf('the standard preset: drag.density %s, drag.densityScale %s\n', opt.drag
 % NRLMSISE-00 density at the same positions should be close to |C.at| there. They are not
 % expected to agree exactly - TOLEOS densities rest on their own aerodynamic model of the
 % satellite, and the GRACE-FO offset of Step 6 is this very difference measured over years.
-[eT, llaT, rhoT, auxT] = NonGravForces.io.readSwarmDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
+[eT, llaT, rhoT, auxT] = NonGravForces.io.readHapiDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
 use = find(auxT.valid); use = use(1:6:end);                           % one record a minute
 eU = referenceSystem.daySecondToEpoch([double(eT.day(use)) double(eT.sec(use))], "UTC");
 rhoM = NonGravForces.env.density("msis00", eU, llaT(:, use), sw);
@@ -552,7 +552,7 @@ legend("TOLEOS (accelerometer)", "NRLMSISE-00", "NRLMSISE-00 x combined scale", 
 % it as v - Rdot (R' r), with R and Rdot from the same |referenceSystem| rotation that made the
 % GCRS state - never a hand-written omega x r, which would miss polar motion and the length of
 % day. Inputs and outputs are GCRS, m and m/s. "hwm14" adds NRL's Horizontal Wind Model 14
-% (quiet-time winds of 40-80 m/s); it is compiled from sources |setupNonGravForces| fetches and
+% (quiet-time winds of 40-80 m/s); it is compiled from sources you place in the data pool and
 % is the precise preset's choice, so it is not used in this offline tutorial.
 [vrel, winfo] = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop);
 turn = atan2d(vecnorm(cross(v, vrel)), dot(v, vrel));
@@ -577,7 +577,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, T(2, :), 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, T(2, :));
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, T(2, :), 'SurfaceMass_amu', 263.3223);
-[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_ms', winfo.speed_m_s);
+[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_m_s', winfo.speed_m_s);
 warning(ws);
 effW = aW.coverage + (1 - aW.coverage) .* aW.alphaSubstrate;
 effS = aS.coverage + (1 - aS.coverage) .* aS.alphaSubstrate;

@@ -34,7 +34,7 @@ fprintf('fringe integer       %d  (what the readout cannot tell you)\n', y.info.
 
 % Now switch the rotation on, at a GRACE-like attitude rate, with the atom cloud drifting at
 % 1 mm/s across the beam relative to the instrument (a release residual, stated here as an assumption).
-sr = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, [1; 0; 0], 'SampleRate', fs, 'Rotation', true);
+sr = NonGravForces.sensor.AtomInterferometer(kEff, T, cycle, [1; 0; 0], 'SampleRate', fs, 'Coriolis', true);
 omega = repmat([0; 0; 1.1e-3], 1, K);
 atomVel = repmat([0; 1e-3; 0], 1, K);
 yr = sr.observe(struct('a', aDrag, 'omega', omega, 'atomVelocity', atomVel));

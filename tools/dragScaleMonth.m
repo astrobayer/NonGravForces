@@ -31,7 +31,7 @@ function R = dragScaleMonth(options)
 %
 %   SWARM DENSITY SCALE (O-19, 2026-10-27): when the pool holds ESA's Swarm POD-only densities
 %   of the month (<Pool>/Swarm/DNSxPOD/<yyyy>/SW_OPER_DNS<x>POD_2_<yyyy-mm>.csv, fetched by
-%   NonGravForces.fetchCatalog row swarm), env.densityScale gives each day f = sum(rho_Swarm) /
+%   NonGravForces.dataCatalog row swarm), env.densityScale gives each day f = sum(rho_Swarm) /
 %   sum(rho_model) per satellite at Swarm's own positions. Three variants: the preset's drag times
 %   Swarm B's factor (~515 km, above GRACE-FO) and times A+C's (~450 km, below) -- exact, because the
 %   gas force is linear in the species densities -- and the Model option drag.densityScale "swarm",
@@ -53,7 +53,7 @@ function R = dragScaleMonth(options)
 %   of the month, so they are the extrapolable correction judged against the same ACT1B.
 %
 %   SPACE WEATHER AND EOP: the complete files in the pool (<Pool>/SpaceWeather/SW-All.csv,
-%   <Pool>/EOP/finals2000A.all, placed in the pool by the user, NonGravForces.fetchCatalog row eop) when
+%   <Pool>/EOP/finals2000A.all, placed in the pool by the user, NonGravForces.dataCatalog row eop) when
 %   they are there, else the committed 2019-09..2020-03 excerpts, which serve 2020-01 only. A month
 %   the chosen files do not cover is refused rather than evaluated with a held driver.
 %
@@ -112,7 +112,7 @@ end
 root = fileparts(fileparts(mfilename('fullpath')));
 monthDir = fullfile(options.Pool, "GRACEFO", "L1B", "RL04", extractBefore(options.Month, 5));
 if strlength(options.Pool) == 0 || ~isfolder(monthDir)
-    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.fetchCatalog row l1b)", monthDir);
+    NonGravForces.fail(unit, "dataMissing", "no DATAPOOL Level-1B year folder %s -> set DATAPOOL or pass 'Pool', and put the month's day archives there as downloaded (NonGravForces.dataCatalog row l1b)", monthDir);
 end
 eopFile = fullfile(options.Pool, "EOP", "finals2000A.all");
 swFile = fullfile(options.Pool, "SpaceWeather", "SW-All.csv");
@@ -128,7 +128,7 @@ mjd1 = juliandate(dateshift(m0, 'end', 'month') + caldays(1)) - 2400000.5;
 seen = sw.mjd(all(isfinite(sw.index.kp3h), 2) & isfinite(sw.index.f107Observed));   % observed rows, not predictions
 swSpan = [min(seen) max(seen)];
 if swSpan(1) > mjd0 || swSpan(2) < mjd1
-    NonGravForces.fail(unit, "dataMissing", "%s spans MJD %d..%d, the month needs %d..%d -> download the current file into the pool (NonGravForces.fetchCatalog), it must cover %s", ...
+    NonGravForces.fail(unit, "dataMissing", "%s spans MJD %d..%d, the month needs %d..%d -> download the current file into the pool (NonGravForces.dataCatalog), it must cover %s", ...
         swFile, swSpan(1), swSpan(2), mjd0, mjd1, options.Month);
 end
 fprintf('dragScaleMonth: space weather %s, EOP %s\n', swFile, eopFile);
@@ -193,10 +193,10 @@ swFiles = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(option
 haveSwarm = all(isfile(swFiles));
 S = [];
 if haveSwarm
-    S = NonGravForces.env.densityScale(swFiles, sw, 'Model', o.drag.density);
+    S = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.drag.density);
     % drag.densityScale "combined" (PR #120): Swarm's factor on its days, the driver scale (Offset 0) on the rest
     if haveDriver
-        C = NonGravForces.env.densityScale(swFiles, sw, 'Model', o.drag.density, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+        C = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.drag.density, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
         vName = [vName "drag.densityScale combined"];
         models{end + 1} = NonGravForces.Model(macro, o.set("drag.densityScale", "combined"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', C);
     end
@@ -273,14 +273,14 @@ for d = days
     if haveSwarm
         jd = find(S.day == ep.day(find(tf, 1)), 1);   % the GPS day; its first 18 s were dropped above
         aP = variants{1}{1}; iP = variants{1}{2};
-        fac = [S.high(jd), S.low(jd)];
+        fac = [S.factorHigh(jd), S.factorLow(jd)];
         for j = 1:2                               % the preset with its density scaled by fac(j)
             iS = iP; iS.drag = fac(j) * iP.drag;
             variants{nM + j} = {aP + (fac(j) - 1) * iP.drag, iS};
         end
         iM = variants{nM}{2};
         if haveDriver, nDriverEpochs = nDriverEpochs + nnz(C.source(e) == "driver"); end
-        swRows(end + 1, :) = {d, S.high(jd), S.low(jd), mean(iM.densityScale(keep)), mean(iM.lla(3, keep))}; %#ok<AGROW>
+        swRows(end + 1, :) = {d, S.factorHigh(jd), S.factorLow(jd), mean(iM.densityFactor(keep)), mean(iM.lla(3, keep))}; %#ok<AGROW>
     end
     for vv = 1:nV
         a = variants{vv}{1}; info = variants{vv}{2};

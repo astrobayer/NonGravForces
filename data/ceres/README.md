@@ -23,7 +23,7 @@ format was chosen so that `tools/pyxcheck/ceres_check.py` can read the same byte
 a standard-library parser. Reading back gave the source values bitwise.
 
 The full files are not committed. They are downloaded by the user into the data pool,
-`<DATAPOOL>/CERES/EBAF/` (`setupNonGravForces` prints where from; `NonGravForces.fetchCatalog`,
+`<DATAPOOL>/CERES/EBAF/` (`setupNonGravForces` prints where from; `NonGravForces.dataCatalog`,
 row `ceres`). Until 0.22 `setupNonGravForces` fetched them there when `'FetchData'` allowed it,
 and into this folder until 2026-11-08.
 

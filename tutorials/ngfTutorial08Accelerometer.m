@@ -59,7 +59,7 @@ fprintf('ACT1B: %d records; mean per axis [%.3e %.3e %.3e] m/s^2 (the instrument
 %
 % with |bias| (3x1, m/s^2, accelerometer frame), |S| (3x3, dimensionless; off-diagonal entries are
 % axis couplings, not a rotation), |dr| (3x1, m, the proof-mass offset from the centre of mass in
-% the body frame) and R the body-to-accelerometer rotation (|'Rotation'|, default identity: for
+% the body frame) and R the body-to-accelerometer rotation (|'RotationBodyToSensor'|, default identity: for
 % GRACE-FO ACT1B is given in the SRF). |kernel| [] means no filter; then any sample rate is
 % accepted (|'SampleRate'| 1 here). |observe(dyn)| takes a struct |dyn| with |a|, |omega| and
 % |omegaDot| (3 x K each, body frame) and returns |y.value| (3 x K) and a validity |y.mask|. With

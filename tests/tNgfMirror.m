@@ -183,7 +183,7 @@ classdef tNgfMirror < NgfTestCase
             for c = cases'
                 r = T(T.caseId == c, :); mm = tc.macro(char(r.body(1)));
                 fk = reshape([r.inx r.iny r.inz]', 3, [], 1);
-                [F, tau] = NonGravForces.kernel.assemble(fk, mm, 'CentreOfMass', [r.rcmx(1); r.rcmy(1); r.rcmz(1)]);
+                [F, tau] = NonGravForces.kernel.assemble(fk, mm, 'CentreOfMass_m', [r.rcmx(1); r.rcmy(1); r.rcmz(1)]);
                 wantF = [r.Fx(1); r.Fy(1); r.Fz(1)]; wantT = [r.Tx(1); r.Ty(1); r.Tz(1)];
                 wF = max(wF, max(abs(F - wantF)) / max(max(abs(wantF)), realmin));
                 wT = max(wT, max(abs(tau - wantT)) / max(max(abs(wantT)), realmin));
@@ -198,7 +198,7 @@ classdef tNgfMirror < NgfTestCase
                 mm = tc.macro(char(T.body(i)));
                 tau = NonGravForces.kernel.bodyTorques(mm, [T.rx(i); T.ry(i); T.rz(i)], ...
                     'GravityGradient', logical(T.gravityGradient(i)), 'Magnetic', logical(T.magnetic(i)), ...
-                    'B_body', [T.bx(i); T.by(i); T.bz(i)], 'Dipole_Am2', [T.mx(i); T.my(i); T.mz(i)], 'GM', T.gm(i));
+                    'Bbody_T', [T.bx(i); T.by(i); T.bz(i)], 'Dipole_Am2', [T.mx(i); T.my(i); T.mz(i)], 'GM', T.gm(i));
                 want = [T.tx(i); T.ty(i); T.tz(i)];
                 s = max(abs(want));
                 if s > 0

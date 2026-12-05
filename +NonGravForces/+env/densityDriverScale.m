@@ -3,9 +3,9 @@ function S = densityDriverScale(sw, cls, options)
 %
 %   S = NonGravForces.env.densityDriverScale(sw, cls)
 %   S = NonGravForces.env.densityDriverScale(sw, cls, 'Offset', -0.041)   % GRACE-FO's own level
-%   f = S.at(epoch, h_m)                        % 1xK factor on the model density
+%   f = S.at(epoch, h_m)          % 1xK factor; h_m GEODETIC height above WGS-84 [m], size only
 %
-%   The extrapolable counterpart of env.densityScale (HANDOVER O-19, step 4). env.densityScale
+%   The extrapolable counterpart of env.densityScale. env.densityScale
 %   measures the factor f = rho_observed / rho_msis00 per day from Swarm's densities and so
 %   exists only where Swarm flew; this unit PREDICTS it from drivers that exist for every date
 %   since 1951, with the regression tools/densityDriverFit.m selected by yearly blocked
@@ -22,15 +22,20 @@ function S = densityDriverScale(sw, cls, options)
 %   p      2 pi (day of year - 1) / 365.25 of the UTC day
 %   Fc     the centre of the square, the data set's mean Fbar
 %
+%   The symbols are the fields of S.coef: a0 = .a0, cF = .Fbar, cdF = .dF, cap = .ap,
+%   cs1 = .sinAnnual, cc1 = .cosAnnual, cs2 = .sinSemiannual, cc2 = .cosSemiannual,
+%   cQ = .FbarSq, Fc = .centre_sfu; offset = S.offset.
+%
 %   One factor per UTC day; it does not depend on height or local time (adding them did not
 %   lower the cross-validated error). log f peaks near Fbar ~ 99 sfu of F30 and falls on
 %   both sides: NRLMSISE-00 overestimates most at solar minimum (f ~ 0.5) and least at medium
-%   activity (f ~ 0.9). The coefficients are the fit of run 40676249479 ("F30 + season +
-%   square", trimmed days); 'Offset' adds a satellite's own level in log f, -0.041 for
-%   GRACE-FO 1 (its accelerometer densities read 4 % below Swarm's in the same years).
+%   activity (f ~ 0.9). The coefficients are the full fit "F30 + season + square" (trimmed
+%   days) of tools/densityDriverFit.m, its run recorded in S.coef.run; 'Offset' adds a
+%   satellite's own level in log f, -0.041 for GRACE-FO 1 (its accelerometer densities read
+%   4 % below Swarm's in the same years).
 %
 %   A Model applies S as its 'DensityScale' under Options drag.densityScale "driver"; under
-%   "combined" (the standard preset since 0.17.0) S is the 'Fallback' of env.densityScale and
+%   "combined" (the standard preset) S is the 'Fallback' of env.densityScale and
 %   serves the days without a Swarm factor.
 %
 % INPUT ARGUMENTS
@@ -41,12 +46,14 @@ function S = densityDriverScale(sw, cls, options)
 %                              (radio_flux_adjusted_observation.txt): the daily F30
 %
 % NAME-VALUE ARGUMENTS
-%   Name    Size  Type    Units  Description
-%   ----    ----  ----    -----  -----------
-%   Model   1x1   string  -      density backend the factor is for; only "msis00" (default), the
-%                                model the coefficients were fitted against
-%   Offset  1x1   double  log f  added to log f: a satellite's own level (default 0, Swarm's;
-%                                -0.041 for GRACE-FO 1, +0.036 CHAMP, +0.045 GRACE-A, run 40676249479)
+%   Name          Size  Type    Units  Description
+%   ----          ----  ----    -----  -----------
+%   DensityModel  1x1   string  -      density backend the factor is for; only "msis00" (default),
+%                                      the model the coefficients were fitted against
+%   Model         1x1   string  -      deprecated alias of DensityModel (since 1.1.0, removed in 2.0.0)
+%   Offset        1x1   double  log f  added to log f: a satellite's own level (default 0, Swarm's;
+%                                      -0.041 for GRACE-FO 1, +0.036 CHAMP, +0.045 GRACE-A, from the
+%                                      same fit)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -55,9 +62,9 @@ function S = densityDriverScale(sw, cls, options)
 %                              transcribed coefficients, .a0 .Fbar .dF .ap .sinAnnual .cosAnnual
 %                              .sinSemiannual .cosSemiannual .FbarSq .centre_sfu .run), .offset,
 %                              .drivers (function handle: epoch -> 8xK drivers in the order above),
-%                              .at (function handle: epoch struct (any scale), 1xK heights [m] ->
-%                              1xK factors; the heights are checked for size and otherwise unused),
-%                              .provenance
+%                              .at (function handle: epoch struct (any scale), 1xK GEODETIC heights
+%                              above WGS-84 [m] -> 1xK factors; the heights are checked for size and
+%                              otherwise unused), .provenance
 %
 % ACCURACY
 %   The regression's held-out error is 0.17-0.18 in log f per day (blocked CV by year 0.172,
@@ -68,21 +75,24 @@ function S = densityDriverScale(sw, cls, options)
 %   2008/2019 minima to the cycle-23 maximum) the square extrapolates and is not validated.
 %
 % ERRORS
-%   NonGravForces:densityDriverScale:inputModel   Model is not msis00
+%   NonGravForces:densityDriverScale:inputModel   DensityModel is not msis00, or it is given both as
+%                                                 DensityModel and as Model
 %   NonGravForces:densityDriverScale:inputFamily  sw is not the celestrak family, or cls not f30, or cls is the
 %                                                 flux not adjusted to 1 AU (.adjusted false)
 %   NonGravForces:densityDriverScale:dataDay      S.at at a UTC day whose 81 previous days of F30 or
 %                                                 whose Ap are not all in the files
 %   NonGravForces:densityDriverScale:inputRange   h not 1xK, one height per epoch
+%   WARNINGS
+%   NonGravForces:densityDriverScale:deprecatedName  'Model' passed (renamed DensityModel)
 %
 % REFERENCES
-%   HANDOVER O-19 (steps 1-3; the fit, its validation and the coefficient record of
-%   run 40676249479); Dudok de Wit, Bruinsma & Shibasaki (2014), J. Space Weather Space Clim.
+%   tools/densityDriverFit.m (the fit, its validation and the coefficient record; the runs are
+%   recorded in HANDOVER.md under O-19); Dudok de Wit, Bruinsma & Shibasaki (2014), J. Space Weather Space Clim.
 %   4, A06 (F30 as the better thermospheric proxy); Picone et al. (2002), J. Geophys. Res. 107(A12),
 %   1468 (NRLMSISE-00); March et al. (2019), Adv. Space Res. 63, 213-238 (TU Delft densities).
 %
 % EXAMPLE
-%   root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+%   root = fileparts(which('setupNonGravForces'));
 %   sw  = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   cls = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 %   S = NonGravForces.env.densityDriverScale(sw, cls);
@@ -95,12 +105,23 @@ function S = densityDriverScale(sw, cls, options)
 arguments
     sw (1,1) struct
     cls (1,1) struct
-    options.Model (1,1) string = "msis00"
+    options.DensityModel string {mustBeScalarOrEmpty} = string.empty
+    options.Model string {mustBeScalarOrEmpty} = string.empty
     options.Offset (1,1) double {mustBeFinite} = 0
 end
 unit = "densityDriverScale";
-if options.Model ~= "msis00"
-    NonGravForces.fail(unit, "inputModel", "the coefficients were fitted against msis00, not %s -> use drag.density msis00, or refit with tools/densityDriverFit.m 'Model'", options.Model);
+if ~isempty(options.Model)
+    if ~isempty(options.DensityModel)
+        NonGravForces.fail(unit, "inputModel", "the density model is given twice, as DensityModel and as its deprecated alias Model -> pass DensityModel only");
+    end
+    warning("NonGravForces:" + unit + ":deprecatedName", "'Model' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'DensityModel'");
+    options.DensityModel = options.Model;
+end
+if isempty(options.DensityModel)
+    options.DensityModel = "msis00";                   % the default
+end
+if options.DensityModel ~= "msis00"
+    NonGravForces.fail(unit, "inputModel", "the coefficients were fitted against msis00, not %s -> use drag.density msis00, or refit with tools/densityDriverFit.m 'Model'", options.DensityModel);
 end
 if ~isfield(sw, 'index') || ~isfield(sw.index, 'apDaily') || ~isfield(cls, 'index') || ~isfield(cls.index, 'f30')
     NonGravForces.fail(unit, "inputFamily", "sw must be io.spaceWeather of SW-All (celestrak) and cls of CLS's adjusted radio flux (f30) -> read the two files with io.spaceWeather");
@@ -119,13 +140,13 @@ beta = [c.Fbar; c.dF; c.ap; c.sinAnnual; c.cosAnnual; c.sinSemiannual; c.cosSemi
 mjdF = double(cls.mjd(:)); f30 = double(cls.index.f30(:));
 mjdA = double(sw.mjd(:)); ap = double(sw.index.apDaily(:));
 S.kind = "driver";
-S.model = options.Model;
+S.model = options.DensityModel;
 S.proxy = "F30";
 S.coef = c;
 S.offset = options.Offset;
 S.drivers = @(epoch) localDrivers(unit, mjdF, f30, mjdA, ap, c.centre_sfu, epoch);
 S.at = @(epoch, h) localAt(unit, mjdF, f30, mjdA, ap, c, beta, options.Offset, epoch, h);
-S.provenance = NonGravForces.provenance("env.densityDriverScale", 'Options', options);
+S.provenance = NonGravForces.provenance("env.densityDriverScale", 'Options', struct('Model', options.DensityModel, 'Offset', options.Offset));   % recorded under the names of 1.0
 end
 
 function f = localAt(unit, mjdF, f30, mjdA, ap, c, beta, offset, epoch, h)

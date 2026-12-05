@@ -51,7 +51,7 @@ classdef tNgfDataPool < NgfTestCase
                 "PoolMonths" "SwarmMonths" "DensityMonths" "Items" "Downloader"];
             for g = gone
                 tc.verifyErrorId(@() setupNonGravForces(g, "never", 'Save', false, 'Build', "never"), ...
-                    "setupNonGravForces:removedOption");
+                    "NonGravForces:setupNonGravForces:inputRemovedOption");
             end
             try
                 setupNonGravForces('FetchData', "never", 'PoolDays', strings(1, 0));
@@ -110,7 +110,7 @@ classdef tNgfDataPool < NgfTestCase
             d = dir(fullfile(year, '**', '*'));
             tc.verifyEqual(string({d(~[d.isdir]).name}), "gracefo_1B_2020-01-01_RL04.ascii.noLRI.tgz", ...
                 'a reader wrote into the product folder');
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyTrue(T.present(T.id == "l1b"));
             % a day without an archive is refused (gracefoReading >= 3.0; poolFiles:Missing before 3.0)
             tc.verifyError(@() gracefoReading.poolFiles("GRACEFO-L1B", "2020-01-02", 'DataPool', pool), ...
@@ -123,7 +123,7 @@ classdef tNgfDataPool < NgfTestCase
             % never writes it); the no-pool report itself is asserted on the catalogue, which renders it
             % for setup (dataPoolMetamorphic shows that setup prints the catalogue's report as it is).
             tc.environment("", "");
-            [~, expected] = NonGravForces.fetchCatalog();
+            [~, expected] = NonGravForces.dataCatalog();
             tc.verifyTrue(startsWith(expected, "Data (no pool set: setx DATAPOOL <folder>"));
             tc.verifyFalse(contains(expected, "[ok]"));
             if ~ispref('astrobayer', 'dataPool')
@@ -137,7 +137,81 @@ classdef tNgfDataPool < NgfTestCase
         end
     end
 
+    methods (Test, TestTags = {'contract', 'extended'})   % two full setups: ~13 s, too slow for the PR tier
+        function setupVerboseContract(tc)
+            % 'Verbose' false PRINTS NOTHING, THE MEX BUILD INCLUDED (until 1.1.0 the build lines were printed
+            % whatever 'Verbose' said). A gj_native.h that refuses to compile (NGF_GJTOOLBOX) makes the rhs
+            % target stale with its sources present, so "auto" tries to build it, fails at once and reports
+            % it; with 'Verbose' true the same call prints the attempt and the failure.
+            gj = string(tempname);
+            mkdir(gj);
+            tc.addTeardown(@() rmdir(gj, 's'));
+            localWrite(fullfile(gj, "gj_native.h"), '#error a header that refuses to compile (tNgfDataPool/setupVerboseContract)');
+            old = getenv('NGF_GJTOOLBOX');
+            tc.addTeardown(@() setenv('NGF_GJTOOLBOX', old));
+            setenv('NGF_GJTOOLBOX', char(gj));
+            check = NonGravForces.buildMex('Check', true, 'Target', "rhs");
+            tc.assumeTrue(check.sourcesPresent && ~check.upToDate, 'the rhs sources (the model sources) are not on this host');
+            info = [];
+            quiet = evalc('info = setupNonGravForces(''Verbose'', false, ''Build'', "auto", ''Save'', false);');
+            tc.verifyEqual(quiet, '', 'setup printed with Verbose false');
+            tc.verifyEqual(info.build([info.build.target] == "rhs").action, "failed");
+            loud = evalc('info = setupNonGravForces(''Verbose'', true, ''Build'', "auto", ''Save'', false);');
+            tc.verifyTrue(contains(loud, "setupNonGravForces: building MEX target rhs") && ...
+                contains(loud, "setupNonGravForces: building rhs failed"), loud);
+        end
+
+    end
+
+    methods (Test, TestTags = {'contract'})
+        function buildMexDeprecatedName(tc)
+            % THE OLD NAMES STILL WORK, WITH ONE WARNING (renamed 1.1.0, removed 2.0.0): the targets "msis" and
+            % "msis21" are the model ids "nrlmsise00" and "nrlmsis21", and 'Pool' is 'DataPool'; the report is
+            % the same bitwise and names the target by its id. 'Pool' and 'DataPool' together are refused.
+            pool = tc.freshPool();
+            for p = ["msis" "nrlmsise00"; "msis21" "nrlmsis21"]'
+                old = tc.verifyWarning(@() NonGravForces.buildMex('Check', true, 'Target', p(1)), 'NonGravForces:buildMex:deprecatedName');
+                new = NonGravForces.buildMex('Check', true, 'Target', p(2));
+                tc.verifyEqual(old, new, p(1));
+                tc.verifyEqual(new.target, p(2));
+            end
+            old = tc.verifyWarning(@() NonGravForces.buildMex('Check', true, 'Pool', pool), 'NonGravForces:buildMex:deprecatedName');
+            tc.verifyEqual(old, NonGravForces.buildMex('Check', true, 'DataPool', pool));
+            tc.verifyEqual([old.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
+            w = warning('off', 'NonGravForces:buildMex:deprecatedName');
+            restore = onCleanup(@() warning(w));
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Pool', pool, 'DataPool', pool), 'NonGravForces:buildMex:inputPool');
+        end
+    end
+
     methods (Test, TestTags = {'robustness'})
+        function buildMexPlainTarRobustness(tc)
+            % A MODEL SOURCE PLACED AS A PLAIN .tar IS READ like a .tgz: poolExtract opens .tar, and until
+            % 1.1.0 buildMex did not look for one, so the model read as absent. The four HWM14 files (dummy
+            % bytes: 'Check' only digests them) as hwm14.tar in one pool and as hwm14.tgz in another give the
+            % same files, the same digest, from the pool's cache.
+            old = getenv('NGF_HWM14');
+            tc.addTeardown(@() setenv('NGF_HWM14', old));
+            setenv('NGF_HWM14', '');
+            names = ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"];
+            stage = string(tempname);
+            mkdir(stage);
+            tc.addTeardown(@() rmdir(stage, 's'));
+            for n = names
+                localWrite(fullfile(stage, n), char("dummy " + n));
+            end
+            r = struct('tar', [], 'tgz', []);
+            for kind = ["tar" "tgz"]
+                pool = tc.freshPool();
+                mkdir(fullfile(pool, "ModelSources", "hwm14"));
+                tar(char(fullfile(pool, "ModelSources", "hwm14", "hwm14." + kind)), cellstr(names), char(stage));
+                r.(kind) = NonGravForces.buildMex('Check', true, 'Target', "hwm14", 'DataPool', pool);
+                tc.verifyTrue(r.(kind).sourcesPresent, "hwm14 placed as a ." + kind + " was not found");
+                tc.verifyTrue(startsWith(r.(kind).sourceDir, fullfile(pool, "cache")), r.(kind).sourceDir);
+            end
+            tc.verifyEqual(r.tar.sourceDigest, r.tgz.sourceDigest, 'the .tar and the .tgz hold the same files');
+        end
+
         function dataPoolRobustness(tc)
             pref = tc.privatePreference();
             % blanks are no name; surrounding blanks are not part of a name; inner ones are
@@ -170,7 +244,7 @@ classdef tNgfDataPool < NgfTestCase
             % docs/DATA_POOL.md: sections 1-5 are the convention (headings checked here; sections 4 and 5
             % are the plan of 2026-11-29's text, the same in every repository), and section 6 lists every
             % catalogue id with the catalogue's folder, source, files, owner and licence -- so the
-            % document and NonGravForces.fetchCatalog cannot drift apart unnoticed (the plan's D3).
+            % document and NonGravForces.dataCatalog cannot drift apart unnoticed (the plan's D3).
             here = fileparts(mfilename('fullpath'));
             doc = string(splitlines(fileread(fullfile(fileparts(here), 'docs', 'DATA_POOL.md'))));
             heads = doc(startsWith(doc, "## "));
@@ -179,7 +253,7 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyEqual(heads(4), "## 4. One documenting toolbox per product");
             tc.verifyEqual(heads(5), "## 5. What a setup does");
             s6 = doc(find(startsWith(doc, "## 6."), 1):end);
-            T = NonGravForces.fetchCatalog();
+            T = NonGravForces.dataCatalog();
             rows = s6(startsWith(s6, "| `"));
             tc.verifyNumElements(rows, height(T), 'section 6 has one row per catalogue id, and no other');
             for k = 1:height(T)
@@ -205,7 +279,7 @@ classdef tNgfDataPool < NgfTestCase
             root = string(fileparts(fileparts(mfilename('fullpath'))));
             before = localListing(fullfile(root, 'data'));
             pool = tc.freshPool();
-            T0 = NonGravForces.fetchCatalog('Pool', pool);
+            T0 = NonGravForces.dataCatalog('DataPool', pool);
             localWrite(fullfile(pool, "SpaceWeather", "SW-All.csv"), 'placeholder');
             tc.environment("", "");
             a = tc.setup('DataPool', pool);
@@ -217,7 +291,7 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyEqual(b.report, a.report);
             tc.verifyEqual(setdiff(T0.id(~T0.present), string(a.missing)')', "spaceweather");
             tc.verifyTrue(contains(a.report, "  [ok]      " + a.catalog.description(a.catalog.id == "spaceweather")));
-            [~, r] = NonGravForces.fetchCatalog('Pool', pool);
+            [~, r] = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyEqual(a.report, r, 'setup reports what the catalogue reports');
             tc.verifyTrue(contains(out, r), 'setup PRINTS the catalogue''s report');
             tc.verifyEqual(localListing(fullfile(root, 'data')), before, 'the toolbox data folder changed');

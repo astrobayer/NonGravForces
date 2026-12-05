@@ -20,7 +20,7 @@ function R = densityDriverFit(options)
 %   months (A/C) and ~4.8 months (B).
 %   MISSIONS (2026-10-28, step 3): 'Missions' adds TU Delft's ACCELEROMETER densities of CHAMP
 %   (2000-2010, ~300-450 km), GRACE-A (2002-2017, ~350-500 km) and GRACE-FO 1 (2018-, ~490 km),
-%   ESA TOLEOS v02 from <Pool>/TOLEOS (NonGravForces.fetchCatalog rows toleos-*), each its own
+%   ESA TOLEOS v02 from <Pool>/TOLEOS (NonGravForces.dataCatalog rows toleos-*), each its own
 %   satellite in the rows. They bring solar cycle 23 -- Fbar up to ~250 sfu in 2000-2002 -- which
 %   2014-2019 never reached, so the solar terms are fitted where 2024 lies instead of extrapolated.
 %
@@ -105,8 +105,8 @@ function R = densityDriverFit(options)
 %   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
 %   NonGravForces:densityDriverFit:dataMissing  SW-All or the CLS F30 file is not in the pool,
 %                                               or no Swarm pass survived
-%   NonGravForces:readSwarmDensity:*, NonGravForces:density:*, timeSeriesPreparation:*  propagated,
-%                                               except readSwarmDensity's data* refusals (an empty
+%   NonGravForces:readHapiDensity:*, NonGravForces:density:*, timeSeriesPreparation:*  propagated,
+%                                               except readHapiDensity's data* refusals (an empty
 %                                               month), listed in emptyFiles
 %
 % EXAMPLE
@@ -133,7 +133,7 @@ options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refus
 swFile = fullfile(options.Pool, "SpaceWeather", "SW-All.csv");
 f30File = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~isfile(swFile) || ~isfile(f30File)
-    NonGravForces.fail(unit, "dataMissing", "%s or %s is not in the pool -> download them into the pool as setupNonGravForces prints (NonGravForces.fetchCatalog)", swFile, f30File);
+    NonGravForces.fail(unit, "dataMissing", "%s or %s is not in the pool -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", swFile, f30File);
 end
 sw = NonGravForces.io.spaceWeather(swFile);
 cls = NonGravForces.io.spaceWeather(f30File);
@@ -174,9 +174,9 @@ for m = months
         file = src(is).file(m);
         if ~isfile(file), missingFiles(end + 1) = file; continue, end %#ok<AGROW>
         try
-            [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(file);
+            [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(file);
         catch err
-            if ~startsWith(err.identifier, "NonGravForces:readSwarmDensity:data"), rethrow(err); end
+            if ~startsWith(err.identifier, "NonGravForces:readHapiDensity:data"), rethrow(err); end
             emptyFiles(end + 1) = file; continue %#ok<AGROW>
         end
         dd = double(ep.day(:))'; ss = double(ep.sec(:))';
@@ -216,7 +216,7 @@ for m = months
     fprintf('densityDriverFit: %s  %6d passes  (%.0f s)\n', string(m, 'yyyy-MM'), size(rows, 1), toc(t0));
 end
 if isempty(rows)
-    NonGravForces.fail(unit, "dataMissing", "no pass between %s and %s in %s -> download the months into the pool as setupNonGravForces prints (NonGravForces.fetchCatalog)", ...
+    NonGravForces.fail(unit, "dataMissing", "no pass between %s and %s in %s -> download the months into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
         options.First, options.Last, options.Pool);
 end
 rows = sortrows(rows, [1 2 3]);     % time order: crossval's blocks are blocks of time

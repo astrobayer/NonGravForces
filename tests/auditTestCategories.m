@@ -35,7 +35,7 @@ cats = ["contract","reference","precision","vectorization","robustness","metamor
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
 fl = readtable(fullfile(root, 'doc', 'functionlist.csv'), 'TextType', 'string');
-units = fl.name(fl.status ~= "stub" & fl.status ~= "interface");
+units = fl.name(fl.status ~= "stub" & fl.status ~= "interface" & fl.status ~= "deprecated");
 suite = matlab.unittest.TestSuite.fromFolder(here);
 names = string({suite.Name}); tags = {suite.Tags};
 ex = testCategoryExemptions();

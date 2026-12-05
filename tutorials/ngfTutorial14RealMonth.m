@@ -52,13 +52,13 @@ fprintf('days: %s\n', strjoin(days, ', '));
 % The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The
 % standard preset multiplies the density by an observed daily scale: Swarm's density over
 % NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise
-% ('Fallback'). 'Model' names the density backend the scale is formed for, and it must be the
+% ('Fallback'). 'DensityModel' names the density backend the scale is formed for, and it must be the
 % preset's.
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
 o = NonGravForces.Options("standard");
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, 'Model', o.drag.density, 'Fallback', D);
+S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D);
 fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
 
 %% Step 3 - Read the days of both satellites

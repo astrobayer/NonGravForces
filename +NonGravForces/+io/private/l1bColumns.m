@@ -1,5 +1,5 @@
 function idx = l1bColumns(unit, raw, names, required)
-%L1BCOLUMNS Column indices of named observation variables, measured from the header (rule R3).
+%L1BCOLUMNS Column indices of named observation variables, measured from the header (HANDOVER E.3 rule R3: measured, never declared).
 %
 %   idx = l1bColumns(unit, raw, names)            % every name required
 %   idx = l1bColumns(unit, raw, names, false)     % missing names give 0

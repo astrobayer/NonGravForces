@@ -37,10 +37,15 @@ function [obs, ref, truth] = syntheticPair(options)
 %   None.
 %
 % NAME-VALUE ARGUMENTS
+%   These are PLANTED VALUES, the truth the pair is built from. 'Scale', 'Quadratic' and
+%   'ScaleTemperature' share their names with switches of app.fitCalibration ('Scale' "diag",
+%   'Quadratic' true, 'ScaleTemperature' "reg1") that say what to ESTIMATE; here they are numbers.
+%
 %   Name            Size  Type    Units        Description
 %   ----            ----  ----    -----        -----------
 %   Days            1x1   double  day          Arc length, > 0; default 1
-%   Start           1x1   int64   ns           First epoch, GPS ns past 2000-01-01 12:00:00;
+%   Start           1x1   int64   ns           First epoch, int64 ns past 2000-01-01 12:00:00 GPS
+%                                              (Arc.t, referenceSystem 'j2000Nanoseconds');
 %                                              default 2020-01-01 00:00:18 GPS
 %   Seed            1x1   double  -            Seed of every random draw; default 1
 %   Scale           3x3   double  -            True scale matrix S (a 3x1 is its diagonal);
@@ -67,8 +72,11 @@ function [obs, ref, truth] = syntheticPair(options)
 %   NoiseCorner     1x1   double  Hz           1/f corner of the noise; default 5e-3
 %   Spikes          1x1   double  -            Number of planted 1 s spikes; default 3
 %   SpikeAmplitude  1x1   double  m/s^2        Their amplitude; default 5e-8
-%   Gap_s           1x1   double  s            Length of the one planted gap, 0 for none; default 30
-%   OrbitPeriod_s   1x1   double  s            Orbital period; default 5640 (~490 km)
+%   Gap_s           1x1   double  s            Length of the one planted gap, in SECONDS (not
+%                                              compareCalibrations' 'Gap', a buffer in rows), 0 for
+%                                              none; default 30
+%   OrbitPeriod_s   1x1   double  s            Orbital period; default 5640 (~490 km); the name
+%                                              perRevolution's window option shares
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type                        Units  Description
@@ -150,14 +158,7 @@ unit = "syntheticPair";
 if isempty(which('timeSeriesPreparation.crnApply'))
     NonGravForces.fail(unit, "depMissing", "the observation goes through timeSeriesPreparation.crnApply and timeSeriesPreparation is not on the path -> run setupTimeSeriesPreparation");
 end
-S = options.Scale;
-if isvector(S) && numel(S) == 3, S = diag(S(:)); end
-vec3 = {options.Bias, options.BiasDrift, options.Quadratic, options.NoiseAsd};
-D = options.ScaleDrift;
-if ~isequal(size(S), [3 3]) || ~isequal(size(D), [3 3]) || any(cellfun(@numel, vec3) ~= 3) || ~all(isfinite([S(:); D(:); cell2mat(cellfun(@(v) v(:), vec3(:), "UniformOutput", false))]))
-    NonGravForces.fail(unit, "inputShape", "Scale must be 3x3 (or 3x1), ScaleDrift 3x3 and Bias, BiasDrift, Quadratic, NoiseAsd 3x1, all finite -> check the sizes");
-end
-b0 = options.Bias(:); drift = options.BiasDrift(:); k2 = options.Quadratic(:); asd = options.NoiseAsd(:);
+[S, D, b0, drift, k2, asd] = localCheckShapes(options, unit);
 
 kernel = timeSeriesPreparation.crnKernel("ACC");
 fs = kernel.fs;
@@ -170,29 +171,76 @@ end
 stepNs = int64(round(1e9 / fs));
 t = options.Start + int64(0:n - 1)' * stepNs;
 ts = double(0:n - 1)' / fs;                                    % seconds since Start
-
-% The model: an orbital-band signal, along-track drag-like with a solar-flux proxy.
-u = 2 * pi * ts / options.OrbitPeriod_s;
-flux = 1 + 0.15 * sin(2 * pi * ts / (27 * 86400) + 0.4);
-model = [-2e-7 * flux .* (1 + 0.4 * cos(u)), ...
-         1e-8 * (sin(u) + 0.3 * cos(2 * u)), ...
-         5e-8 * (cos(u + 1) - 0.2 * sin(2 * u))];
+model = localModel(ts, options.OrbitPeriod_s);
 
 % The observation on the raw grid.
 biasRaw = b0' + drift' .* (ts / 86400);
 quadRaw = k2' .* (model.^2 - mean(model.^2, 1));
-fGrid = logspace(log10(fs / n), log10(fs / 2), 400)';
-noise = zeros(n, 3);
-seeds = options.Seed * 10 + (1:3);
-for m = 1:3
-    psd = asd(m)^2 * (1 + (options.NoiseCorner ./ fGrid).^2);
-    noise(:, m) = timeSeriesPreparation.spectral.synthTimeSeries("psd", fGrid, psd, fs, n, Seed = seeds(m));
-end
+[noise, seeds] = localNoise(asd, options.NoiseCorner, options.Seed, fs, n);
 raw = model * S.' + biasRaw + quadRaw + noise;
 if any(D(:) ~= 0)
     % Added only when planted, so a constant-scale pair stays bitwise what it was before N-03a.
     raw = raw + (ts / 86400) .* (model * D.');
 end
+[raw, regArc, S1, Tref] = localRegressorTerms(raw, options, model, t, ts, n, unit);
+[raw, gap, spikes] = localSpikesAndGap(raw, options, t, n, edge, gapN, kernel, fs, unit);
+
+names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+day = string(datetime(2000, 1, 1, 12, 0, 0) + seconds(double(options.Start) / 1e9), 'yyyy-MM-dd');
+rawArc = timeSeriesPreparation.Arc(t, raw, localAux(names, "ACT1A_" + day + "_C_04.txt", "ACT1A"));
+out1Hz = t(1:round(fs):end);
+filtered = timeSeriesPreparation.crnApply(rawArc, kernel, OutputEpochs = out1Hz);
+% The observation IS the ACT1B imitation, so it carries ACT1B's name and product (and with them
+% timeSeriesPreparation's ACT1B preset); the CRN window travels with it as the layer crnApply made.
+obs = timeSeriesPreparation.Arc(filtered.t, filtered.obs, localAux(names, "ACT1B_" + day + "_C_04.txt", "ACT1B"));
+obs = obs.addLayer("crnWindow", filtered.layers.crnWindow);
+ref = timeSeriesPreparation.Arc(t, model, localAux(names, "MODEL_" + day + "_C_04.txt", "MODEL"));
+
+t1 = double(obs.t - options.Start) / 1e9;
+truth = struct('scale', S, 'scaleDrift_per_day', D, 'regressors', regArc, 'regressorCoupling', options.RegressorCoupling, ...
+    'scaleTemperature', S1, 'scaleTemperatureReference', Tref, 'bias0', b0, 'biasDrift_per_day', drift, 'quadratic', k2, ...
+    'bias', b0 + drift .* (t1' / 86400), ...
+    'noise', struct('asd', asd, 'corner', options.NoiseCorner, 'seeds', seeds), ...
+    'spikes', spikes, ...
+    'gap', gap, 'kernel', kernel, 'orbitPeriod_s', options.OrbitPeriod_s, 'seed', options.Seed, ...
+    'provenance', NonGravForces.provenance("app.syntheticPair", 'Options', localHashable(options)));
+end
+
+% =========================================================================================
+function [S, D, b0, drift, k2, asd] = localCheckShapes(options, unit)
+%LOCALCHECKSHAPES The planted scale (a 3x1 is its diagonal), drift and the 3x1 vectors, sizes checked.
+S = options.Scale;
+if isvector(S) && numel(S) == 3, S = diag(S(:)); end
+vec3 = {options.Bias, options.BiasDrift, options.Quadratic, options.NoiseAsd};
+D = options.ScaleDrift;
+if ~isequal(size(S), [3 3]) || ~isequal(size(D), [3 3]) || any(cellfun(@numel, vec3) ~= 3) || ~all(isfinite([S(:); D(:); cell2mat(cellfun(@(v) v(:), vec3(:), "UniformOutput", false))]))
+    NonGravForces.fail(unit, "inputShape", "Scale must be 3x3 (or 3x1), ScaleDrift 3x3 and Bias, BiasDrift, Quadratic, NoiseAsd 3x1, all finite -> check the sizes");
+end
+b0 = options.Bias(:); drift = options.BiasDrift(:); k2 = options.Quadratic(:); asd = options.NoiseAsd(:);
+end
+
+function model = localModel(ts, period_s)
+%LOCALMODEL An orbital-band signal: along-track drag-like with a solar-flux proxy, cross-track, radial.
+u = 2 * pi * ts / period_s;
+flux = 1 + 0.15 * sin(2 * pi * ts / (27 * 86400) + 0.4);
+model = [-2e-7 * flux .* (1 + 0.4 * cos(u)), ...
+         1e-8 * (sin(u) + 0.3 * cos(2 * u)), ...
+         5e-8 * (cos(u + 1) - 0.2 * sin(2 * u))];
+end
+
+function [noise, seeds] = localNoise(asd, corner, seed, fs, n)
+%LOCALNOISE The coloured noise per axis, ASD asd * sqrt(1 + (corner/f)^2), axis m seeded Seed*10+m.
+fGrid = logspace(log10(fs / n), log10(fs / 2), 400)';
+noise = zeros(n, 3);
+seeds = seed * 10 + (1:3);
+for m = 1:3
+    psd = asd(m)^2 * (1 + (corner ./ fGrid).^2);
+    noise(:, m) = timeSeriesPreparation.spectral.synthTimeSeries("psd", fGrid, psd, fs, n, Seed = seeds(m));
+end
+end
+
+function [raw, regArc, S1, Tref] = localRegressorTerms(raw, options, model, t, ts, n, unit)
+%LOCALREGRESSORTERMS The planted regressor coupling and temperature-dependent scale (N-11a, N-11b).
 regArc = [];
 S1 = options.ScaleTemperature; Tref = NaN;
 if ~isequal(size(S1), [3 3]) || ~all(isfinite(S1(:)))
@@ -201,25 +249,26 @@ end
 if any(S1(:) ~= 0) && isempty(options.RegressorFcn)
     NonGravForces.fail(unit, "inputShape", "ScaleTemperature is driven by the first column of RegressorFcn -> pass 'RegressorFcn'");
 end
-if ~isempty(options.RegressorFcn)
-    Zr = options.RegressorFcn(ts);
-    if size(Zr, 1) ~= n || ~isequal(size(options.RegressorCoupling), [3 size(Zr, 2)])
-        NonGravForces.fail(unit, "inputShape", "RegressorFcn must return %d rows and RegressorCoupling be 3x(its columns) -> got %s and %s", n, mat2str(size(Zr)), mat2str(size(options.RegressorCoupling)));
-    end
-    raw = raw + Zr * options.RegressorCoupling.';
-    if any(S1(:) ~= 0)
-        % Added only when planted, so a pair without it stays bitwise what it was before N-11b.
-        Tref = options.ScaleTemperatureReference;
-        if isempty(Tref), Tref = mean(Zr(:, 1)); end
-        raw = raw + (Zr(:, 1) - Tref) .* (model * S1.');
-    end
-    rn = cellstr("reg" + string(1:size(Zr, 2)));
-    ru = struct(); for k = 1:numel(rn), ru.(rn{k}) = '-'; end
-    regArc = timeSeriesPreparation.Arc(t, Zr, struct("obsNames", {rn}, "variableNames", {rn}, "variableFieldNames", {rn}, ...
-        "variableUnits", ru, "fileName", "REGRESSORS", "product", "REGRESSORS"));
+if isempty(options.RegressorFcn), return, end
+Zr = options.RegressorFcn(ts);
+if size(Zr, 1) ~= n || ~isequal(size(options.RegressorCoupling), [3 size(Zr, 2)])
+    NonGravForces.fail(unit, "inputShape", "RegressorFcn must return %d rows and RegressorCoupling be 3x(its columns) -> got %s and %s", n, mat2str(size(Zr)), mat2str(size(options.RegressorCoupling)));
+end
+raw = raw + Zr * options.RegressorCoupling.';
+if any(S1(:) ~= 0)
+    % Added only when planted, so a pair without it stays bitwise what it was before N-11b.
+    Tref = options.ScaleTemperatureReference;
+    if isempty(Tref), Tref = mean(Zr(:, 1)); end
+    raw = raw + (Zr(:, 1) - Tref) .* (model * S1.');
+end
+rn = cellstr("reg" + string(1:size(Zr, 2)));
+ru = struct(); for k = 1:numel(rn), ru.(rn{k}) = '-'; end
+regArc = timeSeriesPreparation.Arc(t, Zr, struct("obsNames", {rn}, "variableNames", {rn}, "variableFieldNames", {rn}, ...
+    "variableUnits", ru, "fileName", "REGRESSORS", "product", "REGRESSORS"));
 end
 
-% Spikes and the gap, placed by one stream, clear of the edges and of each other.
+function [raw, gap, spikes] = localSpikesAndGap(raw, options, t, n, edge, gapN, kernel, fs, unit)
+%LOCALSPIKESANDGAP The gap (mid-arc) and the spikes, placed by one stream, clear of the edges and of each other.
 rs = RandStream("twister", "Seed", options.Seed);
 gap = int64([]);
 if gapN > 0
@@ -245,27 +294,8 @@ for s = 1:options.Spikes
     raw(i0:i0 + fs - 1, ax) = raw(i0:i0 + fs - 1, ax) + options.SpikeAmplitude;
     spikeT(s) = t(i0); spikeAxis(s) = ax;
 end
-
-names = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
-day = string(datetime(2000, 1, 1, 12, 0, 0) + seconds(double(options.Start) / 1e9), 'yyyy-MM-dd');
-rawArc = timeSeriesPreparation.Arc(t, raw, localAux(names, "ACT1A_" + day + "_C_04.txt", "ACT1A"));
-out1Hz = t(1:round(fs):end);
-filtered = timeSeriesPreparation.crnApply(rawArc, kernel, OutputEpochs = out1Hz);
-% The observation IS the ACT1B imitation, so it carries ACT1B's name and product (and with them
-% timeSeriesPreparation's ACT1B preset); the CRN window travels with it as the layer crnApply made.
-obs = timeSeriesPreparation.Arc(filtered.t, filtered.obs, localAux(names, "ACT1B_" + day + "_C_04.txt", "ACT1B"));
-obs = obs.addLayer("crnWindow", filtered.layers.crnWindow);
-ref = timeSeriesPreparation.Arc(t, model, localAux(names, "MODEL_" + day + "_C_04.txt", "MODEL"));
-
-t1 = double(obs.t - options.Start) / 1e9;
-truth = struct('scale', S, 'scaleDrift_per_day', D, 'regressors', regArc, 'regressorCoupling', options.RegressorCoupling, ...
-    'scaleTemperature', S1, 'scaleTemperatureReference', Tref, 'bias0', b0, 'biasDrift_per_day', drift, 'quadratic', k2, ...
-    'bias', b0 + drift .* (t1' / 86400), ...
-    'noise', struct('asd', asd, 'corner', options.NoiseCorner, 'seeds', seeds), ...
-    'spikes', table(spikeT, spikeAxis, repmat(options.SpikeAmplitude, options.Spikes, 1), ...
-        'VariableNames', {'t', 'axis', 'amplitude'}), ...
-    'gap', gap, 'kernel', kernel, 'orbitPeriod_s', options.OrbitPeriod_s, 'seed', options.Seed, ...
-    'provenance', NonGravForces.provenance("app.syntheticPair", 'Options', localHashable(options)));
+spikes = table(spikeT, spikeAxis, repmat(options.SpikeAmplitude, options.Spikes, 1), ...
+    'VariableNames', {'t', 'axis', 'amplitude'});
 end
 
 function aux = localAux(names, fileName, product)

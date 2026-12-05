@@ -10,7 +10,8 @@ Mechanisms, not reminders (HANDOVER P-5). Each check names the rule it enforces.
      printing except in units on the allow-list (E.3, C1).
   5. Every copy of the version string (Contents.m "Version" lines, README.md
      first line, doc/html footers) equals the one composed from the numeric
-     fields of toolboxVersion.m (R1, decision 2026-09-06).
+     fields of toolboxVersion.m (R1, decision 2026-09-06), and the date of every
+     Contents.m "Version" line equals toolboxVersion's .date.
   6. EVERY page of doc/html, doc/src/generated.tex and doc/src/api_generated.tex
      equal what tools/buildDocs.py renders from the sources that own the facts:
      staleness by content, not by stamp (O-11).
@@ -100,13 +101,24 @@ else:
     version = "%s.%s.%s" % m.groups()
     for lit in re.findall(r"'semantic',\s*\"(\d+\.\d+\.\d+)\"", vsrc):
         note(f"toolboxVersion.m: semantic is a literal '{lit}' - it must be composed from major/minor/patch")
+    # The release DATE is a second fact of the same line: toolboxVersion's .date said 2026-11-28 (0.22.0's)
+    # through 1.0.0, released 30-Nov-2026, because only the number was compared (readability review E-007).
+    dm = re.search(r"'date',\s*\"(\d{4})-(\d{2})-(\d{2})\"", vsrc)
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    vdate = None
+    if not dm:
+        note("toolboxVersion.m: no 'date', \"yyyy-mm-dd\" field")
+    else:
+        vdate = "%s-%s-%s" % (dm.group(3), months[int(dm.group(2)) - 1], dm.group(1))
     for c in sorted(glob.glob(os.path.join(PKG, "**", "Contents.m"), recursive=True)):
         txt = open(c, encoding="utf-8").read()
-        vm = re.search(r"^% Version (\S+)", txt, re.M)
+        vm = re.search(r"^% Version (\S+)(?:\s+(\S+))?", txt, re.M)
         if not vm:
             note(f"{os.path.relpath(c, ROOT)}: no '% Version x.y.z' line")
         elif vm.group(1) != version:
             note(f"{os.path.relpath(c, ROOT)}: Version {vm.group(1)} != toolboxVersion {version}")
+        elif vdate and vm.group(2) != vdate:
+            note(f"{os.path.relpath(c, ROOT)}: Version date {vm.group(2)} != toolboxVersion .date {vdate}")
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").readline().strip()
     if readme != f"# NonGravForces {version}":
         note(f"README.md: first line '{readme}' does not name version {version}")
@@ -283,8 +295,11 @@ if os.path.isdir(mexdir):
 #
 #    A line that legitimately NAMES one of these (this comment, for instance) carries the marker
 #    toolboxScan:allow, so every exception is visible in the diff that introduced it.
+#
+#    rms is NOT on the list (2026-12-05): it has been base MATLAB since R2022a, and this toolbox
+#    is built and tested on later releases (R2026a), so a call to it needs no product.
 TOOLBOX_FUNCTIONS = {
-    "rms": "Signal Processing", "filtfilt": "Signal Processing", "butter": "Signal Processing",
+    "filtfilt": "Signal Processing", "butter": "Signal Processing",
     "freqz": "Signal Processing", "periodogram": "Signal Processing", "pwelch": "Signal Processing",
     "findpeaks": "Signal Processing", "resample": "Signal Processing", "medfilt1": "Signal Processing",
     "sgolayfilt": "Signal Processing", "spectrogram": "Signal Processing", "hann": "Signal Processing",
@@ -597,7 +612,7 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             m = NET.search(line)
             if m:
                 note("%s:%d calls %s -> only NonGravForces.downloadData reaches the network: move the "
-                     "download there, and list the product in NonGravForces.fetchCatalog, which setup prints"
+                     "download there, and list the product in NonGravForces.dataCatalog, which setup prints"
                      % (rel, i, m.group(0).strip()))
 
 for w in warnings:

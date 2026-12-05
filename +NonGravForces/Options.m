@@ -24,18 +24,15 @@ classdef Options
 %   HANDOVER LP-C finding F5). Presets fix the DEFAULT tier of every model
 %   family; extended models (HWM14 winds, body torques) are opt-ins no preset
 %   enables, so preset results never move when one lands.
-%   The deliberate moves: 0.17.0's standard preset takes the combined observed
-%   density scale (owner ruling 2026-10-29, HANDOVER O-19), and since 2026-10-31 the
-%   transient thermal model (owner ruling 2026-10-30): the steady state's recoil led
-%   ACT1B's by 8-18 s on y and z over 2020-01, and the transient walls take that to
-%   2-4 s (tools/alignmentMonth.m, HANDOVER "The checkAlignment lags of the 0.17.0
-%   baseline"). A transient Model integrates the walls over the epochs of ONE call,
-%   from the steady state at its first epoch (Model.accel 'T0_K' carries them on;
-%   Model.series does so between its chunks). app.DynamicsSource serves it only on
-%   its native path, from a temperature table built with 'ThermalOrbit'.
-%   The precise preset follows since 2026-10-31 (owner ruling): its steady-state walls
-%   led ACT1B by 12-20 s on y and z over five days of 2020-01, the transient walls
-%   take that to 2-7 s (release-checks run 41213060789).
+%   The standard preset takes the combined observed density scale (drag.densityScale), and
+%   the standard and precise presets the transient thermal model: a transient Model
+%   integrates the walls over the epochs of ONE call, from the steady state at its first
+%   epoch (Model.accel, torque and evaluate take 'T0_K' to carry them on; Model.series does
+%   so between its chunks); app.DynamicsSource serves it only on its native path, from a
+%   temperature table built with 'ThermalOrbit'. Measured against ACT1B over 2020-01, the
+%   transient walls take the lag of the thermal recoil from 8-20 s to 2-7 s on y and z.
+%   Changed 2026-10-29 (densityScale "combined" in standard) and 2026-10-31 (transient walls in
+%   standard and precise): HANDOVER Part I and O-19 record the rulings and runs.
 %
 %   FIDELITY LADDER
 %     field                   fast          standard        precise
@@ -60,7 +57,11 @@ classdef Options
 %   Name       Size  Type    Units  Description
 %   ----       ----  ----    -----  -----------
 %   preset     1x1   string  -      "fast", "standard" (default) or "precise"
-%   overrides  1x2N  cell    -      optional "group.field", value pairs, applied by set() in order
+%   overrides  1x2N  -       -      optional "group.field", value, "group.field", value, ... as
+%                                   separate arguments after preset (not a cell), applied by set() in
+%                                   order. A repeating argument rather than an arguments-block name-value
+%                                   because the names are dotted ("drag.density"), which name-value
+%                                   arguments cannot carry.
 %
 % NAME-VALUE ARGUMENTS
 %   The overrides above: any dotted field of PROPERTIES, e.g. "drag.density", "msis00".
@@ -252,56 +253,74 @@ classdef Options
     end
     methods (Static, Access = private)
         function validateValue(field, value)
-            sets = struct( ...
-                'drag_density',       ["exponential","msis00","msis21","dtm2020"], ...
-                'drag_densityScale',  ["none","swarm","driver","combined"], ...
-                'drag_wind',          ["none","corotation","hwm14"], ...
-                'drag_gsi',           ["constantCd","sentman","maxwell"], ...
-                'drag_accommodation', ["fixed","pilinski2010","pilinski2011","walker2014","sesam"], ...
-                'srp_eclipse',        ["cylindrical","conical","solaarsCF"], ...
-                'erp_backend',        ["none","pointSource","knocke","ceres","ceresClimatology"], ...
-                'thermal_model',      ["none","steadyState","transient"], ...
-                'geom_selfShadow',    ["none","lut","raycast"], ...
-                'geom_flowShadow',    ["exact","table"], ...
-                'sun_source',         ["rs.analytic","rs.de440"], ...
-                'partials_method',    ["analytic","finiteDiff"]);
+            %VALIDATEVALUE Refuse a value outside the admissible set of its field: an enumerated text, a
+            %   numeric range, a logical scalar or the ERP grid (one check per kind, below the class).
             key = replace(field, ".", "_");
-            if isfield(sets, key)
-                if ~(isstring(value) || ischar(value)) || ~isscalar(string(value)) || ~any(string(value) == sets.(key))
-                    NonGravForces.fail("Options", "inputValue", ...
-                        "%s = '%s' not admissible -> one of %s", field, strjoin(string(value), " "), strjoin(sets.(key), ", "));
-                end
+            if localCheckText(field, key, value) || localCheckNumeric(field, key, value)
                 return
             end
-            % numeric fields; an empty range row admits [] (the "not stated" of R5)
-            ranges = struct('drag_alpha', [0 1 1], 'drag_surfaceMass_amu', [eps 1e6 1], 'drag_specularFraction', [0 1 1], ...
-                'drag_Tw_K', [1 2000 0], 'drag_cdScale', [0.1 10 0], 'drag_cd', [0.5 10 0], 'srp_crScale', [0.1 10 0], ...
-                'srp_tsi', [1300 1400 0], 'thermal_internalPower_W', [0 1e4 0], 'series_chunk', [1 1e7 0], ...
-                'geom_lutResolution', [1 256 0]);
-            if isfield(ranges, key)
-                r = ranges.(key);
-                if r(3) && isempty(value) && isnumeric(value)
-                    return
-                end
-                if ~(isnumeric(value) && isscalar(value) && isfinite(value) && value >= r(1) && value <= r(2))
-                    NonGravForces.fail("Options", "inputValue", ...
-                        "%s must be a finite scalar in [%g, %g]%s -> got %s", field, r(1), r(2), string(repmat(' or []', 1, r(3))), mat2str(value));
-                end
-                if key == "geom_lutResolution" && value ~= round(value)
-                    NonGravForces.fail("Options", "inputValue", "%s must be an integer number of cells per cube-face edge -> got %g", field, value);
-                end
-                return
-            end
-            switch key
-                case {'srp_lunarEclipse','torques_gravityGradient','torques_magnetic','series_useParallel'}
-                    if ~(islogical(value) && isscalar(value))
-                        NonGravForces.fail("Options", "inputValue", "%s must be a logical scalar -> use true/false", field);
-                    end
-                case 'erp_grid'
-                    if ~(isnumeric(value) && isequal(size(value), [1 2]) && all(value >= 0) && all(value == round(value)))
-                        NonGravForces.fail("Options", "inputValue", "%s must be [nRings nSectors] non-negative integers over the visible cap -> e.g. [12 24]", field);
-                    end
-            end
+            localCheckLogicalOrGrid(field, key, value);
         end
     end
+end
+
+function known = localCheckText(field, key, value)
+%LOCALCHECKTEXT An enumerated field: the value must be one of its admissible strings. known: key is one.
+%   `sets` is also the authority tools/buildDocs.py reads every option list from.
+sets = struct( ...
+    'drag_density',       ["exponential","msis00","msis21","dtm2020"], ...
+    'drag_densityScale',  ["none","swarm","driver","combined"], ...
+    'drag_wind',          ["none","corotation","hwm14"], ...
+    'drag_gsi',           ["constantCd","sentman","maxwell"], ...
+    'drag_accommodation', ["fixed","pilinski2010","pilinski2011","walker2014","sesam"], ...
+    'srp_eclipse',        ["cylindrical","conical","solaarsCF"], ...
+    'erp_backend',        ["none","pointSource","knocke","ceres","ceresClimatology"], ...
+    'thermal_model',      ["none","steadyState","transient"], ...
+    'geom_selfShadow',    ["none","lut","raycast"], ...
+    'geom_flowShadow',    ["exact","table"], ...
+    'sun_source',         ["rs.analytic","rs.de440"], ...
+    'partials_method',    ["analytic","finiteDiff"]);
+known = isfield(sets, key);
+if known && (~(isstring(value) || ischar(value)) || ~isscalar(string(value)) || ~any(string(value) == sets.(key)))
+    NonGravForces.fail("Options", "inputValue", ...
+        "%s = '%s' not admissible -> one of %s", field, strjoin(string(value), " "), strjoin(sets.(key), ", "));
+end
+end
+
+function known = localCheckNumeric(field, key, value)
+%LOCALCHECKNUMERIC A numeric field: a finite scalar in its range, or [] where the range row admits it
+%   (third column 1: the "not stated" of R5); geom.lutResolution an integer. known: key is one.
+ranges = struct('drag_alpha', [0 1 1], 'drag_surfaceMass_amu', [eps 1e6 1], 'drag_specularFraction', [0 1 1], ...
+    'drag_Tw_K', [1 2000 0], 'drag_cdScale', [0.1 10 0], 'drag_cd', [0.5 10 0], 'srp_crScale', [0.1 10 0], ...
+    'srp_tsi', [1300 1400 0], 'thermal_internalPower_W', [0 1e4 0], 'series_chunk', [1 1e7 0], ...
+    'geom_lutResolution', [1 256 0]);
+known = isfield(ranges, key);
+if ~known
+    return
+end
+r = ranges.(key);
+if r(3) && isempty(value) && isnumeric(value)
+    return
+end
+if ~(isnumeric(value) && isscalar(value) && isfinite(value) && value >= r(1) && value <= r(2))
+    NonGravForces.fail("Options", "inputValue", ...
+        "%s must be a finite scalar in [%g, %g]%s -> got %s", field, r(1), r(2), string(repmat(' or []', 1, r(3))), mat2str(value));
+end
+if key == "geom_lutResolution" && value ~= round(value)
+    NonGravForces.fail("Options", "inputValue", "%s must be an integer number of cells per cube-face edge -> got %g", field, value);
+end
+end
+
+function localCheckLogicalOrGrid(field, key, value)
+%LOCALCHECKLOGICALORGRID The logical switches, and erp.grid as [nRings nSectors] non-negative integers.
+switch key
+    case {'srp_lunarEclipse','torques_gravityGradient','torques_magnetic','series_useParallel'}
+        if ~(islogical(value) && isscalar(value))
+            NonGravForces.fail("Options", "inputValue", "%s must be a logical scalar -> use true/false", field);
+        end
+    case 'erp_grid'
+        if ~(isnumeric(value) && isequal(size(value), [1 2]) && all(value >= 0) && all(value == round(value)))
+            NonGravForces.fail("Options", "inputValue", "%s must be [nRings nSectors] non-negative integers over the visible cap -> e.g. [12 24]", field);
+        end
+end
 end

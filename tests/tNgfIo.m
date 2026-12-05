@@ -1,5 +1,5 @@
 classdef tNgfIo < NgfTestCase
-%TNGFIO Tests of the io layer (LP-2): readACC1B, readSCA1B, readGNV1B, readTHR1B, readMAS1B, readMAG1B, igrfCoefficients, importCERES, massModel, spaceWeather, readSwarmDensity.
+%TNGFIO Tests of the io layer (LP-2): readACC1B, readSCA1B, readGNV1B, readTHR1B, readMAS1B, readMAG1B, igrfCoefficients, importCERES, massModel, spaceWeather, readHapiDensity.
 %
 %   Oracle: the real 2020-01-01 GRACE-C RL04 products in data/samples (first 600
 %   records of the 1 Hz products; THR1B and MAS1B complete), the IERS
@@ -12,7 +12,7 @@ classdef tNgfIo < NgfTestCase
 %   standard-library netCDF-3 reader written from the format specification.
 %   Every bound carries the number it was measured at on 2026-09-06.
 %
-%   readSwarmDensity: ESA's Swarm A/B/C POD densities of 2020-01-01..03 as VirES HAPI serves
+%   readHapiDensity: ESA's Swarm A/B/C POD densities of 2020-01-01..03 as VirES HAPI serves
 %   them (data/samples/swarm, cut by tools/cutFixtures.py on the CI runner, lines unchanged),
 %   against the raw CSV text parsed here with split/str2double, not with textscan.
 %
@@ -135,6 +135,11 @@ classdef tNgfIo < NgfTestCase
             % one coefficient set is one epoch: a struct of two is refused (2026-10-31; it interpolated wrongly)
             tc.verifyErrorId(@() I(tc.f.igrf, 'Epoch', referenceSystem.daySecondToEpoch([58849 0; 58850 0], "UTC")), 'NonGravForces:igrfCoefficients:inputRange');
             tc.verifyErrorId(@() I(tc.f.mag), 'NonGravForces:igrfCoefficients:dataFormat');
+            % an Epoch that is neither a number nor an epoch struct is refused under this unit's id; until
+            % 2026-12-05 building the message dot-indexed it and a foreign error escaped
+            tc.verifyErrorId(@() I(tc.f.igrf, 'Epoch', "2020.5"), 'NonGravForces:igrfCoefficients:inputRange');
+            tc.verifyErrorId(@() I(tc.f.igrf, 'Epoch', datetime(2020, 7, 1)), 'NonGravForces:igrfCoefficients:inputRange');
+            tc.verifyErrorId(@() I(tc.f.igrf, 'Epoch', {2020.5}), 'NonGravForces:igrfCoefficients:inputRange');
         end
         function readMAG1BContract(tc)
             [ep, fld, aux] = NonGravForces.io.readMAG1B(tc.f.mag);
@@ -147,7 +152,8 @@ classdef tNgfIo < NgfTestCase
             tc.verifySize(fld.magnitude_T, [1 K]);
             tc.verifyEqual(aux.torquerBranchNames, ["torque1A","torque2A","torque3A","torque1B","torque2B","torque3B"]);
             tc.verifySize(aux.calibration.magField, [3 K]);
-            tc.verifySize(aux.qualityBits, [8 K]);
+            tc.verifySize(aux.qualflgBits, [K 8]);
+            tc.verifyEqual(aux.qualityBits, aux.qualflgBits', 'the deprecated qualityBits (until 2.0.0) is the transpose of qualflgBits');
             tc.verifyEqual(aux.provenance.files, reshape(string(aux.files), 1, []), 'the files read are recorded, as by every L1B reader (2026-10-31)');
             tc.verifyEqual(aux.product, "MAG1B");
             tc.verifyEqual(aux.satellite, "C");
@@ -200,6 +206,12 @@ classdef tNgfIo < NgfTestCase
             tc.verifyEqual(numel(aux.epoch.day), aux.numRecords); tc.verifyEqual(aux.product, "THR1B");
             tc.verifyErrorId(@() NonGravForces.io.readTHR1B(tc.f.mas), 'NonGravForces:readTHR1B:dataProduct');
             tc.verifyErrorId(@() NonGravForces.io.readTHR1B(tc.f.thr, 'TimeRange', [58851 58852]), 'NonGravForces:readTHR1B:dataEmpty');
+            % the thrust counters are their own columns: one row of aux.count per aux.countNames entry,
+            % and on the 2020 file the last two are "undef", not the orbit-control thrusters of onTime_s
+            tc.verifySize(aux.count, [numel(aux.countNames) aux.numRecords]);
+            tc.verifyEqual(aux.countNames(1), "att_ctrl_1_1");
+            tc.verifyEqual(aux.countNames(end-1:end), ["undef_1" "undef_2"]);
+            tc.verifyEqual(aux.thruster(end-1:end), ["orb_ctrl_1" "orb_ctrl_2"]);
         end
         function readMAS1BContract(tc)
             [ep, tank, aux] = NonGravForces.io.readMAS1B(tc.f.mas);
@@ -217,13 +229,13 @@ classdef tNgfIo < NgfTestCase
             ep = referenceSystem.mjdToEpoch([58849.1; 58849.5; 58850], "GPS");
             tc.verifySize(m.at(ep), [1 3]);
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            v = NonGravForces.io.massModel("D", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
+            v = NonGravForces.io.massModel("D", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
             tc.verifyEqual(v.kind, "mas1b"); tc.verifyEqual(v.scale, "GPS"); tc.verifySize(v.at(ep), [1 3]);
             tc.verifyEqual(v.span, [epM.day(1) + epM.sec(1)/86400, epM.day(end) + epM.sec(end)/86400]);
             tc.verifyError(@() NonGravForces.io.massModel("E"), 'MATLAB:validators:mustBeMember');
             tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Anchor_kg', 30), 'NonGravForces:massModel:inputAnchor');
             tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b"), 'NonGravForces:massModel:inputMas1b');
-            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg(1:3)), 'NonGravForces:massModel:inputMas1b');
+            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg(1:3)), 'NonGravForces:massModel:inputMas1b');
             tc.verifyErrorId(@() m.at(struct('x', 1)), 'NonGravForces:massModel:inputEpoch');
         end
         function spaceWeatherContract(tc)
@@ -528,7 +540,7 @@ classdef tNgfIo < NgfTestCase
             % At the MAS1B sample epochs the model equals anchor + gas - gas(1): interp1 at a node is
             % exact, the two additions round at 1e-13 kg (600 kg * eps); bound 1e-9 kg leaves 4 decades.
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
             expect = 601.214 + tank.total_kg - tank.total_kg(1);
             tc.verifyBoundAndRecord("massModel mas1b at the sample epochs", max(abs(m.at(epM) - expect)), 1e-9, "kg", "rounding 1e-13");
             tc.verifyTrue(all(m.at(epM) > 600.9 & m.at(epM) < 601.3));
@@ -621,7 +633,7 @@ classdef tNgfIo < NgfTestCase
         end
         function massModelVectorization(tc)
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
             ep = referenceSystem.daySecondToEpoch([repmat(58849, 7, 1), (1000:5000:31000)'], "GPS");
             all7 = m.at(ep);
             one = arrayfun(@(k) m.at(referenceSystem.daySecondToEpoch([58849, ep.sec(k)], "GPS")), 1:7);
@@ -710,7 +722,7 @@ classdef tNgfIo < NgfTestCase
             % Quality bits are reported even when every one of them is clear, which is the case
             % on this day: an empty report and an all-clear report are different statements.
             [~, ~, aux] = NonGravForces.io.readMAG1B(tc.f.mag);
-            tc.verifySize(aux.qualityBits, [8 600]);
+            tc.verifySize(aux.qualflgBits, [600 8]);
         end
         function readACC1BRobustness(tc)
             % A quality mask naming a bit no record sets removes nothing; two files of different products refuse (foreign id).
@@ -768,18 +780,18 @@ classdef tNgfIo < NgfTestCase
         end
         function massModelRobustness(tc)
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
             % hold within two sample intervals (2 h) beyond the ends; refuse further
             tc.verifyEqual(m.at(referenceSystem.mjdToEpoch(58849, "GPS")), 601.214, 'first hour of the day: held at the first sample');
             tc.verifyEqual(m.at(referenceSystem.mjdToEpoch(58850 + 1.9/24, "GPS")), m.at(epM) * [zeros(23, 1); 1], 'AbsTol', 1e-12);
             tc.verifyErrorId(@() m.at(referenceSystem.mjdToEpoch(58850 + 2.1/24, "GPS")), 'NonGravForces:massModel:inputEpoch');
             tc.verifyErrorId(@() m.at(referenceSystem.mjdToEpoch(58848.5, "GPS")), 'NonGravForces:massModel:inputEpoch');
             g = tank.total_kg; g(5) = NaN;
-            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', g), 'NonGravForces:massModel:inputMas1b');
+            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', g), 'NonGravForces:massModel:inputMas1b');
             epRev = epM; epRev.sec = flipud(epM.sec);
-            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epRev, 'GasMass_kg', tank.total_kg), 'NonGravForces:massModel:inputMas1b');
+            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epRev, 'GasMass_kg', tank.total_kg), 'NonGravForces:massModel:inputMas1b');
             % a gas series that would push the mass below 500 kg is refused at evaluation
-            bigLoss = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg - 200 * (0:23) / 23);
+            bigLoss = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg - 200 * (0:23) / 23);
             tc.verifyErrorId(@() bigLoss.at(epM), 'NonGravForces:massModel:numericRange');
         end
         function spaceWeatherRobustness(tc)
@@ -950,8 +962,8 @@ classdef tNgfIo < NgfTestCase
             % (2) the epoch scale of the query does not matter (converted inside): bitwise-equal day/sec
             %     after the 18 s GPS-UTC shift, so identical masses to 1e-12 kg.
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            m1 = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
-            m2 = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg, 'Anchor_kg', 601.214 + 10);
+            m1 = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
+            m2 = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg, 'Anchor_kg', 601.214 + 10);
             ep = referenceSystem.daySecondToEpoch([repmat(58849, 5, 1), (3600:7200:32400)'], "GPS");
             tc.verifyBoundAndRecord("massModel anchor shift", max(abs(m2.at(ep) - m1.at(ep) - 10)), 1e-12, "kg", "one addition at 600 kg");
             epU = referenceSystem.convertTimeScale(ep, "UTC");
@@ -1038,7 +1050,7 @@ classdef tNgfIo < NgfTestCase
             % at() over one day at 1 Hz against a bare interp1 of the same size: measured 2.24
             % (validation, clamping, the range check). Bound 7 = 3x.
             [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg);
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
             ep = referenceSystem.daySecondToEpoch([repmat(58849, 86400, 1), (0:86399)'], "GPS");
             tg = epM.day + epM.sec / 86400; tq = ep.day + ep.sec / 86400;
             q = tc.speedRatio(@() m.at(ep), @() interp1(tg, tank.total_kg, min(max(tq, tg(1)), tg(end))));
@@ -1130,7 +1142,8 @@ classdef tNgfIo < NgfTestCase
             tc.verifyEqual(g.values, want, 'the values must come back exactly as written, in the same order');
             tc.verifyEqual(aux.pointCount, 32); tc.verifyEqual(aux.gridCount, 3);
             tc.verifyEqual(aux.ellipsoid.a, 6378137.0);
-            tc.verifyEqual(aux.provenance.unit, "importGroopsGrid");
+            tc.verifyEqual(aux.provenance.unit, "io.importGroopsGrid");
+            tc.verifyEqual(g.latitude, "geocentric", 'the kind of lat_deg travels with it, as importCERES says "geodetic"');
             [s, sx] = NonGravForces.io.importGroopsGrid(tNgfIo.groopsFixture(d, 's.dat', "griddedDataTimeSeries"));
             tc.verifyTrue(s.isTimeSeries);
             tc.verifyEqual(numel(s.mjd), 4, 'a series carries one more node than it has grids');
@@ -1421,46 +1434,49 @@ classdef tNgfIo < NgfTestCase
 
     end
     methods (Test, TestTags = {'contract'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityContract(tc)
-            [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(tc.f.swB);
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityContract(tc)
+            [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(tc.f.swB);
             K = 3 * 2880;                                 % three days at 30 s
             tc.verifyEqual(aux.numRecords, K); tc.verifySize(lla, [3 K]); tc.verifySize(rho, [1 K]);
             tc.verifySize(aux.rhoOrbitMean, [1 K]); tc.verifySize(aux.lst_h, [1 K]); tc.verifySize(aux.valid, [1 K]);
             tc.verifyEqual(numel(ep.day), K); tc.verifyEqual(string(ep.scale), "UTC");
             tc.verifyEqual(aux.satellite, "B"); tc.verifyEqual(aux.dataset, "SW_OPER_DNSBPOD_2_");
+            tc.verifyEqual(aux.mission, "Swarm", 'satellite "B" is Swarm B; aux.mission says so beside it');
             tc.verifyClass(aux.valid, 'logical'); tc.verifyEqual(aux.files, string(tc.f.swB));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity([string(tc.f.swA) string(tc.f.swB)]), 'NonGravForces:readSwarmDensity:dataSatellite');
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58860 58861]), 'NonGravForces:readSwarmDensity:dataEmpty');
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58851 58850]), 'NonGravForces:readSwarmDensity:inputRange');
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.thr), 'NonGravForces:readSwarmDensity:dataFormat');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity([string(tc.f.swA) string(tc.f.swB)]), 'NonGravForces:readHapiDensity:dataSatellite');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(tc.f.swB, 'TimeRange', [58860 58861]), 'NonGravForces:readHapiDensity:dataEmpty');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(tc.f.swB, 'TimeRange', [58851 58850]), 'NonGravForces:readHapiDensity:inputRange');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(tc.f.thr), 'NonGravForces:readHapiDensity:dataFormat');
             % the call that must succeed beside each refusal: one day by TimeRange
-            [~, ~, r1] = NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58849 58850 - 1/86400]);
+            [~, ~, r1] = NonGravForces.io.readHapiDensity(tc.f.swB, 'TimeRange', [58849 58850 - 1/86400]);
             tc.verifyEqual(numel(r1), 2880);
         end
-        % readSwarmDensity on TOLEOS (O-19 step 3, 2026-10-28)
-        function readSwarmDensityToleosContract(tc)
+        % readHapiDensity on TOLEOS (O-19 step 3, 2026-10-28)
+        function readHapiDensityToleosContract(tc)
             % CHAMP, GRACE-A and GRACE-FO 1 accelerometer densities in the same layout, 10 s, six hours each
             files = [string(tc.f.tlCH) string(tc.f.tlGR) string(tc.f.tlGF)];
             sats = ["CHAMP" "GRACE-A" "GRACE-C"];
+            missions = ["CHAMP" "GRACE" "GRACE-FO"];
             sets = ["CH_OPER_DNS_ACC_2_" "GR_OPER_DNS1ACC_2_" "GF_OPER_DNS1ACC_2_"];
             for k = 1:3
-                [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(files(k));
+                [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(files(k));
                 tc.verifyEqual(aux.numRecords, 2160); tc.verifySize(lla, [3 2160]); tc.verifySize(rho, [1 2160]);
                 tc.verifyEqual(aux.satellite, sats(k)); tc.verifyEqual(aux.dataset, sets(k));
+                tc.verifyEqual(aux.mission, missions(k));
                 tc.verifyEqual(ep.sec(2) - ep.sec(1), 10);
             end
             % a dataset the reader does not know is refused, not given a made-up satellite
             txt = fileread(tc.f.tlGR);
             bad = localWriteText(tc.tmp, "toleos_dataset.csv", strrep(txt, '"x_dataset": "GR_OPER_DNS1ACC_2_"', '"x_dataset": "GO_CONS_DNS_ACC_2_"'));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(bad), 'NonGravForces:readSwarmDensity:dataSatellite');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(bad), 'NonGravForces:readHapiDensity:dataSatellite');
         end
     end
     methods (Test, TestTags = {'reference'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityReference(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityReference(tc)
             % Oracle: the raw CSV lines, split on commas with str2double (not textscan), and the calendar.
-            [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(tc.f.swB);
+            [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(tc.f.swB);
             raw = localSwarmRaw(tc.f.swB);
             tc.verifyEqual(size(raw.v, 1), aux.numRecords);
             k = [1 2 1441 aux.numRecords];
@@ -1477,10 +1493,10 @@ classdef tNgfIo < NgfTestCase
             % the last record is 2020-01-03T23:59:30Z
             tc.verifyEqual([ep.day(end) ep.sec(end)], [58851 86370]);
         end
-        % readSwarmDensity on TOLEOS (O-19 step 3, 2026-10-28)
-        function readSwarmDensityToleosReference(tc)
+        % readHapiDensity on TOLEOS (O-19 step 3, 2026-10-28)
+        function readHapiDensityToleosReference(tc)
             % Oracle: the raw lines split with str2double; the fill 9.99e+32 of CHAMP's orbit mean is NaN, the rest unchanged.
-            [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(tc.f.tlCH);
+            [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(tc.f.tlCH);
             raw = localSwarmRaw(tc.f.tlCH);
             tc.verifyEqual(rad2deg(lla(1, :))', raw.v(:, 1), 'RelTol', 4 * eps);
             tc.verifyEqual(lla(3, :)', raw.v(:, 3), 'RelTol', 2 * eps);
@@ -1495,94 +1511,94 @@ classdef tNgfIo < NgfTestCase
         end
     end
     methods (Test, TestTags = {'precision'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityPrecision(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityPrecision(tc)
             % deg2rad is one multiplication: rad2deg brings every printed degree back to a few ulp.
-            [~, lla] = NonGravForces.io.readSwarmDensity(tc.f.swA);
+            [~, lla] = NonGravForces.io.readHapiDensity(tc.f.swA);
             raw = localSwarmRaw(tc.f.swA);
             e = max(abs(rad2deg(lla(1:2, :))' - raw.v(:, 1:2)), [], 'all') / 180;
-            tc.verifyBoundAndRecord("readSwarmDensity degrees round trip / 180", e, 4 * eps, "-", "deg2rad then rad2deg");
+            tc.verifyBoundAndRecord("readHapiDensity degrees round trip / 180", e, 4 * eps, "-", "deg2rad then rad2deg");
         end
     end
     methods (Test, TestTags = {'vectorization'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityVectorization(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityVectorization(tc)
             % The three days equal the 1.5-day halves read separately, concatenated (bitwise: nothing is computed across records).
-            [ep, lla, rho, aux] = NonGravForces.io.readSwarmDensity(tc.f.swC);
-            [e1, l1, r1, a1] = NonGravForces.io.readSwarmDensity(tc.f.swC, 'TimeRange', [58849 58850.5]);
-            [e2, l2, r2, a2] = NonGravForces.io.readSwarmDensity(tc.f.swC, 'TimeRange', [58850.5 + 1e-9 58852]);
+            [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(tc.f.swC);
+            [e1, l1, r1, a1] = NonGravForces.io.readHapiDensity(tc.f.swC, 'TimeRange', [58849 58850.5]);
+            [e2, l2, r2, a2] = NonGravForces.io.readHapiDensity(tc.f.swC, 'TimeRange', [58850.5 + 1e-9 58852]);
             tc.verifyEqual([l1 l2], lla); tc.verifyEqual([r1 r2], rho); tc.verifyEqual([a1.valid a2.valid], aux.valid);
             tc.verifyEqual([e1.day(:); e2.day(:)], ep.day(:)); tc.verifyEqual([e1.sec(:); e2.sec(:)], ep.sec(:));
             tc.verifyGreaterThan(numel(r1), 0); tc.verifyGreaterThan(numel(r2), 0);
         end
     end
     methods (Test, TestTags = {'robustness'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityRobustness(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityRobustness(tc)
             % the product's own units, status and flags are read, not assumed
             txt = fileread(tc.f.swB);
             bad = localWriteText(tc.tmp, "swarm_units.csv", regexprep(txt, '"units": "kg/m3"', '"units": "g/cm3"', 'once'));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(bad), 'NonGravForces:readSwarmDensity:dataUnits');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(bad), 'NonGravForces:readHapiDensity:dataUnits');
             bad = localWriteText(tc.tmp, "swarm_status.csv", regexprep(txt, '"code": 1200', '"code": 1406', 'once'));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(bad), 'NonGravForces:readSwarmDensity:dataFormat');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(bad), 'NonGravForces:readHapiDensity:dataFormat');
             bad = localWriteText(tc.tmp, "swarm_column.csv", regexprep(txt, '"name": "density"', '"name": "rho"', 'once'));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(bad), 'NonGravForces:readSwarmDensity:dataColumn');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(bad), 'NonGravForces:readHapiDensity:dataColumn');
             % a data line with a column missing is refused, not read shifted
             L = splitlines(string(txt)); k = find(~startsWith(L, "#"), 1);
             L(k) = extractBefore(L(k), strlength(L(k)) - 1);          % drop ",0" (the flag)
             bad = localWriteText(tc.tmp, "swarm_short.csv", strjoin(L, newline));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(bad), 'NonGravForces:readSwarmDensity:dataColumn');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(bad), 'NonGravForces:readHapiDensity:dataColumn');
             % validity_flag 1 (anomalous) is kept and marked; Swarm B carries some on these days
-            [~, ~, ~, aux] = NonGravForces.io.readSwarmDensity(tc.f.swB);
+            [~, ~, ~, aux] = NonGravForces.io.readHapiDensity(tc.f.swB);
             raw = localSwarmRaw(tc.f.swB);
             tc.verifyEqual(nnz(~aux.valid), nnz(raw.v(:, 7) ~= 0)); tc.verifyGreaterThan(nnz(~aux.valid), 0);
         end
-        % readSwarmDensity on TOLEOS (O-19 step 3, 2026-10-28)
-        function readSwarmDensityToleosRobustness(tc)
+        % readHapiDensity on TOLEOS (O-19 step 3, 2026-10-28)
+        function readHapiDensityToleosRobustness(tc)
             % CHAMP's orbit mean carries the fill on 359 of these records (validity_flag_orbitmean 1): NaN, density kept
-            [~, ~, rho, aux] = NonGravForces.io.readSwarmDensity(tc.f.tlCH);
+            [~, ~, rho, aux] = NonGravForces.io.readHapiDensity(tc.f.tlCH);
             tc.verifyEqual(nnz(isnan(aux.rhoOrbitMean)), 359); tc.verifyTrue(all(isfinite(rho))); tc.verifyTrue(all(aux.valid));
             % a filled DENSITY is NaN and not valid -- not 9.99e+32 kg/m^3 averaged into a factor
             L = splitlines(string(fileread(tc.f.tlGF))); k = find(~startsWith(L, "#"), 1) + 5;
             p = split(L(k), ","); p(6) = "9.99e+32"; L(k) = strjoin(p, ",");
             bad = localWriteText(tc.tmp, "toleos_fill.csv", strjoin(L, newline));
-            [~, ~, r, a] = NonGravForces.io.readSwarmDensity(bad);
+            [~, ~, r, a] = NonGravForces.io.readHapiDensity(bad);
             tc.verifyTrue(isnan(r(6))); tc.verifyFalse(a.valid(6)); tc.verifyEqual(nnz(isnan(r)), 1); tc.verifyEqual(nnz(~a.valid), 1);
         end
     end
     methods (Test, TestTags = {'metamorphic'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensityMetamorphic(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensityMetamorphic(tc)
             % Physics the product must show: Swarm A and C fly side by side at the same height (same density),
             % Swarm B ~65 km higher (several times thinner); an epoch present twice is kept once.
-            [~, laA, rA] = NonGravForces.io.readSwarmDensity(tc.f.swA);
-            [~, ~, rC] = NonGravForces.io.readSwarmDensity(tc.f.swC);
-            [~, laB, rB] = NonGravForces.io.readSwarmDensity(tc.f.swB);
+            [~, laA, rA] = NonGravForces.io.readHapiDensity(tc.f.swA);
+            [~, ~, rC] = NonGravForces.io.readHapiDensity(tc.f.swC);
+            [~, laB, rB] = NonGravForces.io.readHapiDensity(tc.f.swB);
             q = sort(rA ./ rC); mAC = q(ceil(end / 2));
             tc.verifyBoundAndRecord("Swarm A / C median density ratio, |log|", abs(log(mAC)), log(1.2), "-", "side-by-side pair");
             tc.verifyGreaterThan(mean(laB(3, :)) - mean(laA(3, :)), 40e3, 'Swarm B flies higher than A');
             sA = sort(rA); sB = sort(rB);
             tc.verifyLessThan(sB(ceil(end / 2)) / sA(ceil(end / 2)), 0.6, 'and its density is lower');
-            [~, ~, rAA] = NonGravForces.io.readSwarmDensity([string(tc.f.swA) string(tc.f.swA)]);
+            [~, ~, rAA] = NonGravForces.io.readHapiDensity([string(tc.f.swA) string(tc.f.swA)]);
             tc.verifyEqual(rAA, rA);
         end
-        % readSwarmDensity on TOLEOS (O-19 step 3, 2026-10-28)
-        function readSwarmDensityToleosMetamorphic(tc)
+        % readHapiDensity on TOLEOS (O-19 step 3, 2026-10-28)
+        function readHapiDensityToleosMetamorphic(tc)
             % Physics the products must show on 2008-01-01: CHAMP ~130 km below GRACE-A flies in several times the density
-            [~, lC, rC] = NonGravForces.io.readSwarmDensity(tc.f.tlCH);
-            [~, lG, rG] = NonGravForces.io.readSwarmDensity(tc.f.tlGR);
+            [~, lC, rC] = NonGravForces.io.readHapiDensity(tc.f.tlCH);
+            [~, lG, rG] = NonGravForces.io.readHapiDensity(tc.f.tlGR);
             tc.verifyGreaterThan(mean(lG(3, :)) - mean(lC(3, :)), 100e3, 'GRACE-A flies higher than CHAMP');
             sC = sort(rC); sG = sort(rG);
             tc.verifyGreaterThan(sC(ceil(end / 2)) / sG(ceil(end / 2)), 3, 'and CHAMP sees the denser gas');
         end
     end
     methods (Test, TestTags = {'speed'})
-        % readSwarmDensity (O-19, 2026-10-27)
-        function readSwarmDensitySpeed(tc)
+        % readHapiDensity (O-19, 2026-10-27)
+        function readHapiDensitySpeed(tc)
             % Against reading the same file's text and splitting it into lines. Bound 20, an estimate on the
             % first run (header decode, one textscan); the measured ratio is in tests/last_run.txt.
-            q = tc.speedRatio(@() NonGravForces.io.readSwarmDensity(tc.f.swB), @() splitlines(string(fileread(tc.f.swB))));
-            tc.verifyBoundAndRecord("readSwarmDensity / fileread+splitlines time ratio", q, 20, "-", "first run");
+            q = tc.speedRatio(@() NonGravForces.io.readHapiDensity(tc.f.swB), @() splitlines(string(fileread(tc.f.swB))));
+            tc.verifyBoundAndRecord("readHapiDensity / fileread+splitlines time ratio", q, 20, "-", "first run");
         end
     end
 
@@ -1664,26 +1680,26 @@ classdef tNgfIo < NgfTestCase
             end
             tc.verifyEqual(NonGravForces.io.importGroopsGrid(whole).mjd, 58000 + (0:3) * 30, 'the whole file reads');
         end
-        function readSwarmDensityTruncatedRobustness(tc)
+        function readHapiDensityTruncatedRobustness(tc)
             % R-008: a last line cut by an interrupted download was read (textscan fills NaN).
             % R-009: a header-only reply (a period without data) was refused as dataColumn, not dataEmpty.
             L = splitlines(string(fileread(tc.f.swA)));
             H = L(startsWith(L, "#")); D = L(~startsWith(L, "#") & strlength(L) > 0);
             cut = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_cut.csv", strjoin([H; D(1:5); extractBefore(D(6), 40)], newline));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(cut), 'NonGravForces:readSwarmDensity:dataColumn');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(cut), 'NonGravForces:readHapiDensity:dataColumn');
             head = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_empty.csv", strjoin(H, newline) + newline);
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(head), 'NonGravForces:readSwarmDensity:dataEmpty');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity(head), 'NonGravForces:readHapiDensity:dataEmpty');
             % a header-only file beside one with records adds nothing and takes nothing away
-            [e1, l1, r1] = NonGravForces.io.readSwarmDensity([string(head) string(tc.f.swA)]);
-            [e0, l0, r0] = NonGravForces.io.readSwarmDensity(tc.f.swA);
+            [e1, l1, r1] = NonGravForces.io.readHapiDensity([string(head) string(tc.f.swA)]);
+            [e0, l0, r0] = NonGravForces.io.readHapiDensity(tc.f.swA);
             tc.verifyEqual({e1.day, e1.sec, l1, r1}, {e0.day, e0.sec, l0, r0});
-            % Duplicates: identical records are kept once (readSwarmDensityMetamorphic); one epoch twice
+            % Duplicates: identical records are kept once (readHapiDensityMetamorphic); one epoch twice
             % with DIFFERENT values is refused, since which one is right cannot be decided here.
             p = split(D(3), ","); p(6) = "1.0e-13";
             other = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_other.csv", strjoin([H; D(1:2); strjoin(p, ","); D(4:5)], newline));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity([string(tc.f.swA) string(other)]), 'NonGravForces:readSwarmDensity:dataDuplicate');
+            tc.verifyErrorId(@() NonGravForces.io.readHapiDensity([string(tc.f.swA) string(other)]), 'NonGravForces:readHapiDensity:dataDuplicate');
             same = localWriteText(tc.tmp, "SW_OPER_DNSAPOD_2_same.csv", strjoin([H; D(1:5)], newline));
-            [~, ~, r2] = NonGravForces.io.readSwarmDensity([string(same) string(tc.f.swA)]);
+            [~, ~, r2] = NonGravForces.io.readHapiDensity([string(same) string(tc.f.swA)]);
             tc.verifyEqual(r2, r0, 'an overlap of identical records is kept once');
         end
         function massModelInputRobustness(tc)
@@ -1693,7 +1709,7 @@ classdef tNgfIo < NgfTestCase
             % The hold beyond the ends is two median intervals, AT MOST 2 h: three samples with an 11-day gap
             % have a median interval of 5.5 d and were held 11 days past their end.
             ep = referenceSystem.daySecondToEpoch([58849 3600; 58849 7200; 58860 3600], "GPS");
-            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', ep, 'GasMass_kg', [30.0 29.999 29.99]);
+            m = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', ep, 'GasMass_kg', [30.0 29.999 29.99]);
             tc.verifyEqual(m.at(referenceSystem.daySecondToEpoch([58860 3600 + 1.9 * 3600], "GPS")), 601.214 - 0.01, 'AbsTol', 1e-12);
             tc.verifyErrorId(@() m.at(referenceSystem.daySecondToEpoch([58860 3600 + 2.1 * 3600], "GPS")), 'NonGravForces:massModel:inputEpoch');
             tc.verifyErrorId(@() m.at(referenceSystem.daySecondToEpoch([58861 3600], "GPS")), 'NonGravForces:massModel:inputEpoch');
@@ -1754,6 +1770,54 @@ classdef tNgfIo < NgfTestCase
         end
     end
 
+    methods (Test, TestTags = {'contract'})
+        function massModelDeprecatedNameContract(tc)
+            % 'Epoch' is the deprecated name of 'GasEpoch' (1.1.0): it warns once and gives the same model
+            [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
+            q = referenceSystem.mjdToEpoch(58849 + (0.05:0.1:0.95), "GPS");
+            mNew = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
+            mOld = tc.verifyWarning(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg), ...
+                'NonGravForces:massModel:deprecatedName');
+            tc.verifyEqual(mOld.at(q), mNew.at(q), 'old and new name give the same mass, bitwise');
+            tc.verifyEqual(rmfield(mOld, ["at" "provenance"]), rmfield(mNew, ["at" "provenance"]));
+            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'Epoch', epM, 'GasMass_kg', tank.total_kg), ...
+                'NonGravForces:massModel:inputMas1b');
+        end
+        function readSwarmDensityDeprecatedNameContract(tc)
+            % readSwarmDensity is the deprecated name of readHapiDensity (1.1.0): it warns on every call,
+            % returns the same values bitwise, and keeps its old error identifiers
+            [e1, l1, r1, a1] = NonGravForces.io.readHapiDensity(tc.f.tlGF);
+            [e0, l0, r0, a0] = tc.verifyWarning(@() NonGravForces.io.readSwarmDensity(tc.f.tlGF), 'NonGravForces:readSwarmDensity:deprecatedName');
+            tc.verifyEqual({e0, l0, r0, rmfield(a0, "provenance")}, {e1, l1, r1, rmfield(a1, "provenance")});
+            st = warning('off', 'NonGravForces:readSwarmDensity:deprecatedName');
+            back = onCleanup(@() warning(st));
+            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58851 58850]), 'NonGravForces:readSwarmDensity:inputRange');
+            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.thr), 'NonGravForces:readSwarmDensity:dataFormat');
+            try
+                NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58860 58861]);
+                tc.verifyFail('an empty TimeRange must be refused');
+            catch err
+                tc.verifyEqual(string(err.identifier), "NonGravForces:readSwarmDensity:dataEmpty");
+                try
+                    NonGravForces.io.readHapiDensity(tc.f.swB, 'TimeRange', [58860 58861]);
+                catch errNew
+                    tc.verifyEqual(string(err.message), string(errNew.message), 'the forwarder keeps the message verbatim');
+                end
+            end
+        end
+    end
+    methods (Test, TestTags = {'metamorphic'})
+        function readTHR1BQualityBitMaskMetamorphic(tc)
+            % QualityBitMask removes exactly the records whose named qualflg bits are set (column j = bit j-1)
+            localQualityBitMask(tc, @NonGravForces.io.readTHR1B, tc.f.thr, 2);
+        end
+        function readMAS1BQualityBitMaskMetamorphic(tc)
+            localQualityBitMask(tc, @NonGravForces.io.readMAS1B, tc.f.mas, 3);
+        end
+        function readMAG1BQualityBitMaskMetamorphic(tc)
+            localQualityBitMask(tc, @NonGravForces.io.readMAG1B, tc.f.mag, 3);
+        end
+    end
 end
 
 % ------------------------------------------------------------------------- local helpers
@@ -1832,4 +1896,25 @@ for h = 1:24
     if v ~= 9999, c(cols) = sprintf('%4d', v - 100 * base); end
 end
 L(k) = string(c);
+end
+function localQualityBitMask(tc, reader, file, nOut)
+% A mask of [] is the default bitwise; masking each bit set somewhere in the file keeps exactly the
+% records whose bit is clear, and the kept records' bits come back unchanged.
+out0 = cell(1, nOut); outE = cell(1, nOut);
+[out0{:}] = reader(file);
+[outE{:}] = reader(file, 'QualityBitMask', []);
+aux0 = out0{end}; auxE = outE{end};
+tc.verifyEqual(rmfield(auxE, "provenance"), rmfield(aux0, "provenance"), 'an empty mask is the default');
+bits = aux0.qualflgBits;
+tc.verifySize(bits, [aux0.numRecords 8]);
+used = find(any(bits, 1)) - 1;
+for b = used
+    keep = ~bits(:, b + 1);
+    if ~any(keep), continue, end
+    outM = cell(1, nOut);
+    [outM{:}] = reader(file, 'QualityBitMask', b);
+    tc.verifyEqual(outM{end}.numRecords, nnz(keep), sprintf('bit %d', b));
+    tc.verifyEqual(outM{end}.qualflgBits, bits(keep, :), sprintf('bit %d', b));
+end
+tc.verifyEqual(aux0.numRecords, size(bits, 1));
 end

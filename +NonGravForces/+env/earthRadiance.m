@@ -14,15 +14,15 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   around the sub-satellite point and SECTORS of equal azimuth, as Knocke
 %   (1988) does: the near-field weight 1/rho^2 varies by orders of magnitude
 %   across the cap at LEO, and a fixed global latitude-longitude grid of the
-%   same tile count misses the flux by half (measured 2026-09-07: -55 % for
-%   12x24 global tiles at 490 km, against -1e-3 for the cap grid below).
+%   same tile count misses the flux by half (measured: -55 % for 12x24 global
+%   tiles at 490 km, against -1e-3 for the cap grid below).
 %
 %   knocke  Knocke, Ries & Tapley (1988) Table 1, zonal with an annual term:
 %             a(phi,t) = a0 + a1 cos(w(t - t0)) P1(sin phi) + a2 P2(sin phi)
 %             e(phi,t) = e0 + e1 cos(w(t - t0)) P1(sin phi) + e2 P2(sin phi)
 %           a0 = 0.34, a1 = 0.10, a2 = 0.29, e0 = 0.68, e1 = -0.07, e2 = -0.18,
-%           w = 2 pi / 365.25 d, t0 = 22 DECEMBER (1981-12-22 00:00 UTC here;
-%           the C.1 pitfall was a toolbox that counted from 1 January). phi is
+%           w = 2 pi / 365.25 d, t0 = 22 DECEMBER (1981-12-22 00:00 UTC here,
+%           not 1 January). phi is
 %           the GEOCENTRIC latitude of the tile centre (the model's own, from
 %           Nimbus-7's Earth-fixed zones). With 'RotationItrsToGcrs' it is measured
 %           from the Earth's pole, sin(phi) = (R' n)_3, the ITRS z component of the
@@ -58,8 +58,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %             - TIME IS PIECEWISE CONSTANT, not interpolated. The container bounds T
 %               grids by T+1 nodes and each grid IS that month's mean; interpolating
 %               between two would invent a value the product does not carry.
-%             - THE GRID'S LATITUDES ARE GEOCENTRIC (io.importGroopsGrid's help said
-%               geodetic until 2026-09-17). The grid is laid out uniformly in GEODETIC
+%             - THE GRID'S LATITUDES ARE GEOCENTRIC. The grid is laid out uniformly in GEODETIC
 %               latitude and the file stores the GEOCENTRIC latitude of those points,
 %               so the centres are 89.4966, 88.4899, ... and their spacing runs 0.9933
 %               to 1.0067. The tile latitude is therefore NOT converted here, where the
@@ -76,7 +75,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %               rows. Measuring it is what caught the latitude convention.
 %           It is a CLIMATOLOGY: the file name says SYN1deg but there is no diurnal
 %           cycle in a monthly mean, and the 3-hourly product is a different thing
-%           (HANDOVER O-3, still open).
+%           (not provided).
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -84,7 +83,8 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   backend  1x1   string  -      "knocke" | "pointSource" | "ceres" | "ceresClimatology"
 %   epoch    1x1   struct  -      referenceSystem epoch struct, K entries, any scale
 %   grid     1x2   double  -      [nRings nSectors], positive integers (Options
-%                                 erp.grid; ignored for pointSource, pass []).
+%                                 erp.grid). pointSource does not read it and
+%                                 accepts anything; pass [].
 %   r        3xK   double  m      Satellite position (Earth-centred, GCRS); the
 %                                 cap is centred on r/|r|.
 %
@@ -94,10 +94,11 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   Ceres               1x1    struct  -      io.importCERES result; required by "ceres", refused by the others
 %   Climatology         1x1    struct  -      .albedo and .longwave, each an io.importGroopsGrid result;
 %                                             required by "ceresClimatology", refused by the others
-%   RotationItrsToGcrs  3x3xK  double  -      ITRS->GCRS rotation at the epochs; required by both gridded
-%                                             backends, optional for knocke (the latitude is then measured
-%                                             from the Earth's pole; default: from the z axis of the frame
-%                                             of r), refused by pointSource
+%   RotationItrsToGcrs  3x3xK  double  -      ITRS->GCRS rotation at the epochs (referenceSystem.
+%                                             rotationItrsToGcrs); required by both gridded backends,
+%                                             optional for knocke (the latitude is then measured from the
+%                                             Earth's pole; default: from the z axis of the frame of r),
+%                                             refused by pointSource
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -105,11 +106,13 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   tiles    1x1   struct  -      .backend, .grid, .radius_m, .M (tiles, 0 for
 %                                 pointSource), .n (3xMxK unit normals of the
 %                                 tile centres, GCRS), .area_m2 (MxK), .lat_rad
-%                                 (MxK geocentric latitude of the centres the albedo and
-%                                 emissivity were evaluated at: knocke from the ITRS pole
-%                                 with 'RotationItrsToGcrs', else from the z axis of r's frame;
-%                                 for ceres the ITRS geodetic latitude the grid was read at,
-%                                 for ceresClimatology the ITRS geocentric one),
+%                                 (MxK latitude of the centres the albedo and emissivity
+%                                 were evaluated at; its kind is .latitudeKind: knocke
+%                                 "geocentric", from the ITRS pole with 'RotationItrsToGcrs',
+%                                 else from the z axis of r's frame; ceres "geodetic", the
+%                                 ITRS geodetic latitude the grid was read at;
+%                                 ceresClimatology "geocentric", ITRS; pointSource "none"),
+%                                 .latitudeKind (1x1 string, see .lat_rad),
 %                                 .capAngle_rad (1xK), .albedo (MxK; 1xK for
 %                                 pointSource), .emissivity (same; [] for ceres and
 %                                 ceresClimatology), .exitanceLw_W_m2 (MxK, ceres and
@@ -132,7 +135,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   of the Earth's pole (knocke without 'RotationItrsToGcrs') moves the tile latitudes
 %   by up to 0.109 deg, the albedo by up to 7.0e-4 (RMS 5.5e-4) and the emissivity by up
 %   to 4.2e-4 (RMS 3.3e-4) on the reference day's [12 24] caps (600 epochs of the
-%   2020-01-01 GRACE-C excerpt, measured 2026-12-05; S-06 of the numerics review), and
+%   2020-01-01 GRACE-C excerpt, measured), and
 %   Model.accel's standard preset (unscaled density, same excerpt) by up to 5.9e-12 m/s^2 on
 %   body z (RMS 4.9e-12, nearly constant over the 10 min; x and y below 4e-13), of which
 %   3.9e-12 is the radiation and 2.0e-12 the thermal recoil of the Earth heating. Tile areas are exact spherical
@@ -154,7 +157,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   ceresClimatology: the same interpolation error as ceres, plus the climatology's
 %   own -- it is a monthly mean of many years, so it carries neither the diurnal cycle
 %   nor the particular year. Measured against knocke over the reference day's cap
-%   (2026-09-17, 24x48 tiles, December 2019): the tile albedo spans 0.131-0.692 against
+%   (24x48 tiles, December 2019): the tile albedo spans 0.131-0.692 against
 %   knocke's smooth 0.189-0.522 and the exitance 175.7-275.3 W m^-2 against knocke's
 %   implied 195.7-263.5, with cap means 0.468 against 0.416 and 211.1 against 217.6
 %   W m^-2. So it is the same physics with the spatial structure restored, not a
@@ -164,8 +167,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   NonGravForces:earthRadiance:inputClimatology the Climatology grids are missing, mismatched, not a
 %                                                time series, not uniform in longitude, not decreasing in
 %                                                latitude, not one constant height above the ellipsoid,
-%                                                given to a backend that does not read them, or
-%                                                ceresClimatology without a usable 'RotationItrsToGcrs'
+%                                                or given to a backend that does not read them
 %   NonGravForces:earthRadiance:inputGrid        grid not two positive integers (every backend but
 %                                                pointSource)
 %   NonGravForces:earthRadiance:inputShape       r not 3xK or epoch not an epoch struct
@@ -173,10 +175,11 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   NonGravForces:earthRadiance:inputNotReal     r complex
 %   NonGravForces:earthRadiance:inputRange       |r| <= R (inside the Earth, or below the reference level
 %                                                of ceres or ceresClimatology)
-%   NonGravForces:earthRadiance:inputCeres       ceres without a usable 'Ceres' or 'RotationItrsToGcrs',
-%                                                'Ceres' given to another backend,
-%                                                'RotationItrsToGcrs' given to pointSource, or
-%                                                knocke's 'RotationItrsToGcrs' not a finite real 3x3xK
+%   NonGravForces:earthRadiance:inputCeres       ceres without a usable 'Ceres', or 'Ceres' given to
+%                                                another backend
+%   NonGravForces:earthRadiance:inputRotation    ceres or ceresClimatology without a finite 3x3xK
+%                                                'RotationItrsToGcrs', knocke's not a finite real 3x3xK,
+%                                                or one given to pointSource
 %   NonGravForces:earthRadiance:dataRange        an epoch outside the months the 'Ceres' struct holds,
 %                                                or outside the nodes of the 'Climatology' grids
 %   referenceSystem:*                            propagated unwrapped
@@ -215,19 +218,16 @@ if ~(ismatrix(r) && isequal(size(r), [3 K]))
     NonGravForces.fail(unit, "inputShape", "r must be 3x%d for %d epochs, got %s -> one column per epoch", K, K, mat2str(size(r)));
 end
 if ~isreal(r)
-    NonGravForces.fail(unit, "inputNotReal", "r is complex -> pass real positions (complex tiles were returned until 2026-12-04)");
+    NonGravForces.fail(unit, "inputNotReal", "r is complex -> pass real positions");
 end
 if any(~isfinite(r(:)))
     NonGravForces.fail(unit, "numericNaN", "r contains NaN/Inf -> screen the positions");
 end
 if backend == "pointSource" && ~isempty(nv.RotationItrsToGcrs)
-    NonGravForces.fail(unit, "inputCeres", "'RotationItrsToGcrs' is read by knocke, ceres and ceresClimatology, not by pointSource -> remove it, or choose a tiled backend");
+    NonGravForces.fail(unit, "inputRotation", "'RotationItrsToGcrs' is read by knocke, ceres and ceresClimatology, not by pointSource -> remove it, or choose a tiled backend");
 end
 if backend == "knocke" && ~isempty(nv.RotationItrsToGcrs)
-    Rk = nv.RotationItrsToGcrs;
-    if ~(isnumeric(Rk) && isreal(Rk) && isequal(size(Rk, 1:3), [3 3 K]) && ndims(Rk) <= 3 && all(isfinite(Rk(:))))
-        NonGravForces.fail(unit, "inputCeres", "knocke's 'RotationItrsToGcrs' must be a finite real 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop), or omit it to measure the latitude from the z axis of the frame of r", K);
-    end
+    localCheckRotation(unit, nv.RotationItrsToGcrs, K, "knocke", ", or omit it to measure the latitude from the z axis of the frame of r");
 end
 if backend ~= "ceres" && ~isempty(nv.Ceres)
     NonGravForces.fail(unit, "inputCeres", "'Ceres' belongs to backend ceres -> remove it, or choose ceres");
@@ -241,71 +241,38 @@ t0 = referenceSystem.datetimeToEpoch(datetime(1981, 12, 22), "UTC");
 days = (double(utc.day(:)') - double(t0.day)) + double(utc.sec(:)') / 86400;
 seasonal = cos(2 * pi / co.period_days * days);            % 1xK
 ell = referenceSystem.ellipsoidParameters("WGS84");
-R = ell.a;
+radiusRef_m = ell.a;                                       % the radius of the tiled sphere
 if backend == "ceres"
     cer = localCheckCeres(unit, nv.Ceres, nv.RotationItrsToGcrs, K);
-    R = R + cer.referenceHeight_m;                          % the product's flux reference level
+    radiusRef_m = radiusRef_m + cer.referenceHeight_m;      % the product's flux reference level
 elseif backend == "ceresClimatology"
     clm = localCheckClimatology(unit, nv.Climatology, nv.RotationItrsToGcrs, K, ell);
-    R = R + clm.referenceHeight_m;                          % MEASURED from the file, not declared
+    radiusRef_m = radiusRef_m + clm.referenceHeight_m;      % MEASURED from the file, not declared
 end
 nr = vecnorm(r);
-if any(nr <= R)
-    NonGravForces.fail(unit, "inputRange", "|r| = %.0f m is not above the Earth's surface (R = %.0f m) at column %d -> check the position units (metres, GCRS)", nr(find(nr <= R, 1)), R, find(nr <= R, 1));
+if any(nr <= radiusRef_m)
+    NonGravForces.fail(unit, "inputRange", "|r| = %.0f m is not above the Earth's surface (R = %.0f m) at column %d -> check the position units (metres, GCRS)", nr(find(nr <= radiusRef_m, 1)), radiusRef_m, find(nr <= radiusRef_m, 1));
 end
 tiles.backend = backend;
-tiles.radius_m = R;
+tiles.radius_m = radiusRef_m;
 tiles.daysSinceT0 = days;
 tiles.coefficients = co;
-tiles.capAngle_rad = acos(R ./ nr);
+tiles.capAngle_rad = acos(radiusRef_m ./ nr);
 switch backend
     case "pointSource"
         tiles.grid = [0 0]; tiles.M = 0; tiles.exitanceLw_W_m2 = [];
         tiles.n = zeros(3, 0, K); tiles.area_m2 = zeros(0, K); tiles.lat_rad = zeros(0, K);
+        tiles.latitudeKind = "none";
         tiles.albedo = repmat(co.a0, 1, K);
         tiles.emissivity = repmat(co.e0, 1, K);
     otherwise
         if ~(isequal(size(grid), [1 2]) && all(isfinite(grid)) && all(grid == round(grid)) && all(grid >= 1))
             NonGravForces.fail(unit, "inputGrid", "grid must be [nRings nSectors] positive integers, got %s -> e.g. [12 24]", mat2str(grid));
         end
-        nR = grid(1); nS = grid(2); M = nR * nS;
-        alphaMax = tiles.capAngle_rad;                                    % 1xK
-        edge = (0:nR)' / nR;                                              % (nR+1)x1 fractions
-        aLo = edge(1:end-1) * alphaMax;  aHi = edge(2:end) * alphaMax;    % nRxK
-        aC = 0.5 * (aLo + aHi);
-        ringArea = R^2 * (2 * pi / nS) * (cos(aLo) - cos(aHi));          % nRxK
-        phi = (2 * pi / nS) * ((1:nS)' - 0.5);                            % nSx1 azimuths
-        % orthonormal basis of the tangent plane at the sub-satellite point, per epoch
-        rhat = r ./ nr;                                                   % 3xK
-        zAxis = repmat([0; 0; 1], 1, K);
-        e1 = cross(zAxis, rhat, 1);
-        nearPole = vecnorm(e1) < 1e-9;
-        e1(:, nearPole) = repmat([1; 0; 0], 1, nnz(nearPole));
-        e1 = e1 ./ vecnorm(e1);
-        e2 = cross(rhat, e1, 1);
-        % tile centres: ring-major, sector-minor ordering (tile (i,j) -> index (i-1)*nS + j)
-        [AC, PH] = deal(repmat(reshape(aC, nR, 1, K), 1, nS, 1), repmat(phi', nR, 1, K));   % nRxnSxK
-        cosA = reshape(cos(AC), 1, M, K); sinA = reshape(sin(AC), 1, M, K);
-        cosP = reshape(cos(PH), 1, M, K); sinP = reshape(sin(PH), 1, M, K);
-        n = cosA .* reshape(rhat, 3, 1, K) + sinA .* (cosP .* reshape(e1, 3, 1, K) + sinP .* reshape(e2, 3, 1, K));
-        tiles.grid = grid; tiles.M = M;
-        tiles.n = n;
-        tiles.area_m2 = reshape(repmat(reshape(ringArea, nR, 1, K), 1, nS, 1), M, K);
-        if backend == "knocke" && ~isempty(nv.RotationItrsToGcrs)
-            % sin(latitude) from the EARTH'S pole: the ITRS z component of each tile centre,
-            % (R' n)_3 = R13 n1 + R23 n2 + R33 n3, in mex/ngfRhs.c's mul33t association order.
-            % The GCRS z axis is 0.109 deg from it in 2020 (precession-nutation since J2000).
-            Rp = nv.RotationItrsToGcrs;
-            x = reshape((Rp(1, 3, :) .* n(1, :, :) + Rp(2, 3, :) .* n(2, :, :)) + Rp(3, 3, :) .* n(3, :, :), M, K);
-        else
-            x = reshape(n(3, :, :), M, K);                                % sin(latitude) in the frame of r
-        end
-        tiles.lat_rad = asin(max(-1, min(1, x)));
-        tiles.exitanceLw_W_m2 = [];
+        tiles = localCapTiles(tiles, grid, r, nr, radiusRef_m, K);
+        M = tiles.M;
         if backend == "knocke"
-            P2 = 0.5 * (3 * x.^2 - 1);
-            tiles.albedo     = co.a0 + co.a1 * (x .* seasonal) + co.a2 * P2;     % MxK
-            tiles.emissivity = co.e0 + co.e1 * (x .* seasonal) + co.e2 * P2;
+            tiles = localKnocke(tiles, co, seasonal, nv.RotationItrsToGcrs, M, K);
         elseif backend == "ceres"
             tiles = localCeres(unit, tiles, cer, nv.RotationItrsToGcrs, utc, ell, M, K);
         else
@@ -315,7 +282,62 @@ end
 tiles.provenance = NonGravForces.provenance("env.earthRadiance", 'Options', struct('backend', backend, 'grid', grid));
 end
 
-function cer = localCheckCeres(unit, cer, R, K)
+function tiles = localCapTiles(tiles, grid, r, nr, radiusRef_m, K)
+%LOCALCAPTILES Ring-sector tiles of the visible cap around r/|r|: unit normals (GCRS), areas, ring-major order.
+nR = grid(1); nS = grid(2); M = nR * nS;
+alphaMax = tiles.capAngle_rad;                                    % 1xK
+edge = (0:nR)' / nR;                                              % (nR+1)x1 fractions
+aLo = edge(1:end-1) * alphaMax;  aHi = edge(2:end) * alphaMax;    % nRxK
+aC = 0.5 * (aLo + aHi);
+ringArea = radiusRef_m^2 * (2 * pi / nS) * (cos(aLo) - cos(aHi));  % nRxK
+phi = (2 * pi / nS) * ((1:nS)' - 0.5);                            % nSx1 azimuths
+% orthonormal basis of the tangent plane at the sub-satellite point, per epoch
+rhat = r ./ nr;                                                   % 3xK
+zAxis = repmat([0; 0; 1], 1, K);
+e1 = cross(zAxis, rhat, 1);
+nearPole = vecnorm(e1) < 1e-9;
+e1(:, nearPole) = repmat([1; 0; 0], 1, nnz(nearPole));
+e1 = e1 ./ vecnorm(e1);
+e2 = cross(rhat, e1, 1);
+% tile centres: ring-major, sector-minor ordering (tile (i,j) -> index (i-1)*nS + j)
+[AC, PH] = deal(repmat(reshape(aC, nR, 1, K), 1, nS, 1), repmat(phi', nR, 1, K));   % nRxnSxK
+cosA = reshape(cos(AC), 1, M, K); sinA = reshape(sin(AC), 1, M, K);
+cosP = reshape(cos(PH), 1, M, K); sinP = reshape(sin(PH), 1, M, K);
+n = cosA .* reshape(rhat, 3, 1, K) + sinA .* (cosP .* reshape(e1, 3, 1, K) + sinP .* reshape(e2, 3, 1, K));
+tiles.grid = grid; tiles.M = M;
+tiles.n = n;
+tiles.area_m2 = reshape(repmat(reshape(ringArea, nR, 1, K), 1, nS, 1), M, K);
+tiles.exitanceLw_W_m2 = [];
+end
+
+function tiles = localKnocke(tiles, co, seasonal, Ritrs, M, K)
+%LOCALKNOCKE Knocke's zonal albedo and emissivity at the tile centres' geocentric latitude.
+%   The latitude is measured from the Earth's pole when the ITRS->GCRS rotation is given, else from
+%   the z axis of the frame of r.
+n = tiles.n;
+if ~isempty(Ritrs)
+    % sin(latitude) from the EARTH'S pole: the ITRS z component of each tile centre,
+    % (R' n)_3 = R13 n1 + R23 n2 + R33 n3, in mex/ngfRhs.c's mul33t association order.
+    % The GCRS z axis is 0.109 deg from it in 2020 (precession-nutation since J2000).
+    sinLat = reshape((Ritrs(1, 3, :) .* n(1, :, :) + Ritrs(2, 3, :) .* n(2, :, :)) + Ritrs(3, 3, :) .* n(3, :, :), M, K);
+else
+    sinLat = reshape(n(3, :, :), M, K);                           % sin(latitude) in the frame of r
+end
+tiles.lat_rad = asin(max(-1, min(1, sinLat)));
+tiles.latitudeKind = "geocentric";
+P2 = 0.5 * (3 * sinLat.^2 - 1);
+tiles.albedo     = co.a0 + co.a1 * (sinLat .* seasonal) + co.a2 * P2;     % MxK
+tiles.emissivity = co.e0 + co.e1 * (sinLat .* seasonal) + co.e2 * P2;
+end
+
+function localCheckRotation(unit, Ritrs, K, backend, alternative)
+%LOCALCHECKROTATION The ITRS->GCRS rotation a backend reads: a finite real 3x3xK, else inputRotation.
+if ~(isnumeric(Ritrs) && isreal(Ritrs) && isequal(size(Ritrs, 1:3), [3 3 K]) && ndims(Ritrs) <= 3 && all(isfinite(Ritrs(:))))
+    NonGravForces.fail(unit, "inputRotation", "%s needs 'RotationItrsToGcrs' as a finite real 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop)%s", backend, K, alternative);
+end
+end
+
+function cer = localCheckCeres(unit, cer, Ritrs, K)
 %LOCALCHECKCERES The fields earthRadiance reads from an io.importCERES struct, and the rotation.
 need = ["mjd" "lat_deg" "lon_deg" "rsut" "rlut" "rsdt" "referenceHeight_m" "latitude"];
 if ~(isstruct(cer) && isscalar(cer) && all(isfield(cer, need)))
@@ -325,23 +347,38 @@ T = numel(cer.mjd); sz = [numel(cer.lat_deg) numel(cer.lon_deg) T];
 if T < 2 || ~isequal(size(cer.rsut, 1:3), sz) || ~isequal(size(cer.rlut, 1:3), sz) || ~isequal(size(cer.rsdt, 1:3), sz) || cer.latitude ~= "geodetic"
     NonGravForces.fail(unit, "inputCeres", "'Ceres' grids must be lat x lon x month with at least two months and geodetic latitudes -> use io.importCERES with a 'Period' of at least one day");
 end
-if ~(isnumeric(R) && isequal(size(R, 1:3), [3 3 K]) && all(isfinite(R(:))))
-    NonGravForces.fail(unit, "inputCeres", "backend ceres needs 'RotationItrsToGcrs' 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop)", K);
+if ~(isnumeric(Ritrs) && isequal(size(Ritrs, 1:3), [3 3 K]) && all(isfinite(Ritrs(:))))
+    NonGravForces.fail(unit, "inputRotation", "backend ceres needs 'RotationItrsToGcrs' 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop)", K);
 end
 end
 
-function tiles = localCeres(unit, tiles, cer, R, utc, ell, M, K)
+function k0 = localNodeIndex(t, mjd)
+%LOCALNODEINDEX Index of the node interval of mjd holding each t (1xK; the last node counts to the last interval; NaN outside).
+k0 = discretize(t, mjd);
+k0(t == mjd(end)) = numel(mjd) - 1;
+end
+
+function v = localBilinear(G, i0, j0, j1, wy, wx, page, nLat)
+%LOCALBILINEAR Bilinear interpolation of the lat x lon x month array G between rows i0, i0+1 and columns j0, j1.
+g00 = double(G(i0 + (j0 - 1) * nLat + page));
+g10 = double(G(i0 + 1 + (j0 - 1) * nLat + page));
+g01 = double(G(i0 + (j1 - 1) * nLat + page));
+g11 = double(G(i0 + 1 + (j1 - 1) * nLat + page));
+v = g00 + wy .* (g10 - g00) + wx .* (g01 - g00) + (wx .* wy) .* ((g11 - g10) - (g01 - g00));
+end
+
+function tiles = localCeres(unit, tiles, cer, Ritrs, utc, ell, M, K)
 %LOCALCERES Interpolate the CERES grids at the tile centres: geodetic bilinear in space, linear in time.
-nI = pagemtimes(R, 'transpose', tiles.n, 'none');                  % 3xMxK tile directions in the ITRS
+nI = pagemtimes(Ritrs, 'transpose', tiles.n, 'none');               % 3xMxK tile directions in the ITRS
 x = reshape(nI(1, :, :), M, K); y = reshape(nI(2, :, :), M, K); z = reshape(nI(3, :, :), M, K);
 f = ell.f;
 latD = atan2d(z, (1 - f)^2 * hypot(x, y));                          % geodetic latitude of the grid [deg]
 lon = mod(atan2d(y, x), 360);
 tiles.lat_rad = deg2rad(latD);
+tiles.latitudeKind = "geodetic";
 % time: the two nodes bracketing each epoch
 t = double(utc.day(:)') + double(utc.sec(:)') / 86400;               % MJD UTC, 1xK
-k0 = discretize(t, cer.mjd);
-k0(t == cer.mjd(end)) = numel(cer.mjd) - 1;
+k0 = localNodeIndex(t, cer.mjd);
 if any(isnan(k0))
     bad = find(isnan(k0), 1);
     NonGravForces.fail(unit, "dataRange", "epoch %d (MJD %.4f) lies outside the CERES months held (MJD %.2f .. %.2f) -> import with a 'Period' that covers every epoch", ...
@@ -361,11 +398,7 @@ for name = ["rsut" "rlut" "rsdt"]
     for side = 0:1
         kk = k0 + side;                                                % 1xK month index
         page = (kk - 1) * nLat * nLon;                                 % linear offset of that month
-        g00 = double(G(i0 + (j0 - 1) * nLat + page));
-        g10 = double(G(i0 + 1 + (j0 - 1) * nLat + page));
-        g01 = double(G(i0 + (j1 - 1) * nLat + page));
-        g11 = double(G(i0 + 1 + (j1 - 1) * nLat + page));
-        b = g00 + wy .* (g10 - g00) + wx .* (g01 - g00) + (wx .* wy) .* ((g11 - g10) - (g01 - g00));
+        b = localBilinear(G, i0, j0, j1, wy, wx, page, nLat);
         if side == 0, val = (1 - wt) .* b; else, val = val + wt .* b; end
     end
     F.(name) = val;
@@ -380,7 +413,7 @@ tiles.ceres = struct('product', string(cer.product), 'version', string(cer.versi
     'months', datetime(cer.mjd([k0; k0 + 1]) + 2400000.5, 'ConvertFrom', 'juliandate'), 'timeWeight', wt);
 end
 
-function clm = localCheckClimatology(unit, clm, R, K, ell)
+function clm = localCheckClimatology(unit, clm, Ritrs, K, ell)
 %LOCALCHECKCLIMATOLOGY The two GROOPS grids the ceresClimatology backend reads, and the rotation.
 %   The two files are separate products and nothing in either says it belongs with the other, so
 %   every shared quantity is COMPARED here rather than taken from whichever was read first.
@@ -405,7 +438,7 @@ end
 % Longitude is indexed arithmetically below, so its uniformity is asserted rather than assumed --
 % but to the tolerance the FILE actually holds, not to float noise. The SYN1deg axis jitters by
 % 1.366e-05 degrees between neighbouring centres and starts at -179.499994 rather than -179.5
-% (measured 2026-09-17); that is 3.2e-08 relative, which is single-precision, so the axis was
+% (measured); that is 3.2e-08 relative, which is single-precision, so the axis was
 % produced in float32 somewhere upstream. It is uniform in intent and not in its bytes.
 % Consequences, both handled: the spacing used below is the AVERAGE over the whole axis rather
 % than the first gap, so the jitter cannot accumulate across 360 cells, and the residual
@@ -418,32 +451,36 @@ end
 if any(diff(a.lat_deg) >= 0)
     NonGravForces.fail(unit, "inputClimatology", "the Climatology latitudes must be strictly decreasing, as io.importGroopsGrid returns them -> do not reorder the grid");
 end
-if ~(isnumeric(R) && isequal(size(R, 1:3), [3 3 K]) && all(isfinite(R(:))))
-    NonGravForces.fail(unit, "inputClimatology", "backend ceresClimatology needs 'RotationItrsToGcrs' 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop)", K);
+if ~(isnumeric(Ritrs) && isequal(size(Ritrs, 1:3), [3 3 K]) && all(isfinite(Ritrs(:))))
+    NonGravForces.fail(unit, "inputRotation", "backend ceresClimatology needs 'RotationItrsToGcrs' 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop)", K);
 end
-% THE REFERENCE HEIGHT IS MEASURED, AND MEASURING IT IS WHAT CAUGHT THE LATITUDE CONVENTION (R3).
+clm.referenceHeight_m = localReferenceHeight(unit, a, ell);
+end
+
+function h0 = localReferenceHeight(unit, g, ell)
+%LOCALREFERENCEHEIGHT The grid's constant height above WGS84 at its stored (geocentric) latitudes [m], measured.
+% THE REFERENCE HEIGHT IS MEASURED, AND MEASURING IT IS WHAT CAUGHT THE LATITUDE CONVENTION.
 % The file's per-row radii equal the ellipsoid radius at the stored latitude READ AS GEOCENTRIC
 % plus a constant -- 30000.1 m for the SYN1deg climatology, to a spread of 0.168 m over all 180
-% rows. Read as geodetic the same comparison spreads by 71.6 m, 400 times worse, and that is how
-% this backend learned that io.importGroopsGrid's latitudes are geocentric rather than geodetic as
-% its help had said. A consumer that converts to geodetic before the lookup misplaces every tile by
+% rows. Read as geodetic the same comparison spreads by 71.6 m, 400 times worse: io.importGroopsGrid's
+% latitudes are geocentric. A consumer that converts to geodetic before the lookup misplaces every tile by
 % up to 0.19 deg, a fifth of a cell, in a way no smoke test would show.
-th = deg2rad(a.lat_deg(:));
+th = deg2rad(g.lat_deg(:));
 rEll = ell.a * ell.b ./ sqrt((ell.a * sin(th)).^2 + (ell.b * cos(th)).^2);   % radius at GEOCENTRIC latitude
-h = a.radius_m(:) - rEll;
+h = g.radius_m(:) - rEll;
 if any(~isfinite(h)) || max(h) - min(h) > 1
     NonGravForces.fail(unit, "inputClimatology", "the Climatology radii are not one constant height above the WGS84 ellipsoid at the stored (geocentric) latitudes: spread %.3f m -> either the grid is not this product, or its latitudes are geodetic after all", max(h) - min(h));
 end
-clm.referenceHeight_m = mean(h);
+h0 = mean(h);
 end
 
-function tiles = localClimatology(unit, tiles, clm, R, utc, M, K)
+function tiles = localClimatology(unit, tiles, clm, Ritrs, utc, M, K)
 %LOCALCLIMATOLOGY Interpolate the GROOPS monthly climatology at the tile centres.
 %   It takes no ellipsoid: the grid's axis is GEOCENTRIC, so the tile latitude needs no conversion.
 %   Bilinear in space exactly as the ceres backend, and PIECEWISE CONSTANT in time: the container
 %   bounds T grids by T+1 nodes and each grid IS the month's mean, so interpolating between two of
 %   them would invent a value the product does not carry.
-nI = pagemtimes(R, 'transpose', tiles.n, 'none');                  % 3xMxK tile directions in the ITRS
+nI = pagemtimes(Ritrs, 'transpose', tiles.n, 'none');               % 3xMxK tile directions in the ITRS
 x = reshape(nI(1, :, :), M, K); y = reshape(nI(2, :, :), M, K); z = reshape(nI(3, :, :), M, K);
 % GEOCENTRIC latitude, because that is what the file's axis holds (see localCheckClimatology).
 % The ceres backend above converts to geodetic because ITS product is on a geodetic axis; the two
@@ -451,12 +488,12 @@ x = reshape(nI(1, :, :), M, K); y = reshape(nI(2, :, :), M, K); z = reshape(nI(3
 latD = atan2d(z, hypot(x, y));
 lon = mod(atan2d(y, x), 360);
 tiles.lat_rad = deg2rad(latD);
+tiles.latitudeKind = "geocentric";
 g = clm.albedo;
 la = g.lat_deg(:)'; lo = g.lon_deg(:)'; nLat = numel(la); nLon = numel(lo);
 % time: the ONE grid whose node interval contains the epoch
 t = double(utc.day(:)') + double(utc.sec(:)') / 86400;               % MJD UTC, 1xK
-kk = discretize(t, g.mjd);
-kk(t == g.mjd(end)) = numel(g.mjd) - 1;
+kk = localNodeIndex(t, g.mjd);
 if any(isnan(kk))
     bad = find(isnan(kk), 1);
     NonGravForces.fail(unit, "dataRange", "epoch %d (MJD %.4f) lies outside the climatology's nodes (MJD %.2f .. %.2f) -> the file covers %s to %s", ...
@@ -482,12 +519,7 @@ j0 = floor(v); wx = v - j0; j0 = mod(j0, nLon) + 1; j1 = mod(j0, nLon) + 1;
 page = (kk - 1) * nLat * nLon;                                       % linear offset of that month
 out = struct();
 for name = ["albedo" "longwave"]
-    G = clm.(name).values;
-    g00 = double(G(i0 + (j0 - 1) * nLat + page));
-    g10 = double(G(i0 + 1 + (j0 - 1) * nLat + page));
-    g01 = double(G(i0 + (j1 - 1) * nLat + page));
-    g11 = double(G(i0 + 1 + (j1 - 1) * nLat + page));
-    out.(name) = g00 + wy .* (g10 - g00) + wx .* (g01 - g00) + (wx .* wy) .* ((g11 - g10) - (g01 - g00));
+    out.(name) = localBilinear(clm.(name).values, i0, j0, j1, wy, wx, page, nLat);
 end
 tiles.albedo = out.albedo;
 tiles.emissivity = [];
@@ -498,7 +530,7 @@ tiles.climatology = struct('referenceHeight_m', clm.referenceHeight_m, 'gridInde
 end
 
 function co = localCoefficients()
-% Knocke, Ries & Tapley (1988) Table 1. The test compares these against
+%LOCALCOEFFICIENTS Knocke, Ries & Tapley (1988) Table 1. The test compares these against
 % tools/pyxcheck/knocke_coefficients.csv, an independent restatement.
 co = struct('a0', 0.34, 'a1', 0.10, 'a2', 0.29, 'e0', 0.68, 'e1', -0.07, 'e2', -0.18, ...
             'period_days', 365.25, 't0', "1981-12-22");

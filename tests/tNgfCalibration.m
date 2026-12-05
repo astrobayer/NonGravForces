@@ -124,6 +124,9 @@ classdef tNgfCalibration < NgfTestCase
             T = cal.summaryTable();
             tc.verifySize(T, [9 + 3 * 8, 3]);
             tc.verifyEqual(T.Properties.VariableNames, {'parameter', 'value', 'sigma'});
+            % the scale rows by axis letters in the order of S(:), as fitCalibration names them (1.1.0;
+            % S_11 ... S_33 before)
+            tc.verifyEqual(T.parameter(1:9), ["S_xx"; "S_yx"; "S_zx"; "S_xy"; "S_yy"; "S_zy"; "S_xz"; "S_yz"; "S_zz"]);
             tc.verifyEqual(cal.invert().convention, "correction");
             good = struct('scale', eye(3), 'bias', struct('basis', "constant", 't0', int64(0), 'knots', int64([]), 'coef', zeros(3, 1)));
             bad = good; bad = rmfield(bad, 'scale');
@@ -204,7 +207,7 @@ classdef tNgfCalibration < NgfTestCase
             tc.verifyClass(cal.apply(arc, 'Regressors', R), 'timeSeriesPreparation.Arc');
             tc.verifyErrorId(@() cal.invert(), "NonGravForces:Calibration:unsupportedTemperatureScale");
             T = cal.summaryTable();
-            tc.verifyEqual(sort(T.parameter(startsWith(T.parameter, "dS_")))', sort(["dS_11_dT" "dS_31_dT" "dS_12_dT" "dS_33_dT"]));
+            tc.verifyEqual(sort(T.parameter(startsWith(T.parameter, "dS_")))', sort(["dS_xx_dT" "dS_zx_dT" "dS_xy_dT" "dS_zz_dT"]));
             f = [tempname '.mat']; cal.save(f); c2 = NonGravForces.app.Calibration.load(f); delete(f);
             tc.verifyEqual(c2.scaleTemperature, cal.scaleTemperature);
             tc.verifyEqual(NonGravForces.app.Calibration.SchemaVersion, "4");

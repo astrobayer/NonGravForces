@@ -37,15 +37,16 @@ function ME = fail(unit, mnemonic, message, varargin)
 %   ME        1x1    MException  -      Only when an output is requested; then
 %                                       nothing is thrown.
 %
+% ACCURACY
+%   Not applicable.
+%
 % ERRORS
 %   NonGravForces:fail:inputMnemonic   mnemonic does not start with a
 %                                      taxonomy token
 %   NonGravForces:fail:inputHint       message lacks the ' -> ' hint marker
 %   MATLAB:validators:mustBeNonzeroLengthText   unit, mnemonic or message empty
-%   These two identifiers are raised with error(), not through fail itself.
-%
-% ACCURACY
-%   Not applicable.
+%   The two NonGravForces identifiers are raised with error(), not through fail
+%   itself; the MATLAB one by the arguments block.
 %
 % REFERENCES
 %   HANDOVER principle P10 (one raise point); CLAUDE.md section 3 (error conventions).

@@ -11,6 +11,17 @@ classdef Model
 %   [J, names, info] = M.partials(epoch, r, v, q, 'WithRespectTo', ["r","v","cdScale"])
 %   B                = M.budget(epoch, r, v, q)                      % per-effect table
 %
+% METHOD INPUT ARGUMENTS (every method)
+%   Name    Size  Type    Units  Description
+%   ----    ----  ----    -----  -----------
+%   epoch   1x1   struct  -      referenceSystem epoch struct of K epochs (.day .sec .scale, e.g. from
+%                                io.readGNV1B or referenceSystem.daySecondToEpoch); the time of r, v, q
+%   r       3xK   double  m      Position of the centre of mass, GCRS
+%   v       3xK   double  m/s    Velocity, GCRS
+%   q       4xK   double  -      Attitude, unit quaternion BODY->GCRS, SCALAR FIRST [q0; q1; q2; q3]
+%                                (io.readSCA1B's second output; geom.AttitudeProvider.at). Optional:
+%                                [] (default) asks the Model's 'Attitude' provider.
+%
 % METHOD NAME-VALUE ARGUMENTS
 %   Every method takes 'Frame', "body" (default) or "gcrs". These are the rest.
 %
@@ -26,13 +37,15 @@ classdef Model
 %                                                     is: one alone leaves the term out silently.
 %                                                     torques.magnetic must also be true.
 %   accel       T0_K           Nx1    double  K       Initial panel temperatures for a TRANSIENT
-%   evaluate                                          thermal model (the standard preset), one per
-%                                                     panel; default [] and the steady state at the
+%   torque                                            thermal model (the standard preset), one per
+%   evaluate                                          panel; default [] and the steady state at the
 %                                                     call's FIRST epoch is the start, so pass the
 %                                                     last column of info.temperature_K to carry
 %                                                     the walls from one call into the next (series
 %                                                     does this between its chunks). Ignored by
 %                                                     thermal.model "none" and "steadyState".
+%                                                     torque takes it since 1.1.0 (before, its walls
+%                                                     always started from the steady state).
 %   accel       DensityFactor  1xK    double  -       A positive factor per epoch on the density and
 %                                                     every species density, applied after the
 %                                                     Model's own 'DensityScale'; default [] (none).
@@ -94,10 +107,9 @@ classdef Model
 %     7. accommodation                    kernel.accommodation (fixed, pilinski2010/2011, walker2014, sesam)
 %     8. per-panel forces                 kernel.dragPanelForce, radiationPanelForce, thermalRecoil
 %     9. reductions                       kernel.assemble, and kernel.bodyTorques for the torque
-%   Every step is the unit that owns that fact; the Model adds no physics. Until
-%   2026-09-15 steps 5 and 6 fed a radiation-beam fraction to the gas (deleting the
-%   edge-on shear) and the Sun's fraction to every source's heating (deleting the
-%   Earth heating of panels facing away from the Sun): HANDOVER LP-C, F1 and F2.
+%   Every step is the unit that owns that fact; the Model adds no physics.
+%   Changed 2026-09-15: steps 5 and 6 occlude the gas by its own flux and heat each panel
+%   through each source's own occlusion (HANDOVER LP-C, F1 and F2).
 %
 %   FRAME. Results are BODY frame by default (principle P4: the body frame is
 %   what an accelerometer reads and what the sensor layer maps from). Pass
@@ -139,23 +151,49 @@ classdef Model
 %                                              density are multiplied by S.at(epoch, geodetic height), so
 %                                              the gas force scales exactly (it is linear in them).
 %
+% PROPERTIES (read-only; set at construction)
+%   macro (geom.MacroModel), options (Options), attitude (AttitudeProvider or []), mass (struct:
+%   .kind .value_kg .source .at(epoch) -> 1xK kg, or an io.massModel result), eop, spaceWeather,
+%   ephemeris, exponential, ceres, climatology, densityScale (the constructor's name-value arguments
+%   as given), lut (struct: .built, .table the self-shadow look-up table of geom.selfShadow), and
+%   provenance (the record of the construction, NonGravForces.provenance).
+%
 % OUTPUT ARGUMENTS (accel / torque / evaluate)
-%   a, tau   3xK   double         acceleration [m/s^2] or torque [N m]
-%   info     1x1   struct         .frame, .K, .drag .radiation .thermal (3xK each, the
-%                                 same frame; torques from torque), .bodyTorque (torque
-%                                 and evaluate), .torque (evaluate only: .drag .radiation
-%                                 .thermal torques), .rho (1xK), .nu (1xK shadow factor),
-%                                 .mass_kg (1xK), .vrel_body, .sources (number M of
-%                                 radiation sources), .temperature_K (NxK), .flowShadow,
-%                                 .accommodation, .lla, .densityScale (1xK, ones with
-%                                 drag.densityScale "none"), .backends, .provenance
+%   Name     Size   Type    Units          Description
+%   ----     ----   ----    -----          -----------
+%   a        3xK    double  m/s^2          acceleration, in 'Frame' (body by default)
+%   tau      3xK    double  N m            torque about the centre of mass, in 'Frame'
+%   info     1x1    struct  -              .frame (string), .K (number of epochs),
+%                                          .drag .radiation .thermal 3xK, in 'Frame': the
+%                                          ACCELERATION per effect [m/s^2] (accel, evaluate)
+%                                          or, from torque, the TORQUE per effect [N m]
+%                                          (deprecated there: read info.torque),
+%                                          .torque (torque, evaluate) .drag .radiation .thermal
+%                                          3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m]
+%                                          the gravity-gradient and magnetic torques,
+%                                          .rho 1xK [kg/m^3] total mass density (scaled),
+%                                          .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit),
+%                                          .mass_kg 1xK [kg], .vrel_body 3xK [m/s] the gas-relative
+%                                          velocity in the BODY frame, .nSources [-] the number M of
+%                                          radiation sources (Sun and Earth tiles; .sources is the
+%                                          same, deprecated), .temperature_K NxK [K] panel
+%                                          temperatures, .flowShadow (geom.flowShadow's struct, []
+%                                          without self-shadowing), .accommodation
+%                                          (kernel.accommodation's struct, [] for constantCd),
+%                                          .lla 3xK [rad; rad; m] geodetic latitude, longitude,
+%                                          height above WGS-84, .densityFactor 1xK [-] the daily
+%                                          density scale applied (ones with drag.densityScale "none";
+%                                          .densityScale is the same, deprecated), .backends (the
+%                                          models evaluated), .provenance
 %   OUTPUT (series / budget / partials)
 %   T        timetable            one row per epoch: ax ay az [m/s^2] and/or tx ty tz [N m]
 %   B        table                rows drag, radiation, thermal, total; rms_x..rms_z,
 %                                 max_x..max_z, rms_norm [m/s^2]
 %   J        3xPxK double         d a / d parameter, one column per entry of names
 %   names    1xP   string         "rx" "ry" "rz" "vx" "vy" "vz" and the scalar parameters
-%   info     1x1   struct         .method .frame .stateStep .analytic .K .provenance
+%   info     1x1   struct         .method .frame .stateStep .scalarParameters (the scalar
+%                                 parameters differentiated, in 'WithRespectTo' order; .analytic
+%                                 is the same sorted, deprecated) .K .provenance
 %
 % ACCURACY
 %   The Model adds no approximation: every number comes from the unit that owns
@@ -187,7 +225,9 @@ classdef Model
 %                                       1xK, finite and positive
 %   NonGravForces:Model:inputAttitude   no q was given and the Model has no attitude provider
 %   NonGravForces:Model:dependEop       evaluated without 'Eop'
-%   NonGravForces:Model:dependWeather   evaluated without 'SpaceWeather' or 'Exponential' for the density backend, or without 'SpaceWeather' for drag.wind hwm14
+%   NonGravForces:Model:dependWeather   evaluated without 'SpaceWeather' for the density backend or for drag.wind hwm14
+%   NonGravForces:Model:dependExponential  evaluated with drag.density "exponential" and no 'Exponential'
+%                                       (changed 1.1.0: dependWeather until then)
 %   NonGravForces:Model:dependDensityScale  evaluated with drag.densityScale "swarm", "driver" or "combined" and no 'DensityScale'
 %   NonGravForces:Model:dependCeres     evaluated with erp.backend ceres and no 'Ceres', or
 %                                       ceresClimatology and no 'Climatology'
@@ -202,15 +242,21 @@ classdef Model
 %   Siemes C. et al. (2023) Adv. Space Res.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop(eopFile);
-%   sw  = NonGravForces.io.spaceWeather(swFile);
-%   [ep, r, v] = NonGravForces.io.readGNV1B(gnv, 'Eop', eop);
-%   [~, q]     = NonGravForces.io.readSCA1B(sca);
-%   cls = NonGravForces.io.spaceWeather(f30File);                % CLS's F30, for the driver fallback
-%   S = NonGravForces.env.densityScale(swarmFiles, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));   % the standard preset's density scale
+%   % the committed excerpts of 2020-01-01 (GRACE-C), the first minute
+%   d = fullfile(fileparts(which('setupNonGravForces')), 'data');
+%   eop = referenceSystem.readEop(fullfile(d, 'eop', 'finals2000A_2019-09_2020-03.all'));
+%   sw  = NonGravForces.io.spaceWeather(fullfile(d, 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
+%   [ep, r, v] = NonGravForces.io.readGNV1B(fullfile(d, 'samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+%   [~, q]     = NonGravForces.io.readSCA1B(fullfile(d, 'samples', 'SCA1B_2020-01-01_C_04.txt'));   % same 1 s grid
+%   cls = NonGravForces.io.spaceWeather(fullfile(d, 'spaceweather', ...
+%       'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));   % CLS's F30, the driver fallback
+%   swarm = string(fullfile(d, 'samples', 'swarm', {dir(fullfile(d, 'samples', 'swarm', '*.csv')).name}));
+%   S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
 %   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), ...
 %                           'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
-%   [a, info] = M.accel(ep, r, v, q);
+%   k = 1:60;
+%   e = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
+%   [a, info] = M.accel(e, r(:, k), v(:, k), q(:, k));
 %   vecnorm(info.drag)          % ~1e-8 m/s^2 at solar minimum
 %
 % See also NonGravForces.Options, NonGravForces.geom.MacroModel, NonGravForces.app.DynamicsSource, NonGravForces.kernel.assemble.
@@ -271,7 +317,7 @@ classdef Model
             % The self-shadow table costs a ray cast per cube-map node, so it is built once here.
             if options.geom.selfShadow == "lut"
                 obj.lut = struct('built', true, 'table', ...
-                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'LutResolution', options.geom.lutResolution));
+                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', options.geom.lutResolution));
             else
                 obj.lut = struct('built', false, 'table', []);
             end
@@ -306,10 +352,15 @@ classdef Model
                 nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
                 nv.B_body double = []
                 nv.Dipole_Am2 double = []
+                nv.T0_K double = []
             end
-            st = obj.environment(epoch, r, v, q, []);
+            st = obj.environment(epoch, r, v, q, nv.T0_K);
             [tau, info] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
-            if nargout > 1, info.provenance = localStamp(obj.provenance, "Model.torque"); end
+            if nargout > 1
+                % the per-effect torques where evaluate puts them; .drag .radiation .thermal stay (deprecated)
+                info.torque = struct('drag', info.drag, 'radiation', info.radiation, 'thermal', info.thermal);
+                info.provenance = localStamp(obj.provenance, "Model.torque");
+            end
         end
 
         function [a, tau, info] = evaluate(obj, epoch, r, v, q, nv)
@@ -421,7 +472,6 @@ classdef Model
                 nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
             end
             known = ["r", "v", "cdScale", "crScale", "alpha"];
-            axisName = ["x", "y", "z"];
             bad = setdiff(nv.WithRespectTo, known);
             if ~isempty(bad)
                 NonGravForces.fail("Model", "unsupported", "'WithRespectTo' entries %s are not model parameters -> use %s", ...
@@ -456,21 +506,9 @@ classdef Model
             for p = nv.WithRespectTo
                 switch p
                     case {"r", "v"}
-                        base = r; if p == "v", base = v; end
-                        scale = median(vecnorm(base));
-                        for i = 1:3
-                            h = eps^(1/3) * max(scale, 1);      % central differences: truncation ~ h^2, rounding ~ eps/h
-                            dp = zeros(3, K); dp(i, :) = h;
-                            if p == "r"
-                                aP = obj.accelHeld(epoch, r + dp, v, q, nv.Frame, Thold);
-                                aM = obj.accelHeld(epoch, r - dp, v, q, nv.Frame, Thold);
-                            else
-                                aP = obj.accelHeld(epoch, r, v + dp, q, nv.Frame, Thold);
-                                aM = obj.accelHeld(epoch, r, v - dp, q, nv.Frame, Thold);
-                            end
-                            cols{end+1} = (aP - aM) / (2 * h); %#ok<AGROW>
-                            names(end+1) = p + axisName(i); %#ok<AGROW>
-                        end
+                        [c3, n3] = obj.statePartials(p, epoch, r, v, q, nv.Frame, Thold);
+                        cols = [cols, c3]; %#ok<AGROW>
+                        names = [names, n3]; %#ok<AGROW>
                     otherwise
                         if method == "finiteDiff"
                             cols{end+1} = obj.parameterPartialNumeric(p, epoch, r, v, q, nv.Frame); %#ok<AGROW>
@@ -487,7 +525,8 @@ classdef Model
             info.method = method;
             info.frame = nv.Frame;
             info.stateStep = struct('kind', "central difference", 'note', "h = eps^(1/3) * median(|r| or |v|); truncation h^2, rounding eps/h");
-            info.analytic = intersect(nv.WithRespectTo, ["cdScale", "crScale", "alpha"]);
+            info.scalarParameters = scalars;                     % in 'WithRespectTo' order, either method
+            info.analytic = intersect(nv.WithRespectTo, ["cdScale", "crScale", "alpha"]);   % deprecated: sorted, misnamed
             info.K = K;
             info.provenance = NonGravForces.provenance("Model.partials", 'Options', struct('method', method, 'wrt', strjoin(nv.WithRespectTo, ",")));
         end
@@ -525,7 +564,7 @@ classdef Model
             end
             % The ITRS rotation is computed once and serves the co-rotation, the geodetic height and the Earth tiles
             [Ritrs, RdotItrs] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
-            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'Rotation', {Ritrs, RdotItrs}, windArgs{:});
+            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'RotationItrsToGcrs', Ritrs, 'RotationRateItrsToGcrs', RdotItrs, windArgs{:});
             R = referenceSystem.rotationFromQuaternion(q);                 % body -> GCRS
             vrelBody = reshape(pagemtimes(pagetranspose(R), reshape(vrel, 3, 1, K)), 3, K);
             % 2. geodetic height from the ITRS position
@@ -538,45 +577,16 @@ classdef Model
                 species = species .* densityFactor;   % as the scale: every species alike
             end
             % 4. radiation sources
-            srcArgs = {};
-            if ~isempty(obj.ephemeris), srcArgs = [srcArgs, {'Ephemeris', obj.ephemeris}]; end
-            if o.erp.backend == "knocke"
-                srcArgs = [srcArgs, {'RotationItrsToGcrs', Ritrs}];     % the zonal latitude from the Earth's pole, not GCRS z
-            elseif o.erp.backend == "ceres"
-                if isempty(obj.ceres)
-                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceres needs 'Ceres' at construction -> pass io.importCERES(files); the Earth's fluxes are never assumed");
-                end
-                srcArgs = [srcArgs, {'Ceres', obj.ceres, 'RotationItrsToGcrs', Ritrs}];
-            elseif o.erp.backend == "ceresClimatology"
-                if isempty(obj.climatology)
-                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceresClimatology needs 'Climatology' at construction -> pass struct('albedo', io.importGroopsGrid(albedoFile), 'longwave', io.importGroopsGrid(longwaveFile)); the Earth's fluxes are never assumed");
-                end
-                srcArgs = [srcArgs, {'Climatology', obj.climatology, 'RotationItrsToGcrs', Ritrs}];
-            end
+            srcArgs = obj.radiationSourceArgs(Ritrs);
             [src, srcInfo] = NonGravForces.env.radiationSources(epoch, r, q, o, srcArgs{:});
             % 5. occlusion: per radiation source, and flux-weighted for the gas
             kinetic = o.drag.gsi ~= "constantCd";
             [flow, fRad] = obj.occlusion(vrelBody, Tgas, src, K, kinetic);
             % 6. panel temperatures, heated source by source through that source's own occlusion
-            switch o.thermal.model
-                case "none"
-                    Tpanel = zeros(obj.macro.n, K);
-                otherwise
-                    if ~isempty(Thold)
-                        Tpanel = Thold;
-                    else
-                        thArgs = {'Exposed', fRad};
-                        if o.thermal.internalPower_W > 0
-                            thArgs = [thArgs, {'InternalPower_W', o.thermal.internalPower_W, 'InternalShare', obj.macro.internalShare}];
-                        end
-                        if o.thermal.model == "transient"
-                            if isempty(T0)
-                                T0 = NonGravForces.geom.thermalState(obj.macro, localFirstEpoch(src), thArgs{1}, fRad(:, 1, :), thArgs{3:end});
-                            end
-                            thArgs = [thArgs, {'Model', "transient", 'Epoch', epoch, 'T0_K', T0(:)'}];
-                        end
-                        Tpanel = NonGravForces.geom.thermalState(obj.macro, src, thArgs{:});
-                    end
+            if ~isempty(Thold) && o.thermal.model ~= "none"
+                Tpanel = Thold;
+            else
+                Tpanel = obj.panelTemperatures(epoch, src, fRad, K, T0);
             end
             % 7-8. accommodation and per-panel forces
             [Fdrag, acc] = obj.dragForces(rho, species, Tgas, vrelBody, flow);
@@ -594,6 +604,72 @@ classdef Model
             st.backends = struct('density', o.drag.density, 'wind', windInfo.model, 'gsi', o.drag.gsi, ...
                 'accommodation', o.drag.accommodation, 'eclipse', o.srp.eclipse, 'erp', o.erp.backend, ...
                 'sun', srcInfo.sunSource, 'thermal', o.thermal.model, 'selfShadow', o.geom.selfShadow);
+        end
+
+        function srcArgs = radiationSourceArgs(obj, Ritrs)
+            %RADIATIONSOURCEARGS env.radiationSources' name-value arguments for the Model's options: the
+            %   ephemeris when given, the Earth's rotation for every gridded backend, and the backend's data.
+            o = obj.options;
+            srcArgs = {};
+            if ~isempty(obj.ephemeris), srcArgs = [srcArgs, {'Ephemeris', obj.ephemeris}]; end
+            if o.erp.backend == "knocke"
+                srcArgs = [srcArgs, {'RotationItrsToGcrs', Ritrs}];     % the zonal latitude from the Earth's pole, not GCRS z
+            elseif o.erp.backend == "ceres"
+                if isempty(obj.ceres)
+                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceres needs 'Ceres' at construction -> pass io.importCERES(files); the Earth's fluxes are never assumed");
+                end
+                srcArgs = [srcArgs, {'Ceres', obj.ceres, 'RotationItrsToGcrs', Ritrs}];
+            elseif o.erp.backend == "ceresClimatology"
+                if isempty(obj.climatology)
+                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceresClimatology needs 'Climatology' at construction -> pass struct('albedo', io.importGroopsGrid(albedoFile), 'longwave', io.importGroopsGrid(longwaveFile)); the Earth's fluxes are never assumed");
+                end
+                srcArgs = [srcArgs, {'Climatology', obj.climatology, 'RotationItrsToGcrs', Ritrs}];
+            end
+        end
+
+        function Tpanel = panelTemperatures(obj, epoch, src, fRad, K, T0)
+            %PANELTEMPERATURES geom.thermalState with each source's own occlusion: NxK zeros for thermal.model
+            %   "none", the steady state, or the transient walls from T0 (the steady state at the first epoch
+            %   when T0 is empty).
+            o = obj.options;
+            if o.thermal.model == "none"
+                Tpanel = zeros(obj.macro.n, K);
+                return
+            end
+            thArgs = {'Exposed', fRad};
+            if o.thermal.internalPower_W > 0
+                thArgs = [thArgs, {'InternalPower_W', o.thermal.internalPower_W, 'InternalShare', obj.macro.internalShare}];
+            end
+            if o.thermal.model == "transient"
+                if isempty(T0)
+                    T0 = NonGravForces.geom.thermalState(obj.macro, localFirstEpoch(src), thArgs{1}, fRad(:, 1, :), thArgs{3:end});
+                end
+                thArgs = [thArgs, {'Model', "transient", 'Epoch', epoch, 'T0_K', T0(:)'}];
+            end
+            Tpanel = NonGravForces.geom.thermalState(obj.macro, src, thArgs{:});
+        end
+
+        function [cols, names] = statePartials(obj, p, epoch, r, v, q, frame, Thold)
+            %STATEPARTIALS The three columns d a / d p_i (p = "r" or "v") by central differences, the panel
+            %   temperatures held at Thold when it is not empty (transient walls).
+            K = numel(epoch.sec);
+            axisName = ["x", "y", "z"];
+            base = r; if p == "v", base = v; end
+            scale = median(vecnorm(base));
+            cols = cell(1, 3); names = strings(1, 3);
+            for i = 1:3
+                h = eps^(1/3) * max(scale, 1);      % central differences: truncation ~ h^2, rounding ~ eps/h
+                dp = zeros(3, K); dp(i, :) = h;
+                if p == "r"
+                    aP = obj.accelHeld(epoch, r + dp, v, q, frame, Thold);
+                    aM = obj.accelHeld(epoch, r - dp, v, q, frame, Thold);
+                else
+                    aP = obj.accelHeld(epoch, r, v + dp, q, frame, Thold);
+                    aM = obj.accelHeld(epoch, r, v - dp, q, frame, Thold);
+                end
+                cols{i} = (aP - aM) / (2 * h);
+                names(i) = p + axisName(i);
+            end
         end
 
         function [a, info] = reduceAccel(obj, st, frame)
@@ -618,7 +694,7 @@ classdef Model
                 rBody = reshape(pagemtimes(pagetranspose(st.R), reshape(st.r, 3, 1, [])), 3, []);
                 tB = NonGravForces.kernel.bodyTorques(obj.macro, rBody, ...
                     'GravityGradient', o.gravityGradient, 'Magnetic', o.magnetic, ...
-                    'B_body', B_body, 'Dipole_Am2', dipole);
+                    'Bbody_T', B_body, 'Dipole_Am2', dipole);
             else
                 tB = zeros(3, st.K);
             end
@@ -636,7 +712,7 @@ classdef Model
             o = obj.options;
             if o.drag.density == "exponential"
                 if isempty(obj.exponential)
-                    NonGravForces.fail("Model", "dependWeather", "drag.density exponential needs 'Exponential' at construction (.rho0_kg_m3 .h0_m .H_m) -> no scale height is assumed");
+                    NonGravForces.fail("Model", "dependExponential", "drag.density exponential needs 'Exponential' at construction (.rho0_kg_m3 .h0_m .H_m) -> no scale height is assumed");
                 end
                 [rho, species, T] = NonGravForces.env.density("exponential", epoch, lla, [], 'Exponential', obj.exponential);
             else
@@ -678,7 +754,7 @@ classdef Model
                 case "sesam"
                     % SESAM's pressure is a RAM pressure, so it needs the flow. vrelBody is already
                     % the gas-relative velocity (env.wind), which is exactly the V_r of its eq. (15).
-                    acc = NonGravForces.kernel.accommodation("sesam", species, Tgas, 'RelativeSpeed_ms', vecnorm(vrelBody, 2, 1));
+                    acc = NonGravForces.kernel.accommodation("sesam", species, Tgas, 'RelativeSpeed_m_s', vecnorm(vrelBody, 2, 1));
             end
             extra = {};
             if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
@@ -742,10 +818,12 @@ classdef Model
         end
 
         function info = stateInfo(~, st, frame)
+            % sources and densityScale are the deprecated names of nSources and densityFactor (same values)
             info = struct('frame', frame, 'K', st.K, 'rho', st.rho, 'nu', st.nu, ...
                 'mass_kg', st.mass_kg, 'vrel_body', st.vrelBody, 'sources', size(st.src.dir, 2), ...
+                'nSources', size(st.src.dir, 2), ...
                 'temperature_K', st.Tpanel, 'flowShadow', st.flow, 'accommodation', st.acc, 'lla', st.lla, ...
-                'densityScale', st.densityScale, 'backends', st.backends);
+                'densityScale', st.densityScale, 'densityFactor', st.densityScale, 'backends', st.backends);
         end
 
         function [a, tq, Tlast] = chunkEval(obj, epoch, r, v, q, i0, i1, wantA, wantT, frame, T0)
@@ -787,7 +865,7 @@ classdef Model
                         extra = {};
                         if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
                         dF = o.drag.cdScale * NonGravForces.kernel.partials("drag", "alpha", obj.macro, ...
-                            'Rho', st.rho, 'Species', st.species, 'T_K', st.Tgas, 'Vrel_body', st.vrelBody, ...
+                            'Rho_kg_m3', st.rho, 'Species', st.species, 'T_K', st.Tgas, 'VrelBody_m_s', st.vrelBody, ...
                             'Model', o.drag.gsi, 'Alpha', st.acc, 'Tw_K', o.drag.Tw_K, extra{:}, shadowArgs{:});
                     end
             end
@@ -843,7 +921,7 @@ function localCheckOptions(o, macro)
 d = o.drag;
 if d.gsi ~= "constantCd"
     if d.accommodation == "fixed" && isempty(d.alpha)
-        NonGravForces.fail("Model", "inputOptions", "drag.accommodation fixed needs drag.alpha -> set('drag.alpha', 0.85) or choose pilinski2010 / pilinski2011 / walker2014");
+        NonGravForces.fail("Model", "inputOptions", "drag.accommodation fixed needs drag.alpha -> set('drag.alpha', 0.85) or choose pilinski2010 / pilinski2011 / walker2014 / sesam");
     end
     if d.accommodation ~= "fixed" && ~isempty(d.alpha)
         NonGravForces.fail("Model", "inputOptions", "drag.alpha is read only by accommodation fixed, and %s computes its own -> set('drag.alpha', []) so the value is not silently ignored", d.accommodation);
@@ -881,7 +959,7 @@ if S.kind ~= o.drag.densityScale
     NonGravForces.fail("Model", "inputOptions", "the density scale is of kind %s and drag.densityScale is %s -> pass env.densityScale for swarm, env.densityDriverScale for driver", S.kind, o.drag.densityScale);
 end
 if S.model ~= o.drag.density
-    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and drag.density is %s -> form it with 'Model', ""%s""", S.model, o.drag.density, o.drag.density);
+    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and drag.density is %s -> form it with 'DensityModel', ""%s""", S.model, o.drag.density, o.drag.density);
 end
 end
 

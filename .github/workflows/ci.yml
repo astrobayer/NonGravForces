@@ -162,9 +162,10 @@ jobs:
     needs: [audit]
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v1.6.0
     with:
-      # The fast tier must finish in 5 min (the plan's D6); 8 is the hard stop. The manual tiers
-      # run the slow tests and get the old budget.
-      timeout-minutes: ${{ (inputs.tier == '' || inputs.tier == 'fast') && 8 || 45 }}
+      # The fast tier must finish in 5 min (the plan's D6); 10 is the hard stop (8 until 2026-12-05:
+      # main's job already took 7.4 min, and #175's 488 tests ran out of it after GATE TRUE). The
+      # manual tiers run the slow tests and get the old budget.
+      timeout-minutes: ${{ (inputs.tier == '' || inputs.tier == 'fast') && 10 || 45 }}
       path: NonGravForces
       siblings: >-
         [{"repository": "astrobayer/referenceSystem", "ref": "", "path": "referenceSystem"},

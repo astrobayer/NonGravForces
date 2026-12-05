@@ -114,7 +114,7 @@ classdef tNgfMex < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, rmfield(gas, 'shadow'), src, Tp, args{:}), 'NonGravForces:singleEpoch:inputShape');
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, rmfield(src, 'band'), Tp, args{:}), 'NonGravForces:singleEpoch:inputSources');
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp(1:end-1), args{:}), 'NonGravForces:singleEpoch:inputShape');
-            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', [0 0 0]), 'NonGravForces:singleEpoch:inputShape');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass_m', [0 0 0]), 'NonGravForces:singleEpoch:inputShape');
 
             bad = gas; bad.vrel_body = [0; 0; 0];
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, bad, src, Tp, args{:}), 'NonGravForces:singleEpoch:inputRange');
@@ -149,7 +149,7 @@ classdef tNgfMex < NgfTestCase
             tc.verifyTrue(all(isfinite(NonGravForces.kernel.singleEpoch(tc.mm, gc, src, Tp, 'Model', "constantCd", 'Cd', 2.2)), 'all'));
             bad = gas; bad.rho = bad.rho + 1e-20i;
             tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, bad, src, Tp, args{:}), 'NonGravForces:singleEpoch:numericComplex');
-            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', [0; 0; 1i]), 'NonGravForces:singleEpoch:numericComplex');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass_m', [0; 0; 1i]), 'NonGravForces:singleEpoch:numericComplex');
             ok = gas; ok.vrel_body = 1.01e-3 * gas.vrel_body / norm(gas.vrel_body);
             tc.verifyTrue(all(isfinite(NonGravForces.kernel.singleEpoch(tc.mm, ok, src, Tp, args{:})), 'all'), 'just inside the speed domain');
         end
@@ -469,7 +469,7 @@ classdef tNgfMex < NgfTestCase
             shift = [0.1; -0.2; 0.05];
             [Fa, taua] = NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:});
             [Fb, taub] = NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, ...
-                'CentreOfMass', tc.mm.centreOfMass + shift);
+                'CentreOfMass_m', tc.mm.centreOfMass + shift);
             tc.verifyEqual(Fb, Fa, 'moving the reference point cannot change a force');
             predicted = taua + cross(repmat(-shift, 1, 3), Fa);
             tc.verifyBoundAndRecord("torque shifts by -d x F when the reference point moves", ...
@@ -521,6 +521,23 @@ classdef tNgfMex < NgfTestCase
             % still turns the gate red while a slower machine does not.
             tc.verifyBoundAndRecord("single-epoch compiled kernel, absolute cost per epoch", 1e6 * mex_s, 10000, "us", ...
                 "smoke ceiling, not a claim; 901.8 us measured on the CI runner 2026-09-08, MATLAB chain 4149.6 us");
+        end
+    end
+
+    % ===================================================================== contract: deprecated option name
+    methods (Test, TestTags = {'contract'})
+        function singleEpochDeprecatedCentreOfMass(tc)
+            % 'CentreOfMass' became 'CentreOfMass_m' (readability review 2026-12-05, A-011): the old name warns
+            % once, gives the bitwise result of the new one, and is refused together with it.
+            [gas, src, Tp] = tc.scene(1);
+            args = {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            rcm = tc.mm.centreOfMass + [0.1; -0.2; 0.05];
+            [Fo, tauOld] = tc.verifyWarning(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', rcm), ...
+                'NonGravForces:singleEpoch:deprecatedName');
+            [Fn, tauNew] = NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass_m', rcm);
+            tc.verifyEqual(Fo, Fn); tc.verifyEqual(tauOld, tauNew, 'old and new name give the same torque, bitwise');
+            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', rcm, 'CentreOfMass_m', rcm), ...
+                'NonGravForces:singleEpoch:inputAlias');
         end
     end
 end

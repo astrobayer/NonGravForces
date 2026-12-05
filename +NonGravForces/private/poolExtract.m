@@ -8,9 +8,8 @@ function folder = poolExtract(archive, pool, unit)
 %   reader extracts it into <pool>/cache/NonGravForces/<path of the archive below the pool>/. The
 %   folder is reused while the archive's CONTENT is unchanged: the archive's SHA-256 (the quantity
 %   NonGravForces.downloadData checks against its pin) is stored in the marker file .archive-stamp.txt
-%   in that folder, and a different digest extracts it again. Until 2026-12-05 the key was the bytes and
-%   datenum, which a replacement of the same size with its time preserved (copy -p, robocopy, a
-%   restored backup) passed with the stale extraction (S-07). An archive outside the pool (a folder
+%   in that folder, and a different digest extracts it again (changed 2026-12-05: the key was the size
+%   and time, which a replacement with its time preserved passed). An archive outside the pool (a folder
 %   named by an option or an environment variable) is cached under its absolute path below
 %   cache/NonGravForces/external/. Where the cache cannot be written, the same path below
 %   fullfile(tempdir, "astrobayer-cache", "NonGravForces") is used. Nothing is written into a product
@@ -55,7 +54,7 @@ function folder = poolExtract(archive, pool, unit)
 archive = string(archive);
 pool = string(pool);
 if ~isfile(archive)
-    NonGravForces.fail(unit, "dataArchive", "the archive %s does not exist -> place it in the pool as downloaded (NonGravForces.fetchCatalog says where)", archive);
+    NonGravForces.fail(unit, "dataArchive", "the archive %s does not exist -> place it in the pool as downloaded (NonGravForces.dataCatalog says where)", archive);
 end
 if ~localKnown(archive)
     NonGravForces.fail(unit, "dataArchive", "%s is not a .tgz, .tar.gz, .tar or .zip archive -> place the file as the server serves it", archive);
@@ -84,7 +83,12 @@ for b = bases
         NonGravForces.fail(unit, "dataArchive", "cannot open the archive %s (%s) -> download it again; a damaged archive is never read in part", ...
             archive, string(err.message));
     end
-    localWrite(fullfile(work, ".archive-stamp.txt"), stamp);
+    try
+        localWrite(fullfile(work, ".archive-stamp.txt"), stamp, unit);
+    catch err
+        localRemove(work);                       % a partial extraction is never left for reuse
+        rethrow(err);
+    end
     for attempt = 1:3
         if localMove(work, folder)
             return                               % ours is in place, complete with its marker
@@ -182,10 +186,14 @@ if localMove(folder, aside)
 end
 end
 
-function localWrite(file, text)
-fid = fopen(file, 'w');
+function localWrite(file, text, unit)
+%LOCALWRITE The marker file; refuses before writing to a bad file id.
+[fid, why] = fopen(file, 'w');
+if fid < 0
+    NonGravForces.fail(unit, "dataArchive", "cannot write the marker %s (%s) -> make the pool's cache/ or tempdir writable", file, why);
+end
+closer = onCleanup(@() fclose(fid));
 fwrite(fid, text);
-fclose(fid);
 end
 
 function h = localSha256(file, unit)

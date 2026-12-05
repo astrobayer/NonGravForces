@@ -64,10 +64,11 @@ function [F, info] = radiationPanelForce(macro, src, options)
 %   Ann. Phys. 523:439.
 %
 % EXAMPLE
-%   mm = NonGravForces.geom.graceFO("C"); opt = NonGravForces.Options("standard");
-%   src = NonGravForces.env.radiationSources(ep, r, q, opt);
+%   mm = NonGravForces.geom.graceFO("C");
+%   d = [0.3 0; -0.4 0; sqrt(0.75) -1];                     % 3xM unit vectors to the Sun and the Earth, body frame
+%   src = struct('dir', reshape(d, 3, 2, 1), 'P', [4.56e-6; 7.4e-7], 'band', ["vis" "ir"]);   % Pa, M x K = 2x1
 %   [F, info] = NonGravForces.kernel.radiationPanelForce(mm, src);
-%   a = squeeze(sum(F, 2)) / 601.214;        % 3xK, ~2e-8 m/s^2 in sunlight
+%   a = sum(F, 2) / mm.mass_kg                              % 3x1 m/s^2 (env.radiationSources builds src for an arc)
 %
 % See also NonGravForces.env.radiationSources, NonGravForces.kernel.thermalRecoil, NonGravForces.kernel.assemble, NonGravForces.geom.selfShadow.
 %
@@ -132,17 +133,17 @@ for m = 1:M
     if band(m) == "vis", opt = macro.optVis; else, opt = macro.optIR; end   % 3xN [abs; spec; diff]
     gamma = Nrm' * dm;                              % NxK
     gp = max(gamma, 0);
-    w = P(m, :) .* A .* fShadow(:, :, m) .* gp;     % NxK, P A f gamma
+    weight = P(m, :) .* A .* fShadow(:, :, m) .* gp;     % NxK, P A f gamma  [N]
     lit = lit + (gamma > 0);
-    absorbed = absorbed + opt(1, :)' .* w * cLight ./ A;   % a E gamma f  [W/m^2]
+    absorbed = absorbed + opt(1, :)' .* weight * cLight ./ A;   % a E gamma f  [W/m^2]
     % Every plate at once, one NxK accumulator per component: element by element the same products
-    % and sums as one plate at a time, so F is bitwise what it was. The loop over plates writing
-    % strided slices of a 3xNxK F took 40 % longer on 577 sources (HANDOVER, 2026-10-16).
-    ad = opt(1, :) + opt(3, :);                                      % 1xN
-    cn = (2 * opt(2, :)') .* gp + (2 / 3) * opt(3, :)';              % NxK
-    Fx = Fx - w .* (ad' .* dm(1, :) + cn .* Nrm(1, :)');
-    Fy = Fy - w .* (ad' .* dm(2, :) + cn .* Nrm(2, :)');
-    Fz = Fz - w .* (ad' .* dm(3, :) + cn .* Nrm(3, :)');
+    % and sums as one plate at a time; a loop over plates writing strided slices of a 3xNxK F
+    % took 40 % longer on 577 sources (measured 2026-10-16).
+    absPlusDiff = opt(1, :) + opt(3, :);                             % 1xN, a + delta: the share along d
+    normalCoef = (2 * opt(2, :)') .* gp + (2 / 3) * opt(3, :)';      % NxK, 2 s gamma + (2/3) delta: the share along n
+    Fx = Fx - weight .* (absPlusDiff' .* dm(1, :) + normalCoef .* Nrm(1, :)');
+    Fy = Fy - weight .* (absPlusDiff' .* dm(2, :) + normalCoef .* Nrm(2, :)');
+    Fz = Fz - weight .* (absPlusDiff' .* dm(3, :) + normalCoef .* Nrm(3, :)');
 end
 F = permute(cat(3, Fx, Fy, Fz), [3 1 2]);                          % 3xNxK
 info.absorbed_W_m2 = absorbed;

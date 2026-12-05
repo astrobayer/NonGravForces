@@ -108,9 +108,9 @@ L3 geom     MacroModel, graceFO, grace, boxWing, selfShadow, flowShadow, thermal
 L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, earthRadiance,
             magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B/IMU1B, massModel, spaceWeather,
-            importCERES, importGroopsGrid, igrfCoefficients, readSwarmDensity
+            importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity
 L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
-            fetchCatalog, dataPool
+            dataCatalog, dataPool, downloadData
 \end{lstlisting}
 
 \noindent \ngfunitcount{} public units are catalogued in \texttt{doc/functionlist.csv}, which is the
@@ -221,7 +221,7 @@ Option & Default & What it controls\\\midrule
 \texttt{'FetchData'}, \texttt{'FetchKernels'}, \texttt{'FetchGroops'}, \texttt{'FetchPool'},
 \texttt{'PoolDays'}, \texttt{'PoolMonths'}, \texttt{'SwarmMonths'}, \texttt{'DensityMonths'},
 \texttt{'Items'} and \texttt{'Downloader'} --- were removed in 1.0.0 and raise
-\texttt{setupNonGravForces:removedOption}, so a script written for 0.22 cannot silently skip a step it
+\texttt{NonGravForces:\allowbreak{}setupNonGravForces:\allowbreak{}inputRemovedOption} (\texttt{setupNonGravForces:removedOption} until 1.1.0), so a script written for 0.22 cannot silently skip a step it
 relied on.
 
 \noindent \textbf{The data catalogue.} A bare \texttt{setupNonGravForces} puts the toolbox on the path
@@ -229,7 +229,7 @@ relied on.
 product is in the pool, \texttt{[missing]} followed by where to download it, which files, what to do with
 them and the folder below the pool where they go, or \texttt{[no pool]} with the same instructions when
 no pool is named. Missing data never make setup fail; \texttt{info.missing} lists them.
-\texttt{NonGravForces.fetchCatalog} returns the same table (one row per product: folder, source, files,
+\texttt{NonGravForces.dataCatalog} returns the same table (one row per product: folder, source, files,
 licence, owner and pins) and \texttt{docs/DATA\_POOL.md} section 6 prints it. EOP and the DE440 kernel
 \texttt{de440s.bsp} are documented by referenceSystem, GRACE-FO Level-1B by gracefoReading; the
 catalogue points there for them.
@@ -652,8 +652,9 @@ baseline until v0.19.0, which passes THR1B: its cross-track residual is now \SI{
 \SI{0.81}{\nano\metre\per\second\squared} (GRACE-D), against \SI{2.51}{} and \SI{12.08}{} before.
 
 \section{What this chain actually prints}
-\noindent Printed by \texttt{tools/userGuideTranscript.m} (release-checks \texttt{what: transcript}, run
-41189157722, 2026-10-31, on the CI runner) with the \texttt{standard} preset as shipped: NRLMSISE-00
+\noindent Printed by \texttt{tools/userGuideTranscript.m} (the call of release-checks \texttt{what: transcript},
+run on the owner's host on 2026-12-05: 1.0.0 with that day's readability round) with the
+\texttt{standard} preset as shipped: NRLMSISE-00
 times the combined observed density scale, and the transient walls. The tool runs the calls of Steps
 1--8 above on the committed excerpt; re-run it whenever the preset moves.
 \begin{lstlisting}
@@ -676,8 +677,8 @@ preset standard: density msis00 x scale combined, gsi sentman, accommodation fix
 epochs 200, |a| RMS 2.6510e-08 m/s^2
    drag      3.2765e-09   (12.4 % of the total RMS)
    radiation 2.3439e-08
-   thermal   5.9567e-09
-info fields: frame, K, rho, nu, mass_kg, vrel_body, sources, temperature_K, flowShadow, accommodation, lla, densityScale, backends, drag, radiation, thermal, provenance
+   thermal   5.9570e-09
+info fields: frame, K, rho, nu, mass_kg, vrel_body, sources, nSources, temperature_K, flowShadow, accommodation, lla, densityScale, densityFactor, backends, drag, radiation, thermal, provenance
 density 1.9123e-14 kg/m^3 (scale 0.422), |v_rel| 7594.2 m/s
 
 --- Step 6: the per-effect budget -------------------------------------------
@@ -686,7 +687,7 @@ density 1.9123e-14 kg/m^3 (scale 0.422), |v_rel| 7594.2 m/s
 
     "drag"         3.2765e-09
     "radiation"    2.3439e-08
-    "thermal"      5.9567e-09
+    "thermal"       5.957e-09
     "total"         2.651e-08
 
 --- Step 7: compare with the measured accelerations -------------------------
@@ -699,25 +700,25 @@ check the time systems, nothing was shifted.
     parameter       value         sigma
     _________    ___________    __________
 
-     "S_11"           1.8739        1.0762
-     "S_21"                0             0
-     "S_31"                0             0
-     "S_12"                0             0
-     "S_22"          0.69567       0.92215
-     "S_32"                0             0
-     "S_13"                0             0
-     "S_23"                0             0
-     "S_33"          0.29963      0.082403
-     "b_x_1"     -2.9398e-07    1.2831e-08
-     "b_x_2"     -2.4215e-07     2.008e-07
-     "b_y_1"     -1.1272e-05    2.1209e-08
-     "b_y_2"      1.5512e-07    1.8458e-07
-     "b_z_1"     -1.6138e-07    2.1272e-10
-     "b_z_2"     -1.4056e-06    2.3372e-07
+     "S_xx"           1.8735        1.0707
+     "S_yx"                0           NaN
+     "S_zx"                0           NaN
+     "S_xy"                0           NaN
+     "S_yy"          0.69515       0.88499
+     "S_zy"                0           NaN
+     "S_xz"                0           NaN
+     "S_yz"                0           NaN
+     "S_zz"          0.29948      0.064305
+     "b_x_1"     -2.9399e-07    1.2897e-08
+     "b_x_2"     -2.4228e-07    2.4115e-07
+     "b_y_1"     -1.1272e-05    2.0822e-08
+     "b_y_2"       1.551e-07    2.9866e-07
+     "b_z_1"     -1.6138e-07    1.2591e-10
+     "b_z_2"     -1.4059e-06    1.7019e-07
 \end{lstlisting}
 
 \noindent \textbf{Step 8 is printed to show what ten minutes cannot do.} The scales come out
-1.87~$\pm$~1.08, 0.70~$\pm$~0.92 and 0.30~$\pm$~0.08 against the month's 1.00 and 1.09: a scale factor
+1.87~$\pm$~1.07, 0.70~$\pm$~0.88 and 0.30~$\pm$~0.06 against the month's 1.00 and 1.09: a scale factor
 is determined by the \emph{spread} of the modelled signal across the arc, and 600 seconds of a
 90-minute orbit carry almost none (the 0.12.0 estimator gave 0.16, 0.70 and 0.85 on 200 seconds), and
 the checkAlignment warning says the same from the other side --- on a short arc the lag search has

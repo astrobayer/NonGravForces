@@ -13,7 +13,7 @@ function [cer, aux] = importCERES(files, options)
 %   must agree on product, version, grid and months or the import refuses.
 %
 %   WHAT THE GRID MEANS is fixed by the product, not guessed here, and travels
-%   in the result (rule R2): the fluxes are defined at a TOA REFERENCE LEVEL
+%   in the result (HANDOVER E.3 rule R2: metadata travels with the data): the fluxes are defined at a TOA REFERENCE LEVEL
 %   20 km above the surface, and the latitudes are GEODETIC (EBAF Ed4.2 Data
 %   Quality Summary: the 20 km flux reference level after Loeb et al. 2002, and
 %   geodetic zone weights for its global means). cer.referenceHeight_m and
@@ -23,11 +23,15 @@ function [cer, aux] = importCERES(files, options)
 %   node at or before its start and one at or after its end, which is what a
 %   linear interpolation in time over the period needs and nothing more. The
 %   whole record is 307 months x 64800 cells x 3 fields: 230 MB as single, so
-%   give a period for anything but a climatological study.
+%   give a period for anything but a climatological study. 'Period' is a pair of
+%   UTC datetimes, the files' own time axis; io.importGroopsGrid's 'TimeRange'
+%   is a pair of MJD numbers on the GPS scale, the GROOPS files' axis.
 %
-%   Obtain the files anonymously from ESGF (obs4MIPs, source_id CERES-EBAF-4-2-1),
-%   or download them into <DATAPOOL>/CERES/EBAF (NonGravForces.fetchCatalog row ceres names the URL and each
-%   against the SHA-256 ESGF publishes. SYN1deg-3Hour is not read yet (HANDOVER O-3).
+%   The files: NonGravForces.downloadData('Items', "ceres") puts them into
+%   <DATAPOOL>/CERES/EBAF (NonGravForces.dataCatalog row ceres names the URL);
+%   or fetch them anonymously from ESGF (obs4MIPs, source_id CERES-EBAF-4-2-1)
+%   and check each against the SHA-256 ESGF publishes. SYN1deg-3Hour is not
+%   read (HANDOVER O-3).
 %
 % INPUT ARGUMENTS
 %   Name    Size  Type    Units  Description
@@ -37,7 +41,8 @@ function [cer, aux] = importCERES(files, options)
 % NAME-VALUE ARGUMENTS
 %   Name     Size  Type      Units  Description
 %   ----     ----  ----      -----  -----------
-%   Period   1x2   datetime  UTC    [start end], start <= end. Default: every month in the files.
+%   Period   1x2   datetime  UTC    [start end], start <= end; unzoned is read as UTC, a zoned
+%                                   value is converted to UTC. Default: every month in the files.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size  Type    Units   Description
@@ -80,7 +85,7 @@ function [cer, aux] = importCERES(files, options)
 %   cer = NonGravForces.io.importCERES(string(fullfile(d, {dir(fullfile(d, '*.nc')).name})));
 %   size(cer.rsut), cer.time
 %
-% See also NonGravForces.env.earthRadiance, NonGravForces.env.radiationSources, setupNonGravForces.
+% See also NonGravForces.env.earthRadiance, NonGravForces.env.radiationSources, NonGravForces.downloadData.
 %
 % KEYWORDS CERES EBAF albedo outgoing longwave radiation netCDF obs4MIPs Earth radiation pressure
 % Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic).
@@ -96,7 +101,7 @@ if numel(files) ~= 3
 end
 missing = files(~isfile(files));
 if ~isempty(missing)
-    NonGravForces.fail(unit, "dataMissing", "not found: %s -> run setupNonGravForces or fetch the obs4MIPs CERES-EBAF files", strjoin(missing, ", "));
+    NonGravForces.fail(unit, "dataMissing", "not found: %s -> download them with NonGravForces.downloadData('Items', ""ceres"") or fetch the obs4MIPs CERES-EBAF files from ESGF", strjoin(missing, ", "));
 end
 vid = strings(1, 3);
 for k = 1:3
@@ -108,11 +113,27 @@ if ~all(tf) || numel(unique(vid)) ~= 3
 end
 files = files(order);
 product = arrayfun(@(f) localGlobal(unit, f, 'source_id'), files);
-version = arrayfun(@(f) localGlobal(unit, f, 'source_version_number'), files);
-if ~all(startsWith(product, "CERES-EBAF")) || numel(unique(product)) ~= 1 || numel(unique(version)) ~= 1
-    NonGravForces.fail(unit, "dataFormat", "source_id %s, version %s -> the three files must be one CERES-EBAF product and version", strjoin(product, "/"), strjoin(version, "/"));
+productVersion = arrayfun(@(f) localGlobal(unit, f, 'source_version_number'), files);
+if ~all(startsWith(product, "CERES-EBAF")) || numel(unique(product)) ~= 1 || numel(unique(productVersion)) ~= 1
+    NonGravForces.fail(unit, "dataFormat", "source_id %s, version %s -> the three files must be one CERES-EBAF product and version", strjoin(product, "/"), strjoin(productVersion, "/"));
 end
-% --- axes, identical in the three files ---------------------------------------------------------
+[lat, lon, nodes] = localAxes(unit, files);
+idx = localMonths(unit, nodes, options.Period);
+cer = struct('product', product(1), 'version', productVersion(1), 'doi', localGlobal(unit, files(1), 'doi'), ...
+    'license', localGlobal(unit, files(1), 'license'), 'time', nodes(idx), 'mjd', juliandate(nodes(idx)) - 2400000.5, ...
+    'lat_deg', lat, 'lon_deg', lon, 'latitude', "geodetic", 'referenceHeight_m', 20e3, ...
+    'rsut', [], 'rlut', [], 'rsdt', []);
+tracking = strings(1, 3);
+for k = 1:3
+    cer.(need(k)) = localReadVariable(unit, files(k), need(k), numel(lat), numel(lon), idx, nodes);
+    tracking(k) = localGlobal(unit, files(k), 'tracking_id');
+end
+aux = struct('files', files, 'trackingId', tracking, 'timeIndex', idx, 'monthsInFiles', numel(nodes));
+aux.provenance = NonGravForces.provenance("io.importCERES", 'Options', struct('files', files, 'period', string(options.Period)));
+end
+
+function [lat, lon, nodes] = localAxes(unit, files)
+%LOCALAXES The latitude and longitude centres and the time nodes, identical in the three files.
 lat = ncread(files(1), 'lat')'; lon = ncread(files(1), 'lon')'; tDays = ncread(files(1), 'time')';
 tUnits = string(ncreadatt(files(1), 'time', 'units'));
 for k = 2:3
@@ -137,56 +158,49 @@ if isempty(dLat) || isempty(dLon) || any(abs(dLat - dLat(1)) > 1e-9) || any(abs(
     NonGravForces.fail(unit, "dataFormat", "the grid is not uniform, ascending and global in longitude -> an obs4MIPs 1 x 1 degree EBAF file is expected");
 end
 nodes = origin + days(tDays);
-% --- which months ---------------------------------------------------------------------------------
+end
+
+function idx = localMonths(unit, nodes, period)
+%LOCALMONTHS Indices of the time nodes to load: all, or the run bracketing 'Period'.
 idx = 1:numel(nodes);
-if ~isempty(options.Period)
-    p = options.Period;
-    if numel(p) ~= 2 || any(isnat(p)) || p(2) < p(1)
-        NonGravForces.fail(unit, "inputPeriod", "'Period' must be [start end] with start <= end -> got %d value(s)", numel(p));
-    end
-    if ~isempty(p.TimeZone), p.TimeZone = 'UTC'; p.TimeZone = ''; end
-    k0 = find(nodes <= p(1), 1, 'last'); k1 = find(nodes >= p(2), 1, 'first');
-    if isempty(k0) || isempty(k1)
-        NonGravForces.fail(unit, "inputPeriod", "the files' months run from %s to %s and cannot bracket %s .. %s -> fetch files that cover the period (interpolation needs a node on each side)", ...
-            string(nodes(1)), string(nodes(end)), string(p(1)), string(p(2)));
-    end
-    idx = k0:k1;
+if isempty(period)
+    return
 end
-% --- values ---------------------------------------------------------------------------------------
-cer = struct('product', product(1), 'version', version(1), 'doi', localGlobal(unit, files(1), 'doi'), ...
-    'license', localGlobal(unit, files(1), 'license'), 'time', nodes(idx), 'mjd', juliandate(nodes(idx)) - 2400000.5, ...
-    'lat_deg', lat, 'lon_deg', lon, 'latitude', "geodetic", 'referenceHeight_m', 20e3, ...
-    'rsut', [], 'rlut', [], 'rsdt', []);
-tracking = strings(1, 3);
-for k = 1:3
-    v = need(k);
-    u = strtrim(string(ncreadatt(files(k), v, 'units')));
-    if u ~= "W m-2"
-        NonGravForces.fail(unit, "dataFormat", "%s has units '%s' -> expected 'W m-2'", v, u);
-    end
-    info = ncinfo(files(k), v);
-    dims = string({info.Dimensions.Name});
-    iLon = find(dims == "lon"); iLat = find(dims == "lat"); iT = find(dims == "time");
-    if numel(dims) ~= 3 || isempty(iLon) || isempty(iLat) || isempty(iT)
-        NonGravForces.fail(unit, "dataFormat", "%s has dimensions %s -> expected lon, lat and time", v, strjoin(dims, ", "));
-    end
-    start = ones(1, 3); count = zeros(1, 3);
-    count(iLon) = numel(lon); count(iLat) = numel(lat); count(iT) = numel(idx); start(iT) = idx(1);
-    x = ncread(files(k), v, start, count);
-    x = permute(x, [iLat iLon iT]);                                    % lat x lon x time
-    bad = ~isfinite(x) | x >= 1e19 | x < 0;
-    if any(bad(:))
-        [~, ~, m] = ind2sub(size(x), find(bad, 1));
-        NonGravForces.fail(unit, "dataMissing", "%s holds %d fill, NaN or negative value(s), the first in %s -> choose a period without gaps", ...
-            v, nnz(bad), string(nodes(idx(m)), 'yyyy-MM'));
-    end
-    cer.(v) = single(x);
-    tracking(k) = localGlobal(unit, files(k), 'tracking_id');
+if numel(period) ~= 2 || any(isnat(period)) || period(2) < period(1)
+    NonGravForces.fail(unit, "inputPeriod", "'Period' must be [start end] with start <= end -> got %d value(s)", numel(period));
 end
-aux = struct('files', files, 'trackingId', tracking, 'timeIndex', idx, 'monthsInFiles', numel(nodes));
-if nargout > 1
-    aux.provenance = NonGravForces.provenance("io.importCERES", 'Options', struct('files', files, 'period', string(options.Period)));
+if ~isempty(period.TimeZone), period.TimeZone = 'UTC'; period.TimeZone = ''; end
+k0 = find(nodes <= period(1), 1, 'last'); k1 = find(nodes >= period(2), 1, 'first');
+if isempty(k0) || isempty(k1)
+    NonGravForces.fail(unit, "inputPeriod", "the files' months run from %s to %s and cannot bracket %s .. %s -> fetch files that cover the period (interpolation needs a node on each side)", ...
+        string(nodes(1)), string(nodes(end)), string(period(1)), string(period(2)));
 end
+idx = k0:k1;
+end
+
+function x = localReadVariable(unit, file, name, nLat, nLon, idx, nodes)
+%LOCALREADVARIABLE One flux variable over the selected months, lat x lon x time single, checked.
+u = strtrim(string(ncreadatt(file, name, 'units')));
+if u ~= "W m-2"
+    NonGravForces.fail(unit, "dataFormat", "%s has units '%s' -> expected 'W m-2'", name, u);
+end
+info = ncinfo(file, name);
+dims = string({info.Dimensions.Name});
+iLon = find(dims == "lon"); iLat = find(dims == "lat"); iT = find(dims == "time");
+if numel(dims) ~= 3 || isempty(iLon) || isempty(iLat) || isempty(iT)
+    NonGravForces.fail(unit, "dataFormat", "%s has dimensions %s -> expected lon, lat and time", name, strjoin(dims, ", "));
+end
+start = ones(1, 3); count = zeros(1, 3);
+count(iLon) = nLon; count(iLat) = nLat; count(iT) = numel(idx); start(iT) = idx(1);
+x = ncread(file, name, start, count);
+x = permute(x, [iLat iLon iT]);                                    % lat x lon x time
+bad = ~isfinite(x) | x >= 1e19 | x < 0;
+if any(bad(:))
+    [~, ~, m] = ind2sub(size(x), find(bad, 1));
+    NonGravForces.fail(unit, "dataMissing", "%s holds %d fill, NaN or negative value(s), the first in %s -> choose a period without gaps", ...
+        name, nnz(bad), string(nodes(idx(m)), 'yyyy-MM'));
+end
+x = single(x);
 end
 
 function s = localGlobal(unit, file, name)

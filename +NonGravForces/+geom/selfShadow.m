@@ -3,7 +3,7 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %
 %   [f, info] = NonGravForces.geom.selfShadow(macro, dir_body)                       % ray cast
 %   [f, info] = NonGravForces.geom.selfShadow(macro, dir_body, 'Method', "lut", 'LutResolution', 16)
-%   lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut")                   % table only
+%   lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true)   % table only
 %   f = NonGravForces.geom.selfShadow(macro, dir_body, 'Method', "lut", 'Lut', lut)   % reuse a table
 %
 %   OCCLUSION, AND NOTHING ELSE. For each plate k and each direction d (unit
@@ -45,15 +45,19 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %               is O(1) per direction: the face is the direction's largest
 %               component and the cell follows from two arctangents. The
 %               interpolant is continuous across face edges. The table is
-%               returned in info.lut and can be passed back as 'Lut'.
+%               returned in info.lut and can be passed back as 'Lut'; with
+%               'TableOnly' true it is the only thing built and is returned as the
+%               first output.
 %
 % INPUT ARGUMENTS
 %   Name       Size  Type                          Units  Description
 %   ----       ----  ----                          -----  -----------
 %   macro      1x1   NonGravForces.geom.MacroModel  -      With vertices on every plate (hasVertices)
 %   dir_body   3xK   double                         -      Unit directions from the body, body frame;
-%                                                          [] (0x0) with Method "lut" returns only the
-%                                                          table; a 3x0 list returns an N x 0 (or 1 x 0) f
+%                                                          a 3x0 list returns an N x 0 (or 1 x 0) f;
+%                                                          [] (0x0) with 'TableOnly' true. DEPRECATED:
+%                                                          [] with Method "lut" and no 'TableOnly'
+%                                                          returns the table and warns (removed in 2.0.0)
 %
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type    Units  Description
@@ -67,12 +71,15 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %                                         is not compared with it)
 %   Plate           1x1   double  -      evaluate this one plate only (index into the macro model):
 %                                         f is then 1xK; default [] (every plate)
+%   TableOnly       1x1   logical -      build the cube map and return it as the first output, with
+%                                         dir_body = [] and Method "lut"; default false
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
 %   f        NxK   double  -      Unobstructed fraction per plate and direction, in [0, 1]; or,
-%                                 with dir_body = [] and Method "lut", the table struct itself
+%                                 with 'TableOnly' true, the table struct itself (the fields of
+%                                 info.lut)
 %   info     1x1   struct  -      .method, .samples, .lut (struct .f N x 6(n+1)^2, .nodes 3 x 6(n+1)^2
 %                                 node directions face by face, .resolution, .samples, .macroName,
 %                                 .geometry; only for "lut"), .provenance (built only when info
@@ -93,13 +100,17 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %   between nodes (5.6 deg at the default 16); a shadow edge sharper than that is
 %   smeared over one cell, and the mean table-vs-ray-cast difference over random
 %   directions is recorded per run with its convergence over n. The plate polygons
-%   themselves approximate the exterior geometry (geom.graceFO: ~1-4 cm).
+%   themselves approximate the exterior geometry to ~2 cm (geom.graceFO, geom.grace).
 %
 % ERRORS
 %   NonGravForces:selfShadow:inputMacro       not a MacroModel, or without vertices on every plate
-%   NonGravForces:selfShadow:inputShape       dir_body not 3xK, not unit, or not finite; 'Plate' not a plate index
+%   NonGravForces:selfShadow:inputShape       dir_body not 3xK, not unit, or not finite; 'Plate' not a plate index;
+%                                             'TableOnly' with directions or without Method "lut"
 %   NonGravForces:selfShadow:inputResolution  LutResolution not an integer in [1, 256]
 %   NonGravForces:selfShadow:inputLut         'Lut' built for another geometry or resolution (or not a table)
+%
+% WARNINGS
+%   NonGravForces:selfShadow:deprecatedName   dir_body = [] asked for the table without 'TableOnly'
 %
 % REFERENCES
 %   Wöske et al. (2019) Adv. Space Res. 63:1096 (finite-element ray tracing vs plates);
@@ -108,14 +119,14 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %
 % EXAMPLE
 %   mm = NonGravForces.geom.graceFO("C");
-%   f = NonGravForces.geom.selfShadow(mm, [0; sind(70); cosd(70)])   % low elevation: the port flank shadows the nadir plate
-%   lut = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut");
+%   f = NonGravForces.geom.selfShadow(mm, [0; sind(70); cosd(70)])   % low elevation: the starboard flank shadows the nadir plate
+%   lut = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut", 'TableOnly', true);
 %   fl = NonGravForces.geom.selfShadow(mm, [0; sind(70); cosd(70)], 'Method', "lut", 'Lut', lut);
 %
 % See also NonGravForces.geom.flowShadow, NonGravForces.geom.MacroModel, NonGravForces.env.radiationSources.
 %
 % KEYWORDS self-shadowing occlusion ray cast look-up table cube map
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic); 'TableOnly' 2026-12-05 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     dir_body double
@@ -124,10 +135,11 @@ arguments
     options.LutResolution double = []
     options.Lut struct = struct([])
     options.Plate double = []
+    options.TableOnly (1,1) logical = false
 end
 unit = "selfShadow";
 if ~isa(macro, 'NonGravForces.geom.MacroModel') || ~macro.hasVertices
-    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel with vertices_m on every plate -> geom.graceFO and geom.boxWing (bus) provide them");
+    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel with vertices_m on every plate -> geom.graceFO, geom.grace and geom.boxWing (bus) provide them");
 end
 plates = 1:macro.n;
 if ~isempty(options.Plate)
@@ -136,17 +148,7 @@ if ~isempty(options.Plate)
     end
     plates = options.Plate;
 end
-tableOnly = isequal(size(dir_body), [0 0]);          % [] asks for the table; a 3x0 list is zero directions (R-4)
-if ~tableOnly
-    if ~(ismatrix(dir_body) && size(dir_body, 1) == 3) || any(~isfinite(dir_body(:)))
-        NonGravForces.fail(unit, "inputShape", "dir_body must be a finite 3xK array -> one unit direction per column");
-    end
-    if any(abs(vecnorm(dir_body) - 1) > 1e-6)
-        NonGravForces.fail(unit, "inputShape", "dir_body columns must be unit vectors (norm off by %.2e) -> normalise", max(abs(vecnorm(dir_body) - 1)));
-    end
-elseif options.Method == "raycast"
-    NonGravForces.fail(unit, "inputShape", "dir_body is empty -> pass directions, or Method lut to build the table only");
-end
+tableOnly = localValidateDirections(dir_body, options, unit);
 switch options.Method
     case "raycast"
         if isempty(dir_body)
@@ -156,24 +158,7 @@ switch options.Method
         end
         lut = [];
     case "lut"
-        n = options.LutResolution;
-        if isempty(n)
-            if ~isempty(options.Lut) && isfield(options.Lut, 'resolution'), n = options.Lut.resolution; else, n = 16; end
-        end
-        if ~(isscalar(n) && isfinite(n) && n == round(n) && n >= 1 && n <= 256)
-            NonGravForces.fail(unit, "inputResolution", "LutResolution must be an integer number of cells per cube-face edge in [1, 256] -> got %s; 16 gives 5.6 deg", mat2str(n));
-        end
-        if ~isempty(options.Lut)
-            lut = options.Lut;
-            ok = isfield(lut, 'geometry') && isfield(lut, 'resolution') && isfield(lut, 'f') && ...
-                 lut.resolution == n && isequal(lut.geometry, localGeometry(macro)) && ...
-                 isequal(size(lut.f), [macro.n, 6 * (n + 1)^2]);
-            if ~ok
-                NonGravForces.fail(unit, "inputLut", "the Lut was not built for this macro model at resolution %g -> build one with selfShadow(macro, [], 'Method', ""lut"")", n);
-            end
-        else
-            lut = localBuildTable(macro, n, options.Samples);
-        end
+        lut = localResolveLut(macro, options, unit);
         if tableOnly
             f = lut;                                             % table only
         elseif isempty(dir_body)
@@ -194,11 +179,59 @@ if nargout > 1
 end
 end
 
+% ------------------------------------------------------------------------- inputs
+function tableOnly = localValidateDirections(dir_body, options, unit)
+% True when the call asks for the table alone: 'TableOnly', or (deprecated) dir_body = [] under Method "lut".
+% A 3x0 list is zero directions, never the table (R-4). Otherwise dir_body must be finite unit columns.
+tableOnly = isequal(size(dir_body), [0 0]);
+if options.TableOnly
+    if ~(tableOnly && options.Method == "lut")
+        NonGravForces.fail(unit, "inputShape", "'TableOnly' builds the cube map alone -> pass dir_body = [] and 'Method', ""lut""");
+    end
+    return
+end
+if ~tableOnly
+    if ~(ismatrix(dir_body) && size(dir_body, 1) == 3) || any(~isfinite(dir_body(:)))
+        NonGravForces.fail(unit, "inputShape", "dir_body must be a finite 3xK array -> one unit direction per column");
+    end
+    if any(abs(vecnorm(dir_body) - 1) > 1e-6)
+        NonGravForces.fail(unit, "inputShape", "dir_body columns must be unit vectors (norm off by %.2e) -> normalise", max(abs(vecnorm(dir_body) - 1)));
+    end
+elseif options.Method == "raycast"
+    NonGravForces.fail(unit, "inputShape", "dir_body is empty -> pass directions, or Method lut with 'TableOnly' true to build the table only");
+else
+    warning("NonGravForces:selfShadow:deprecatedName", "'dir_body = []' (the table form) is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'TableOnly', true");
+end
+end
+
+function lut = localResolveLut(macro, options, unit)
+% The cube map of Method "lut": the 'Lut' given (checked against this geometry and resolution) or a new one.
+% The resolution defaults to the given table's own, else 16.
+n = options.LutResolution;
+if isempty(n)
+    if ~isempty(options.Lut) && isfield(options.Lut, 'resolution'), n = options.Lut.resolution; else, n = 16; end
+end
+if ~(isscalar(n) && isfinite(n) && n == round(n) && n >= 1 && n <= 256)
+    NonGravForces.fail(unit, "inputResolution", "LutResolution must be an integer number of cells per cube-face edge in [1, 256] -> got %s; 16 gives 5.6 deg", mat2str(n));
+end
+if isempty(options.Lut)
+    lut = localBuildTable(macro, n, options.Samples);
+    return
+end
+lut = options.Lut;
+ok = isfield(lut, 'geometry') && isfield(lut, 'resolution') && isfield(lut, 'f') && ...
+     lut.resolution == n && isequal(lut.geometry, localGeometry(macro)) && ...
+     isequal(size(lut.f), [macro.n, 6 * (n + 1)^2]);
+if ~ok
+    NonGravForces.fail(unit, "inputLut", "the Lut was not built for this macro model at resolution %g -> build one with selfShadow(macro, [], 'Method', ""lut"", 'TableOnly', true)", n);
+end
+end
+
 % ------------------------------------------------------------------------- ray cast
 function f = localRaycast(macro, d, m, plates)
 % d: 3xK unit directions. Sample points on each plate, occlusion by every other plate. A
 % back-facing direction is replaced, for that plate only, by its mirror in the plate's plane.
-N = macro.n; K = size(d, 2);
+nPlates = macro.n; K = size(d, 2);
 f = zeros(numel(plates), K);
 [P, w] = localSamples(macro, m);                     % P{k} 3xS points, w{k} 1xS weights (sum 1)
 for row = 1:numel(plates)
@@ -221,18 +254,17 @@ for row = 1:numel(plates)
     end
     S = size(P{k}, 2);
     occluded = false(S, K);
-    for j = 1:N
+    for j = 1:nPlates
         if j == k, continue; end
         nj = macro.N(:, j); Vj = macro.V{j};
         denom = nj' * dk;                                                       % 1xK
-        hit = abs(denom) > 1e-12;
+        hit = abs(denom) > 1e-12;                                               % |cos| <= 1e-12: the ray runs parallel to plate j
         if ~any(hit), continue; end
         % t = n_j . (p_j - P) / (n_j . d), one value per (sample, direction)
         t = (nj' * (Vj(:, 1) - P{k})).' ./ denom;                              % SxK
-        ahead = t > 1e-9;
+        ahead = t > 1e-9;                                                       % beyond 1 nm (t in m): a sample ON plate j's plane, at a shared edge, is not occluded by j
         % intersection points and the point-in-polygon test in the plane of j
-        e1 = Vj(:, 2) - Vj(:, 1); e1 = e1 / norm(e1); e2 = cross(nj, e1);
-        px = e1' * (Vj - Vj(:, 1)); py = e2' * (Vj - Vj(:, 1));                 % polygon in 2-D
+        [px, py, e1, e2] = planeCoordinates(Vj, nj);                            % polygon in 2-D
         Xk = reshape(P{k}, 3, S, 1) + reshape(t, 1, S, K) .* reshape(dk, 3, 1, K);    % 3xSxK hit points
         Xr = Xk - Vj(:, 1);
         hx = reshape(sum(Xr .* e1, 1), S, K); hy = reshape(sum(Xr .* e2, 1), S, K);
@@ -257,7 +289,7 @@ P = cell(1, macro.n); w = cell(1, macro.n);
 u = ((1:m) - 0.5) / m; [U, W] = ndgrid(u, u); U = U(:)'; W = W(:)';
 for k = 1:macro.n
     V = macro.V{k}; nV = size(V, 2);
-    [px, py] = localPlaneCoordinates(V, macro.N(:, k));
+    [px, py] = planeCoordinates(V, macro.N(:, k));
     convex = localIsConvex(px, py);
     if ~convex
         % A non-convex polygon: neither the bilinear map (it folds a concave quadrilateral) nor the fan
@@ -332,12 +364,6 @@ for i = 1:nV
         convex = false; return
     end
 end
-end
-
-function [px, py] = localPlaneCoordinates(V, n)
-% The polygon in 2-D, in the plate's plane: first edge along x, n x e1 along y (counter-clockwise about n).
-e1 = V(:, 2) - V(:, 1); e1 = e1 / norm(e1); e2 = cross(n, e1);
-px = e1' * (V - V(:, 1)); py = e2' * (V - V(:, 1));
 end
 
 function tri = localEarClip(px, py)

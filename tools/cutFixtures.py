@@ -3,7 +3,7 @@
 
     python3 tools/cutFixtures.py --pool <DATAPOOL root> [--out <repository root>]
 
-The user downloads the products into the pool (NonGravForces.fetchCatalog says where from; until 0.22
+The user downloads the products into the pool (NonGravForces.dataCatalog says where from; until 0.22
 setupNonGravForces fetched them). This script only READS what is in the pool and writes the excerpts the tests are allowed to see:
 
   data/spaceweather/dst<yymm>.for.request      Kyoto final Dst, whole months, unchanged

@@ -5,7 +5,7 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %   S = NonGravForces.geom.flowShadow(macro, vrel_body, T_K)                 % exact ray cast (slow)
 %   S = NonGravForces.geom.flowShadow(macro, vrel_body, [], 'Lut', lut, 'Method', "lut")   % hyperthermal only
 %   S = NonGravForces.geom.flowShadow(macro, vrel_body, T_K, 'Method', "table", 'Lut', lut)  % tabulated "lut"
-%   tb = NonGravForces.geom.flowShadow(macro, [], [], 'Method', "table", 'Lut', lut)       % the table itself
+%   tb = NonGravForces.geom.flowShadow(macro, [], [], 'Method', "table", 'Lut', lut, 'TableOnly', true)   % the table
 %   [S, info] = NonGravForces.geom.flowShadow(___, 'Integrals', true)
 %
 %   WHY THIS IS NOT geom.selfShadow ALONG v_rel. Gas molecules do not arrive as a
@@ -66,13 +66,15 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %   outside the grid is computed by Method "lut" exactly and flagged in
 %   S.tableFallback. A cone is built at its first use (9375 nodes, ~4 s) and kept for
 %   the MATLAB session, keyed by the geometry, the self-shadow table and the
-%   quadrature; mex/ngfRhs.c reads the same table (app.DynamicsSource).
+%   quadrature (`clear functions` empties that cache); mex/ngfRhs.c reads the same
+%   table (app.DynamicsSource).
 %
 % INPUT ARGUMENTS
 %   Name        Size  Type                           Units  Description
 %   ----        ----  ----                           -----  -----------
 %   macro       1x1   NonGravForces.geom.MacroModel  -      With vertices on every plate
-%   vrel_body   3xK   double                         m/s    Satellite velocity relative to the gas, body frame, |v| > 0
+%   vrel_body   3xK   double                         m/s    Satellite velocity relative to the gas, body frame, |v| > 0;
+%                                                           [] with 'TableOnly' true
 %   T_K         1xK   double                         K      Gas kinetic temperature at the satellite, > 0; [] for the
 %                                                           hyperthermal limit only (S.beam)
 %
@@ -85,6 +87,9 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %   Lut         1x1   struct   -      a geom.selfShadow table for this macro model (required for "lut" and "table")
 %   Quadrature  1x2   double   -      [nodes per chi segment, nodes per arc], default [12 16]
 %   Integrals   1x1   logical  -      also return the unobstructed coefficient integrals in info (default false)
+%   TableOnly   1x1   logical  -      Method "table" only: build (or fetch) the table and return it as S, with
+%                                     vrel_body = [] and T_K = []; default false. DEPRECATED: vrel_body = [] and
+%                                     T_K = [] without 'TableOnly' return the table and warn (removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -93,7 +98,7 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %                                 (species in const.speciesName order; [] without T_K), .speedRatio
 %                                 8xK, .kind "flow", .tableFallback (1xK logical: the epochs Method
 %                                 "table" computed exactly because they lie outside the table; [] for
-%                                 the other methods). With vrel_body = [] and T_K = [] under Method
+%                                 the other methods). With 'TableOnly' true under Method
 %                                 "table": the table itself (.n .t0 .h .ns .s0 .hs .halfWidthTan
 %                                 .shaded .quadrature .plus .minus, rows plate x species x {number
 %                                 normal tangential}, only the plates .shaded that the Lut ever occludes)
@@ -127,11 +132,15 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %
 % ERRORS
 %   NonGravForces:flowShadow:inputMacro   not a MacroModel, or without vertices on every plate
-%   NonGravForces:flowShadow:inputShape   vrel_body not 3xK or not finite, T_K not 1xK or [], Quadrature not positive integers
+%   NonGravForces:flowShadow:inputShape   vrel_body not 3xK or not finite, T_K not 1xK or [], Quadrature not positive
+%                                         integers; 'TableOnly' with inputs or without Method "table"
 %   NonGravForces:flowShadow:inputRange   |vrel| = 0 or T_K <= 0
 %   NonGravForces:flowShadow:inputLut     Method "lut" or "table" without a 'Lut'
 %   NonGravForces:flowShadow:unsupportedIntegrals  'Integrals' under Method "table" (they are not tabulated)
 %   NonGravForces:selfShadow:*            propagated from the occlusion look-up
+%
+% WARNINGS
+%   NonGravForces:flowShadow:deprecatedName   vrel_body = [] and T_K = [] asked for the table without 'TableOnly'
 %
 % REFERENCES
 %   Sentman L.H. (1961) LMSC-448514 (the incident momentum integrals); Bird G.A.
@@ -141,14 +150,14 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %
 % EXAMPLE
 %   mm = NonGravForces.geom.graceFO("C");
-%   lut = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut");
+%   lut = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut", 'TableOnly', true);
 %   S = NonGravForces.geom.flowShadow(mm, [-7590; 150; 40], 950, 'Method', "lut", 'Lut', lut);
 %   squeeze(S.tangential(:, 1, 2))'      % atomic oxygen: 1 on every plate nothing screens
 %
 % See also NonGravForces.geom.selfShadow, NonGravForces.kernel.dragPanelForce, NonGravForces.kernel.gsiCoefficients.
 %
 % KEYWORDS self-shadowing free molecular flow Maxwellian occlusion drag
-% Created 2026-09-15 by Claude Opus 5 (Anthropic); Method "table" 2026-10-17 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-15 by Claude Opus 5 (Anthropic); Method "table" 2026-10-17 by Claude Opus 5.5 (Anthropic); 'TableOnly' 2026-12-05 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     vrel_body double
@@ -158,42 +167,32 @@ arguments
     options.Lut struct = struct([])
     options.Quadrature double = [12 16]
     options.Integrals (1,1) logical = false
+    options.TableOnly (1,1) logical = false
 end
 unit = "flowShadow";
 if ~isa(macro, 'NonGravForces.geom.MacroModel') || ~macro.hasVertices
-    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel with vertices_m on every plate -> geom.graceFO and geom.boxWing (bus) provide them");
+    NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel with vertices_m on every plate -> geom.graceFO, geom.grace and geom.boxWing (bus) provide them");
+end
+if options.TableOnly && options.Method ~= "table"
+    NonGravForces.fail(unit, "inputShape", "'TableOnly' returns the table of Method table -> pass 'Method', ""table""");
 end
 if options.Method == "table"
     [S, info] = localTableMethod(macro, vrel_body, T_K, options, unit, nargout > 1);
     return
 end
-if ~(ismatrix(vrel_body) && size(vrel_body, 1) == 3) || any(~isfinite(vrel_body(:)))
-    NonGravForces.fail(unit, "inputShape", "vrel_body must be a finite 3xK array -> one relative velocity per column");
-end
-K = size(vrel_body, 2);
-withSpecies = ~isequal(size(T_K), [0 0]);          % [] means "hyperthermal only"; a 1x0 array is zero epochs WITH a temperature
-if withSpecies && ~(isequal(size(T_K), [1 K]) && all(isfinite(T_K)))
-    NonGravForces.fail(unit, "inputShape", "T_K must be a finite 1x%d array, or [] for the hyperthermal limit -> got %s", K, mat2str(size(T_K)));
-end
+[K, withSpecies, U] = localValidate(vrel_body, T_K, options.Quadrature, unit);
 q = options.Quadrature;
-if ~(isequal(size(q), [1 2]) && all(q == round(q)) && all(q >= 1))
-    NonGravForces.fail(unit, "inputShape", "'Quadrature' must be two positive integers [chi nodes per segment, arc nodes] -> got %s", mat2str(q));
-end
-U = vecnorm(vrel_body);
-if any(U <= 0) || (withSpecies && any(T_K <= 0))
-    NonGravForces.fail(unit, "inputRange", "|vrel_body| must be > 0 and T_K > 0 -> check the inputs");
-end
 occ = {'Method', options.Method, 'Samples', options.Samples};
 if options.Method == "lut"
     if isempty(options.Lut)
-        NonGravForces.fail(unit, "inputLut", "Method lut needs the table -> pass 'Lut', geom.selfShadow(macro, [], 'Method', ""lut"")");
+        NonGravForces.fail(unit, "inputLut", "Method lut needs the table -> pass 'Lut', geom.selfShadow(macro, [], 'Method', ""lut"", 'TableOnly', true)");
     end
     occ = [occ, {'Lut', options.Lut}];
 end
-N = macro.n;
+nPlates = macro.n;
 v = vrel_body ./ U;
 if K == 0
-    beam = zeros(N, 0);                            % selfShadow reads an empty direction list as "return the table"
+    beam = zeros(nPlates, 0);                      % no epochs: no direction to look up
 else
     beam = NonGravForces.geom.selfShadow(macro, v, occ{:});
 end
@@ -210,108 +209,27 @@ if withSpecies
     a = zeros(3, K); a(1, ~useY) = 1; a(2, useY) = 1;
     e1 = a - sum(a .* v, 1) .* v; e1 = e1 ./ vecnorm(e1);
     e2 = cross(v, e1, 1);
-    [~, iMax] = max(mass); [~, iMin] = min(mass); iMid = 2;       % Ar, H and atomic O set the peak splits
-    fN = ones(N, K, 8); fP = ones(N, K, 8); fT = ones(N, K, 8);
+    % the heaviest (Ar), the lightest (H) and atomic O set the peak splits; O by name, not by position
+    [~, iMax] = max(mass); [~, iMin] = min(mass); iMid = find(c.speciesName == "O", 1);
+    flow = struct('v', v, 'e1', e1, 'e2', e2, 's', s, 'species', [iMax iMid iMin]);
+    quad = struct('xg', xg, 'wg', wg, 'xa', xa, 'wa', wa);
+    fN = ones(nPlates, K, 8); fP = ones(nPlates, K, 8); fT = ones(nPlates, K, 8);
     if options.Integrals
-        integrals.CN = zeros(N, K, 8); integrals.CpInc = zeros(N, K, 8); integrals.CtauInc = zeros(N, K, 8);
+        integrals.CN = zeros(nPlates, K, 8); integrals.CpInc = zeros(nPlates, K, 8); integrals.CtauInc = zeros(nPlates, K, 8);
     end
-    block = 128;
-    for k = 1:N
+    for k = 1:nPlates
         % A table row that is 1 everywhere reads back exactly 1 in every direction (difference-form bilinear
         % interpolation), so every ratio of that plate is exactly 1 and the quadrature has nothing to change.
         % The integrals are still formed when they are asked for.
         if options.Method == "lut" && all(options.Lut.f(k, :) == 1) && ~options.Integrals
             continue
         end
-        nk = macro.N(:, k);
-        for b0 = 1:block:K
-            idx = b0:min(b0 + block - 1, K); Kb = numel(idx);
-            nz = (nk' * v(:, idx))'; nx = (nk' * e1(:, idx))'; ny = (nk' * e2(:, idx))';   % Kbx1
-            B = hypot(nx, ny); psi0 = atan2(ny, nx); thetaN = atan2(B, nz);
-            chi1 = abs(pi / 2 - thetaN); chi2 = pi - chi1;
-            sb = s(:, idx);
-            [bp, perm] = sort(min(pi, max(0, [zeros(Kb, 1), 3 ./ sb(iMax, :)', 3 ./ sb(iMid, :)', 3 ./ sb(iMin, :)', chi1, chi2, pi * ones(Kb, 1)])), 2);
-            isHorizon = ismember(perm, [5 6]);
-            lo = bp(:, 1:6); hi = bp(:, 2:7);                                             % Kbx6 segments
-            % The ring integral behaves like |chi - chi_horizon|^(3/2) at a horizon crossing, which caps
-            % Gauss-Legendre at algebraic convergence (measured ~n^-5). A horizon END of a segment is therefore
-            % reached through a quadratic map (cubic when both ends are horizons), under which that term is a
-            % polynomial; the other ends stay linear so the species peaks keep their nodes.
-            tau = reshape((xg + 1) / 2, 1, 1, []);
-            wT = reshape(wg / 2, 1, 1, []);
-            hl = isHorizon(:, 1:6); hh = isHorizon(:, 2:7);
-            map = tau + zeros(Kb, 6); dmap = ones(Kb, 6) + 0 * tau;
-            m1 = hl & ~hh; m2 = ~hl & hh; m3 = hl & hh;
-            map = localSet(map, m1, tau.^2);                 dmap = localSet(dmap, m1, 2 * tau);
-            map = localSet(map, m2, 1 - (1 - tau).^2);       dmap = localSet(dmap, m2, 2 * (1 - tau));
-            map = localSet(map, m3, 3 * tau.^2 - 2 * tau.^3); dmap = localSet(dmap, m3, 6 * tau .* (1 - tau));
-            chi = reshape(lo + (hi - lo) .* map, Kb, []);                                % KbxR
-            wchi = reshape((hi - lo) .* dmap .* wT, Kb, []) .* sin(chi);
-            A = nz .* cos(chi); bb = B .* sin(chi);
-            delta = atan2(sqrt(max(bb.^2 - A.^2, 0)), -A);                                  % half-width of the lit arc
-            delta(A >= bb) = pi; delta(A <= -bb) = 0;
-            u = delta .* reshape(xa, 1, 1, []);                                             % psi - psi0, KbxRxnA
-            wpsi = delta .* reshape(wa, 1, 1, []);
-            cu = cos(u);
-            cn = max(A + bb .* cu, 0);                                                       % (n.w)+
-            % directions w = sin(chi) cos(psi) e1 + sin(chi) sin(psi) e2 + cos(chi) v
-            psi = psi0 + u;
-            sc = sin(chi); cc = cos(chi);
-            cp = sc .* cos(psi); sp = sc .* sin(psi);
-            W = zeros(3, numel(cp));
-            for i = 1:3
-                W(i, :) = reshape(e1(i, idx)' .* cp + e2(i, idx)' .* sp + v(i, idx)' .* cc, 1, []);
-            end
-            o = reshape(NonGravForces.geom.selfShadow(macro, W, occ{:}, 'Plate', k), size(cp));
-            l = B;
-            if all(l > 0)
-                tang = cc .* l - (nz ./ l) .* bb .* cu;                                     % -w.t
-            else
-                ll = max(l, realmin); tang = cc .* ll - (nz ./ ll) .* bb .* cu;
-            end
-            wc = wpsi .* cn; wco = (wpsi .* o) .* cn;
-            % Accumulated node by node, NOT with sum(., 3): MATLAB's sum along a dimension changes its internal
-            % order with the size of the other dimensions, and a batch of epochs must equal single epochs bitwise
-            % (measured 2026-09-15: sum() differed by 1e-16 between K = 5 and K = 1).
-            [SN0, SNO, SP0, SPO, ST0, STO] = deal(zeros(Kb, size(cn, 2)));
-            for ia = 1:size(cn, 3)
-                SN0 = SN0 + wc(:, :, ia);                 SNO = SNO + wco(:, :, ia);
-                SP0 = SP0 + wc(:, :, ia) .* cn(:, :, ia); SPO = SPO + wco(:, :, ia) .* cn(:, :, ia);
-                ST0 = ST0 + wc(:, :, ia) .* tang(:, :, ia); STO = STO + wco(:, :, ia) .* tang(:, :, ia);
-            end
-            % The eight species side by side in the third dimension (Kb x R x 8): every element is formed
-            % by the same operations in the same order as one species at a time, so the result is bitwise
-            % the same, and the ring loop below runs R times instead of 8 R (it was the per-block cost
-            % that made a large block pay, measured 2026-10-16).
-            sj = reshape(sb.', Kb, 1, 8);
-            x = sj .* cc;
-            es = exp(-sj.^2);
-            % E G0 = (sqrt(pi)/2) exp(x^2 - s^2) erfc(-x), written so that neither factor over- or underflows:
-            % exp(x^2 - s^2) <= 1 since |x| <= s, and for x < 0 the product goes through erfcx.
-            s2 = sj.^2 .* ones(size(x));
-            esx = es .* ones(size(x));
-            EG0 = zeros(size(x));
-            pos = x >= 0;
-            EG0(pos) = (sqrt(pi) / 2) * exp(x(pos).^2 - s2(pos)) .* erfc(-x(pos));
-            EG0(~pos) = (sqrt(pi) / 2) * esx(~pos) .* erfcx(-x(~pos));
-            EJ3 = es .* (x.^2 + 1) / 2 + (x.^3 + 1.5 * x) .* EG0;
-            EJ4 = es .* (0.5 * x.^3 + 1.25 * x) + (x.^4 + 3 * x.^2 + 0.75) .* EG0;
-            g3 = wchi .* EJ3; g4 = wchi .* EJ4;
-            [IN0, INO, IP0, IPO, IT0, ITO] = deal(zeros(Kb, 1, 8));
-            for ir = 1:size(g3, 2)                        % ring by ring, for the same reason as above
-                IN0 = IN0 + g3(:, ir, :) .* SN0(:, ir); INO = INO + g3(:, ir, :) .* SNO(:, ir);
-                IP0 = IP0 + g4(:, ir, :) .* SP0(:, ir); IPO = IPO + g4(:, ir, :) .* SPO(:, ir);
-                IT0 = IT0 + g4(:, ir, :) .* ST0(:, ir); ITO = ITO + g4(:, ir, :) .* STO(:, ir);
-            end
-            rN = INO ./ IN0; rN(~(IN0 > 0)) = 1;
-            rP = IPO ./ IP0; rP(~(IP0 > 0)) = 1;
-            rT = ITO ./ IT0; bad = ~(l > 0) | ~(abs(IT0) > 0); rT(bad) = rN(bad);
-            fN(k, idx, :) = reshape(rN, 1, Kb, 8); fP(k, idx, :) = reshape(rP, 1, Kb, 8); fT(k, idx, :) = reshape(rT, 1, Kb, 8);
-            if options.Integrals
-                integrals.CN(k, idx, :) = reshape(IN0 ./ (sj * pi^1.5), 1, Kb, 8);
-                integrals.CpInc(k, idx, :) = reshape(2 * IP0 ./ (sj.^2 * pi^1.5), 1, Kb, 8);
-                integrals.CtauInc(k, idx, :) = reshape(2 * IT0 ./ (sj.^2 * pi^1.5), 1, Kb, 8);
-            end
+        [rN, rP, rT, cI] = localPlateRatios(macro, k, flow, quad, occ, options.Integrals);
+        fN(k, :, :) = reshape(rN, 1, K, 8); fP(k, :, :) = reshape(rP, 1, K, 8); fT(k, :, :) = reshape(rT, 1, K, 8);
+        if options.Integrals
+            integrals.CN(k, :, :) = reshape(cI.CN, 1, K, 8);
+            integrals.CpInc(k, :, :) = reshape(cI.CpInc, 1, K, 8);
+            integrals.CtauInc(k, :, :) = reshape(cI.CtauInc, 1, K, 8);
         end
     end
     S.number = fN; S.normal = fP; S.tangential = fT;
@@ -319,9 +237,138 @@ end
 if nargout > 1
     info.method = options.Method;
     info.quadrature = q;
-    info.directionsPerEpoch = N * 6 * q(1) * q(2);
+    info.directionsPerEpoch = nPlates * 6 * q(1) * q(2);
     info.integrals = integrals;
     info.provenance = NonGravForces.provenance("geom.flowShadow", 'Options', struct('method', options.Method, 'quadrature', q));
+end
+end
+
+% ------------------------------------------------------------------------- inputs and one plate's ratios
+function [K, withSpecies, U] = localValidate(vrel_body, T_K, q, unit)
+% The shapes and ranges of the stream inputs. T_K = [] (0x0) means "hyperthermal only"; a 1x0 array is
+% zero epochs WITH a temperature.
+if ~(ismatrix(vrel_body) && size(vrel_body, 1) == 3) || any(~isfinite(vrel_body(:)))
+    NonGravForces.fail(unit, "inputShape", "vrel_body must be a finite 3xK array -> one relative velocity per column");
+end
+K = size(vrel_body, 2);
+withSpecies = ~isequal(size(T_K), [0 0]);
+if withSpecies && ~(isequal(size(T_K), [1 K]) && all(isfinite(T_K)))
+    NonGravForces.fail(unit, "inputShape", "T_K must be a finite 1x%d array, or [] for the hyperthermal limit -> got %s", K, mat2str(size(T_K)));
+end
+if ~(isequal(size(q), [1 2]) && all(q == round(q)) && all(q >= 1))
+    NonGravForces.fail(unit, "inputShape", "'Quadrature' must be two positive integers [chi nodes per segment, arc nodes] -> got %s", mat2str(q));
+end
+U = vecnorm(vrel_body);
+if any(U <= 0) || (withSpecies && any(T_K <= 0))
+    NonGravForces.fail(unit, "inputRange", "|vrel_body| must be > 0 and T_K > 0 -> check the inputs");
+end
+end
+
+function [fN, fP, fT, integrals] = localPlateRatios(macro, k, flow, quad, occ, withIntegrals)
+% The three ratios (and, asked for, the unobstructed integrals) of plate k, K x 8 each (epochs x species),
+% by the ring quadrature of the help, in blocks of 128 epochs. flow: .v .e1 .e2 (3xK), .s (8xK), .species
+% [heaviest O lightest]; quad: Gauss-Legendre .xg .wg (chi) and .xa .wa (arc).
+v = flow.v; e1 = flow.e1; e2 = flow.e2; s = flow.s;
+iMax = flow.species(1); iMid = flow.species(2); iMin = flow.species(3);
+xg = quad.xg; wg = quad.wg; xa = quad.xa; wa = quad.wa;
+K = size(v, 2);
+fN = zeros(K, 8); fP = zeros(K, 8); fT = zeros(K, 8);
+integrals = struct('CN', [], 'CpInc', [], 'CtauInc', []);
+if withIntegrals
+    integrals.CN = zeros(K, 8); integrals.CpInc = zeros(K, 8); integrals.CtauInc = zeros(K, 8);
+end
+block = 128;
+nk = macro.N(:, k);
+for b0 = 1:block:K
+    idx = b0:min(b0 + block - 1, K); Kb = numel(idx);
+    nz = (nk' * v(:, idx))'; nx = (nk' * e1(:, idx))'; ny = (nk' * e2(:, idx))';   % Kbx1
+    B = hypot(nx, ny); psi0 = atan2(ny, nx); thetaN = atan2(B, nz);
+    chi1 = abs(pi / 2 - thetaN); chi2 = pi - chi1;
+    sb = s(:, idx);
+    [bp, perm] = sort(min(pi, max(0, [zeros(Kb, 1), 3 ./ sb(iMax, :)', 3 ./ sb(iMid, :)', 3 ./ sb(iMin, :)', chi1, chi2, pi * ones(Kb, 1)])), 2);
+    isHorizon = ismember(perm, [5 6]);
+    lo = bp(:, 1:6); hi = bp(:, 2:7);                                             % Kbx6 segments
+    % The ring integral behaves like |chi - chi_horizon|^(3/2) at a horizon crossing, which caps
+    % Gauss-Legendre at algebraic convergence (measured ~n^-5). A horizon END of a segment is therefore
+    % reached through a quadratic map (cubic when both ends are horizons), under which that term is a
+    % polynomial; the other ends stay linear so the species peaks keep their nodes.
+    tau = reshape((xg + 1) / 2, 1, 1, []);
+    wT = reshape(wg / 2, 1, 1, []);
+    hl = isHorizon(:, 1:6); hh = isHorizon(:, 2:7);
+    map = tau + zeros(Kb, 6); dmap = ones(Kb, 6) + 0 * tau;
+    m1 = hl & ~hh; m2 = ~hl & hh; m3 = hl & hh;
+    map = localSet(map, m1, tau.^2);                 dmap = localSet(dmap, m1, 2 * tau);
+    map = localSet(map, m2, 1 - (1 - tau).^2);       dmap = localSet(dmap, m2, 2 * (1 - tau));
+    map = localSet(map, m3, 3 * tau.^2 - 2 * tau.^3); dmap = localSet(dmap, m3, 6 * tau .* (1 - tau));
+    chi = reshape(lo + (hi - lo) .* map, Kb, []);                                % KbxR
+    wchi = reshape((hi - lo) .* dmap .* wT, Kb, []) .* sin(chi);
+    A = nz .* cos(chi); bb = B .* sin(chi);
+    delta = atan2(sqrt(max(bb.^2 - A.^2, 0)), -A);                                  % half-width of the lit arc
+    delta(A >= bb) = pi; delta(A <= -bb) = 0;
+    u = delta .* reshape(xa, 1, 1, []);                                             % psi - psi0, KbxRxnA
+    wpsi = delta .* reshape(wa, 1, 1, []);
+    cu = cos(u);
+    cn = max(A + bb .* cu, 0);                                                       % (n.w)+
+    % directions w = sin(chi) cos(psi) e1 + sin(chi) sin(psi) e2 + cos(chi) v
+    psi = psi0 + u;
+    sc = sin(chi); cc = cos(chi);
+    cp = sc .* cos(psi); sp = sc .* sin(psi);
+    W = zeros(3, numel(cp));
+    for i = 1:3
+        W(i, :) = reshape(e1(i, idx)' .* cp + e2(i, idx)' .* sp + v(i, idx)' .* cc, 1, []);
+    end
+    o = reshape(NonGravForces.geom.selfShadow(macro, W, occ{:}, 'Plate', k), size(cp));
+    % l = |n - (n.v) v| = hypot(nx, ny): the length that normalises kernel.dragPanelForce's tangential
+    % direction t (the help's l); 0 for a plate facing the stream head-on
+    l = B;
+    if all(l > 0)
+        tang = cc .* l - (nz ./ l) .* bb .* cu;                                     % -w.t
+    else
+        ll = max(l, realmin); tang = cc .* ll - (nz ./ ll) .* bb .* cu;
+    end
+    wc = wpsi .* cn; wco = (wpsi .* o) .* cn;
+    % Accumulated node by node, NOT with sum(., 3): MATLAB's sum along a dimension changes its internal
+    % order with the size of the other dimensions, and a batch of epochs must equal single epochs bitwise
+    % (measured 2026-09-15: sum() differed by 1e-16 between K = 5 and K = 1).
+    [SN0, SNO, SP0, SPO, ST0, STO] = deal(zeros(Kb, size(cn, 2)));
+    for ia = 1:size(cn, 3)
+        SN0 = SN0 + wc(:, :, ia);                 SNO = SNO + wco(:, :, ia);
+        SP0 = SP0 + wc(:, :, ia) .* cn(:, :, ia); SPO = SPO + wco(:, :, ia) .* cn(:, :, ia);
+        ST0 = ST0 + wc(:, :, ia) .* tang(:, :, ia); STO = STO + wco(:, :, ia) .* tang(:, :, ia);
+    end
+    % The eight species side by side in the third dimension (Kb x R x 8): every element is formed
+    % by the same operations in the same order as one species at a time, so the result is bitwise
+    % the same, and the ring loop below runs R times instead of 8 R (it was the per-block cost
+    % that made a large block pay, measured 2026-10-16).
+    sj = reshape(sb.', Kb, 1, 8);
+    x = sj .* cc;
+    es = exp(-sj.^2);
+    % E G0 = (sqrt(pi)/2) exp(x^2 - s^2) erfc(-x), written so that neither factor over- or underflows:
+    % exp(x^2 - s^2) <= 1 since |x| <= s, and for x < 0 the product goes through erfcx.
+    s2 = sj.^2 .* ones(size(x));
+    esx = es .* ones(size(x));
+    EG0 = zeros(size(x));
+    pos = x >= 0;
+    EG0(pos) = (sqrt(pi) / 2) * exp(x(pos).^2 - s2(pos)) .* erfc(-x(pos));
+    EG0(~pos) = (sqrt(pi) / 2) * esx(~pos) .* erfcx(-x(~pos));
+    EJ3 = es .* (x.^2 + 1) / 2 + (x.^3 + 1.5 * x) .* EG0;
+    EJ4 = es .* (0.5 * x.^3 + 1.25 * x) + (x.^4 + 3 * x.^2 + 0.75) .* EG0;
+    g3 = wchi .* EJ3; g4 = wchi .* EJ4;
+    [IN0, INO, IP0, IPO, IT0, ITO] = deal(zeros(Kb, 1, 8));
+    for ir = 1:size(g3, 2)                        % ring by ring, for the same reason as above
+        IN0 = IN0 + g3(:, ir, :) .* SN0(:, ir); INO = INO + g3(:, ir, :) .* SNO(:, ir);
+        IP0 = IP0 + g4(:, ir, :) .* SP0(:, ir); IPO = IPO + g4(:, ir, :) .* SPO(:, ir);
+        IT0 = IT0 + g4(:, ir, :) .* ST0(:, ir); ITO = ITO + g4(:, ir, :) .* STO(:, ir);
+    end
+    rN = INO ./ IN0; rN(~(IN0 > 0)) = 1;
+    rP = IPO ./ IP0; rP(~(IP0 > 0)) = 1;
+    rT = ITO ./ IT0; bad = ~(l > 0) | ~(abs(IT0) > 0); rT(bad) = rN(bad);
+    fN(idx, :) = reshape(rN, Kb, 8); fP(idx, :) = reshape(rP, Kb, 8); fT(idx, :) = reshape(rT, Kb, 8);
+    if withIntegrals
+        integrals.CN(idx, :) = reshape(IN0 ./ (sj * pi^1.5), Kb, 8);
+        integrals.CpInc(idx, :) = reshape(2 * IP0 ./ (sj.^2 * pi^1.5), Kb, 8);
+        integrals.CtauInc(idx, :) = reshape(2 * IT0 ./ (sj.^2 * pi^1.5), Kb, 8);
+    end
 end
 end
 
@@ -330,14 +377,21 @@ function [S, info] = localTableMethod(macro, vrel_body, T_K, options, unit, want
 % Method "table": the ratios of Method "lut", read from a table over the stream direction about +-x and
 % the atomic-oxygen speed ratio; an epoch outside the table is computed exactly and flagged.
 if isempty(options.Lut)
-    NonGravForces.fail(unit, "inputLut", "Method table tabulates Method lut and needs its table -> pass 'Lut', geom.selfShadow(macro, [], 'Method', ""lut"")");
+    NonGravForces.fail(unit, "inputLut", "Method table tabulates Method lut and needs its table -> pass 'Lut', geom.selfShadow(macro, [], 'Method', ""lut"", 'TableOnly', true)");
 end
 if options.Integrals
     NonGravForces.fail(unit, "unsupportedIntegrals", "the unobstructed integrals are not tabulated -> use Method lut for 'Integrals'");
 end
 lutArgs = {'Method', "lut", 'Lut', options.Lut, 'Quadrature', options.Quadrature};
 info = struct();
-if isequal(size(vrel_body), [0 0]) && isequal(size(T_K), [0 0])
+bothEmpty = isequal(size(vrel_body), [0 0]) && isequal(size(T_K), [0 0]);
+if options.TableOnly && ~bothEmpty
+    NonGravForces.fail(unit, "inputShape", "'TableOnly' returns the table alone -> pass vrel_body = [] and T_K = []");
+end
+if bothEmpty
+    if ~options.TableOnly
+        warning("NonGravForces:flowShadow:deprecatedName", "'vrel_body = [], T_K = []' (the table form) is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'TableOnly', true");
+    end
     S = localFlowTable(macro, options.Lut, options.Quadrature, [1 -1]);    % the table itself, both cones
     if wantInfo, info = localTableInfo(options, rmfield(S, intersect({'plus', 'minus'}, fieldnames(S))), 0); end
     return
@@ -361,13 +415,13 @@ U = vecnorm(vrel_body);
 s = U ./ sqrt(2 * c.kB * T_K ./ mass);                                     % the exact path's expression
 v = vrel_body ./ U;
 ax = abs(v(1, :));
-ty = v(2, :) ./ ax; tz = v(3, :) ./ ax; sO = s(2, :);
+ty = v(2, :) ./ ax; tz = v(3, :) ./ ax; sO = s(c.speciesName == "O", :);       % the atomic-oxygen row
 sg = sign(v(1, :));
 tb = localFlowTable(macro, options.Lut, options.Quadrature, unique(sg(sg ~= 0)));
 sTop = tb.s0 + (tb.ns - 1) * tb.hs;
 inside = ax > 0 & abs(ty) <= tb.halfWidthTan & abs(tz) <= tb.halfWidthTan & sO >= tb.s0 & sO <= sTop;
-N = macro.n; nSh = numel(tb.shaded);
-fN = ones(N, K, 8); fP = fN; fT = fN;
+nPlates = macro.n; nSh = numel(tb.shaded);
+fN = ones(nPlates, K, 8); fP = fN; fT = fN;
 for cone = [1 -1]
     sel = inside & sg == cone;
     if ~any(sel), continue, end
@@ -423,7 +477,10 @@ for sg = signs(:)'
         [TY, TZ, SS] = ndgrid(t, t, sv);
         un = [sg * ones(1, numel(TY)); TY(:)'; TZ(:)'];
         un = un ./ vecnorm(un);
-        c = NonGravForces.const(); mO = c.speciesMass(2) / c.NA; U0 = 7600;
+        % The ratios depend on the stream DIRECTION and on s_O alone, so the node speed is a free choice:
+        % U0 = 7600 m/s (a LEO orbital speed), with the temperature that gives each node its s_O. The
+        % atomic-oxygen mass is found by name, not by position.
+        c = NonGravForces.const(); mO = c.speciesMass(c.speciesName == "O") / c.NA; U0 = 7600;
         Tn = U0^2 * mO ./ (2 * c.kB * SS(:)'.^2);
         Sn = NonGravForces.geom.flowShadow(macro, U0 * un, Tn, 'Method', "lut", 'Lut', lut, 'Quadrature', q);
         Nn = numel(TY); nSh = numel(shaded);

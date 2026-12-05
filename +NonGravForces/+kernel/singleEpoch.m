@@ -14,7 +14,7 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %       F(:,1) = cdScale * sum_k F_k^gas        (kernel.dragPanelForce)
 %       F(:,2) = crScale * sum_k F_k^rad        (kernel.radiationPanelForce)
 %       F(:,3) =           sum_k F_k^thermal    (kernel.thermalRecoil)
-%       tau(:,j) = sum_k (c_k - r_cm) x F_k^j   (kernel.assemble)
+%       tau(:,j) = sum_k (c_k - r_cm) x F_k^j   (kernel.assemble; c_k the plate centroids)
 %
 %   They stay separate because Model.accel divides each by the mass and
 %   Model.budget reports them one by one; summing here would force every caller
@@ -61,18 +61,21 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %                                         .species 8x1 1/m^3 number densities in const.speciesName
 %                                          order, >= 0, or [] for constantCd
 %                                         .T_K 1x1 K gas kinetic temperature (density's T(2)).
-%                                          READ ONLY by sentman and maxwell: constantCd neither
-%                                          reads nor validates it, so the NaN that
-%                                          env.density("exponential") returns by design is legal
+%                                          READ ONLY by sentman and maxwell. constantCd still
+%                                          requires it to be 1x1, but does not read its value or
+%                                          screen it, so the NaN that env.density("exponential")
+%                                          returns by design is legal
 %                                         .vrel_body 3x1 m/s satellite velocity relative to the gas,
 %                                          body frame, 1e-3 <= |v| <= 299792458 (kernel.dragPanelForce)
 %                                         .shadow Nx1 self-shadow fraction of each plate for the gas
-%                                          stream in [0,1], or [] for all 1
+%                                          stream in [0,1], or [] for all 1. All five gas fields are
+%                                          REQUIRED (pass [] where one does not apply)
 %   src         1x1    struct      -      .dir 3xM unit vectors satellite -> source, body frame
 %                                         .P Mx1 Pa radiation pressure (the eclipse factor is already
 %                                          inside the Sun's)
 %                                         .band 1xM string "vis" | "ir"
-%                                         .shadow NxM per plate and source in [0,1], or [] for all 1
+%                                         .shadow NxM per plate and source in [0,1], or [] for all 1;
+%                                          OPTIONAL, unlike gas.shadow (absent means all 1)
 %                                         M = 0 is legal and gives no radiation force
 %   Tpanel_K    Nx1    double      K      Plate temperatures (geom.thermalState), >= 0, or [] for no
 %                                         thermal recoil (Options.thermal.model == "none")
@@ -87,20 +90,22 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   SpecularFraction  1x1   double  -      In [0,1]; required by maxwell
 %   CdScale           1x1   double  -      Factor on the gas force (Options.drag.cdScale), default 1
 %   CrScale           1x1   double  -      Factor on the radiation force (Options.srp.crScale), default 1
-%   CentreOfMass      3x1   double  m      Torque reference point, default macro.centreOfMass
+%   CentreOfMass_m    3x1   double  m      Torque reference point, body frame, default macro.centreOfMass
+%   CentreOfMass      3x1   double  m      Deprecated alias of CentreOfMass_m (warns deprecatedName, same result)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type    Units  Description
 %   ----     ----   ----    -----  -----------
 %   F        3x3    double  N      Total force, body frame; columns drag | radiation | thermal
-%   tau      3x3    double  N m    Torque about CentreOfMass, same column order
+%   tau      3x3    double  N m    Torque about CentreOfMass_m, same column order
 %   info     1x1    struct  -      .Fk 3xNx3 per-panel forces, pages in the same order
 %                                  .gamma Nx1 n.v of the gas stream, .theta_rad Nx1
 %                                  .speedRatio 8x1 per species (NaN for constantCd)
 %                                  .Cp .Ctau Nx1 mixture coefficients per unit rho, the gas
 %                                   shadow fraction included (as kernel.dragPanelForce's info)
 %                                  .absorbed_W_m2 Nx1 (before CrScale), .emitted_W_m2 Nx1
-%                                  .model, .backend "mex", .kernelVersion, .provenance
+%                                  .model, .backend "mex", .kernelVersion (a description of the
+%                                   build, "<mexext> built from mex/ngfKernel.c", not a number), .provenance
 %
 % ACCURACY
 %   The C evaluates the same closed forms as +kernel/*.m in the same association
@@ -121,16 +126,18 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   NonGravForces:singleEpoch:depMissing    the MEX is not built on this machine
 %   NonGravForces:singleEpoch:inputMacro    macro is not a NonGravForces.geom.MacroModel
 %   NonGravForces:singleEpoch:inputModel    'Model' missing, unknown, or missing its required options
-%   NonGravForces:singleEpoch:inputShape    a field of gas or src, Tpanel_K or CentreOfMass has the wrong shape
+%   NonGravForces:singleEpoch:inputShape    a field of gas or src, Tpanel_K or CentreOfMass_m has the wrong shape
 %   NonGravForces:singleEpoch:inputSources  src lacks dir/P/band, a band is not vis|ir, or a direction is not a unit vector
 %   NonGravForces:singleEpoch:inputRange    |v| outside [1e-3, 299792458] m/s, rho < 0, a species density < 0,
 %                                           T <= 0 (sentman/maxwell), alpha outside [0,1], Tw_K <= 0,
 %                                           P < 0, Tpanel_K < 0, a shadow outside [0,1]
 %   NonGravForces:singleEpoch:numericNaN    NaN or Inf in an input the model reads (Alpha, Tw_K, SpecularFraction
-%                                           and Cd included), or a non-finite CentreOfMass or panel centroid
+%                                           and Cd included), or a non-finite CentreOfMass_m or panel centroid
 %                                           (no torque can be formed)
 %   NonGravForces:singleEpoch:numericComplex  a complex input
+%   NonGravForces:singleEpoch:inputAlias    'CentreOfMass_m' and its deprecated name 'CentreOfMass' both given
 %   NonGravForces:kernelGateway:*           raised by the C gateway; reaching one means a contract above let something through
+%   WARNINGS: NonGravForces:singleEpoch:deprecatedName  the old option name 'CentreOfMass' was used
 %
 % REFERENCES
 %   Sentman L.H. (1961) LMSC-448514; Doornbos E. (2011) Thermospheric density
@@ -145,7 +152,7 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   src = struct('dir', [1 0; 0 0; 0 -1], 'P', [4.56e-6; 7.4e-7], 'band', ["vis" "ir"], 'shadow', []);
 %   [F, tau] = NonGravForces.kernel.singleEpoch(mm, gas, src, 260 * ones(mm.n, 1), ...
 %       'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
-%   a = sum(F, 2) / 601.214;      % 3x1 non-gravitational acceleration, body frame
+%   a = sum(F, 2) / mm.mass_kg    % 3x1 non-gravitational acceleration, m/s^2, body frame
 %
 % See also NonGravForces.kernel.dragPanelForce, NonGravForces.kernel.radiationPanelForce, NonGravForces.kernel.thermalRecoil, NonGravForces.kernel.assemble, NonGravForces.buildMex, NonGravForces.Model.
 %
@@ -163,9 +170,11 @@ arguments
     options.SpecularFraction double = []
     options.CdScale (1,1) double = 1
     options.CrScale (1,1) double = 1
-    options.CentreOfMass double = []
+    options.CentreOfMass_m double = []
+    options.CentreOfMass double = []            % deprecated alias of CentreOfMass_m
 end
 unit = "singleEpoch";
+options = renamedOptions(unit, options, ["CentreOfMass"; "CentreOfMass_m"]);
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> build one with geom.graceFO or geom.boxWing");
 end
@@ -174,14 +183,38 @@ if ~isfile(gw)
     NonGravForces.fail(unit, "depMissing", "the single-epoch kernel MEX %s is not built -> run NonGravForces.buildMex once on this machine", gw);
 end
 N = macro.n;
+[model, species, shadowGas] = localCheckGas(unit, gas, options.Model, N);
+[d, P, band, shadowRad] = localCheckSources(unit, src, N);
+M = size(d, 2);
+Tp = Tpanel_K(:);
+if ~isempty(Tp) && ~isequal(size(Tp), [N 1])
+    NonGravForces.fail(unit, "inputShape", "Tpanel_K must be %dx1 or [] -> geom.thermalState returns one column per epoch", N);
+end
+localCheckFiniteAndRange(unit, model, gas, species, shadowGas, d, P, shadowRad, Tp, options);
+gsi = localModelOptions(unit, model, options);
+rcm = localCentreOfMass(unit, macro, options.CentreOfMass_m);
+[mac, gasIn, radIn, con] = localPackGateway(macro, gas, species, shadowGas, d, P, band, shadowRad, gsi, rcm);
+[F, tau, Fk, aux] = kernelGateway(mac, gasIn, radIn, Tp, [options.CdScale; options.CrScale], con);
 
-% --- gas
+info = aux;
+info.Fk = Fk;
+info.model = model;
+info.backend = "mex";
+info.kernelVersion = string(mexext) + " built from mex/ngfKernel.c";
+info.provenance = NonGravForces.provenance("kernel.singleEpoch", 'Options', ...
+    struct('Model', model, 'Alpha', options.Alpha, 'Tw_K', options.Tw_K, 'Cd', options.Cd, ...
+           'SpecularFraction', options.SpecularFraction, 'CdScale', options.CdScale, ...
+           'CrScale', options.CrScale, 'M', M, 'thermal', ~isempty(Tp)));
+end
+
+% ---------------------------------------------------------------------------------------
+function [model, species, shadowGas] = localCheckGas(unit, gas, model, N)
+%LOCALCHECKGAS The gas struct's fields and shapes, and the model name. species is 0x1 for constantCd.
 need = ["rho","species","T_K","vrel_body","shadow"];
 missing = setdiff(need, string(fieldnames(gas)));
 if ~isempty(missing)
     NonGravForces.fail(unit, "inputShape", "gas lacks %s -> see the help of this function (pass [] for species and shadow where they do not apply)", strjoin(missing, ", "));
 end
-model = options.Model;
 if isempty(model) || ~isscalar(model) || ~any(model == ["sentman","maxwell","constantCd"])
     NonGravForces.fail(unit, "inputModel", "'Model' must be sentman, maxwell or constantCd -> state the gas-surface model explicitly");
 end
@@ -198,8 +231,11 @@ shadowGas = gas.shadow(:);
 if ~isempty(shadowGas) && ~isequal(size(shadowGas), [N 1])
     NonGravForces.fail(unit, "inputShape", "gas.shadow must be %dx1 or [] -> geom.selfShadow for the stream direction", N);
 end
+end
 
-% --- radiation sources
+% ---------------------------------------------------------------------------------------
+function [d, P, band, shadowRad] = localCheckSources(unit, src, N)
+%LOCALCHECKSOURCES The source list of one epoch: 3xM directions, Mx1 pressures, 1xM bands, NxM shadow.
 if ~all(isfield(src, {'dir','P','band'}))
     NonGravForces.fail(unit, "inputSources", "src needs fields dir (3xM), P (Mx1), band (1xM) -> use env.radiationSources and take one epoch");
 end
@@ -226,32 +262,23 @@ if isfield(src, 'shadow'), shadowRad = src.shadow; else, shadowRad = []; end
 if ~isempty(shadowRad) && ~isequal(size(shadowRad), [N M])
     NonGravForces.fail(unit, "inputShape", "src.shadow must be %dx%d or [] -> geom.selfShadow for each source direction", N, M);
 end
-
-% --- panel temperatures
-Tp = Tpanel_K(:);
-if ~isempty(Tp) && ~isequal(size(Tp), [N 1])
-    NonGravForces.fail(unit, "inputShape", "Tpanel_K must be %dx1 or [] -> geom.thermalState returns one column per epoch", N);
 end
 
-% --- finiteness, then ranges. Both are checked here because the compiled path
-% does not go through the MATLAB units that would otherwise check them; the C
-% guards behind this are a backstop, not the contract.
-%
-% AN INPUT THE MODEL DOES NOT READ IS NOT VALIDATED. env.density("exponential")
-% returns species and T as NaN ON PURPOSE, because it models neither, and that
-% is exactly the backend the fast preset pairs with constantCd. Screening the
-% temperature for every model therefore refused the fast preset's own
-% environment and made the compiled path unusable with it — found 2026-09-08 by
-% tNgfMex/singleEpochEndToEndPrecision on its first run, and the reason that
-% test composes the real environment instead of a hand-made one. species is
-% already emptied for constantCd above; T_K joins it here.
+% ---------------------------------------------------------------------------------------
+function localCheckFiniteAndRange(unit, model, gas, species, shadowGas, d, P, shadowRad, Tp, options)
+%LOCALCHECKFINITEANDRANGE Complex, finite, then range checks of every input the model reads.
+%   They are made here because the compiled path does not go through the MATLAB units that would
+%   otherwise make them; the C guards behind this are a backstop, not the contract.
+%   AN INPUT THE MODEL DOES NOT READ IS NOT VALIDATED: env.density("exponential") returns species
+%   and T as NaN on purpose (it models neither), and that is the backend the fast preset pairs with
+%   constantCd, so constantCd's species (emptied by localCheckGas) and T_K are not screened.
 probe = [gas.rho; gas.vrel_body; species; shadowGas; d(:); P; shadowRad(:); Tp; options.CdScale; options.CrScale];
 if model ~= "constantCd"
     probe = [probe; gas.T_K; options.Alpha(:); options.Tw_K(:); options.SpecularFraction(:)];
 else
     probe = [probe; options.Cd(:)];
 end
-if ~isreal(probe) || ~isreal(options.CentreOfMass)
+if ~isreal(probe) || ~isreal(options.CentreOfMass_m)
     NonGravForces.fail(unit, "numericComplex", "an input is complex -> pass real densities, velocities, sources, temperatures and options");
 end
 if any(~isfinite(probe))
@@ -270,16 +297,21 @@ end
 if any(shadowGas < 0 | shadowGas > 1) || any(shadowRad(:) < 0 | shadowRad(:) > 1)
     NonGravForces.fail(unit, "inputRange", "shadow fractions must lie in [0, 1] -> check the selfShadow output");
 end
+end
 
-% --- the model's own required options, refused rather than defaulted (rule R5)
-alpha = 0; Tw = 0; Cd = 0; sigma = 0;
+% ---------------------------------------------------------------------------------------
+function gsi = localModelOptions(unit, model, options)
+%LOCALMODELOPTIONS The model's own required options, refused rather than defaulted (rule R5).
+%   gsi.code is the C enum ngfGsiModel of mex/ngfKernel.h; options a model does not read are 0.
+GSI_SENTMAN = 0; GSI_MAXWELL = 1; GSI_CONSTANT_CD = 2;   % NGF_GSI_SENTMAN, _MAXWELL, _CONSTANT_CD
+gsi = struct('code', GSI_SENTMAN, 'alpha', 0, 'Tw', 0, 'Cd', 0, 'sigma', 0);
 switch model
     case "constantCd"
         if ~isscalar(options.Cd) || ~(options.Cd > 0)
             NonGravForces.fail(unit, "inputModel", "constantCd needs a positive scalar 'Cd' -> pass 'Cd', 2.2 for a GRACE-class body");
         end
-        Cd = options.Cd;
-        modelCode = 2;
+        gsi.Cd = options.Cd;
+        gsi.code = GSI_CONSTANT_CD;
     otherwise
         if ~isscalar(options.Alpha) || ~isscalar(options.Tw_K)
             NonGravForces.fail(unit, "inputModel", "%s needs scalar 'Alpha' and 'Tw_K' -> pass the accommodation coefficient (kernel.accommodation) and the wall temperature", model);
@@ -287,30 +319,37 @@ switch model
         if options.Alpha < 0 || options.Alpha > 1 || ~(options.Tw_K > 0)
             NonGravForces.fail(unit, "inputRange", "'Alpha' must lie in [0, 1] and 'Tw_K' must be > 0 -> got %g and %g", options.Alpha, options.Tw_K);
         end
-        alpha = options.Alpha; Tw = options.Tw_K;
+        gsi.alpha = options.Alpha; gsi.Tw = options.Tw_K;
         if model == "maxwell"
             if ~isscalar(options.SpecularFraction) || options.SpecularFraction < 0 || options.SpecularFraction > 1
                 NonGravForces.fail(unit, "inputModel", "maxwell needs a scalar 'SpecularFraction' in [0, 1] -> pass 'SpecularFraction', 0.1");
             end
-            sigma = options.SpecularFraction;
-            modelCode = 1;
+            gsi.sigma = options.SpecularFraction;
+            gsi.code = GSI_MAXWELL;
         else
-            modelCode = 0;
+            gsi.code = GSI_SENTMAN;
         end
 end
-if isempty(options.CentreOfMass)
-    rcm = macro.centreOfMass;
-else
-    rcm = options.CentreOfMass;
-    if ~isequal(size(rcm), [3 1])
-        NonGravForces.fail(unit, "inputShape", "CentreOfMass must be 3x1 -> got %s", mat2str(size(rcm)));
-    end
-end
-if any(~isfinite(rcm)) || any(~isfinite(macro.C(:)))
-    NonGravForces.fail(unit, "numericNaN", "CentreOfMass or the panel centroids are not all finite, so no torque can be formed -> build the MacroModel with real centroid_m");
 end
 
-% --- constants travel from MATLAB, where each has exactly one owner (rule R1)
+% ---------------------------------------------------------------------------------------
+function rcm = localCentreOfMass(unit, macro, rcm)
+%LOCALCENTREOFMASS The torque reference point: the option, or the macro model's centre of mass.
+if isempty(rcm)
+    rcm = macro.centreOfMass;
+elseif ~isequal(size(rcm), [3 1])
+    NonGravForces.fail(unit, "inputShape", "CentreOfMass_m must be 3x1 -> got %s", mat2str(size(rcm)));
+end
+if any(~isfinite(rcm)) || any(~isfinite(macro.C(:)))
+    NonGravForces.fail(unit, "numericNaN", "CentreOfMass_m or the panel centroids are not all finite, so no torque can be formed -> build the MacroModel with real centroid_m");
+end
+end
+
+% ---------------------------------------------------------------------------------------
+function [mac, gasIn, radIn, con] = localPackGateway(macro, gas, species, shadowGas, d, P, band, shadowRad, gsi, rcm)
+%LOCALPACKGATEWAY The four structs the C gateway reads (field names and shapes it checks).
+%   Constants travel from MATLAB, where each has exactly one owner (rule R1).
+N = macro.n; M = size(d, 2);
 c = NonGravForces.const();
 con = struct('cLight', referenceSystem.iersConstants().speedOfLight, ...
              'sigmaSB', c.sigmaSB, 'kB', c.kB, ...
@@ -318,21 +357,10 @@ con = struct('cLight', referenceSystem.iersConstants().speedOfLight, ...
 mac = struct('A', reshape(macro.A, 1, N), 'N', macro.N, 'C', macro.C, ...
              'optVis', macro.optVis, 'optIR', macro.optIR, 'rcm', rcm);
 gasIn = struct('rho', gas.rho, 'species', species, 'T_K', gas.T_K, ...
-               'vrel', gas.vrel_body, 'model', modelCode, 'alpha', alpha, ...
-               'Tw_K', Tw, 'Cd', Cd, 'SpecularFraction', sigma, 'shadow', shadowGas);
+               'vrel', gas.vrel_body, 'model', gsi.code, 'alpha', gsi.alpha, ...
+               'Tw_K', gsi.Tw, 'Cd', gsi.Cd, 'SpecularFraction', gsi.sigma, 'shadow', shadowGas);
 radIn = struct('dir', d, 'P', P, 'band', double(band == "ir"), 'shadow', shadowRad);   % 1xM, the shape the gateway checks
 if M == 0
     radIn.band = zeros(1, 0);
 end
-[F, tau, Fk, aux] = kernelGateway(mac, gasIn, radIn, Tp, [options.CdScale; options.CrScale], con);
-
-info = aux;
-info.Fk = Fk;
-info.model = model;
-info.backend = "mex";
-info.kernelVersion = string(mexext) + " built from mex/ngfKernel.c";
-info.provenance = NonGravForces.provenance("kernel.singleEpoch", 'Options', ...
-    struct('Model', model, 'Alpha', options.Alpha, 'Tw_K', options.Tw_K, 'Cd', options.Cd, ...
-           'SpecularFraction', options.SpecularFraction, 'CdScale', options.CdScale, ...
-           'CrScale', options.CrScale, 'M', M, 'thermal', ~isempty(Tp)));
 end

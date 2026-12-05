@@ -131,7 +131,7 @@ end
 hq = 420e3:5e3:560e3;
 eQ = referenceSystem.mjdToEpoch(repmat(58849.5, numel(hq), 1), "UTC");
 figure
-plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.low(1) S.high(1)], 'o'), grid on
+plot(hq / 1e3, S.at(eQ, hq), [S.hLow_m(1) S.hHigh_m(1)] / 1e3, [S.factorLow(1) S.factorHigh(1)], 'o'), grid on
 xline(mean(lla(3, :)) / 1e3, '--', 'GRACE-C');
 xlabel('geodetic height (km)'), ylabel('factor on NRLMSISE-00'), title('Swarm density scale, 2020-01-01')
 legend("S.at (log-linear in height)", "the bracket: A+C and B", 'Location', 'best')
@@ -187,7 +187,7 @@ fprintf('the standard preset: drag.density %s, drag.densityScale %s\n', opt.drag
 % NRLMSISE-00 density at the same positions should be close to |C.at| there. They are not
 % expected to agree exactly - TOLEOS densities rest on their own aerodynamic model of the
 % satellite, and the GRACE-FO offset of Step 6 is this very difference measured over years.
-[eT, llaT, rhoT, auxT] = NonGravForces.io.readSwarmDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
+[eT, llaT, rhoT, auxT] = NonGravForces.io.readHapiDensity(f('samples', 'toleos', 'GF_OPER_DNS1ACC_2_2020-01-01_00-06.csv'));
 use = find(auxT.valid); use = use(1:6:end);                           % one record a minute
 eU = referenceSystem.daySecondToEpoch([double(eT.day(use)) double(eT.sec(use))], "UTC");
 rhoM = NonGravForces.env.density("msis00", eU, llaT(:, use), sw);
@@ -232,7 +232,7 @@ ws = warning('off', 'NonGravForces:accommodation:outsideFit');
 [aF, iF] = NonGravForces.kernel.accommodation("fixed", sp, T(2, :), 'Alpha', 0.85);
 [aP, iP] = NonGravForces.kernel.accommodation("pilinski2010", sp, T(2, :));
 [aW, iW] = NonGravForces.kernel.accommodation("walker2014", sp, T(2, :), 'SurfaceMass_amu', 263.3223);
-[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_ms', winfo.speed_m_s);
+[aS, iS] = NonGravForces.kernel.accommodation("sesam", sp, T(2, :), 'RelativeSpeed_m_s', winfo.speed_m_s);
 warning(ws);
 effW = aW.coverage + (1 - aW.coverage) .* aW.alphaSubstrate;
 effS = aS.coverage + (1 - aS.coverage) .* aS.alphaSubstrate;

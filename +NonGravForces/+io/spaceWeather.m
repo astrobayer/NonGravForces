@@ -8,7 +8,11 @@ function sw = spaceWeather(files, options)
 %   d  = sw.query(epoch)                                               % drivers at K epochs
 %
 %   Loads the solar and geomagnetic indices a thermosphere model needs and
-%   returns them with a query function. The four families are never mixed:
+%   returns them with a query function. A FAMILY ('Format', sw.format) is one
+%   source of indices and is made of one or two file KINDS, each recognised
+%   from the file's content: celestrak = one SW-All CSV; jb2008 = a SOLFSMY
+%   and a DTCFILE; dst = Kyoto WDC month files; f30 = one CLS radio-flux file
+%   (kind "cls"). The four families are never mixed:
 %   NRLMSISE-00 / MSIS 2.1 want F10.7 and ap, JB2008 wants F10, S10, M10, Y10
 %   and DTC, and the JB2008 indices are not F10.7 substitutes. Dst (Kyoto) and
 %   F30 (CLS, the DTM2020 driver) are families of their own, loaded beside the
@@ -36,9 +40,9 @@ function sw = spaceWeather(files, options)
 %                          tabulated, no interpolation. CNES's
 %                          documentation interpolates ap linearly between
 %                          intervals and converts back to Kp; its routine
-%                          was not available to compare against (numerics
-%                          review S-03, 2026-12-04), so the difference
-%                          between the two definitions is UNMEASURED) -
+%                          was not available to compare against, so the
+%                          difference between the two definitions is
+%                          UNMEASURED) -
 %                dataType  "OBS" | "INT" | "PRD" | "PRM" of the day   -
 %     jb2008     f10, f10b        one day earlier                     sfu
 %                s10, s10b        one day earlier                     sfu
@@ -68,10 +72,30 @@ function sw = spaceWeather(files, options)
 %   LEAP SECONDS. Inside a positive leap second the UTC second of the day lies
 %   in [86400, 86401). Such an epoch belongs to the LAST interval of its day:
 %   the eighth 3-h slot (celestrak), hour 24 (Dst, Kyoto's [23, 24) UT extended
-%   by the leap second) and hour 24 of the DTC (jb2008). Until 2026-12-04 it was
-%   given slot 9 / hour 25 and the whole query batch failed in sub2ind. A
-%   second of the day that is not finite, negative or 86401 or more is refused
-%   (inputEpoch).
+%   by the leap second) and hour 24 of the DTC (jb2008). A second of the day
+%   that is not finite, negative or 86401 or more is refused (inputEpoch).
+%
+%   NAMES. One quantity can carry different names in the file, in sw.index and
+%   in the query, and one name can mean different quantities in two families:
+%
+%     quantity                          file column          sw.index              query field
+%     observed F10.7, previous UTC day  F10.7_OBS            f107Observed          f107 (celestrak)
+%     CLS 10.7 cm flux of the UTC day   f10.7                f107 (f30 family)     -- (not queried)
+%     81-day CENTRED mean of F10.7      F10.7_OBS_CENTER81   f107ObservedCentre81  f107a
+%     81-day mean ENDING at the day     F10.7_OBS_LAST81     f107ObservedLast81    f107Last81 (DTM2020's
+%                                                                                  fbar; env.density
+%                                                                                  Drivers.f107Last81)
+%     81-day centred mean of F10/S10..  F81c, S81c, ...      f10b, s10b, ...       f10b, s10b, ... (jb2008)
+%     81-day centred mean of F30        (computed here)      --                    f30Mean81
+%     daily Ap                          AP_AVG               apDaily               ap
+%     3-hourly ap                       AP1..AP8             ap3h (Nx8)            apHistory rows 2-5
+%     3-hourly Kp                       KP1..KP8 (tenths)    kp3h (Nx8, /10)       kp, kpDelayed3h
+%                                                                                  (env.density
+%                                                                                  Drivers.kpDelayed3h),
+%                                                                                  kpMean24h (Drivers.kpMean24h)
+%
+%   So query f107 (celestrak) is CelesTrak's observed F10.7 of the PREVIOUS day,
+%   while sw.index.f107 of the f30 family is CLS's own 10.7 cm flux of the day.
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -110,7 +134,8 @@ function sw = spaceWeather(files, options)
 %                                 flare-corrected), bPrecision (_p), bFlag (_f);
 %                                 Nx1 sfu, NaN where CLS writes -1
 %            f30 also sets .adjusted (true: "adjusted to 1 AU", false: "not
-%                                 adjusted"), read from the file header.
+%                                 adjusted"), read from the file header; the
+%                                 other families have no .adjusted field.
 %
 % ACCURACY
 %   Table values are returned unchanged; nothing is interpolated (daily and
@@ -149,7 +174,7 @@ function sw = spaceWeather(files, options)
 %   radio_flux_*_observation.txt (columns, flags; cont_day 0 = 1950-01-01).
 %
 % EXAMPLE
-%   root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
+%   root = fileparts(which('setupNonGravForces'));
 %   sw = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   d = sw.query(referenceSystem.mjdToEpoch(58849.5, "UTC"));   % d.f107 = 71.7 (2019-12-31)
 %
@@ -164,35 +189,10 @@ arguments
 end
 unit = "spaceWeather";
 kinds = arrayfun(@(f) localKind(f, unit), files);
-if options.Format == "auto"
-    if isscalar(files) && kinds == "celestrak"
-        fam = "celestrak";
-    elseif numel(files) == 2 && all(ismember(["solfsmy","dtc"], kinds))
-        fam = "jb2008";
-    elseif all(kinds == "dst")
-        fam = "dst";
-    elseif isscalar(files) && kinds == "cls"
-        fam = "f30";
-    else
-        NonGravForces.fail(unit, "inputFiles", "got %d file(s) of kind %s -> pass one SW-All.csv (celestrak), SOLFSMY.TXT + DTCFILE.TXT (jb2008), Kyoto dst<yymm>.for.request months (dst) or one CLS radio_flux file (f30)", ...
-            numel(files), strjoin(kinds, ","));
-    end
-else
-    fam = options.Format;
-    want = struct('celestrak', "celestrak", 'jb2008', ["solfsmy","dtc"], 'dst', "dst", 'f30', "cls");
-    if fam == "dst"
-        fits = all(kinds == "dst");
-    else
-        fits = numel(files) == numel(want.(fam)) && all(ismember(want.(fam), kinds));
-    end
-    if ~fits
-        NonGravForces.fail(unit, "inputFormat", "Format %s needs file kind(s) %s, got %s -> pass the matching files or use Format auto", ...
-            fam, strjoin(want.(fam), "+"), strjoin(kinds, ","));
-    end
-end
-sw.format = fam;
+family = localFamily(kinds, options.Format, unit);
+sw.format = family;
 sw.files = files;
-switch fam
+switch family
     case "celestrak"
         [sw.mjd, sw.index] = localReadCelestrak(files, unit);
         data = struct('mjd', sw.mjd, 'index', sw.index);
@@ -215,17 +215,47 @@ sw.provenance = NonGravForces.provenance("io.spaceWeather", 'Files', files, 'Opt
 end
 
 % ------------------------------------------------------------------------
+function family = localFamily(kinds, format, unit)
+%LOCALFAMILY The family the files' kinds form ('Format' "auto"), or a check that they form the one requested.
+if format == "auto"
+    if isscalar(kinds) && kinds == "celestrak"
+        family = "celestrak";
+    elseif numel(kinds) == 2 && all(ismember(["solfsmy","dtc"], kinds))
+        family = "jb2008";
+    elseif all(kinds == "dst")
+        family = "dst";
+    elseif isscalar(kinds) && kinds == "cls"
+        family = "f30";
+    else
+        NonGravForces.fail(unit, "inputFiles", "got %d file(s) of kind %s -> pass one SW-All.csv (celestrak), SOLFSMY.TXT + DTCFILE.TXT (jb2008), Kyoto dst<yymm>.for.request months (dst) or one CLS radio_flux file (f30)", ...
+            numel(kinds), strjoin(kinds, ","));
+    end
+    return
+end
+family = format;
+kindsOfFamily = struct('celestrak', "celestrak", 'jb2008', ["solfsmy","dtc"], 'dst', "dst", 'f30', "cls");
+if family == "dst"
+    fits = all(kinds == "dst");
+else
+    fits = numel(kinds) == numel(kindsOfFamily.(family)) && all(ismember(kindsOfFamily.(family), kinds));
+end
+if ~fits
+    NonGravForces.fail(unit, "inputFormat", "Format %s needs file kind(s) %s, got %s -> pass the matching files or use Format auto", ...
+        family, strjoin(kindsOfFamily.(family), "+"), strjoin(kinds, ","));
+end
+end
+
 function kind = localKind(file, unit)
-% The family is read from the first lines of the file, never from its name.
+%LOCALKIND The kind of one file, read from its first lines, never from its name.
 fid = fopen(file, 'r');
 if fid < 0
     NonGravForces.fail(unit, "inputFormat", "%s cannot be opened -> check the path and permissions", file);
 end
 head = strings(0, 1);
 while numel(head) < 6
-    l = fgetl(fid);
-    if ~ischar(l), break; end
-    if ~isempty(strtrim(l)), head(end+1, 1) = string(l); end %#ok<AGROW>
+    textLine = fgetl(fid);
+    if ~ischar(textLine), break; end
+    if ~isempty(strtrim(textLine)), head(end+1, 1) = string(textLine); end %#ok<AGROW>
 end
 fclose(fid);
 if ~isempty(head) && startsWith(head(1), "DATE,BSRN,ND,")
@@ -440,15 +470,15 @@ localNoNaN([d.y10; d.y10b], "Y10 (5 d lag)", dayQ - 5, unit);
 localNoNaN(d.dtc, "DTC (hourly)", dayQ, unit);
 end
 
-% ------------------------------------------------------------------------ Dst and F30 (O-9)
+% ------------------------------------------------------------------------ Dst and F30
 function [mjd, index] = localReadDst(files, unit)
 % Kyoto WDC exchange format, fixed columns: 1-3 'DST', 4-5 yy, 6-7 month, 8 '*', 9-10 day,
 % 13-14 version, 15-16 century, 17-20 base (100 nT), 21-116 24 x I4 hourly (nT), 117-120 daily mean.
 recs = strings(0, 1);
 for f = files
-    l = splitlines(string(fileread(f)));
-    l = l(strlength(strtrim(l)) > 0);
-    recs = [recs; l]; %#ok<AGROW>
+    fileLines = splitlines(string(fileread(f)));
+    fileLines = fileLines(strlength(strtrim(fileLines)) > 0);
+    recs = [recs; fileLines]; %#ok<AGROW>
 end
 bad = find(strlength(recs) ~= 120 | ~startsWith(recs, "DST"), 1);
 if ~isempty(bad)

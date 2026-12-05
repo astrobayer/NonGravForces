@@ -207,7 +207,7 @@ classdef tNgfIntegration < NgfTestCase
             tc.verifyEqual(numel(src.BreakpointKinds), numel(src.Breakpoints));
             A = src.accel(180, tc.r(:, [181 182]), tc.v(:, [181 182]));
             tc.verifySize(A, [3 2]); tc.verifyTrue(all(isfinite(A), 'all'));
-            tc.verifyErrorId(@() src.accel(180, tc.r(1:2, 181), tc.v(1:2, 181)), 'NonGravForces:DynamicsSource:inputModel');
+            tc.verifyErrorId(@() src.accel(180, tc.r(1:2, 181), tc.v(1:2, 181)), 'NonGravForces:DynamicsSource:inputShape');
             src = src.release();
             tc.verifyFalse(src.IsPrepared); tc.verifyEmpty(src.NativeEntry);
             % refusals at construction, each paired with the construction that must succeed (T6)
@@ -215,7 +215,10 @@ classdef tNgfIntegration < NgfTestCase
             tc.verifyErrorId(@() D(struct(), 'Epoch', tc.tai), 'NonGravForces:DynamicsSource:inputModel');
             tc.verifyErrorId(@() D(M), 'NonGravForces:DynamicsSource:inputEpoch');
             tc.verifyErrorId(@() D(M, 'Epoch', datetime(2020, 1, 1, 'TimeZone', 'UTC')), 'NonGravForces:DynamicsSource:inputEpoch');
-            tc.verifyErrorId(@() D(M, 'Epoch', tc.tai, 'Parameters', "alpha"), 'NonGravForces:DynamicsSource:inputModel');
+            tc.verifyErrorId(@() D(M, 'Epoch', tc.tai, 'Parameters', "alpha"), 'NonGravForces:DynamicsSource:inputRange');
+            % a margin or a table step that is not finite is refused before it builds a table of NaN or Inf nodes
+            tc.verifyErrorId(@() D(M, 'Epoch', tc.tai, 'Margin_s', Inf), 'NonGravForces:DynamicsSource:inputRange');
+            tc.verifyErrorId(@() D(M, 'Epoch', tc.tai, 'TableStep_s', Inf), 'NonGravForces:DynamicsSource:inputRange');
             tc.verifyErrorId(@() D(M, 'Epoch', tc.tai, 'Gravity', struct()), 'NonGravForces:DynamicsSource:inputGravity');
             % thermal.model transient (2026-10-30): served by a temperature table integrated along 'ThermalOrbit',
             % so it is refused without that orbit, refused off the native path, and refused at prepare when the
@@ -223,7 +226,7 @@ classdef tNgfIntegration < NgfTestCase
             Mt = tc.modelFor(NonGravForces.Options("standard").set("thermal.model", "transient"));
             orbAll = tc.orbitOf(1:numel(tc.ep.sec));
             tc.verifyErrorId(@() D(Mt, 'Epoch', tc.tai), 'NonGravForces:DynamicsSource:inputModel');
-            tc.verifyErrorId(@() D(Mt, 'Epoch', tc.tai, 'Native', false, 'ThermalOrbit', orbAll), 'NonGravForces:DynamicsSource:inputModel');
+            tc.verifyErrorId(@() D(Mt, 'Epoch', tc.tai, 'Native', false, 'ThermalOrbit', orbAll), 'NonGravForces:DynamicsSource:inputNative');
             sShort = D(Mt, 'Epoch', tc.tai, 'Margin_s', 30, 'ThermalOrbit', tc.orbitOf(1:200));
             tc.verifyErrorId(@() sShort.prepare(struct('Span', [120 420], 'StencilSpan', [120 420])), 'NonGravForces:DynamicsSource:dataRange');
             sFull = D(Mt, 'Epoch', tc.tai, 'Margin_s', 30, 'ThermalOrbit', orbAll);
@@ -234,7 +237,7 @@ classdef tNgfIntegration < NgfTestCase
             s2 = D(M, 'Epoch', tc.tai);
             tc.verifyErrorId(@() s2.prepare(struct('Span', [0 60], 'StencilSpan', [0 60], 'Epoch', tc.tai + seconds(1))), 'NonGravForces:DynamicsSource:inputEpoch');
             s3 = D(tc.modelFor(tc.optionsFor("standardSteady").set("geom.selfShadow", "raycast").set("geom.flowShadow", "exact")), 'Epoch', tc.tai, 'Margin_s', 30);
-            tc.verifyErrorId(@() s3.prepare(struct('Span', [120 420], 'StencilSpan', [120 420])), 'NonGravForces:DynamicsSource:inputModel');
+            tc.verifyErrorId(@() s3.prepare(struct('Span', [120 420], 'StencilSpan', [120 420])), 'NonGravForces:DynamicsSource:inputNative');
         end
     end
 
@@ -393,7 +396,7 @@ classdef tNgfIntegration < NgfTestCase
                     d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
                     epk = referenceSystem.daySecondToEpoch([tc.ep.day(k) tc.ep.sec(k)], tc.ep.scale);
                     [~, info] = M.accel(epk, tc.r(:, k), tc.v(:, k), [], 'Frame', "body");
-                    worstF = max(worstF, abs(d.densityScale / info.densityScale - 1));
+                    worstF = max(worstF, abs(d.densityScale / info.densityFactor - 1));
                 end
                 src.release();
             end
@@ -502,7 +505,7 @@ classdef tNgfIntegration < NgfTestCase
                 worst = max(worst, norm(a1 - aG(:, k)) / norm(aG(:, k)));
                 d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
                 worstTh = max(worstTh, norm(d.rotationBodyToGcrs * d.thermal - iG.thermal(:, k)) / norm(iG.thermal(:, k)));
-                worstF = max(worstF, abs(d.densityScale / iG.densityScale(k) - 1));
+                worstF = max(worstF, abs(d.densityScale / iG.densityFactor(k) - 1));
             end
             tc.verifyBoundAndRecord("fast tier: native vs Model.accel at the table nodes, standard preset as shipped", worst, 1e-13, "-", ...
                 "the same parity as DynamicsSourceReference's seven configurations");
@@ -516,7 +519,7 @@ classdef tNgfIntegration < NgfTestCase
                 t = double(tc.ep.sec(k) - tc.ep.sec(1));
                 [~, ik] = Md.accel(tc.slice1(k), tc.r(:, k), tc.v(:, k), [], 'Frame', "gcrs");
                 d = sd.diagnostics(t, tc.r(:, k), tc.v(:, k));
-                worstF = max(worstF, abs(d.densityScale / ik.densityScale - 1));
+                worstF = max(worstF, abs(d.densityScale / ik.densityFactor - 1));
             end
             tc.verifyBoundAndRecord("fast tier: native density scale vs Model's at the table nodes", worstF, 1e-14, "rel", ...
                 "the same factor of the same day: Swarm's bracket (combined) and the driver's day factor");
@@ -531,6 +534,56 @@ classdef tNgfIntegration < NgfTestCase
             tc.verifyErrorId(@() src.accel(t, repmat(rk, 1, 5), repmat(vk, 1, 5)), 'NonGravForces:rhsGateway:inputShape');
             tc.verifySize(src.accel(t, repmat(rk, 1, 4), repmat(vk, 1, 4)), [3 4]);
             tc.verifyErrorId(@() src.accel(t, single(rk), single(vk)), 'NonGravForces:rhsGateway:inputClass');
+        end
+    end
+
+    methods (Test, TestTags = {'contract'})
+        function DynamicsSourceAttitudeAlias(tc)
+            % 'Attitude' was renamed 'AttitudeSource' in 1.1.0 (Model's 'Attitude' takes a provider object, this
+            % one a string): the old name still works, warns once with its own identifier, and builds the same
+            % source, bitwise.
+            M = tc.modelFor(NonGravForces.Options("fast"));
+            D = @(varargin) NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, varargin{:});
+            sNew = D('AttitudeSource', "nominal");
+            sOld = tc.verifyWarning(@() D('Attitude', "nominal"), 'NonGravForces:DynamicsSource:deprecatedName');
+            tc.verifyEqual(sOld.attitudeSource, "nominal");
+            ctx = struct('StencilSpan', [120 420], 'MaxColumns', 2);
+            sNew = sNew.prepare(ctx); tc.addTeardown(@() sNew.release());
+            sOld = sOld.prepare(ctx); tc.addTeardown(@() sOld.release());
+            k = [181 182];
+            tc.verifyEqual(sOld.accel(180, tc.r(:, k), tc.v(:, k)), sNew.accel(180, tc.r(:, k), tc.v(:, k)), ...
+                "'Attitude' and 'AttitudeSource' build the same source");
+            tc.verifyEqual(D().attitudeSource, "provider");
+            tc.verifyWarningFree(@() D('AttitudeSource', "provider"));
+            % diagnostics are the native evaluator's: refused by name off the native path
+            sM = D('Native', false);
+            sM = sM.prepare(ctx);
+            tc.verifyErrorId(@() sM.diagnostics(180, tc.r(:, 181), tc.v(:, 181)), 'NonGravForces:DynamicsSource:inputNative');
+        end
+    end
+
+    methods (Test, TestTags = {'reference'})
+        function DynamicsSourceDiagnosticsExponential(tc)
+            % The exponential density models neither composition nor temperature, and env.density returns both as
+            % NaN; the native diagnostics reported 0 there (the C holds them at 0 for the evaluation) until
+            % 2026-12-05, a number nothing computed. Now they are NaN like env.density's, while the forces, the
+            % density and everything else stay what they were. The frame of the forces is asserted too: BODY,
+            % rotationBodyToGcrs times their sum is accel.
+            M = tc.modelFor(NonGravForces.Options("fast"));
+            src = NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30);
+            src = src.prepare(struct('StencilSpan', [120 420], 'MaxColumns', 1));
+            tc.addTeardown(@() src.release());
+            k = 181; t = 180;
+            d = src.diagnostics(t, tc.r(:, k), tc.v(:, k));
+            [rho, species, T] = NonGravForces.env.density("exponential", tc.slice1(k), d.lla, [], 'Exponential', M.exponential);
+            tc.verifyTrue(all(isnan(species)) && all(isnan(T)), "env.density's own convention, the oracle of this test");
+            tc.verifyTrue(isnan(d.Tgas_K), "Tgas_K is NaN under the exponential density, as env.density's T");
+            tc.verifyTrue(all(isnan(d.species)), "species are NaN under the exponential density, as env.density's");
+            tc.verifyEqual(d.rho, rho, 'RelTol', 1e-14, "rho is still the exponential density at the same height");
+            a = src.accel(t, tc.r(:, k), tc.v(:, k));
+            tc.verifyBoundAndRecord("diagnostics: rotationBodyToGcrs * (drag + radiation + thermal) vs accel, fast preset", ...
+                norm(d.rotationBodyToGcrs * (d.drag + d.radiation + d.thermal) - a) / norm(a), 1e-14, "rel", ...
+                "the forces are in the BODY frame; one 3x3 product and a sum, against the same evaluation's GCRS result");
         end
     end
 

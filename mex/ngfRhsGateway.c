@@ -45,6 +45,15 @@ static int registryFind(ngfRhsContext *c)
     return -1;
 }
 
+static const char *ngfFixHint(int status)
+{
+    /* the ' -> fix' tail of an evaluation refusal: a domain refusal is the caller's to move, anything else is a defect */
+    if (status == NGF_DOMAIN) {
+        return "prepare tables (and a density scale) that cover t, or keep the state inside the models' domain";
+    }
+    return "compare with Model.accel at the same state (DynamicsSource 'Native', false) and report the difference";
+}
+
 static ngfRhsContext *handleArg(const mxArray *a)
 {
     ngfRhsContext *c;
@@ -71,7 +80,7 @@ static double scalar(const mxArray *s, const char *name)
 {
     const mxArray *f = field(s, name, 1);
     if (!mxIsDouble(f) || mxGetNumberOfElements(f) != 1) {
-        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a double scalar", name);
+        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a double scalar -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand", name);
     }
     return mxGetScalar(f);
 }
@@ -84,10 +93,10 @@ static const double *array(const mxArray *s, const char *name, long count)
         return NULL;
     }
     if (!mxIsDouble(f) || mxIsComplex(f)) {
-        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a real double array", name);
+        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a real double array -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand", name);
     }
     if (count >= 0 && (long)mxGetNumberOfElements(f) != count) {
-        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s has %d elements, %ld expected", name, (int)mxGetNumberOfElements(f), count);
+        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s has %d elements, %ld expected -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand", name, (int)mxGetNumberOfElements(f), count);
     }
     return mxGetPr(f);
 }
@@ -96,7 +105,7 @@ static void text(const mxArray *s, const char *name, char *buf, int size)
 {
     const mxArray *f = field(s, name, 1);
     if (!mxIsChar(f) || mxGetString(f, buf, (mwSize)size) != 0) {
-        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a char row shorter than %d", name, size);
+        mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.%s must be a char row shorter than %d -> shorten the path (the model folders of +env/private)", name, size);
     }
 }
 
@@ -104,7 +113,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
     char cmd[32];
     if (nrhs < 1 || !mxIsChar(prhs[0]) || mxGetString(prhs[0], cmd, sizeof cmd) != 0) {
-        mexErrMsgIdAndTxt(GW_ID "inputCommand", "the first argument must be a command -> create, accel, diagnose, base, destroy, abi, live");
+        mexErrMsgIdAndTxt(GW_ID "inputCommand", "the first argument must be a command -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live");
     }
     if (strcmp(cmd, "abi") == 0) {
         plhs[0] = mxCreateDoubleScalar((double)GJ_NATIVE_ABI_VERSION);
@@ -126,7 +135,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         char msis21[1024], hwm14[1024];
         int status, slot, n, nT, nb, cells, i;
         if (nrhs != 2 || !mxIsStruct(prhs[1])) {
-            mexErrMsgIdAndTxt(GW_ID "inputSetup", "create takes one setup struct");
+            mexErrMsgIdAndTxt(GW_ID "inputSetup", "create takes one setup struct -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand");
         }
         st = prhs[1];
         memset(&S, 0, sizeof S);
@@ -174,7 +183,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         S.tPanel = array(st, "tPanel", (S.thermal == NGF_THERMAL_TABLE) ? (long)n * S.thN : -1);
         if (S.thermal == NGF_THERMAL_TABLE && S.tPanel == NULL) {
-            mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.tPanel is empty while thermal is the transient table");
+            mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.tPanel is empty while thermal is the transient table -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand (it integrates the walls along 'ThermalOrbit')");
         }
         S.attitude = (int)scalar(st, "attitude"); S.alongVelocity = (int)scalar(st, "alongVelocity"); S.senseTranspose = (int)scalar(st, "senseTranspose");
         S.nq = (int)scalar(st, "nq"); S.tq = array(st, "tq", -1); S.q = array(st, "q", -1);
@@ -189,7 +198,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         S.nScaleDay = (int)scalar(st, "nScaleDay"); S.scaleDay0 = scalar(st, "scaleDay0");
         S.scale = array(st, "scale", S.nScaleDay > 0 ? 6L * S.nScaleDay : -1);
         if (S.nScaleDay > 0 && S.scale == NULL) {
-            mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.scale is empty while nScaleDay is %d", S.nScaleDay);
+            mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.scale is empty while nScaleDay is %d -> build the setup with NonGravForces.app.DynamicsSource.prepare, never by hand", S.nScaleDay);
         }
         text(st, "msis21Dir", msis21, sizeof msis21); S.msis21Dir = msis21;
         text(st, "hwm14Dir", hwm14, sizeof hwm14); S.hwm14Dir = hwm14;
@@ -199,13 +208,13 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             const mxArray *pf = field(st, "params", 0);
             mwSize q, np = (pf == NULL) ? 0 : mxGetNumberOfElements(pf);
             if (np > 2 || (np > 0 && (!mxIsDouble(pf) || mxIsComplex(pf)))) {
-                mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params must be at most two real codes (0 cdScale, 1 crScale)");
+                mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params must be at most two real codes (0 cdScale, 1 crScale) -> declare 'Parameters' on the DynamicsSource");
             }
             S.nParams = (int)np;
             for (q = 0; q < np; q++) {
                 double code = mxGetPr(pf)[q];
                 if (code != 0.0 && code != 1.0) {
-                    mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params(%d) is %g, not 0 (cdScale) or 1 (crScale)", (int)q + 1, code);
+                    mexErrMsgIdAndTxt(GW_ID "inputSetup", "setup.params(%d) is %g, not 0 (cdScale) or 1 (crScale) -> declare 'Parameters' on the DynamicsSource", (int)q + 1, code);
                 }
                 S.paramKind[q] = (int)code;
             }
@@ -233,7 +242,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         ngfRhsContext *c;
         int slot;
         if (nrhs != 2) {
-            mexErrMsgIdAndTxt(GW_ID "inputCommand", "destroy takes the handle");
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "destroy takes the handle -> rhsGateway('destroy', handle)");
         }
         c = handleArg(prhs[1]);
         slot = registryFind(c);
@@ -246,7 +255,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         ngfRhsContext *c;
         uint64_T addr;
         if (nrhs != 3 || !mxIsUint64(prhs[2]) || mxGetNumberOfElements(prhs[2]) != 1) {
-            mexErrMsgIdAndTxt(GW_ID "inputCommand", "base takes the handle and a uint64 entry address (0 for none)");
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "base takes the handle and a uint64 entry address (0 for none) -> rhsGateway('base', handle, entryPtr)");
         }
         c = handleArg(prhs[1]);
         addr = *(uint64_T *)mxGetData(prhs[2]);
@@ -259,7 +268,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (strcmp(cmd, "gradientEntry") == 0) {
         /* P17 S4: the uint64 address of the context's gj_native_gradient (odeSuite D-238) */
         if (nrhs != 2) {
-            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradientEntry takes the handle");
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradientEntry takes the handle -> rhsGateway('gradientEntry', handle)");
         }
         plhs[0] = mxCreateNumericMatrix(1, 1, mxUINT64_CLASS, mxREAL);
         *(uint64_T *)mxGetData(plhs[0]) = (uint64_T)(uintptr_t)ngfRhsGradientEntry(handleArg(prhs[1]));
@@ -275,12 +284,12 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         double t;
         int status, p;
         if (nrhs != 5) {
-            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradient takes the handle, t, r and v");
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "gradient takes the handle, t, r and v -> rhsGateway('gradient', handle, t, r, v)");
         }
         c = handleArg(prhs[1]);
         if (!mxIsDouble(prhs[2]) || mxGetNumberOfElements(prhs[2]) != 1 || !mxIsDouble(prhs[3]) ||
             !mxIsDouble(prhs[4]) || mxGetNumberOfElements(prhs[3]) != 3 || mxGetNumberOfElements(prhs[4]) != 3) {
-            mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and r, v 3 x 1 double vectors");
+            mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and r, v 3 x 1 double vectors -> pass one state per call");
         }
         t = mxGetScalar(prhs[2]);
         p = ((const gj_native_gradient *)ngfRhsGradientEntry(c))->p;
@@ -291,7 +300,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
                                 (p > 0) ? mxGetPr(plhs[2]) : NULL, p);
         if (status != NGF_OK) {
             mexErrMsgIdAndTxt((status == NGF_DOMAIN) ? GW_ID "dataRange" : GW_ID "numericModel",
-                "the native gradient at t = %.6f s refused (status %d): %s", t, status, ngfRhsLastError(c));
+                "the native gradient at t = %.6f s refused (status %d): %s -> %s", t, status, ngfRhsLastError(c), ngfFixHint(status));
         }
         return;
     }
@@ -301,7 +310,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         mwSize m;
         int status, diag = (strcmp(cmd, "diagnose") == 0);
         if (nrhs != 5) {
-            mexErrMsgIdAndTxt(GW_ID "inputCommand", "%s takes the handle, t, R and V", cmd);
+            mexErrMsgIdAndTxt(GW_ID "inputCommand", "%s takes the handle, t, R and V -> rhsGateway('%s', handle, t, R, V)", cmd, cmd);
         }
         c = handleArg(prhs[1]);
         if (!mxIsDouble(prhs[2]) || !mxIsDouble(prhs[3]) || !mxIsDouble(prhs[4]) ||
@@ -310,7 +319,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         if (mxGetNumberOfElements(prhs[2]) != 1 ||
             mxGetM(prhs[3]) != 3 || mxGetM(prhs[4]) != 3 || mxGetN(prhs[3]) != mxGetN(prhs[4]) || mxGetN(prhs[3]) < 1) {
-            mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and R, V 3 x m double arrays of the same m");
+            mexErrMsgIdAndTxt(GW_ID "inputShape", "t must be a double scalar and R, V 3 x m double arrays of the same m -> pass the states as columns");
         }
         t = mxGetScalar(prhs[2]);
         m = mxGetN(prhs[3]);
@@ -320,7 +329,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         if (diag) {
             if (m != 1) {
-                mexErrMsgIdAndTxt(GW_ID "inputShape", "diagnose takes one state (3 x 1)");
+                mexErrMsgIdAndTxt(GW_ID "inputShape", "diagnose takes one state (3 x 1) -> call it once per state");
             }
             plhs[0] = mxCreateDoubleMatrix(NGF_RHS_DIAG, 1, mxREAL);
             status = ngfRhsDiagnose(c, t, mxGetPr(prhs[3]), mxGetPr(prhs[4]), mxGetPr(plhs[0]));
@@ -330,7 +339,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         if (status != NGF_OK) {
             mexErrMsgIdAndTxt((status == NGF_DOMAIN) ? GW_ID "dataRange" : GW_ID "numericModel",
-                "the native evaluation at t = %.6f s refused (status %d): %s", t, status, ngfRhsLastError(c));
+                "the native evaluation at t = %.6f s refused (status %d): %s -> %s", t, status, ngfRhsLastError(c), ngfFixHint(status));
         }
         return;
     }

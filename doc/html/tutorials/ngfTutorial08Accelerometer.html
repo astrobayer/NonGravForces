@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 8 - From true dynamics to what the accelerometer reads</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-04">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial08Accelerometer.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -159,7 +159,7 @@ ACT1B: 600 records; mean per axis [-3.158e-07 -1.126e-05 -1.689e-07] m/s^2 (the 
 <tt>sensor.Electrostatic(bias, S, dr, kernel)</tt> models</p>
 <pre class="language-matlab">y = bias + S R <span class="string">a_sensed</span>,   a_sensed = a + omegaDot x <span class="string">dr</span> <span class="string">+</span> <span class="string">omega</span> <span class="string">x</span> <span class="string">(omega x dr)</span>
 </pre>
-<p>with <tt>bias</tt> (3x1, m/s^2, accelerometer frame), <tt>S</tt> (3x3, dimensionless; off-diagonal entries are axis couplings, not a rotation), <tt>dr</tt> (3x1, m, the proof-mass offset from the centre of mass in the body frame) and R the body-to-accelerometer rotation (<tt>'Rotation'</tt>, default identity: for GRACE-FO ACT1B is given in the SRF). <tt>kernel</tt> [] means no filter; then any sample rate is accepted (<tt>'SampleRate'</tt> 1 here). <tt>observe(dyn)</tt> takes a struct <tt>dyn</tt> with <tt>a</tt>, <tt>omega</tt> and <tt>omegaDot</tt> (3 x K each, body frame) and returns <tt>y.value</tt> (3 x K) and a validity <tt>y.mask</tt>. With dr = 0 and no rotation the reading is exactly bias + S a.</p>
+<p>with <tt>bias</tt> (3x1, m/s^2, accelerometer frame), <tt>S</tt> (3x3, dimensionless; off-diagonal entries are axis couplings, not a rotation), <tt>dr</tt> (3x1, m, the proof-mass offset from the centre of mass in the body frame) and R the body-to-accelerometer rotation (<tt>'RotationBodyToSensor'</tt>, default identity: for GRACE-FO ACT1B is given in the SRF). <tt>kernel</tt> [] means no filter; then any sample rate is accepted (<tt>'SampleRate'</tt> 1 here). <tt>observe(dyn)</tt> takes a struct <tt>dyn</tt> with <tt>a</tt>, <tt>omega</tt> and <tt>omegaDot</tt> (3 x K each, body frame) and returns <tt>y.value</tt> (3 x K) and a validity <tt>y.mask</tt>. With dr = 0 and no rotation the reading is exactly bias + S a.</p>
 <pre class="codeinput">b = [1e-6; -3e-6; 2e-7]; Sc = diag([1.05 0.96 1.01]);
 s0 = NonGravForces.sensor.Electrostatic(b, Sc, zeros(3, 1), [], <span class="string">'SampleRate'</span>, 1);
 dyn1 = struct(<span class="string">'a'</span>, a, <span class="string">'omega'</span>, zeros(3, K), <span class="string">'omegaDot'</span>, zeros(3, K));
@@ -227,7 +227,7 @@ dF = yF.value(:, ok) - a(:, iM(ok));
 fprintf(<span class="string">'filtered minus unfiltered model, RMS per axis [%.2e %.2e %.2e] m/s^2\n'</span>, sqrt(mean(dF .^ 2, 2)));
 </pre>
 <pre class="codeoutput">5991 samples at 10 Hz -&gt; 600 at 1 Hz, 458 valid (70.3 s lost at each end)
-filtered minus unfiltered model, RMS per axis [1.05e-12 1.65e-12 7.55e-13] m/s^2
+filtered minus unfiltered model, RMS per axis [1.05e-12 1.65e-12 7.56e-13] m/s^2
 </pre>
 <h2 id="6">Step 6 - The model against ACT1B: one bias and one scale per axis</h2>
 <p>ACT1B is matched to the filtered model by epoch. Its bias is unknown and large (Step 1), and its scale is not exactly 1, so per axis the simplest calibration is fitted by least squares: ACT1B = b + s y_model on the valid samples. Over ten minutes this is only illustrative - the along-track signal hardly varies, so its scale is poorly determined - but the cross-track and radial shapes already agree. The proper estimate (one scale over many days, one bias per day, uncertainties by bootstrap) is <tt>app.calibrate</tt>, Tutorial 9; the month baseline of 0.19.0 found S_xx 0.999 and S_zz 1.092 for GRACE-C (CLAUDE.md section 5).</p>
@@ -370,7 +370,7 @@ fprintf('ACT1B: %d records; mean per axis [%.3e %.3e %.3e] m/s^2 (the instrument
 %
 % with |bias| (3x1, m/s^2, accelerometer frame), |S| (3x3, dimensionless; off-diagonal entries are
 % axis couplings, not a rotation), |dr| (3x1, m, the proof-mass offset from the centre of mass in
-% the body frame) and R the body-to-accelerometer rotation (|'Rotation'|, default identity: for
+% the body frame) and R the body-to-accelerometer rotation (|'RotationBodyToSensor'|, default identity: for
 % GRACE-FO ACT1B is given in the SRF). |kernel| [] means no filter; then any sample rate is
 % accepted (|'SampleRate'| 1 here). |observe(dyn)| takes a struct |dyn| with |a|, |omega| and
 % |omegaDot| (3 x K each, body frame) and returns |y.value| (3 x K) and a validity |y.mask|. With

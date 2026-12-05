@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 7 - The force model: presets, budgets, series, torques and partials</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial07ForceModel.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -216,10 +216,10 @@ fast         drag        115.500    5.788    1.618
 fast         radiation    13.298   17.766    5.105
 fast         thermal       0.000    0.000    0.000
 standard     drag          2.862    0.161    0.072
-standard     radiation    13.130   17.412   10.599
-standard     thermal       1.020    5.375    1.453
+standard     radiation    13.130   17.412   10.596
+standard     thermal       1.020    5.374    1.454
 std, steady  drag          2.862    0.161    0.072
-std, steady  radiation    13.130   17.412   10.599
+std, steady  radiation    13.130   17.412   10.596
 std, steady  thermal       0.989    4.695    1.217
 standard: accel minus the sum of its effects, max |.| = 0.0e+00 m/s^2
 </pre>
@@ -235,9 +235,9 @@ fprintf(<span class="string">'total row vs RMS of accel: max difference %.1e m/s
     ___________    __________    __________    __________    __________
 
     "drag"         2.8618e-09    1.6133e-10    7.1545e-11    2.8672e-09
-    "radiation"     1.313e-08    1.7412e-08    1.0599e-08    2.4247e-08
-    "thermal"      1.0195e-09    5.3748e-09    1.4534e-09    5.6604e-09
-    "total"        1.1308e-08    2.2624e-08    9.7955e-09    2.7124e-08
+    "radiation"     1.313e-08    1.7412e-08    1.0596e-08    2.4246e-08
+    "thermal"      1.0195e-09    5.3744e-09     1.454e-09    5.6602e-09
+    "total"        1.1308e-08    2.2624e-08    9.7931e-09    2.7122e-08
 
 total row vs RMS of accel: max difference 0.0e+00 m/s^2
 </pre>
@@ -255,14 +255,14 @@ fprintf(<span class="string">'%d chunks of %d epochs\n'</span>, bi.chunks, bi.ch
     "fast"           "radiation"    2.2771e-08    0.22057
     "fast"           "thermal"               0          0
     "fast"           "total"        1.0324e-07          1
-    "standard"       "drag"         2.8672e-09    0.10571
-    "standard"       "radiation"    2.4247e-08    0.89394
-    "standard"       "thermal"      5.6604e-09    0.20869
-    "standard"       "total"        2.7124e-08          1
-    "std, steady"    "drag"         2.8672e-09     0.1055
-    "std, steady"    "radiation"    2.4247e-08    0.89214
-    "std, steady"    "thermal"      4.9496e-09    0.18212
-    "std, steady"    "total"        2.7178e-08          1
+    "standard"       "drag"         2.8672e-09    0.10572
+    "standard"       "radiation"    2.4246e-08    0.89393
+    "standard"       "thermal"      5.6602e-09    0.20869
+    "standard"       "total"        2.7122e-08          1
+    "std, steady"    "drag"         2.8672e-09    0.10551
+    "std, steady"    "radiation"    2.4246e-08    0.89215
+    "std, steady"    "thermal"      4.9496e-09    0.18213
+    "std, steady"    "total"        2.7176e-08          1
 
 3 chunks of 200 epochs
 </pre>
@@ -303,18 +303,19 @@ xline(t(cuts(2:3, 1)), <span class="string">':'</span>)
 ylabel(<span class="string">'nm/s^2'</span>), xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
 title(<span class="string">'radial thermal recoil, transient walls'</span>), legend(<span class="string">"one call"</span>, <span class="string">"three calls, restarted"</span>, <span class="string">"three calls, T0\_K carried"</span>)
 </pre>
-<pre class="codeoutput">thermal recoil vs one call: restarted walls 2.02e-09, carried walls 0.00e+00 m/s^2 (max difference)
+<pre class="codeoutput">thermal recoil vs one call: restarted walls 2.01e-09, carried walls 0.00e+00 m/s^2 (max difference)
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial07ForceModel_02.png" alt=""> <h2 id="7">Step 7 - Torques</h2>
 <p>
-<tt>M.torque(epoch, r, v)</tt> returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (<tt>info.drag</tt>, <tt>info.radiation</tt>, <tt>info.thermal</tt>, reductions of the same per-panel forces as <tt>accel</tt>) plus the BODY torques, which no preset enables. <tt>torques.gravityGradient = true</tt> adds 3 GM/|r|^5 r x (I r) with the handbook inertia, in <tt>info.bodyTorque</tt>; the magnetic torque would also need <tt>'B_body'</tt> and <tt>'Dipole_Am2'</tt> at the call. The gravity gradient acts on the attitude, never on the accelerometer.</p>
+<tt>M.torque(epoch, r, v)</tt> returns the torque about the centre of mass in N m, body frame: the surface torques of drag, radiation and thermal recoil (<tt>info.torque.drag</tt>, <tt>info.torque.radiation</tt>, <tt>info.torque.thermal</tt>, reductions of the same per-panel forces as <tt>accel</tt>) plus the BODY torques, which no preset enables. <tt>torques.gravityGradient = true</tt> adds 3 GM/|r|^5 r x (I r) with the handbook inertia, in <tt>info.bodyTorque</tt>; the magnetic torque would also need <tt>'B_body'</tt> and <tt>'Dipole_Am2'</tt> at the call. The gravity gradient acts on the attitude, never on the accelerometer.</p>
 <pre class="codeinput">Mg = NonGravForces.Model(macro, optS.set(<span class="string">"torques.gravityGradient"</span>, true), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
     <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
 [tau, tq] = Mg.torque(e, rr, vv);
 fprintf(<span class="string">'%-18s %10s %10s %10s  (RMS, N m)\n'</span>, <span class="string">'torque'</span>, <span class="string">'x'</span>, <span class="string">'y'</span>, <span class="string">'z'</span>);
-<span class="keyword">for</span> nm = [<span class="string">"drag"</span> <span class="string">"radiation"</span> <span class="string">"thermal"</span> <span class="string">"bodyTorque"</span>]
-    fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+<span class="keyword">for</span> nm = [<span class="string">"drag"</span> <span class="string">"radiation"</span> <span class="string">"thermal"</span>]
+    fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, nm, sqrt(mean(tq.torque.(nm) .^ 2, 2)));
 <span class="keyword">end</span>
+fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, <span class="string">'bodyTorque'</span>, sqrt(mean(tq.bodyTorque .^ 2, 2)));
 fprintf(<span class="string">'%-18s %10.3e %10.3e %10.3e\n'</span>, <span class="string">'total'</span>, sqrt(mean(tau .^ 2, 2)));
 </pre>
 <pre class="codeoutput">torque                      x          y          z  (RMS, N m)
@@ -339,8 +340,8 @@ fprintf(<span class="string">'d a / d cdScale vs info.drag: max difference %.1e 
 </pre>
 <pre class="codeoutput">parameter    RMS |da/dp|  analytic-FD
 cdScale       2.8672e-09      6.6e-10
-crScale       2.4247e-08      2.7e-10
-alpha         1.1924e-09      1.8e-09
+crScale       2.4246e-08      2.4e-10
+alpha         1.1924e-09      1.7e-09
 d a / d cdScale vs info.drag: max difference 0.0e+00 m/s^2
 </pre>
 <h2 id="9">Step 9 - What the partials are for: estimating scale factors</h2>
@@ -529,8 +530,8 @@ title('radial thermal recoil, transient walls'), legend("one call", "three calls
 
 %% Step 7 - Torques
 % |M.torque(epoch, r, v)| returns the torque about the centre of mass in N m, body frame: the
-% surface torques of drag, radiation and thermal recoil (|info.drag|, |info.radiation|,
-% |info.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
+% surface torques of drag, radiation and thermal recoil (|info.torque.drag|, |info.torque.radiation|,
+% |info.torque.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
 % which no preset enables. |torques.gravityGradient = true| adds 3 GM/|r|^5 r x (I r) with the
 % handbook inertia, in |info.bodyTorque|; the magnetic torque would also need |'B_body'| and
 % |'Dipole_Am2'| at the call. The gravity gradient acts on the attitude, never on the
@@ -539,9 +540,10 @@ Mg = NonGravForces.Model(macro, optS.set("torques.gravityGradient", true), 'Atti
     'SpaceWeather', sw, 'DensityScale', S);
 [tau, tq] = Mg.torque(e, rr, vv);
 fprintf('%-18s %10s %10s %10s  (RMS, N m)\n', 'torque', 'x', 'y', 'z');
-for nm = ["drag" "radiation" "thermal" "bodyTorque"]
-    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.(nm) .^ 2, 2)));
+for nm = ["drag" "radiation" "thermal"]
+    fprintf('%-18s %10.3e %10.3e %10.3e\n', nm, sqrt(mean(tq.torque.(nm) .^ 2, 2)));
 end
+fprintf('%-18s %10.3e %10.3e %10.3e\n', 'bodyTorque', sqrt(mean(tq.bodyTorque .^ 2, 2)));
 fprintf('%-18s %10.3e %10.3e %10.3e\n', 'total', sqrt(mean(tau .^ 2, 2)));
 
 %% Step 8 - Model.partials: derivatives with respect to the model parameters

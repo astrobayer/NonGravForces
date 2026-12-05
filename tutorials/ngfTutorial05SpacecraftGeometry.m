@@ -36,7 +36,7 @@
 % handbook spacecraft mass, the inertia tensor is Table 4's.
 macro = NonGravForces.geom.graceFO("C");
 P = table([macro.panels.name]', [macro.panels.group]', macro.A', round(macro.N', 4), macro.optVis(1, :)', ...
-    macro.optIR(1, :)', macro.heatCapacity', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
+    macro.optIR(1, :)', macro.heatCapacity_J_m2K', 'VariableNames', {'panel', 'group', 'area_m2', 'normal', 'absVis', 'emisIR', 'C_J_m2K'});
 disp(P)
 fprintf('%s: %d panels, %.3f m^2 in all, mass %.3f kg, Ixx Iyy Izz = %s kg m^2\n', macro.name, macro.n, sum(macro.A), ...
     macro.mass_kg, mat2str(diag(macro.inertia)', 6));
@@ -102,8 +102,8 @@ fprintf('array absVis operating %s, not operating %s\n', mat2str(unique(macro.op
 o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
 bw = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Name', "box", 'Mass_kg', 500);
 wing = struct('area_m2', {2, 2}, 'normal', {[0; 0; -1], [0; 0; 1]}, 'centroid_m', {[0; 2; 0], [0; 2; 0]}, 'name', {"wingTop", "wingBottom"});
-bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing(1));
-bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', wing);
+bw1 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing(1));
+bw2 = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', wing);
 fprintf('box: %d plates, defect %s; one-sided wing: %d plates, defect %s; two-sided: %d plates, defect %s\n', bw.n, ...
     mat2str(bw.silhouetteDefect()'), bw1.n, mat2str(bw1.silhouetteDefect()'), bw2.n, mat2str(bw2.silhouetteDefect()'));
 try
@@ -124,11 +124,11 @@ end
 % * "lut": the ray cast evaluated once at the nodes of a cube map on the sphere (|'LutResolution'|
 %   n cells per face edge, the standard preset uses 16) and interpolated - O(1) per direction.
 %
-% A table is built once and passed back as |'Lut'|; a reused table reports ITS OWN sample count in
+% A table is built once (|'TableOnly', true|) and passed back as |'Lut'|; a reused table reports ITS OWN sample count in
 % |info.samples|, whatever |'Samples'| says. Below, the nadir plate for directions tilted from
 % straight down (+Z) towards +Y.
 kN = find([macro.panels.name] == "Nadir");
-lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut");
+lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true);
 el = 0:5:85;
 dirs = [zeros(1, numel(el)); sind(el); cosd(el)];
 fR = NonGravForces.geom.selfShadow(macro, dirs, 'Plate', kN);

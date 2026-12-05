@@ -18,7 +18,7 @@
 %   Graz's attitude product is read (|AttitudeProvider.fromItsg|);
 % * the four space-weather families (SW-All, SOLFSMY/DTCFILE, Kyoto Dst, CLS F30);
 % * how the Swarm and TOLEOS density files are read;
-% * where full data sets live (the data pool), where each product comes from (|fetchCatalog|), and how
+% * where full data sets live (the data pool), where each product comes from (|dataCatalog|), and how
 %   every result records where it came from (|provenance|).
 %
 % *Requirements:* none - every file this tutorial reads is committed in |data/|. Nothing is
@@ -130,7 +130,7 @@ fprintf('MAS1B: %d samples, tank 1 %.3f kg, tank 2 %.3f kg, total %.3f kg\n', nu
 fprintf('handbook spacecraft mass GRACE-C %.3f kg, GRACE-D %.3f kg: ratio to the tank total %.1f\n', ...
     c.graceFO.massC, c.graceFO.massD, c.graceFO.massC / tank.total_kg(1));
 mC = NonGravForces.io.massModel("C");
-mV = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', em, 'GasMass_kg', tank.total_kg);
+mV = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', em, 'GasMass_kg', tank.total_kg);
 secDay = [(0:3600:82800)'; 86399];                    % every hour of the day, and its last second
 eDay = referenceSystem.daySecondToEpoch([58849 * ones(25, 1) secDay], "GPS");
 mt = mV.at(eDay);
@@ -247,21 +247,21 @@ subplot(2, 1, 2), stairs(th, dD.dst), grid on, ylabel('Dst (nT)'), xlabel('hours
 %% Step 9 - Thermosphere densities: Swarm and TOLEOS
 % ESA derives thermosphere densities from the orbits of Swarm A, B and C (POD-only, 30 s) and,
 % in the TOLEOS project with TU Delft, from the accelerometers of CHAMP, GRACE and GRACE-FO
-% (10 s). Both come as HAPI CSV files with the same columns, and |io.readSwarmDensity| reads both:
+% (10 s). Both come as HAPI CSV files with the same columns, and |io.readHapiDensity| reads both:
 % epochs in UTC, geodetic latitude and longitude in rad and height in m, the density in kg/m^3,
 % and in |aux| a validity flag and the satellite. They are OBSERVATIONS of the density - Tutorial 3
 % turns Swarm's into a daily correction of the model density and checks it against GRACE-FO's.
 sat = ["A" "B" "C"];
 figure, hold on
 for k = 1:3
-    [eD, lla, rho, auxD] = NonGravForces.io.readSwarmDensity(f('samples', 'swarm', "SW_OPER_DNS" + sat(k) + "POD_2_2020-01-01_2020-01-03.csv"));
+    [eD, lla, rho, auxD] = NonGravForces.io.readHapiDensity(f('samples', 'swarm', "SW_OPER_DNS" + sat(k) + "POD_2_2020-01-01_2020-01-03.csv"));
     fprintf('Swarm %s: %d records (%d valid), mean height %.1f km, mean density %.3e kg/m^3\n', auxD.satellite, ...
         auxD.numRecords, nnz(auxD.valid), mean(lla(3, :)) / 1e3, mean(rho(auxD.valid)));
     td = (double(eD.day(:)') - 58849) * 24 + double(eD.sec(:)') / 3600;
     plot(td(auxD.valid), rho(auxD.valid), '.', 'MarkerSize', 3)
 end
 for name = ["CH_OPER_DNS_ACC_2_2008-01-01_00-06" "GR_OPER_DNS1ACC_2_2008-01-01_00-06" "GF_OPER_DNS1ACC_2_2020-01-01_00-06"]
-    [eD, lla, rho, auxD] = NonGravForces.io.readSwarmDensity(f('samples', 'toleos', name + ".csv"));
+    [eD, lla, rho, auxD] = NonGravForces.io.readHapiDensity(f('samples', 'toleos', name + ".csv"));
     fprintf('TOLEOS %-8s: %d records at %g s, mean height %.1f km, mean density %.3e kg/m^3\n', auxD.satellite, ...
         auxD.numRecords, double(eD.sec(2) - eD.sec(1)), mean(lla(3, :)) / 1e3, mean(rho(auxD.valid)));
     if auxD.satellite == "GRACE-C"
@@ -283,7 +283,7 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % GRACEFO/L1B/RL04/<yyyy>, Swarm, TOLEOS, ...), every file as it was downloaded. |NonGravForces.dataPool| resolves its
 % root - an explicit argument, else the environment variable DATAPOOL, else the preference
 % astrobayer/dataPool - and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
-% written into the toolbox folder as a fallback. |NonGravForces.fetchCatalog| lists every product
+% written into the toolbox folder as a fallback. |NonGravForces.dataCatalog| lists every product
 % the toolbox reads: where to download it, which files, the folder below the pool where it goes,
 % and the licence class this repository has recorded. Setup downloads nothing:
 % |setupNonGravForces| prints this catalogue with [ok] or [missing] per product, and
@@ -305,7 +305,7 @@ try
 catch err
     fprintf('dataPool() refuses without a pool: %s\n', err.identifier);
 end
-T = NonGravForces.fetchCatalog();
+T = NonGravForces.dataCatalog();
 disp(T(:, ["id" "group" "folder" "owner" "licence" "first" "last"]))
 fprintf('the Swarm densities: from %s\n  file %s\n', T.from(T.id == "swarm"), T.files(T.id == "swarm"));
 fprintf('constants: S0 = %g W/m^2, au = %.0f m, species %s\n', c.S0, c.au, strjoin(c.speciesName, " "));

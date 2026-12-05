@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 11 - Density from the accelerometer</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-11-15">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial11DensityInversion.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -123,7 +123,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </ul>
 </div>
 <h2 id="1">Step 1 - Two models: NRLMSISE-00 with and without the observed scale</h2>
-<p>The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the same preset with <tt>drag.densityScale = "none"</tt>: plain NRLMSISE-00. <tt>info.rho</tt> (kg/m^3) is the density each model flew through, <tt>info.densityScale</tt> the factor applied (1 for "none").</p>
+<p>The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the same preset with <tt>drag.densityScale = "none"</tt>: plain NRLMSISE-00. <tt>info.rho</tt> (kg/m^3) is the density each model flew through, <tt>info.densityFactor</tt> the factor applied (1 for "none").</p>
 <pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
@@ -146,7 +146,7 @@ t = (ep.sec(idx) - ep.sec(1))';
 [aS, iS] = Ms.accel(e, rr, vv, qq);
 [aU, iU] = Mu.accel(e, rr, vv, qq);
 fprintf(<span class="string">'NRLMSISE-00 density, mean          %.4e kg/m^3\n'</span>, mean(iU.rho));
-fprintf(<span class="string">'Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n'</span>, mean(iS.rho), mean(iS.densityScale));
+fprintf(<span class="string">'Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n'</span>, mean(iS.rho), mean(iS.densityFactor));
 fprintf(<span class="string">'modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n'</span>, mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
 fprintf(<span class="string">'radiation + thermal, mean |a|      %.3e m/s^2\n'</span>, mean(vecnorm(iS.radiation + iS.thermal)));
 </pre>
@@ -182,12 +182,12 @@ fprintf(<span class="string">'recovered scale: max |s - %.1f| = %.1e; max residu
 <pre class="codeoutput">            Time            rho_kg_m3     rho_model_kg_m3    scale    dragProjected_m_s2    dragModel_m_s2    residualPerp_m_s2    usable
     ____________________    __________    _______________    _____    __________________    ______________    _________________    ______
 
-    01-Jan-2020 00:00:00    2.0458e-14      2.9225e-14        0.7         3.4458e-09          4.9225e-09         6.9023e-25        true  
-    01-Jan-2020 00:00:01    2.0444e-14      2.9206e-14        0.7         3.4437e-09          4.9196e-09         8.3402e-25        true  
-    01-Jan-2020 00:00:02    2.0431e-14      2.9187e-14        0.7         3.4416e-09          4.9166e-09         8.7278e-25        true  
+    01-Jan-2020 00:00:00    2.0458e-14      2.9225e-14        0.7         3.4458e-09          4.9225e-09         2.0914e-24        true  
+    01-Jan-2020 00:00:01    2.0444e-14      2.9206e-14        0.7         3.4437e-09          4.9196e-09         9.3201e-26        true  
+    01-Jan-2020 00:00:02    2.0431e-14      2.9187e-14        0.7         3.4416e-09          4.9166e-09         8.6238e-25        true  
 
 600 of 600 epochs usable, 1 chunk(s)
-recovered scale: max |s - 0.7| = 8.9e-16; max residual across u 3.6e-24 m/s^2
+recovered scale: max |s - 0.7| = 1.1e-15; max residual across u 3.9e-24 m/s^2
 </pre>
 <h2 id="3">Step 3 - The answer does not depend on the a priori density</h2>
 <p>Because the drag is linear in the density, a model with a different density predicts a drag proportionally different along the SAME direction, so the ratio s changes by exactly the inverse factor and rho = s rho_model does not change at all. The same planted measurement, inverted with plain NRLMSISE-00 instead of the Swarm-scaled model, gives the same density - only its <tt>scale</tt> column differs, by the observed factor.</p>
@@ -197,7 +197,7 @@ fprintf(<span class="string">'inverted rho, scaled vs unscaled a priori: max rel
 fprintf(<span class="string">'scale column: %.4f (scaled a priori) vs %.4f (unscaled a priori), ratio %.4f\n'</span>, <span class="keyword">...</span>
     mean(T.scale), mean(Tu.scale), mean(Tu.scale ./ T.scale));
 </pre>
-<pre class="codeoutput">inverted rho, scaled vs unscaled a priori: max relative difference 9.5e-16
+<pre class="codeoutput">inverted rho, scaled vs unscaled a priori: max relative difference 9.9e-16
 scale column: 0.7000 (scaled a priori) vs 0.2908 (unscaled a priori), ratio 0.4154
 </pre>
 <h2 id="4">Step 4 - What the quality flag sees</h2>
@@ -305,7 +305,7 @@ xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>)
 % The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density
 % over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the
 % same preset with |drag.densityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
-% density each model flew through, |info.densityScale| the factor applied (1 for "none").
+% density each model flew through, |info.densityFactor| the factor applied (1 for "none").
 root = fileparts(which('setupNonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
@@ -328,7 +328,7 @@ t = (ep.sec(idx) - ep.sec(1))';
 [aS, iS] = Ms.accel(e, rr, vv, qq);
 [aU, iU] = Mu.accel(e, rr, vv, qq);
 fprintf('NRLMSISE-00 density, mean          %.4e kg/m^3\n', mean(iU.rho));
-fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityScale));
+fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityFactor));
 fprintf('modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n', mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
 fprintf('radiation + thermal, mean |a|      %.3e m/s^2\n', mean(vecnorm(iS.radiation + iS.thermal)));
 

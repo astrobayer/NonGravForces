@@ -28,7 +28,7 @@
 % The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density
 % over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the
 % same preset with |drag.densityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
-% density each model flew through, |info.densityScale| the factor applied (1 for "none").
+% density each model flew through, |info.densityFactor| the factor applied (1 for "none").
 root = fileparts(which('setupNonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
@@ -51,7 +51,7 @@ t = (ep.sec(idx) - ep.sec(1))';
 [aS, iS] = Ms.accel(e, rr, vv, qq);
 [aU, iU] = Mu.accel(e, rr, vv, qq);
 fprintf('NRLMSISE-00 density, mean          %.4e kg/m^3\n', mean(iU.rho));
-fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityScale));
+fprintf('Swarm-scaled density, mean         %.4e kg/m^3 (scale %.3f)\n', mean(iS.rho), mean(iS.densityFactor));
 fprintf('modelled drag, mean |a_drag|       %.3e (scaled) / %.3e (unscaled) m/s^2\n', mean(vecnorm(iS.drag)), mean(vecnorm(iU.drag)));
 fprintf('radiation + thermal, mean |a|      %.3e m/s^2\n', mean(vecnorm(iS.radiation + iS.thermal)));
 

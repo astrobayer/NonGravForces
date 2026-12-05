@@ -129,7 +129,7 @@ rmsOf = @(x) sqrt(mean(vecnorm(x) .^ 2));
 fprintf('|a| RMS %.3e m/s^2: drag %.3e, radiation %.3e, thermal %.3e\n', rmsOf(a), ...
     rmsOf(info.drag), rmsOf(info.radiation), rmsOf(info.thermal));
 fprintf('density %.3e kg/m^3 (observed scale %.3f), |v_rel| %.1f m/s\n', mean(info.rho), ...
-    mean(info.densityScale), mean(vecnorm(info.vrel_body)));
+    mean(info.densityFactor), mean(vecnorm(info.vrel_body)));
 t = (ep.sec(idx) - ep.sec(1))';
 figure
 ax = ["x (along track)" "y (cross track)" "z (radial)"];
