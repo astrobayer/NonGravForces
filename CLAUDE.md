@@ -44,12 +44,12 @@ L3 geom     MacroModel, graceFO, grace, boxWing, selfShadow, flowShadow, thermal
             AttitudeProvider, checkAttitudeSense, attitudeQuality
 L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, earthRadiance, magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B, massModel, spaceWeather,
-            importCERES, importGroopsGrid, igrfCoefficients, readSwarmDensity, readIMU1B
+            importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity (readSwarmDensity: deprecated forwarder), readIMU1B
 L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
-            fetchCatalog, dataPool, downloadData
+            dataCatalog (fetchCatalog: deprecated forwarder), dataPool, downloadData
 ```
 
-67 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
+69 public units, catalogued in `doc/functionlist.csv` (two of them deprecated forwarders, removed in 2.0.0; the authority; CI checks
 both directions against the files on disk, and this sentence's number against it
 — which it genuinely did not until 2026-09-16, when the sentence said 53 and the
 catalogue held 55; `auditPackage.py` check 5 now compares both this number and
@@ -180,6 +180,22 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 ---
 
 ## 5. Current status (2026-12-01, release 1.0.0 and two unreleased PRs)
+
+- **2026-12-05, the readability review fixed (owner: "Fix all the findings and investigate items outside the review"):** every finding of the
+  readability review of 284757c (15 High, 23 Medium, ~120 Low) by seven groups, then one pass over the callers. Numbers bitwise unchanged
+  (each group compared its units' outputs before and after). RENAMES keep the old name as a deprecated alias until 2.0.0, warning
+  `NonGravForces:<unit>:deprecatedName` (both names together: `inputAlias` or the unit's input id): fetchCatalog -> `dataCatalog`,
+  readSwarmDensity -> `readHapiDensity` (forwarders; 69 units), buildMex targets `nrlmsise00`/`nrlmsis21`, `'DataPool'`, `'FetchModels'`,
+  wind `'RotationItrsToGcrs'`/`'RotationRateItrsToGcrs'`/`'Ap3h'`, magneticField `'RotationFromItrs'`, `'Coriolis'`, `'RotationBodyToSensor'`,
+  `'AttitudeSource'`, `'DensityModel'`, `'GasEpoch'`, `'RelativeSpeed_m_s'`, `'Tpanel_K'` and the kernel `_unit` options, `heatCapacity_J_m2K`,
+  `'SolarArray'`, `'TableOnly'`, calibrate `'FitDetectedJumps'`/`'AttributionVifMax'`, `'OrbitPeriod_s'`; summaryTable rows `S_xx` (no alias).
+  Every help EXAMPLE runs pasted from any folder (`fileparts(which('setupNonGravForces'))`). README split, `CHANGELOG.md` new. Outside items,
+  real and fixed: thermalState across a UTC leap second (via TAI), Model.torque 'T0_K', buildMex plain .tar, igrfCoefficients non-numeric
+  Epoch, wind rotation guards, native diagnostics Tgas/species NaN under exponential, gateway ' -> ' tails, fitCalibration per-day results
+  and bootstrap "none", calibrate two jump lists refused, plotAttribution's partial line rows, MacroModel Inf heat capacity / kind. Not
+  defects: msis00 local time unwrapped (C parity; wrapping moves rho 1.3e-5), AttitudeProvider span, DragFree noiseModel (help corrected).
+  Tutorials 01-14 re-recorded on the owner's host. ☑ local gate (owner's host, R2026a): **fast 488/488, Tier all 645/645, both as
+  predicted** (439/596 + 49); Code Analyzer 0; audit clean. HANDOVER Part I 2026-12-05 (readability). No version bump (a MINOR: 1.1.0).
 
 - **2026-12-05, the numerics review of 1.0.0 fixed (owner: "Go ahead and fix all of the findings"):** every finding of the
   review of 03aacf0 (9 High, 26 Medium, 26 Low; suspected S-02, S-06, S-07 open in O-75). Results move: SOLAARS-CF on the exact silhouette along the
@@ -952,8 +968,7 @@ O-33 are void.
 `sensor.AtomInterferometer` (WP-29) is delivered: the triangular sensitivity kernel (a phase is an
 average, not a sample), one reading per cycle with nothing interpolated across the dead time, and
 the 2 pi ambiguity kept explicit — full phase, wrapped phase, and the fringe integer between them.
-The Coriolis phase is driven by the ATOM velocity relative to the instrument (`dyn.atomVelocity`,
-mm/s), not the orbital velocity, which atoms and satellite share: at 1.1 mrad/s and 1 mm/s it is
+The Coriolis phase is driven by the ATOM velocity relative to the instrument (`dyn.atomVelocity`, m/s; typically 1e-3), not the orbital velocity, which atoms and satellite share: at 1.1 mrad/s and 1 mm/s it is
 8.9 rad, an apparent 2.2e-6 m/s^2, seven times the drag. The 16.7 m/s^2 recorded here until
 2026-09-15 came from feeding the orbital velocity in (LP-C F6).
 
