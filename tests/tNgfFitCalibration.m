@@ -711,7 +711,7 @@ classdef tNgfFitCalibration < NgfTestCase
             s = cal.scaleSigmaAt(obs.t(1:2));
             tc.verifyTrue(all(isnan(s([2 4 5 6 7 8])))); tc.verifyTrue(all(s([1 9]) > 0));
             T = cal.summaryTable();
-            tc.verifyTrue(isnan(T.sigma(T.parameter == "S_22")), 'summaryTable: the held S_yy has no sigma');
+            tc.verifyTrue(isnan(T.sigma(T.parameter == "S_yy")), 'summaryTable: the held S_yy has no sigma');
             % invert propagates the estimated block only: every entry of S^-1 carries a finite sigma
             inv = cal.invert();
             tc.verifyTrue(all(isfinite(inv.covScale), 'all'));
@@ -884,6 +884,31 @@ classdef tNgfFitCalibration < NgfTestCase
             two = mk(t, [22; 22.1; nan(8, 1)]);
             z = NonGravForces.app.Calibration.interpolateSeries(two, 1, t(1:2));
             tc.verifyEqual(z, [22; 22.1], 'AbsTol', 1e-12);
+        end
+    end
+
+    % ===================================================================== no common column, no bootstrap (1.1.0)
+    methods (Test, TestTags = {'contract'})
+        function fitCalibrationNoCommonColumnContract(tc)
+            % Readability review, outside item: an axis with no common column (S_yy held, no K2, no
+            % regressor) decouples into per-day fits, and info.results{i} held only the LAST day's
+            % lsqvce.Results; and uncertainty.bootstrap said "days" (or "spectral" for one arc) where
+            % no bootstrap ran and the covariance carried is the formal one.
+            [obs, ref] = tc.multiPair(2, false);
+            [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);
+            tc.verifyClass(info.results{1}, 'lsqvce.Results', 'S_xx is common: one joint solve');
+            tc.verifyClass(info.results{2}, 'cell');
+            tc.verifySize(info.results{2}, [1 2], 'S_yy held: one Results per day');
+            tc.verifyClass(info.results{2}{2}, 'lsqvce.Results');
+            reasons = unique([string(info.results{2}{1}.stopReason), string(info.results{2}{2}.stopReason)]);
+            tc.verifyEqual(cal(1).uncertainty.stopReason(2), strjoin(reasons, "; "));
+            tc.verifyEqual(cal(1).uncertainty.bootstrap, "none", 'NBoot 0: the covariance is formal');
+            [c2, i2] = tc.verifyWarning(@() NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 20, 'Scale', false(3)), ...
+                "NonGravForces:fitCalibration:fewArcs");
+            tc.verifyEqual(c2(1).uncertainty.bootstrap, "none", 'no common column on any axis: nothing was bootstrapped');
+            tc.verifySize(i2.results{1}, [1 2]);
+            c1 = NonGravForces.app.fitCalibration(obs(1), ref(1), 'NBoot', 0);
+            tc.verifyEqual(c1.uncertainty.bootstrap, "none", 'one arc, NBoot 0');
         end
     end
 end

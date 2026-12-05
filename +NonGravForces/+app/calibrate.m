@@ -13,10 +13,9 @@ function res = calibrate(acc, reference, options)
 %   covering every day -- or a 1xN reference Arc array, or one Arc covering
 %   all), and app.fitCalibration fits the days that ran JOINTLY: one common
 %   scale, one bias per day ('Fit', {'ScaleMode', "perArc"} for N independent
-%   fits). res is then run's campaign struct plus .calibration (1xN cell,
-%   [] for a day run refused), .used (1xN logical), .fit (fitCalibration's
-%   info) and .attribution (1xN cell). 'Jumps' true is refused in common mode,
-%   as fitCalibration refuses it.
+%   fits). The result's layout differs from one arc's (OUTPUT ARGUMENTS).
+%   'FitDetectedJumps' true is refused in a campaign, as fitCalibration's
+%   common mode refuses 'Jumps', and before run runs.
 %
 %   THE APPLICATION OF CONCEPT 4 AND 6.2: one call from an observation arc to
 %   a calibration, with every instrument stage on the one code path of
@@ -36,16 +35,18 @@ function res = calibrate(acc, reference, options)
 %   2. INSTRUMENT STAGES. timeSeriesPreparation.run(acc, Reference = ref):
 %      mask, crn (the reference filtered like the L1B data), align, qc. Its
 %      layers become zero weights of the arc the fit sees. Its "jump" events
-%      are converted from UTC to GPS ns through referenceSystem and reported
-%      in diagnostics.jumps; with 'Jumps' true they become step parameters of
-%      the bias (CONCEPT 6.1 row 2: a jump is a Heaviside column, never a
-%      mask). THAT IS OPT-IN, measured: qc screens the UNCALIBRATED residual,
-%      obs minus model, where a scale error and a bias drift look like level
-%      changes to the change-point detector. On a 0.25-day synthetic arc the
-%      spurious jumps it found, fitted as steps, put the scale 22 bootstrap
+%      are converted from UTC to GPS through referenceSystem and reported in
+%      diagnostics.jumps; with 'FitDetectedJumps' true they become step
+%      parameters of the bias (CONCEPT 6.1 row 2: a jump is a Heaviside column,
+%      never a mask). THAT IS OPT-IN, measured: qc screens the UNCALIBRATED
+%      residual, obs minus model, where a scale error and a bias drift look like
+%      level changes to the change-point detector. On a 0.25-day synthetic arc
+%      the spurious jumps it found, fitted as steps, put the scale 22 bootstrap
 %      sigma off the truth and the fit took 17 minutes (CI run of 033ac76).
-%      Declare the jumps you trust with 'Fit', {'Jumps', t}, or pass 'Jumps'
-%      true after reading diagnostics.jumps.
+%      Declare the jumps you trust with 'Fit', {'Jumps', t}, or pass
+%      'FitDetectedJumps' true after reading diagnostics.jumps -- not both: the
+%      two together are refused (inputJumps), since one list would silently
+%      replace the other; to fit both, pass their union in 'Fit'.
 %   3. ESTIMATION. app.fitCalibration(run's arc, raw reference) with the
 %      kernel of the run's crn preset and the jumps; 'Fit' passes any of its
 %      name-value arguments on.
@@ -54,9 +55,15 @@ function res = calibrate(acc, reference, options)
 %      CRN-filtered per-effect series plus a constant, through lsqvce.fit: its
 %      coefficient divided by S_ii is the RELATIVE correction each effect's
 %      a priori would need. When the effect columns are collinear (VIF above
-%      'VifMax' from timeSeriesPreparation.observability) the axis's verdict is
-%      "unresolved" and no correction is claimed (CONCEPT 6.2). With an Arc
-%      reference there are no effects and the verdict is "unavailable".
+%      'AttributionVifMax' from timeSeriesPreparation.observability) the axis's
+%      verdict is "unresolved" and no correction is claimed (CONCEPT 6.2). With
+%      an Arc reference there are no effects and the verdict is "unavailable".
+%      This gate is the attribution's own; the fit's VIF gate is
+%      'Fit', {'VifMax', v}.
+%
+%   EPOCHS. acc.t, diagnostics.jumps and every epoch app.fitCalibration
+%   takes are int64 ns past 2000-01-01 12:00:00 GPS (Arc.t, referenceSystem
+%   'j2000Nanoseconds').
 %
 % INPUT ARGUMENTS
 %   Name       Size  Type                          Units  Description
@@ -65,39 +72,63 @@ function res = calibrate(acc, reference, options)
 %                                                         lin_accl_x/y/z); its product selects the preset
 %   reference  1x1   NonGravForces.Model or Arc    m/s^2  The a priori: a Model (needs 'Orbit'), or an
 %                                                         Arc with acc's three columns on the raw grid
+%                                                         (a campaign: one Arc or one per arc)
 %
 % NAME-VALUE ARGUMENTS
-%   Name       Size  Type    Units  Description
-%   ----       ----  ----    -----  -----------
-%   Orbit      1xN   struct  -      .epoch (referenceSystem epoch, GPS), .r and .v (3xK, GCRS, m and
-%                                   m/s), e.g. from io.readGNV1B; required with a Model. It should
-%                                   cover the arc plus half a CRN window; it is clipped to its
-%                                   overlap with that span and refused only without any overlap
-%   Attitude   1x1   object  -      geom.AttitudeProvider, evaluated at the orbit epochs; [] (default)
-%                                   uses the Model's own provider
-%   Config     1x1   object  -      timeSeriesPreparation.Config; default Config(acc) (of the first
-%                                   arc in a campaign); run.filterReference is set true either way
-%   QualFlags  1x1   struct  -      Passed to run's mask stage; default none
-%   Thrusters  1x1   Arc     -      THR1B Arc, passed to run's mask stage; for an Arc array one Arc per
-%                                   arc, or a cell with one entry per arc ([] for none); default none
-%   Jumps      1x1   logical -      Turn run's "jump" events into bias steps; default false
-%                                   (they are reported in diagnostics.jumps either way)
-%   VifMax     1x1   double  -      Attribution's VIF gate; default 10
-%   Fit        1xN   cell    -      Name-value pairs for app.fitCalibration (BiasBasis, Scale,
-%                                   ScaleBasis for a time-varying scale, Noise, NBoot, ...); default {}
+%   Name               Size  Type    Units  Description
+%   ----               ----  ----    -----  -----------
+%   Orbit              1xN   struct  -      .epoch (referenceSystem epoch, GPS), .r and .v (3xK, GCRS,
+%                                           m and m/s), e.g. from io.readGNV1B; required with a
+%                                           Model. It should cover the arc plus half a CRN window;
+%                                           it is clipped to its overlap with that span and refused
+%                                           only without any overlap
+%   Attitude           1x1   object  -      geom.AttitudeProvider, evaluated at the orbit epochs; []
+%                                           (default) uses the Model's own provider
+%   Config             1x1   object  -      timeSeriesPreparation.Config; default Config(acc) (of the
+%                                           first arc in a campaign); run.filterReference is set true
+%                                           either way
+%   QualFlags          1x1   struct  -      Passed to run's mask stage; default none
+%   Thrusters          1x1   Arc     -      THR1B Arc, passed to run's mask stage; for an Arc array one
+%                                           Arc per arc, or a cell with one entry per arc ([] for
+%                                           none); default none
+%   FitDetectedJumps   1x1   logical -      Fit run's "jump" events as bias steps; default false (they
+%                                           are reported in diagnostics.jumps either way). Refused
+%                                           beside 'Fit', {'Jumps', t}. Old name 'Jumps': deprecated
+%                                           alias since 1.1.0, removed in 2.0.0
+%   AttributionVifMax  1x1   double  -      The attribution's VIF gate (step 4); default 10. Old name
+%                                           'VifMax': deprecated alias since 1.1.0, removed in 2.0.0.
+%                                           The fit's own gate is 'Fit', {'VifMax', v}
+%   Fit                1xN   cell    -      Name-value pairs for app.fitCalibration (BiasBasis, Scale,
+%                                           ScaleBasis for a time-varying scale, Noise, NBoot, Jumps,
+%                                           VifMax, ...); default {}
+%   Jumps              1x1   logical -      Deprecated alias of 'FitDetectedJumps' (warns
+%                                           deprecatedName; removed in 2.0.0)
+%   VifMax             1x1   double  -      Deprecated alias of 'AttributionVifMax' (warns
+%                                           deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   res   1x1   struct  -      timeSeriesPreparation.run's fields (arc, reference, diagnostics,
-%                              correlation, flags, config, provenance), diagnostics.fit
-%                              (fitCalibration's info), diagnostics.rawReference (the reference
-%                              on the raw grid, as fitted) and diagnostics.jumps (1xJ int64, qc's
-%                              jump epochs in GPS ns, fitted only with 'Jumps' true), then .calibration (app.Calibration) and
-%                              .attribution (.effects 1xE string, .rms ExE3 a priori RMS of the
-%                              filtered effects over the fitted rows, .share, .relativeCorrection
-%                              Ex3, .sigma Ex3, .vif Ex3, .verdict 1x3 "resolved" | "unresolved" |
-%                              "unavailable", .note)
+%   res   1x1   struct  -      One arc or a campaign; the two layouts differ, below
+%
+%   res, one arc: timeSeriesPreparation.run's fields (arc, reference, diagnostics, correlation,
+%   flags, config, provenance), and
+%     .diagnostics.fit           app.fitCalibration's info (one-arc layout)
+%     .diagnostics.rawReference  the reference on the raw grid, as fitted (Arc)
+%     .diagnostics.jumps         1xJ int64, qc's jump epochs; fitted only with 'FitDetectedJumps'
+%     .calibration               app.Calibration
+%     .attribution               .effects (1xE string), .rms (Ex3, m/s^2, the a priori RMS of the
+%                                filtered effects over the fitted rows), .share (Ex3),
+%                                .relativeCorrection (Ex3), .sigma (Ex3), .vif (Ex3), .verdict
+%                                (1x3: "resolved" | "unresolved" | "unavailable"), .note
+%   res, a campaign of N arcs: timeSeriesPreparation.run's campaign fields (results, summary,
+%   errors, manifest, parallel, ...), and
+%     .used          1xN logical: the days run accepted, which the joint fit used
+%     .fit           app.fitCalibration's info over the USED days: common mode .residual{j} and
+%                    .rows{j} (j = 1..nnz(used), the j-th used day), perArc mode .arcs{j}
+%     .calibration   1xN cell over ALL days: day k's app.Calibration, [] for a day run refused
+%     .attribution   1xN cell over all days, as .calibration; each as one arc's .attribution
+%   A campaign has no .diagnostics: run's per-day diagnostics are in .results{k}.
 %
 % ACCURACY
 %   The interpolation of the Model from the orbit epochs (1 s for GNV1B) to
@@ -122,11 +153,13 @@ function res = calibrate(acc, reference, options)
 %                                            shapes, increasing epochs; a campaign's not 1 or 1xN), or
 %                                            an orbit that does not overlap the arc
 %   NonGravForces:calibrate:inputConfig      the Config names no CRN preset
+%   NonGravForces:calibrate:inputJumps       'FitDetectedJumps' true beside 'Fit', {'Jumps', t}
 %   NonGravForces:calibrate:dataEmpty        a campaign in which run refused every day
-%   NonGravForces:calibrate:unsupportedMultiArc  'Jumps' true in a campaign
+%   NonGravForces:calibrate:unsupportedMultiArc  'FitDetectedJumps' true in a campaign
 %   NonGravForces:fitCalibration:*           the estimate
 %   NonGravForces:Model:*                    the Model evaluation
 %   timeSeriesPreparation:*, lsqvce:*, referenceSystem:*   propagated unwrapped
+%   WARNINGS: NonGravForces:calibrate:deprecatedName  an old option name ('Jumps', 'VifMax') was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 4 (the entry and the result fields),
@@ -135,12 +168,22 @@ function res = calibrate(acc, reference, options)
 %   Klinger B., Mayer-Guerr T. (2016) Adv. Space Res. 58:1597.
 %
 % EXAMPLE
-%   eop = referenceSystem.readEop(eopFile);  sw = NonGravForces.io.spaceWeather(swFile);
-%   [ep, r, v] = NonGravForces.io.readGNV1B(gnvFile, 'Eop', eop);
-%   [epA, q] = NonGravForces.io.readSCA1B(scaFile);  att = NonGravForces.geom.AttitudeProvider(epA, q);
-%   S = NonGravForces.env.densityScale(swarmFiles, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));   % the standard preset's density scale
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
-%   res = NonGravForces.app.calibrate(actArc, M, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'Attitude', att);
+%   % The committed 600 s excerpt of 2020-01-01, GRACE-C, against the fast preset (the standard
+%   % preset as shipped also needs 'DensityScale': see NonGravForces.env.densityScale).
+%   root = fileparts(which('setupNonGravForces'));  f = @(varargin) fullfile(root, varargin{:});
+%   eop = referenceSystem.readEop(f('data', 'eop', 'finals2000A_2019-09_2020-03.all'));
+%   sw = NonGravForces.io.spaceWeather(f('data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
+%   [ep, r, v] = NonGravForces.io.readGNV1B(f('data', 'samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
+%   [epA, q] = NonGravForces.io.readSCA1B(f('data', 'samples', 'SCA1B_2020-01-01_C_04.txt'));
+%   att = NonGravForces.geom.AttitudeProvider(epA, q);
+%   [epC, a] = NonGravForces.io.readACC1B(f('data', 'samples', 'ACT1B_2020-01-01_C_04.txt'));
+%   n = {'lin_accl_x', 'lin_accl_y', 'lin_accl_z'};
+%   aux = struct("obsNames", {n}, "variableNames", {n}, "variableFieldNames", {n}, "variableUnits", ...
+%       cell2struct({'m/s2'; 'm/s2'; 'm/s2'}, n, 1), "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
+%   acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), 'Attitude', att, ...
+%       'Eop', eop, 'SpaceWeather', sw, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
+%   res = NonGravForces.app.calibrate(acc, M, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'Attitude', att, 'Fit', {'NBoot', 50});
 %   res.calibration.summaryTable()
 %
 % See also NonGravForces.app.fitCalibration, NonGravForces.app.Calibration, timeSeriesPreparation.run, NonGravForces.Model.
@@ -155,11 +198,17 @@ arguments
     options.Config = []
     options.QualFlags = []
     options.Thrusters = []
-    options.Jumps (1,1) logical = false
-    options.VifMax (1,1) double {mustBePositive} = 10
+    options.FitDetectedJumps (1,1) logical = false
+    options.AttributionVifMax (1,1) double {mustBePositive} = 10
     options.Fit cell = {}
+    options.Jumps logical {mustBeScalarOrEmpty} = logical.empty        % deprecated alias of FitDetectedJumps
+    options.VifMax double {mustBeScalarOrEmpty, mustBePositive} = []    % deprecated alias of AttributionVifMax
 end
 unit = "calibrate";
+options = localAliases(options, unit);
+if options.FitDetectedJumps && localHasName(options.Fit, "Jumps")
+    NonGravForces.fail(unit, "inputJumps", "'FitDetectedJumps' true and 'Fit', {'Jumps', t} each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass 'Fit', {'Jumps', union(res.diagnostics.jumps, t)}");
+end
 if isa(acc, 'timeSeriesPreparation.Arc') && numel(acc) > 1
     res = localCampaign(acc, reference, options, unit);
     return
@@ -170,14 +219,7 @@ end
 if ~isa(acc, 'timeSeriesPreparation.Arc') || size(acc.obs, 2) ~= 3 || any(acc.units ~= "m/s2")
     NonGravForces.fail(unit, "inputArc", "acc must be one timeSeriesPreparation.Arc with three acceleration columns in m/s2 -> got a %s", class(acc));
 end
-cfg = options.Config;
-if isempty(cfg), cfg = timeSeriesPreparation.Config(acc); end
-c = toStruct(cfg);
-if ~isfield(c, 'crn') || ~isfield(c.crn, 'preset') || isempty(c.crn.preset) || strlength(string(c.crn.preset)) == 0
-    NonGravForces.fail(unit, "inputConfig", "the Config names no CRN preset, so the reference cannot be filtered like the L1B data -> set(cfg, ""crn"", ""preset"", ""ACC"")");
-end
-K = timeSeriesPreparation.crnKernel(string(c.crn.preset));
-cfg = set(cfg, "run", "filterReference", true);
+[cfg, K] = localConfigKernel(options.Config, acc, unit);
 
 % --- 1. the reference on the raw grid ------------------------------------------------------
 effects = struct('name', {}, 'arc', {});
@@ -190,24 +232,13 @@ else
 end
 
 % --- 2. the instrument stages --------------------------------------------------------------
-runArgs = {'Reference', ref, 'Config', cfg};
-if ~isempty(options.QualFlags), runArgs = [runArgs, {'QualFlags', options.QualFlags}]; end
-if ~isempty(options.Thrusters), runArgs = [runArgs, {'Thrusters', options.Thrusters}]; end
+runArgs = localRunArgs(ref, cfg, options);
 res = timeSeriesPreparation.run(acc, runArgs{:});
-
-jumps = zeros(1, 0, 'int64');
-ev = res.flags.events;
-if ~isempty(ev) && height(ev) > 0
-    isJump = ev.class == "jump";
-    if any(isJump)
-        e = referenceSystem.convertTimeScale(referenceSystem.datetimeToEpoch(ev.tStart(isJump), "UTC"), "GPS");
-        jumps = unique(referenceSystem.epochTo(e, "j2000Nanoseconds")).';
-    end
-end
+jumps = localJumpEpochs(res.flags.events);
 
 % --- 3. the estimate -----------------------------------------------------------------------
 fitJumps = zeros(1, 0, 'int64');
-if options.Jumps, fitJumps = jumps; end
+if options.FitDetectedJumps, fitJumps = jumps; end
 fitArgs = localMerge({'Kernel', K, 'Jumps', fitJumps}, options.Fit);
 [cal, info] = NonGravForces.app.fitCalibration(res.arc, ref, fitArgs{:});
 res.diagnostics.fit = info;
@@ -216,7 +247,7 @@ res.diagnostics.rawReference = ref;
 res.calibration = cal;
 
 % --- 4. attribution ------------------------------------------------------------------------
-res.attribution = localAttribution(effects, cal, info, res.arc, K, options.VifMax);
+res.attribution = localAttribution(effects, cal, info, res.arc, K, options.AttributionVifMax);
 end
 
 % =========================================================================================
@@ -228,14 +259,11 @@ for k = 1:N
         NonGravForces.fail(unit, "inputArc", "every arc must have three acceleration columns in m/s2 -> arc %d has %d", k, size(acc(k).obs, 2));
     end
 end
-cfg = options.Config;
-if isempty(cfg), cfg = timeSeriesPreparation.Config(acc(1)); end
-c = toStruct(cfg);
-if ~isfield(c, 'crn') || ~isfield(c.crn, 'preset') || isempty(c.crn.preset) || strlength(string(c.crn.preset)) == 0
-    NonGravForces.fail(unit, "inputConfig", "the Config names no CRN preset, so the reference cannot be filtered like the L1B data -> set(cfg, ""crn"", ""preset"", ""ACC"")");
+if options.FitDetectedJumps
+    % Refused before run runs (it was refused after it until 1.1.0, the campaign's cost spent).
+    NonGravForces.fail(unit, "unsupportedMultiArc", "'FitDetectedJumps' are per day and a joint fit takes one bias block per day -> calibrate each day alone, or leave 'FitDetectedJumps' false");
 end
-K = timeSeriesPreparation.crnKernel(string(c.crn.preset));
-cfg = set(cfg, "run", "filterReference", true);
+[cfg, K] = localConfigKernel(options.Config, acc(1), unit);
 
 % --- 1. a reference per day ----------------------------------------------------------------
 refs = cell(1, N); effects = cell(1, N);
@@ -258,16 +286,11 @@ end
 refArr = [refs{:}];
 
 % --- 2. the instrument stages, campaign mode -------------------------------------------------
-runArgs = {'Reference', refArr, 'Config', cfg};
-if ~isempty(options.QualFlags), runArgs = [runArgs, {'QualFlags', options.QualFlags}]; end
-if ~isempty(options.Thrusters), runArgs = [runArgs, {'Thrusters', options.Thrusters}]; end
+runArgs = localRunArgs(refArr, cfg, options);
 res = timeSeriesPreparation.run(acc, runArgs{:});
 used = ~cellfun(@isempty, res.results(:)');
 if ~any(used)
     NonGravForces.fail(unit, "dataEmpty", "run refused every day of the campaign -> read res.summary and res.errors of timeSeriesPreparation.run");
-end
-if options.Jumps
-    NonGravForces.fail(unit, "unsupportedMultiArc", "'Jumps' are per day and a joint fit takes one bias block per day -> calibrate each day alone, or leave 'Jumps' false");
 end
 
 % --- 3. the joint estimate ---------------------------------------------------------------------
@@ -287,7 +310,63 @@ for j = 1:numel(idx)
     else
         dayInfo = info.arcs{j};
     end
-    res.attribution{k} = localAttribution(effects{k}, cal(j), dayInfo, arcs(j), K, options.VifMax);
+    res.attribution{k} = localAttribution(effects{k}, cal(j), dayInfo, arcs(j), K, options.AttributionVifMax);
+end
+end
+
+% =========================================================================================
+function options = localAliases(options, unit)
+%LOCALALIASES The deprecated option names (1.1.0): each warns once and sets its new name.
+if ~isempty(options.Jumps)
+    localDeprecated(unit, "Jumps", "FitDetectedJumps");
+    options.FitDetectedJumps = options.Jumps;
+end
+if ~isempty(options.VifMax)
+    localDeprecated(unit, "VifMax", "AttributionVifMax");
+    options.AttributionVifMax = options.VifMax;
+end
+options = rmfield(options, {'Jumps', 'VifMax'});
+end
+
+function localDeprecated(unit, old, new)
+%LOCALDEPRECATED The one warning of a deprecated name.
+warning("NonGravForces:" + unit + ":deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", old, new);
+end
+
+function tf = localHasName(args, name)
+%LOCALHASNAME Whether the name-value cell args sets name (case-insensitive).
+tf = false;
+for k = 1:2:numel(args)
+    if (ischar(args{k}) || isstring(args{k})) && strcmpi(string(args{k}), name), tf = true; end
+end
+end
+
+function [cfg, K] = localConfigKernel(cfg, acc, unit)
+%LOCALCONFIGKERNEL The Config (default Config(acc)) with run.filterReference set, and its CRN kernel.
+if isempty(cfg), cfg = timeSeriesPreparation.Config(acc); end
+c = toStruct(cfg);
+if ~isfield(c, 'crn') || ~isfield(c.crn, 'preset') || isempty(c.crn.preset) || strlength(string(c.crn.preset)) == 0
+    NonGravForces.fail(unit, "inputConfig", "the Config names no CRN preset, so the reference cannot be filtered like the L1B data -> set(cfg, ""crn"", ""preset"", ""ACC"")");
+end
+K = timeSeriesPreparation.crnKernel(string(c.crn.preset));
+cfg = set(cfg, "run", "filterReference", true);
+end
+
+function runArgs = localRunArgs(ref, cfg, options)
+%LOCALRUNARGS The name-value arguments of timeSeriesPreparation.run.
+runArgs = {'Reference', ref, 'Config', cfg};
+if ~isempty(options.QualFlags), runArgs = [runArgs, {'QualFlags', options.QualFlags}]; end
+if ~isempty(options.Thrusters), runArgs = [runArgs, {'Thrusters', options.Thrusters}]; end
+end
+
+function jumps = localJumpEpochs(ev)
+%LOCALJUMPEPOCHS run's "jump" events (UTC datetimes) as sorted int64 ns past 2000-01-01 12:00:00 GPS.
+jumps = zeros(1, 0, 'int64');
+if isempty(ev) || height(ev) == 0, return, end
+isJump = ev.class == "jump";
+if any(isJump)
+    e = referenceSystem.convertTimeScale(referenceSystem.datetimeToEpoch(ev.tStart(isJump), "UTC"), "GPS");
+    jumps = unique(referenceSystem.epochTo(e, "j2000Nanoseconds")).';
 end
 end
 
@@ -353,8 +432,8 @@ for i = 1:3
     live = rmsE(:, i) > 0;                          % an effect the preset switched off has no column
     r = info.residual.obs(rows, i);
     D = [ones(nnz(rows), 1), X(:, live)];
-    full = nan(numel(arc.t), size(D, 2)); full(rows, :) = D;
-    rep = timeSeriesPreparation.observability(localOneAxis(arc.t, arc.obs(:, i)), full, MinWeightFraction = eps);
+    design = nan(numel(arc.t), size(D, 2)); design(rows, :) = D;
+    rep = timeSeriesPreparation.observability(localOneAxis(arc.t, arc.obs(:, i)), design, MinWeightFraction = eps);
     v = rep.vif(2:end, 1);
     vif(live, i) = v;
     s = sqrt(mean(D.^2, 1)); s(s == 0) = 1; sl = sqrt(mean(r.^2)); if sl == 0, sl = 1; end
@@ -389,24 +468,27 @@ aux = struct("obsNames", {names}, "variableNames", {names}, "variableFieldNames"
 arc = timeSeriesPreparation.Arc(t, X, aux);
 end
 
-function args = localMerge(defaults, given)
-%LOCALMERGE Name-value pairs: the defaults, each replaced by a later pair of the same name.
-names = string(defaults(1:2:end));
-args = defaults;
-for k = 1:2:numel(given)
-    j = find(strcmpi(names, string(given{k})), 1);
+function args = localMerge(base, override)
+%LOCALMERGE Name-value pairs: base, each pair replaced by override's pair of the same name (case-
+% insensitive), override's other pairs appended. The more specific pairs (override) win.
+names = string(base(1:2:end));
+args = base;
+for k = 1:2:numel(override)
+    j = find(strcmpi(names, string(override{k})), 1);
     if isempty(j)
-        args = [args, given(k:k + 1)]; %#ok<AGROW>
+        args = [args, override(k:k + 1)]; %#ok<AGROW>
     else
-        args{2 * j} = given{k + 1};
+        args{2 * j} = override{k + 1};
     end
 end
 end
 
 function q = localCeilDiv(a, b)
+%LOCALCEILDIV ceil(a / b) of int64 epochs, exact.
 q = idivide(a, b, 'ceil');
 end
 
 function q = localFloorDiv(a, b)
+%LOCALFLOORDIV floor(a / b) of int64 epochs, exact.
 q = idivide(a, b, 'floor');
 end

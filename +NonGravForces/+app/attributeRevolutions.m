@@ -35,7 +35,7 @@ function [A, info] = attributeRevolutions(T, options)
 %   out "mixed" at 2. A few revolutions do not support a 2-sigma claim). One family names the verdict
 %   ("density", "geometry", "sensor", or a caller's); several give "mixed";
 %   none gives "unresolved" with reason "no significant driver". When
-%   regressDrivers refuses for collinearity -- a VIF above 'MaxVif', the
+%   regressDrivers refuses for collinearity -- a VIF above 'VifMax', the
 %   CONCEPT's rule -- the verdict is "unresolved" with reason "collinear" and
 %   its message: two drivers that move together cannot be told apart, and
 %   saying so is the answer, not a failure.
@@ -58,18 +58,24 @@ function [A, info] = attributeRevolutions(T, options)
 %                                                        and extends the defaults above
 %   Significance  1x1   double                    -      |coef/sigma| above which a driver counts;
 %                                                        default 3
-%   MaxVif        1x1   double                    -      regressDrivers' VIF gate; default 10
+%   VifMax        1x1   double                    -      regressDrivers' VIF gate; default 10. Old
+%                                                        name 'MaxVif': deprecated alias since
+%                                                        1.1.0, removed in 2.0.0
 %   NBoot         1x1   double                    -      regressDrivers' replicates; default 1000
 %   Seed          1x1   double                    -      regressDrivers' seed; default 0
 %   BlockLength   1x1   double                    -      regressDrivers' block length in revolutions;
 %                                                        default [] = automatic (needs >= 20 rows)
+%   MaxVif        1x1   double                    -      Deprecated alias of 'VifMax' (warns
+%                                                        deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   A     Jx6   table   -      One row per estimated per-revolution scale: parameter ("S_xx", ...),
-%                              verdict, reason, significant (string, the significant drivers),
-%                              r2, nRows
+%   A     Jx7   table   -      One row per estimated per-revolution scale: parameter ("S_xx", ...),
+%                              verdict, reason, significantDrivers (string, the names of the
+%                              significant drivers joined by ", "), r2, nRows, and significant
+%                              (deprecated since 1.1.0, removed in 2.0.0: the old name of
+%                              significantDrivers, the same values)
 %   info  1x1   struct  -      .drivers (R-row table of every driver offered) .families (struct)
 %                              .dropped (string) .regression (1xJ cell of regressDrivers results,
 %                              [] where it refused)
@@ -100,6 +106,7 @@ function [A, info] = attributeRevolutions(T, options)
 %   timeSeriesPreparation:regressDrivers:tooFewRows  fewer revolutions than drivers + 2
 %   timeSeriesPreparation:blockLength:tooShort       fewer than 20 revolutions and no 'BlockLength'
 %   referenceSystem:*, NonGravForces:spaceWeather:*  from the geometry and the index lookup
+%   WARNINGS: NonGravForces:attributeRevolutions:deprecatedName  the old option name 'MaxVif' was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 6.2 and 7; the v3 plan
@@ -125,12 +132,17 @@ arguments
     options.Drivers table = table()
     options.Families struct = struct()
     options.Significance (1,1) double {mustBePositive} = 3
-    options.MaxVif (1,1) double {mustBeGreaterThanOrEqual(options.MaxVif, 1)} = 10
+    options.VifMax (1,1) double {mustBeGreaterThanOrEqual(options.VifMax, 1)} = 10
     options.NBoot (1,1) double {mustBeInteger, mustBePositive} = 1000
     options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
     options.BlockLength double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
+    options.MaxVif double {mustBeScalarOrEmpty, mustBeGreaterThanOrEqual(options.MaxVif, 1)} = []   % deprecated alias of VifMax
 end
 unit = "attributeRevolutions";
+if ~isempty(options.MaxVif)
+    warning("NonGravForces:attributeRevolutions:deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", "MaxVif", "VifMax");
+    options.VifMax = options.MaxVif;
+end
 if ~all(ismember(["t0" "t1" "tMid" "scale"], string(T.Properties.VariableNames))) || size(T.scale, 2) ~= 3
     NonGravForces.fail(unit, "inputTable", "T must be app.perRevolution's table, with t0, t1, tMid and a three-column scale -> got %s", strjoin(string(T.Properties.VariableNames), ", "));
 end
@@ -170,46 +182,54 @@ for jj = 1:J
     param(jj) = "S_" + ax(i) + ax(i);
     Zt = D;
     for a = ampNames, Zt.(a) = T.(a)(:, i); end
-    P = T.scale(:, i);
-    rowsP = isfinite(P);
-    names = string(Zt.Properties.VariableNames);
-    Z = Zt{:, :};
-    keep = false(1, numel(names));
-    for k = 1:numel(names)
-        z = Z(rowsP & isfinite(Z(:, k)), k);
-        keep(k) = numel(z) >= 2 && any(z ~= z(1));
-    end
-    dropped = unique([dropped, names(~keep)]);
-    if ~any(keep)
-        NonGravForces.fail(unit, "dataNoDriver", "no driver varies over the %d usable revolutions of %s -> supply 'Orbit', 'SpaceWeather' or 'Drivers'", nnz(rowsP), param(jj));
-    end
-    names = names(keep); Z = Z(:, keep);
-    try
-        res = timeSeriesPreparation.regressDrivers(P, Z, Names = param(jj), DriverNames = names, MaxVif = options.MaxVif, ...
-            NBoot = options.NBoot, Seed = options.Seed, Stage = "attributeRevolutions." + param(jj), BlockLength = options.BlockLength);
-    catch err
-        if err.identifier ~= "timeSeriesPreparation:regressDrivers:collinear", rethrow(err); end
-        verdict(jj) = "unresolved"; reason(jj) = "collinear: " + string(err.message);
-        continue
-    end
-    regs{jj} = res;
-    r2(jj) = res.r2; nRows(jj) = res.nRows;
-    z = abs(res.coef(2:end) ./ res.sigma(2:end));
-    hit = names(z(:)' > options.Significance);
-    sig(jj) = strjoin(hit, ", ");
-    fams = strings(1, numel(hit));
-    for k = 1:numel(hit)
-        if isfield(fam, hit(k)), fams(k) = fam.(hit(k)); else, fams(k) = "other"; end
-    end
-    fams = unique(fams);
-    if isempty(fams), verdict(jj) = "unresolved"; reason(jj) = "no significant driver";
-    elseif isscalar(fams), verdict(jj) = fams; reason(jj) = "";
-    else, verdict(jj) = "mixed"; reason(jj) = strjoin(fams, " + ");
-    end
+    [regs{jj}, verdict(jj), reason(jj), sig(jj), droppedHere] = localRegressAxis(T.scale(:, i), Zt, param(jj), fam, options, unit);
+    dropped = unique([dropped, droppedHere]);
+    if ~isempty(regs{jj}), r2(jj) = regs{jj}.r2; nRows(jj) = regs{jj}.nRows; end
 end
-A = table(param, verdict, reason, sig, r2, nRows, ...
-    'VariableNames', {'parameter', 'verdict', 'reason', 'significant', 'r2', 'nRows'});
+A = table(param, verdict, reason, sig, r2, nRows, sig, ...
+    'VariableNames', {'parameter', 'verdict', 'reason', 'significantDrivers', 'r2', 'nRows', 'significant'});
 info = struct('drivers', D, 'families', fam, 'dropped', dropped, 'regression', {regs});
+end
+
+% =========================================================================================
+function [res, verdict, reason, sig, dropped] = localRegressAxis(P, Zt, param, fam, options, unit)
+%LOCALREGRESSAXIS One per-revolution scale P on the drivers Zt: drop the drivers that do not vary on
+% its usable rows, regress through regressDrivers, and read the verdict from the significant drivers'
+% families. A collinearity refusal is the verdict "unresolved" (res []).
+res = []; sig = "";
+rowsP = isfinite(P);
+names = string(Zt.Properties.VariableNames);
+Z = Zt{:, :};
+keep = false(1, numel(names));
+for k = 1:numel(names)
+    z = Z(rowsP & isfinite(Z(:, k)), k);
+    keep(k) = numel(z) >= 2 && any(z ~= z(1));
+end
+dropped = names(~keep);
+if ~any(keep)
+    NonGravForces.fail(unit, "dataNoDriver", "no driver varies over the %d usable revolutions of %s -> supply 'Orbit', 'SpaceWeather' or 'Drivers'", nnz(rowsP), param);
+end
+names = names(keep); Z = Z(:, keep);
+try
+    res = timeSeriesPreparation.regressDrivers(P, Z, Names = param, DriverNames = names, MaxVif = options.VifMax, ...
+        NBoot = options.NBoot, Seed = options.Seed, Stage = "attributeRevolutions." + param, BlockLength = options.BlockLength);
+catch err
+    if err.identifier ~= "timeSeriesPreparation:regressDrivers:collinear", rethrow(err); end
+    verdict = "unresolved"; reason = "collinear: " + string(err.message);
+    return
+end
+z = abs(res.coef(2:end) ./ res.sigma(2:end));
+hit = names(z(:)' > options.Significance);
+sig = strjoin(hit, ", ");
+fams = strings(1, numel(hit));
+for k = 1:numel(hit)
+    if isfield(fam, hit(k)), fams(k) = fam.(hit(k)); else, fams(k) = "other"; end
+end
+fams = unique(fams);
+if isempty(fams), verdict = "unresolved"; reason = "no significant driver";
+elseif isscalar(fams), verdict = fams; reason = "";
+else, verdict = "mixed"; reason = strjoin(fams, " + ");
+end
 end
 
 % =========================================================================================

@@ -163,4 +163,29 @@ classdef tNgfFigures < NgfTestCase
             tc.verifyBoundAndRecord("plotAttribution, 3 driver panels / 1", median(d3) / median(d1), 6, "-", "panels are drawn once each: about 3 at most");
         end
     end
+
+    % ===================================================================== the partial line's rows (1.1.0)
+    methods (Test, TestTags = {'precision'})
+        function plotAttributionPartialLineRowsPrecision(tc)
+            % Readability review, outside item: regressDrivers centres the drivers over the rows where P
+            % and EVERY driver are finite, and its intercept is the mean of P there. The partial line
+            % took the mean of z_k over the rows where only z_k and P are finite, so a gap in ANOTHER
+            % driver shifted it off the regression. Here g is missing on 6 revolutions.
+            rs = RandStream("twister", "Seed", 5); R = 40;
+            fd = 70 + 10 * randn(rs, R, 1); g = randn(rs, R, 1); g(4:9) = NaN;
+            P = 0.9 + 0.005 * (fd - 70) + 1e-3 * randn(rs, R, 1);
+            T2 = table(zeros(R, 1, 'int64'), zeros(R, 1, 'int64'), int64(1:R)' * int64(5640e9), [P, nan(R, 2)], ...
+                'VariableNames', {'t0', 't1', 'tMid', 'scale'});
+            [A2, i2] = NonGravForces.app.attributeRevolutions(T2, 'Drivers', table(fd, g), 'NBoot', 100);
+            f = tc.keep(NonGravForces.app.plotAttribution(T2, A2, i2, 'Visible', "off"));
+            reg = i2.regression{1};
+            k = find(reg.driverNames == "fd");
+            rows = isfinite(P) & isfinite(fd) & isfinite(g);
+            line = findobj(f, 'Tag', "fit_fd_x");
+            zs = line.XData(:);
+            tc.verifyEqual(zs([1 end]), [min(fd(rows)); max(fd(rows))], 'the line spans the fitted rows');
+            tc.verifyEqual(line.YData(:), reg.coef(1) + reg.coef(k + 1) * (zs - mean(fd(rows))), ...
+                'the line is c0 + c_k (z - mean z) over regressDrivers'' rows');
+        end
+    end
 end
