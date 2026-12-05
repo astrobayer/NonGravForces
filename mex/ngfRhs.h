@@ -136,7 +136,7 @@ int ngfRhsAccel(ngfRhsContext *ctx, double t, const double *R, const double *V, 
  * The same for one state, with the intermediate quantities Model.accel reports,
  * for parity diagnostics: diag must hold NGF_RHS_DIAG doubles, laid out as
  *   [0..2] a_drag body, [3..5] a_rad body, [6..8] a_thermal body, [9] rho, [10..17] species,
- *   [18] T gas, [19..21] vrel body, [22..24] lat lon h, [25] nu, [26] mass, [27..35] R body->GCRS,
+ *   [18] T gas ([10..18] NaN under the exponential density, as env.density), [19..21] vrel body, [22..24] lat lon h, [25] nu, [26] mass, [27..35] R body->GCRS,
  *   [36] the density scale (1 with drag.densityScale none; rho and species above are already scaled).
  */
 #define NGF_RHS_DIAG 37

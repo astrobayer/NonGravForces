@@ -111,15 +111,35 @@ classdef tNgfSensor < NgfTestCase
             tc.verifyErrorId(@() E(zeros(3, 1), eye(3), zeros(3, 1), [1 1 1 1]), 'NonGravForces:Electrostatic:inputKernel');
             tc.verifyErrorId(@() E(zeros(3, 1), eye(3), zeros(3, 1), [1 -2 1]), 'NonGravForces:Electrostatic:inputKernel');
             tc.verifyErrorId(@() E([NaN; 0; 0]), 'NonGravForces:Electrostatic:numericNaN');
-            tc.verifyErrorId(@() E(zeros(3, 1), eye(3), zeros(3, 1), [], 'Rotation', eye(2)), 'NonGravForces:Electrostatic:inputShape');
+            tc.verifyErrorId(@() E(zeros(3, 1), eye(3), zeros(3, 1), [], 'RotationBodyToSensor', eye(2)), 'NonGravForces:Electrostatic:inputShape');
+            % 'OutputRate' [] (the default) and NaN both mean 'SampleRate'
+            tc.verifyEqual(E(zeros(3, 1), eye(3), zeros(3, 1), [], 'SampleRate', 2).outputRate, 2);
+            tc.verifyEqual(E(zeros(3, 1), eye(3), zeros(3, 1), [], 'SampleRate', 2, 'OutputRate', NaN).outputRate, 2);
 
             tc.verifyErrorId(@() s.observe(struct('a', dyn.a)), 'NonGravForces:Electrostatic:inputDyn');
-            tc.verifyErrorId(@() s.observe(struct('a', dyn.a, 'omega', dyn.omega(:, 1:5), 'omegaDot', dyn.omegaDot)), 'NonGravForces:Electrostatic:inputDyn');
+            tc.verifyErrorId(@() s.observe(struct('a', dyn.a, 'omega', dyn.omega(:, 1:5), 'omegaDot', dyn.omegaDot)), 'NonGravForces:Electrostatic:inputShape');
             bad = dyn; bad.a(1) = Inf;
             tc.verifyErrorId(@() s.observe(bad), 'NonGravForces:Electrostatic:numericNaN');
             bad = dyn; bad.gravityGradient = zeros(3, 3, 5);
             tc.verifyErrorId(@() s.observe(bad), 'NonGravForces:Electrostatic:inputShape');
             tc.verifyErrorId(@() s.noiseModel([0 1]), 'NonGravForces:Electrostatic:inputShape');
+        end
+    end
+    methods (Test, TestTags = {'contract'})
+        function ElectrostaticRotationAlias(tc)
+            % 'Rotation' was renamed 'RotationBodyToSensor' in 1.1.0 ('Rotation' means another rotation in
+            % env.wind and env.magneticField, and a switch in AtomInterferometer): the old name still works,
+            % warns with its own identifier, and builds the same sensor, bitwise.
+            R = [0 1 0; -1 0 0; 0 0 1];
+            args = {[1; 2; 3] * 1e-7, diag([1.01 0.99 1.02]), [1e-4; 2e-4; 3e-4], []};
+            sNew = NonGravForces.sensor.Electrostatic(args{:}, 'RotationBodyToSensor', R);
+            sOld = tc.verifyWarning(@() NonGravForces.sensor.Electrostatic(args{:}, 'Rotation', R), ...
+                'NonGravForces:Electrostatic:deprecatedName');
+            dyn = tc.scene(30);
+            tc.verifyEqual(sOld.rotation, R);
+            tc.verifyEqual(sOld.observe(dyn).value, sNew.observe(dyn).value, "'Rotation' and 'RotationBodyToSensor' read alike");
+            tc.verifyEqual(sOld.partials(dyn), sNew.partials(dyn), "and their partials agree");
+            tc.verifyWarningFree(@() NonGravForces.sensor.Electrostatic(args{:}, 'RotationBodyToSensor', R));
         end
     end
 
@@ -583,16 +603,32 @@ classdef tNgfSensor < NgfTestCase
             tc.verifyErrorId(@() s.observe(struct('a', ones(2, 5))), 'NonGravForces:AtomInterferometer:inputShape');
             bad = dyn; bad.a(1) = Inf;
             tc.verifyErrorId(@() s.observe(bad), 'NonGravForces:AtomInterferometer:numericNaN');
-            sr = tNgfSensor.ai('Rotation', true);
+            sr = tNgfSensor.ai('Coriolis', true);
             tc.verifyErrorId(@() sr.observe(dyn), 'NonGravForces:AtomInterferometer:inputDyn');
             tc.verifyErrorId(@() sr.observe(struct('a', dyn.a, 'omega', ones(3, 5), 'atomVelocity', ones(3, K))), ...
-                'NonGravForces:AtomInterferometer:inputDyn');
+                'NonGravForces:AtomInterferometer:inputShape');
             % the retired field is refused, not ignored, with and without rotation (LP-C F6)
             tc.verifyErrorId(@() sr.observe(struct('a', dyn.a, 'omega', ones(3, K), 'velocity', ones(3, K))), ...
                 'NonGravForces:AtomInterferometer:inputDyn');
             tc.verifyErrorId(@() s.observe(struct('a', dyn.a, 'velocity', ones(3, K))), ...
                 'NonGravForces:AtomInterferometer:inputDyn');
             tc.verifyErrorId(@() s.noiseModel(0), 'NonGravForces:AtomInterferometer:inputShape');
+        end
+    end
+    methods (Test, TestTags = {'contract'})
+        function AtomInterferometerRotationAlias(tc)
+            % 'Rotation' was renamed 'Coriolis' in 1.1.0 (everywhere else 'Rotation' is a matrix): the old name
+            % still works, warns with its own identifier, and builds the same instrument, bitwise.
+            K = 200;
+            dyn = struct('a', [3e-7 * ones(1, K); zeros(2, K)], 'omega', repmat([0; 1.1e-3; 0], 1, K), ...
+                'atomVelocity', repmat([1e-3; 0; 2e-3], 1, K));
+            sNew = tNgfSensor.ai('Coriolis', true);
+            sOld = tc.verifyWarning(@() tNgfSensor.ai('Rotation', true), 'NonGravForces:AtomInterferometer:deprecatedName');
+            tc.verifyTrue(sOld.useRotation);
+            tc.verifyEqual(sOld.observe(dyn).value, sNew.observe(dyn).value, "'Rotation' and 'Coriolis' read alike");
+            tc.verifyEqual(sOld.partials(dyn), sNew.partials(dyn), "and their partials agree");
+            tc.verifyFalse(tNgfSensor.ai().useRotation, 'without either name there is no Coriolis phase');
+            tc.verifyWarningFree(@() tNgfSensor.ai('Coriolis', false));
         end
     end
     methods (Test, TestTags = {'reference'})
@@ -609,7 +645,7 @@ classdef tNgfSensor < NgfTestCase
                 "the kernel is normalised to unit sum, so a constant passes through untouched");
             % The Coriolis phase against an independent evaluation of -2 k_eff T^2 <n, omega x v_at>,
             % with omega and v_at constant so the weighting is again exact.
-            sr = tNgfSensor.ai('Rotation', true);
+            sr = tNgfSensor.ai('Coriolis', true);
             w0 = [0; 0; 1.1e-3]; v0 = [0; 1e-3; 0];                % 1 mm/s atom velocity relative to the instrument
             dyn = struct('a', zeros(3, K), 'omega', repmat(w0, 1, K), 'atomVelocity', repmat(v0, 1, K));
             yr = sr.observe(dyn);
@@ -732,7 +768,7 @@ classdef tNgfSensor < NgfTestCase
             yShort = s.observe(struct('a', a(:, 1:6)));
             tc.verifyFalse(any(yShort.mask), 'six samples cannot hold an 11-sample window');
             % Rotation with the velocity along the rotation axis produces no Coriolis phase at all.
-            sr = tNgfSensor.ai('Rotation', true);
+            sr = tNgfSensor.ai('Coriolis', true);
             ax = [0; 0; 1];
             yPar = sr.observe(struct('a', zeros(3, K), 'omega', repmat(2e-3 * ax, 1, K), ...
                 'atomVelocity', repmat(1e-2 * ax, 1, K)));
@@ -769,7 +805,7 @@ classdef tNgfSensor < NgfTestCase
                 max(abs(yB.value + y.value)) / max(abs(y.value)), 1e-15, "-", ...
                 "the projection <n, a> is the only place the direction enters");
             % 4. The Coriolis phase is odd in omega: reversing the rotation reverses it.
-            sr = tNgfSensor.ai('Rotation', true);
+            sr = tNgfSensor.ai('Coriolis', true);
             w0 = repmat([0; 0; 1.1e-3], 1, K); v0 = repmat([0; 1e-3; 0], 1, K);
             yP = sr.observe(struct('a', zeros(3, K), 'omega', w0, 'atomVelocity', v0));
             yM = sr.observe(struct('a', zeros(3, K), 'omega', -w0, 'atomVelocity', v0));
