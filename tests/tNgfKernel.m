@@ -92,7 +92,7 @@ classdef tNgfKernel < NgfTestCase
             vb = 7600 * [1 0.99 0.98; 0.02 0.05 0.1; -0.01 0 0.02];
             vb = vb ./ vecnorm(vb) * 7600;
             p = @(varargin) NonGravForces.kernel.partials(varargin{:});
-            args = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             [dF, info] = p("drag", "alpha", tc.mm, args{:});
             tc.verifySize(dF, [3 tc.mm.n 3]); tc.verifyEqual(info.what, "drag"); tc.verifyEqual(info.wrt, "alpha");
             tc.verifyEqual(info.N, tc.mm.n); tc.verifyEqual(info.K, 3); tc.verifyEqual(info.unit, "N");
@@ -101,14 +101,14 @@ classdef tNgfKernel < NgfTestCase
             src = tc.pointSource([0.3; -0.4; sqrt(0.75)], 4.56e-6, "vis");
             tc.verifySize(p("radiation", "pressureScale", tc.mm, 'Sources', src), [3 tc.mm.n 1]);
             Tp = 280 + zeros(tc.mm.n, 3);
-            tc.verifySize(p("thermal", "temperature", tc.mm, 'Temperature_K', Tp), [3 tc.mm.n 3]);
+            tc.verifySize(p("thermal", "temperature", tc.mm, 'Tpanel_K', Tp), [3 tc.mm.n 3]);
             tc.verifyErrorId(@() p("drag", "alpha", struct(), args{:}), 'NonGravForces:partials:inputMacro');
             tc.verifyErrorId(@() p("drag", "r", tc.mm, args{:}), 'NonGravForces:partials:unsupportedWrt');
             tc.verifyErrorId(@() p("radiation", "alpha", tc.mm, 'Sources', src), 'NonGravForces:partials:unsupportedWrt');
             tc.verifyErrorId(@() p("drag", "alpha", tc.mm), 'NonGravForces:partials:inputMissing');
             tc.verifyErrorId(@() p("radiation", "pressureScale", tc.mm), 'NonGravForces:partials:inputMissing');
             tc.verifyErrorId(@() p("thermal", "temperature", tc.mm), 'NonGravForces:partials:inputMissing');
-            tc.verifyErrorId(@() p("drag", "alpha", tc.mm, 'Rho', rho, 'Vrel_body', vb(:, 1:2), 'Model', "sentman"), 'NonGravForces:partials:inputShape');
+            tc.verifyErrorId(@() p("drag", "alpha", tc.mm, 'Rho_kg_m3', rho, 'VrelBody_m_s', vb(:, 1:2), 'Model', "sentman"), 'NonGravForces:partials:inputShape');
             tc.verifyError(@() p("lift", "alpha", tc.mm, args{:}), 'MATLAB:validators:mustBeMember');
         end
         function gsiCoefficientsContract(tc)
@@ -160,14 +160,14 @@ classdef tNgfKernel < NgfTestCase
             tc.loud(@() tc.verifyWarningFree(@() NonGravForces.kernel.accommodation("pilinski2010", spHi, [900 900])));
             % fixed states its value and sesam publishes no domain, so neither may warn at all
             tc.loud(@() tc.verifyWarningFree(@() NonGravForces.kernel.accommodation("fixed", spLow, [900 900], 'Alpha', 0.85)));
-            tc.loud(@() tc.verifyWarningFree(@() NonGravForces.kernel.accommodation("sesam", spLow, [900 900], 'RelativeSpeed_ms', 7600)));
+            tc.loud(@() tc.verifyWarningFree(@() NonGravForces.kernel.accommodation("sesam", spLow, [900 900], 'RelativeSpeed_m_s', 7600)));
             % every model reports the flag now, not only the two that had it
             for nm = ["fixed" "pilinski2010" "pilinski2011" "walker2014" "sesam"]
                 extra = {};
                 switch nm
                     case "fixed",      extra = {'Alpha', 0.85};
                     case "walker2014", extra = {'SurfaceMass_amu', 65};
-                    case "sesam",      extra = {'RelativeSpeed_ms', 7600};
+                    case "sesam",      extra = {'RelativeSpeed_m_s', 7600};
                 end
                 [~, iFit] = NonGravForces.kernel.accommodation(nm, spLow, [900 900], extra{:});
                 tc.verifyEqual(size(iFit.insideFit), [1 2], sprintf('%s reports insideFit', nm));
@@ -176,7 +176,7 @@ classdef tNgfKernel < NgfTestCase
             f = @(varargin) NonGravForces.kernel.accommodation(varargin{:});
             tc.verifyError(@() f("dria", sp, T), 'MATLAB:validators:mustBeMember');   % sesam became admissible in WP-E3
             tc.verifyErrorId(@() f("pilinski2010", sp8, T8, 'Alpha', 0.9), 'NonGravForces:accommodation:inputAlpha');
-            [asx, isx] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_ms', 7600);
+            [asx, isx] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_m_s', 7600);
             tc.verifyEqual(asx.model, "sesam");
             tc.verifyEqual(asx.alpha, ones(1, numel(T8)), 'the adsorbate state accommodates fully, as in walker2014');
             tc.verifySize(asx.coverage, [1 numel(T8)]); tc.verifySize(asx.alphaSubstrate, [1 numel(T8)]);
@@ -187,15 +187,15 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyGreaterThan(min(isx.pressureO_Pa ./ (sp8(2, :) .* NonGravForces.const().kB .* T8)), 50, ...
                 'sesam eq. (15) is a ram pressure; if this ever approaches n_O k T the model has been fed walker2014s');
             tc.verifyErrorId(@() f("sesam", sp8, T8), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', -1), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', 0), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', NaN), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', [1 2]), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', 7600, 'SurfaceMass_amu', 65), 'NonGravForces:accommodation:inputSurfaceMass');
-            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_ms', 7600, 'Alpha', 0.9), 'NonGravForces:accommodation:inputAlpha');
-            tc.verifyErrorId(@() f("walker2014", sp8, T8, 'SurfaceMass_amu', 65, 'RelativeSpeed_ms', 7600), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("pilinski2010", sp8, T8, 'RelativeSpeed_ms', 7600), 'NonGravForces:accommodation:inputSpeed');
-            tc.verifyErrorId(@() f("sesam", -sp8, T8, 'RelativeSpeed_ms', 7600), 'NonGravForces:accommodation:inputRange');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', -1), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', 0), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', NaN), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', [1 2]), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', 7600, 'SurfaceMass_amu', 65), 'NonGravForces:accommodation:inputSurfaceMass');
+            tc.verifyErrorId(@() f("sesam", sp8, T8, 'RelativeSpeed_m_s', 7600, 'Alpha', 0.9), 'NonGravForces:accommodation:inputAlpha');
+            tc.verifyErrorId(@() f("walker2014", sp8, T8, 'SurfaceMass_amu', 65, 'RelativeSpeed_m_s', 7600), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("pilinski2010", sp8, T8, 'RelativeSpeed_m_s', 7600), 'NonGravForces:accommodation:inputSpeed');
+            tc.verifyErrorId(@() f("sesam", -sp8, T8, 'RelativeSpeed_m_s', 7600), 'NonGravForces:accommodation:inputRange');
             tc.verifyErrorId(@() f("walker2014", sp8, T8), 'NonGravForces:accommodation:inputSurfaceMass');
             tc.verifyErrorId(@() f("walker2014", sp8, T8, 'SurfaceMass_amu', -1), 'NonGravForces:accommodation:inputSurfaceMass');
             tc.verifyErrorId(@() f("pilinski2010", -sp8, T8), 'NonGravForces:accommodation:inputRange');
@@ -238,7 +238,7 @@ classdef tNgfKernel < NgfTestCase
             ka = {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             tc.verifyErrorId(@() d(tc.mm, rho, spn, T, v, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
             tc.verifyErrorId(@() d(tc.mm, rho(2), spn(:, 2), T(2), v(:, 2), ka{:}), 'NonGravForces:dragPanelForce:inputRange');
-            tc.verifyErrorId(@() NonGravForces.kernel.partials("drag", "speed", tc.mm, 'Rho', rho, 'Species', spn, 'T_K', T, 'Vrel_body', v, ka{:}), ...
+            tc.verifyErrorId(@() NonGravForces.kernel.partials("drag", "speed", tc.mm, 'Rho_kg_m3', rho, 'Species', spn, 'T_K', T, 'VrelBody_m_s', v, ka{:}), ...
                 'NonGravForces:dragPanelForce:inputRange');
             tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 1e-300, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
             tc.verifyErrorId(@() d(tc.mm, rho, sp, T, v ./ vecnorm(v) * 9e-4, ka{:}), 'NonGravForces:dragPanelForce:inputRange');
@@ -291,18 +291,18 @@ classdef tNgfKernel < NgfTestCase
             Fk = randn(3, tc.mm.n, 5);
             [F, tau, info] = NonGravForces.kernel.assemble(Fk, tc.mm);
             tc.verifySize(F, [3 5]); tc.verifySize(tau, [3 5]); tc.verifySize(info.lever_m, [3 tc.mm.n]); tc.verifyEqual(info.K, 5);
-            [~, tau2] = NonGravForces.kernel.assemble(Fk, tc.mm, 'CentreOfMass', [0.1; 0; 0]); tc.verifySize(tau2, [3 5]);
+            [~, tau2] = NonGravForces.kernel.assemble(Fk, tc.mm, 'CentreOfMass_m', [0.1; 0; 0]); tc.verifySize(tau2, [3 5]);
             a = @(varargin) NonGravForces.kernel.assemble(varargin{:});
             tc.verifyErrorId(@() a(Fk, struct()), 'NonGravForces:assemble:inputMacro');
             tc.verifyErrorId(@() a(Fk(:, 1:3, :), tc.mm), 'NonGravForces:assemble:inputShape');
-            tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass', [1 2 3]), 'NonGravForces:assemble:inputShape');
+            tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass_m', [1 2 3]), 'NonGravForces:assemble:inputShape');
             tc.verifyErrorId(@() a(Fk + 1e-9i, tc.mm), 'NonGravForces:assemble:numericComplex');
-            tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass', [0; 0; 1i]), 'NonGravForces:assemble:numericComplex');
+            tc.verifyErrorId(@() a(Fk, tc.mm, 'CentreOfMass_m', [0; 0; 1i]), 'NonGravForces:assemble:numericComplex');
             Fk(1) = Inf; tc.verifyErrorId(@() a(Fk, tc.mm), 'NonGravForces:assemble:numericNaN');
         end
         function bodyTorquesContract(tc)
             r = 6.87e6 * [1 0 0.6; 0 1 0.8; 0 0 0]; B = 3e-5 * randn(3, 3); m = [0.1; -0.2; 0.3];
-            [tau, info] = NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'B_body', B, 'Dipole_Am2', m);
+            [tau, info] = NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'Bbody_T', B, 'Dipole_Am2', m);
             tc.verifySize(tau, [3 3]); tc.verifyEqual(tau, info.gravityGradient + info.magnetic); tc.verifyTrue(info.enabled.gravityGradient);
             [tau0, info0] = NonGravForces.kernel.bodyTorques(tc.mm, r); tc.verifyEqual(tau0, zeros(3, 3)); tc.verifyFalse(info0.enabled.magnetic);
             b = @(varargin) NonGravForces.kernel.bodyTorques(varargin{:});
@@ -311,7 +311,7 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyErrorId(@() b(noI, r, 'GravityGradient', true), 'NonGravForces:bodyTorques:inputMacro');
             tc.verifyErrorId(@() b(tc.mm, r(1:2, :)), 'NonGravForces:bodyTorques:inputShape');
             tc.verifyErrorId(@() b(tc.mm, r, 'Magnetic', true), 'NonGravForces:bodyTorques:inputMagnetic');
-            tc.verifyErrorId(@() b(tc.mm, r, 'Magnetic', true, 'B_body', B(:, 1:2), 'Dipole_Am2', m), 'NonGravForces:bodyTorques:inputShape');
+            tc.verifyErrorId(@() b(tc.mm, r, 'Magnetic', true, 'Bbody_T', B(:, 1:2), 'Dipole_Am2', m), 'NonGravForces:bodyTorques:inputShape');
             tc.verifyErrorId(@() b(tc.mm, zeros(3, 1), 'GravityGradient', true), 'NonGravForces:bodyTorques:inputRange');
             tc.verifyErrorId(@() b(tc.mm, r, 'GM', -1), 'NonGravForces:bodyTorques:inputRange');
             tc.verifyErrorId(@() b(tc.mm, [r(:, 1:2) [NaN; 0; 0]]), 'NonGravForces:bodyTorques:numericNaN');
@@ -329,7 +329,7 @@ classdef tNgfKernel < NgfTestCase
             vb = 7600 * [1 0.99 0.98; 0.02 0.05 0.1; -0.01 0 0.02]; vb = vb ./ vecnorm(vb) * 7600;
             rich = @(f, h) (4 * (f(h) - f(-h)) / (2 * h) - (f(2*h) - f(-2*h)) / (4 * h)) / 3;
             rel = @(a, b) max(abs(a(:) - b(:))) / max(abs(b(:)));
-            args = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             dA = NonGravForces.kernel.partials("drag", "alpha", tc.mm, args{:});
             fa = @(d) NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, vb, 'Model', "sentman", 'Alpha', 0.85 + d, 'Tw_K', 300);
             tc.verifyBoundAndRecord("d(drag)/d(alpha) vs Richardson central differences", rel(dA, rich(fa, 1e-4)), 1e-9, "-", "the extrapolation's own truncation dominates; measured 1e-12");
@@ -345,7 +345,7 @@ classdef tNgfKernel < NgfTestCase
             fp = @(d) NonGravForces.kernel.radiationPanelForce(tc.mm, tc.scaledSource(src, 1 + d));
             tc.verifyBoundAndRecord("d(radiation)/d(pressureScale) vs Richardson", rel(dP, rich(fp, 1e-5)), 1e-9, "-", "measured 8e-11");
             Tp = 280 + 20 * cos((1:tc.mm.n)') + zeros(tc.mm.n, 3);
-            dT = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Temperature_K', Tp);
+            dT = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Tpanel_K', Tp);
             ft = @(d) NonGravForces.kernel.thermalRecoil(tc.mm, Tp + d);
             tc.verifyBoundAndRecord("d(thermal)/d(temperature) vs Richardson", rel(dT, rich(ft, 1e-3)), 1e-9, "-", "measured 2e-11");
         end
@@ -374,7 +374,7 @@ classdef tNgfKernel < NgfTestCase
                    {'Model', "sentman", 'Alpha', two, 'Tw_K', 300}, ...
                    {'Model', "sentman", 'Alpha', two, 'Tw_K', 300, 'Shadow', G}, ...
                    {'Model', "constantCd", 'Cd', 2.3, 'Shadow', G}};
-            U0 = vecnorm(vb); base = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb};
+            U0 = vecnorm(vb); base = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb};
             worstU = 0;
             for i = 1:numel(cfg)
                 a = cfg{i};
@@ -434,7 +434,7 @@ classdef tNgfKernel < NgfTestCase
                 worst = max(worst, max(abs(got - ref) ./ abs(ref)));
                 % SESAM's pressure and substrate columns are closed forms on both sides, so they
                 % belong in the same bound as everything above.
-                [as_, is_] = NonGravForces.kernel.accommodation("sesam", sp(:, i), T.T_K(i), 'RelativeSpeed_ms', T.relativeSpeed_ms(i));
+                [as_, is_] = NonGravForces.kernel.accommodation("sesam", sp(:, i), T.T_K(i), 'RelativeSpeed_m_s', T.relativeSpeed_ms(i));
                 gotS = [is_.pressureO_Pa, as_.alphaSubstrate];
                 refS = [T.PO_sesam_Pa(i), T.alphaSubstrate_sesam(i)];
                 worst = max(worst, max(abs(gotS - refS) ./ abs(refS)));
@@ -551,7 +551,7 @@ classdef tNgfKernel < NgfTestCase
             % The linear parameters have exact derivatives: the force itself, bitwise.
             [rho, sp, T] = tc.gas(2);
             vb = 7600 * [1 0.99; 0.02 0.05; -0.01 0]; vb = vb ./ vecnorm(vb) * 7600;
-            args = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             F = NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
             dR = NonGravForces.kernel.partials("drag", "densityScale", tc.mm, args{:});
             tc.verifyBoundAndRecord("d(drag)/d(densityScale) minus the force", max(abs(dR - F), [], 'all'), 0, "N", "the force is linear in the density: the derivative IS the force, bitwise");
@@ -561,7 +561,7 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyBoundAndRecord("d(radiation)/d(pressureScale) minus the force", max(abs(dP - Fr), [], 'all'), 0, "N", "as above, bitwise");
             Tp = 300 + zeros(tc.mm.n, 2);
             Ft = NonGravForces.kernel.thermalRecoil(tc.mm, Tp);
-            dT = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Temperature_K', Tp);
+            dT = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Tpanel_K', Tp);
             tc.verifyBoundAndRecord("d(thermal)/d(T) minus 4F/T", max(abs(dT - 4 * Ft / 300), [], 'all'), 1e-30, "N/K", "a T^4 law differentiated once");
         end
         function gsiCoefficientsPrecision(tc)
@@ -684,8 +684,8 @@ classdef tNgfKernel < NgfTestCase
             % does (s_o -> 0). 5.7 eV is 262 km/s for an O atom, so the limits are reached with room
             % to spare at 1 km/s and 400 km/s and the bound is the arithmetic, not the physics.
             spS = zeros(8, 2); spS(2, :) = 1e14;
-            [~, iLo] = NonGravForces.kernel.accommodation("sesam", spS, T, 'RelativeSpeed_ms', 1e3);
-            [~, iHi] = NonGravForces.kernel.accommodation("sesam", spS, T, 'RelativeSpeed_ms', 4e5);
+            [~, iLo] = NonGravForces.kernel.accommodation("sesam", spS, T, 'RelativeSpeed_m_s', 1e3);
+            [~, iHi] = NonGravForces.kernel.accommodation("sesam", spS, T, 'RelativeSpeed_m_s', 4e5);
             tc.verifyBoundAndRecord("SESAM sticking coefficient far below the binding energy", max(abs(iLo.stickingCoefficient - 1)), 1e-12, "-", "the whole Maxwellian lies below Eb; erfc of a large positive argument underflows to zero and the ratio is exactly 1");
             tc.verifyBoundAndRecord("SESAM sticking coefficient far above the binding energy", max(iHi.stickingCoefficient), 1e-12, "-", "no part of the distribution reaches below Eb");
             % and at those limits K_L collapses onto the two published constants of eq. (22)
@@ -780,12 +780,12 @@ classdef tNgfKernel < NgfTestCase
             % centroid of the +x plate is [0.5 0 0]; force [0 0 1] there gives tau = r x F = [0 -0.5 0]
             Fk = zeros(3, 6); Fk(:, 1) = [0; 0; 1];
             [~, tau1] = NonGravForces.kernel.assemble(Fk, tc.cube); tc.verifyEqual(tau1, [0; -0.5; 0]);
-            [~, tau2] = NonGravForces.kernel.assemble(Fk, tc.cube, 'CentreOfMass', [0.5; 0; 0]); tc.verifyEqual(tau2, zeros(3, 1));
+            [~, tau2] = NonGravForces.kernel.assemble(Fk, tc.cube, 'CentreOfMass_m', [0.5; 0; 0]); tc.verifyEqual(tau2, zeros(3, 1));
         end
         function bodyTorquesPrecision(tc)
             % magnetic torque m x B in closed form; a principal axis gives zero gravity-gradient torque
             B = [1e-5; -2e-5; 3e-5]; m = [0.3; 0.2; -0.1];
-            [tau, info] = NonGravForces.kernel.bodyTorques(tc.cube, [7e6; 0; 0], 'Magnetic', true, 'B_body', B, 'Dipole_Am2', m);
+            [tau, info] = NonGravForces.kernel.bodyTorques(tc.cube, [7e6; 0; 0], 'Magnetic', true, 'Bbody_T', B, 'Dipole_Am2', m);
             tc.verifyEqual(tau, cross(m, B)); tc.verifyEqual(info.gravityGradient, zeros(3, 1));
             I = diag([100 500 700]); mmI = NonGravForces.geom.MacroModel(tc.cube.panels, 'Name', "diag", 'Inertia', I);
             tg = NonGravForces.kernel.bodyTorques(mmI, 6.87e6 * eye(3), 'GravityGradient', true);
@@ -800,11 +800,11 @@ classdef tNgfKernel < NgfTestCase
             vb = 7600 * [1 0.99 0.98 0.97; 0.02 0.05 0.1 0.15; -0.01 0 0.02 0.03];
             vb = vb ./ vecnorm(vb) * 7600;
             for wrt = ["alpha", "speed", "densityScale"]
-                dAll = NonGravForces.kernel.partials("drag", wrt, tc.mm, 'Rho', rho, 'Species', sp, ...
-                    'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
+                dAll = NonGravForces.kernel.partials("drag", wrt, tc.mm, 'Rho_kg_m3', rho, 'Species', sp, ...
+                    'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
                 for k = 1:4
-                    d1 = NonGravForces.kernel.partials("drag", wrt, tc.mm, 'Rho', rho(k), 'Species', sp(:, k), ...
-                        'T_K', T(k), 'Vrel_body', vb(:, k), 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
+                    d1 = NonGravForces.kernel.partials("drag", wrt, tc.mm, 'Rho_kg_m3', rho(k), 'Species', sp(:, k), ...
+                        'T_K', T(k), 'VrelBody_m_s', vb(:, k), 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
                     tc.verifyEqual(dAll(:, :, k), d1, sprintf('%s, epoch %d batched vs alone', wrt, k));
                 end
             end
@@ -825,19 +825,19 @@ classdef tNgfKernel < NgfTestCase
             ap = NonGravForces.kernel.accommodation("pilinski2010", sp, T);
             aw = NonGravForces.kernel.accommodation("walker2014", sp, T, 'SurfaceMass_amu', 263.3223);
             vs = 6000 + 400 * (1:5);                 % every epoch its own speed, or the sweep is a constant
-            as2 = NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_ms', vs);
+            as2 = NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_m_s', vs);
             for k = 1:5
                 tc.verifyEqual(al.alpha(k), NonGravForces.kernel.accommodation("fixed", sp(:, k), T(k), 'Alpha', a(k)).alpha);
                 tc.verifyEqual(ap.alpha(k), NonGravForces.kernel.accommodation("pilinski2010", sp(:, k), T(k)).alpha);
                 w1 = NonGravForces.kernel.accommodation("walker2014", sp(:, k), T(k), 'SurfaceMass_amu', 263.3223);
                 tc.verifyEqual([aw.coverage(k) aw.alphaSubstrate(k)], [w1.coverage w1.alphaSubstrate]);
-                s1 = NonGravForces.kernel.accommodation("sesam", sp(:, k), T(k), 'RelativeSpeed_ms', vs(k));
+                s1 = NonGravForces.kernel.accommodation("sesam", sp(:, k), T(k), 'RelativeSpeed_m_s', vs(k));
                 tc.verifyEqual([as2.coverage(k) as2.alphaSubstrate(k)], [s1.coverage s1.alphaSubstrate]);
             end
             % a scalar speed must expand to the same thing as the vector that repeats it
-            tc.verifyEqual(NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_ms', 7600), ...
-                           NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_ms', 7600 * ones(1, 5)), ...
-                           'scalar and expanded RelativeSpeed_ms agree bitwise');
+            tc.verifyEqual(NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_m_s', 7600), ...
+                           NonGravForces.kernel.accommodation("sesam", sp, T, 'RelativeSpeed_m_s', 7600 * ones(1, 5)), ...
+                           'scalar and expanded RelativeSpeed_m_s agree bitwise');
         end
         function dragPanelForceVectorization(tc)
             [rho, sp, T] = tc.gas(6); v = 7600 * [ones(1, 6); 0.01 * (1:6); -0.005 * (1:6)]; f = 0.5 + 0.5 * rand(tc.mm.n, 6);
@@ -870,8 +870,8 @@ classdef tNgfKernel < NgfTestCase
         end
         function bodyTorquesVectorization(tc)
             r = 6.9e6 * (randn(3, 6) ./ vecnorm(randn(3, 6))); B = 3e-5 * randn(3, 6); m = [0.1; -0.2; 0.3];
-            tau = NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'B_body', B, 'Dipole_Am2', m);
-            for k = 1:6, tc.verifyEqual(tau(:, k), NonGravForces.kernel.bodyTorques(tc.mm, r(:, k), 'GravityGradient', true, 'Magnetic', true, 'B_body', B(:, k), 'Dipole_Am2', m)); end
+            tau = NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'Bbody_T', B, 'Dipole_Am2', m);
+            for k = 1:6, tc.verifyEqual(tau(:, k), NonGravForces.kernel.bodyTorques(tc.mm, r(:, k), 'GravityGradient', true, 'Magnetic', true, 'Bbody_T', B(:, k), 'Dipole_Am2', m)); end
         end
     end
 
@@ -881,21 +881,21 @@ classdef tNgfKernel < NgfTestCase
             [rho, sp, T] = tc.gas(2);
             vb = 7600 * [1 0.99; 0.02 0.05; -0.01 0]; vb = vb ./ vecnorm(vb) * 7600;
             % constantCd has no accommodation coefficient, so that derivative is exactly zero
-            dA = NonGravForces.kernel.partials("drag", "alpha", tc.mm, 'Rho', rho, 'Species', sp, 'T_K', T, ...
-                'Vrel_body', vb, 'Model', "constantCd", 'Cd', 2.2);
+            dA = NonGravForces.kernel.partials("drag", "alpha", tc.mm, 'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, ...
+                'VrelBody_m_s', vb, 'Model', "constantCd", 'Cd', 2.2);
             tc.verifyEqual(dA, zeros(3, tc.mm.n, 2), 'constantCd carries no alpha');
             % and its speed derivative is exactly 2F/U, the dynamic pressure alone
             F = NonGravForces.kernel.dragPanelForce(tc.mm, rho, [], [], vb, 'Model', "constantCd", 'Cd', 2.2);
-            dU = NonGravForces.kernel.partials("drag", "speed", tc.mm, 'Rho', rho, 'Species', sp, 'T_K', T, ...
-                'Vrel_body', vb, 'Model', "constantCd", 'Cd', 2.2);
+            dU = NonGravForces.kernel.partials("drag", "speed", tc.mm, 'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, ...
+                'VrelBody_m_s', vb, 'Model', "constantCd", 'Cd', 2.2);
             tc.verifyBoundAndRecord("constantCd d/dU minus 2F/U", max(abs(dU - 2 * F ./ reshape(vecnorm(vb), 1, 1, 2)), [], 'all'), 1e-30, "N/(m/s)", "no coefficient depends on the speed there");
             % an empty species column must not produce NaN
             spz = sp; spz(:, 2) = 0;
-            d0 = NonGravForces.kernel.partials("drag", "alpha", tc.mm, 'Rho', [rho(1) 0], 'Species', spz, 'T_K', T, ...
-                'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
+            d0 = NonGravForces.kernel.partials("drag", "alpha", tc.mm, 'Rho_kg_m3', [rho(1) 0], 'Species', spz, 'T_K', T, ...
+                'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
             tc.verifyTrue(all(isfinite(d0(:))));
             % a panel at 0 K emits nothing and its derivative is finite
-            dz = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Temperature_K', zeros(tc.mm.n, 1));
+            dz = NonGravForces.kernel.partials("thermal", "temperature", tc.mm, 'Tpanel_K', zeros(tc.mm.n, 1));
             tc.verifyTrue(all(isfinite(dz(:))));
         end
         function gsiCoefficientsRobustness(tc)
@@ -918,15 +918,15 @@ classdef tNgfKernel < NgfTestCase
             ae = NonGravForces.kernel.accommodation("walker2014", zeros(8, 0), zeros(1, 0), 'SurfaceMass_amu', 65); tc.verifySize(ae.coverage, [1 0]);
             % SESAM in the same vacuum: no oxygen is no ram pressure, so no coverage, and the mean
             % mass of an empty gas must not become a NaN that the isotherm would carry away.
-            asv = NonGravForces.kernel.accommodation("sesam", zeros(8, 2), [900 900], 'RelativeSpeed_ms', 7600);
+            asv = NonGravForces.kernel.accommodation("sesam", zeros(8, 2), [900 900], 'RelativeSpeed_m_s', 7600);
             tc.verifyEqual(asv.coverage, [0 0]); tc.verifyTrue(all(isfinite(asv.alphaSubstrate)));
-            ase = NonGravForces.kernel.accommodation("sesam", zeros(8, 0), zeros(1, 0), 'RelativeSpeed_ms', 7600); tc.verifySize(ase.coverage, [1 0]);
+            ase = NonGravForces.kernel.accommodation("sesam", zeros(8, 0), zeros(1, 0), 'RelativeSpeed_m_s', 7600); tc.verifySize(ase.coverage, [1 0]);
             % The two ends of the speed range are where eq. (26b) as PRINTED overflows: at 400 km/s
             % it needs exp(Eb/kT) ~ 1e36 against exp(-(Eb+Er)/kT) ~ 1e-5600. Everything must stay
             % finite and in [0, 1] across five orders of magnitude of incident energy.
             spv = zeros(8, 1); spv(2) = 1e15;
             for v = [1e2 1e3 1e4 7.6e3 1e5 4e5]
-                [av, iv] = NonGravForces.kernel.accommodation("sesam", spv, 900, 'RelativeSpeed_ms', v);
+                [av, iv] = NonGravForces.kernel.accommodation("sesam", spv, 900, 'RelativeSpeed_m_s', v);
                 tc.verifyTrue(isfinite(av.coverage) && av.coverage >= 0 && av.coverage <= 1, sprintf('coverage at %g m/s', v));
                 tc.verifyTrue(isfinite(iv.stickingCoefficient) && iv.stickingCoefficient >= 0 && iv.stickingCoefficient <= 1, sprintf('sticking at %g m/s', v));
                 tc.verifyTrue(isfinite(iv.pressureO_Pa) && iv.pressureO_Pa > 0, sprintf('ram pressure at %g m/s', v));
@@ -962,7 +962,7 @@ classdef tNgfKernel < NgfTestCase
         end
         function bodyTorquesRobustness(tc)
             tau = NonGravForces.kernel.bodyTorques(tc.mm, zeros(3, 0), 'GravityGradient', true); tc.verifySize(tau, [3 0]);
-            tau1 = NonGravForces.kernel.bodyTorques(tc.mm, [7e6; 0; 0], 'Magnetic', true, 'B_body', zeros(3, 1), 'Dipole_Am2', [1; 1; 1]); tc.verifyEqual(tau1, zeros(3, 1));
+            tau1 = NonGravForces.kernel.bodyTorques(tc.mm, [7e6; 0; 0], 'Magnetic', true, 'Bbody_T', zeros(3, 1), 'Dipole_Am2', [1; 1; 1]); tc.verifyEqual(tau1, zeros(3, 1));
             tau2 = NonGravForces.kernel.bodyTorques(tc.mm, [7e6; 0; 0], 'GravityGradient', true, 'GM', 1); tc.verifyTrue(all(isfinite(tau2)));
         end
     end
@@ -972,8 +972,8 @@ classdef tNgfKernel < NgfTestCase
         function partialsMetamorphic(tc)
             [rho, sp, T] = tc.gas(2);
             vb = 7600 * [1 0.99; 0.02 0.05; -0.01 0]; vb = vb ./ vecnorm(vb) * 7600;
-            a1 = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
-            a2 = {'Rho', 2 * rho, 'Species', 2 * sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            a1 = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            a2 = {'Rho_kg_m3', 2 * rho, 'Species', 2 * sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             for wrt = ["alpha", "speed", "densityScale"]
                 d1 = NonGravForces.kernel.partials("drag", wrt, tc.mm, a1{:});
                 d2 = NonGravForces.kernel.partials("drag", wrt, tc.mm, a2{:});
@@ -1016,19 +1016,19 @@ classdef tNgfKernel < NgfTestCase
             v = 4000:500:12000;
             s0 = zeros(1, numel(v));
             for k = 1:numel(v)
-                [~, ik] = NonGravForces.kernel.accommodation("sesam", sp8(:, 1), T8(1), 'RelativeSpeed_ms', v(k));
+                [~, ik] = NonGravForces.kernel.accommodation("sesam", sp8(:, 1), T8(1), 'RelativeSpeed_m_s', v(k));
                 s0(k) = ik.stickingCoefficient;
             end
             tc.verifyTrue(all(diff(s0) <= 0), 'the sticking coefficient must never rise with incident energy');
             tc.verifyGreaterThan(s0(1) - s0(end), 0.9, 'and it must actually traverse the transition, not merely not rise');
             % the ram pressure is exactly quadratic in the speed at fixed gas, once the speed ratio
             % is held: doubling v at fixed T moves s too, so compare the RATIO to its closed form
-            [~, ia] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_ms', 7600);
-            [~, ib] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_ms', 2 * 7600);
+            [~, ia] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_m_s', 7600);
+            [~, ib] = NonGravForces.kernel.accommodation("sesam", sp8, T8, 'RelativeSpeed_m_s', 2 * 7600);
             tc.verifyEqual(ib.speedRatioO, 2 * ia.speedRatioO, 'the speed ratio is linear in the speed');
             % and doubling n_O doubles the ram pressure exactly: it enters only through rho_O
             sp2O = sp8; sp2O(2, :) = 2 * sp8(2, :);
-            [~, i2O] = NonGravForces.kernel.accommodation("sesam", sp2O, T8, 'RelativeSpeed_ms', 7600);
+            [~, i2O] = NonGravForces.kernel.accommodation("sesam", sp2O, T8, 'RelativeSpeed_m_s', 7600);
             tc.verifyBoundAndRecord("SESAM ram pressure is exactly linear in n_O", max(abs(i2O.pressureO_Pa - 2 * ia.pressureO_Pa) ./ (2 * ia.pressureO_Pa)), 4 * eps, "-", "n_O enters eq. (15) only through rho_O; a power of two through one factor");
         end
         function dragPanelForceMetamorphic(tc)
@@ -1068,7 +1068,7 @@ classdef tNgfKernel < NgfTestCase
             [Fs, taus] = NonGravForces.kernel.assemble(Fa + Fb, tc.mm); [F1, tau1] = NonGravForces.kernel.assemble(Fa, tc.mm); [F2, tau2] = NonGravForces.kernel.assemble(Fb, tc.mm);
             tc.verifyBoundAndRecord("assemble is additive", max(abs([Fs - (F1 + F2); taus - (tau1 + tau2)]), [], 'all') / max(abs(taus), [], 'all'), 1e-14, "-", "8-term sums in two orders, rounding");
             delta = [0.2; -0.1; 0.05];
-            [~, tauD] = NonGravForces.kernel.assemble(Fa, tc.mm, 'CentreOfMass', tc.mm.centreOfMass + delta);
+            [~, tauD] = NonGravForces.kernel.assemble(Fa, tc.mm, 'CentreOfMass_m', tc.mm.centreOfMass + delta);
             tc.verifyBoundAndRecord("torque transfer tau' = tau - delta x F", max(abs(tauD - (tau1 - cross(repmat(delta, 1, 4), F1))), [], 'all') / max(abs(tau1), [], 'all'), 1e-14, "-", "rounding");
         end
         function bodyTorquesMetamorphic(tc)
@@ -1077,7 +1077,7 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyEqual(t2, 2 * t1, 'linear in GM, exact for a power of two');
             t3 = NonGravForces.kernel.bodyTorques(tc.mm, 2 * r, 'GravityGradient', true);
             tc.verifyBoundAndRecord("gravity gradient scales as r^-3", norm(t3 - t1 / 8) / norm(t1), 1e-14, "-", "rounding");
-            ta = NonGravForces.kernel.bodyTorques(tc.mm, r, 'Magnetic', true, 'B_body', B, 'Dipole_Am2', m); tb = NonGravForces.kernel.bodyTorques(tc.mm, r, 'Magnetic', true, 'B_body', m, 'Dipole_Am2', B);
+            ta = NonGravForces.kernel.bodyTorques(tc.mm, r, 'Magnetic', true, 'Bbody_T', B, 'Dipole_Am2', m); tb = NonGravForces.kernel.bodyTorques(tc.mm, r, 'Magnetic', true, 'Bbody_T', m, 'Dipole_Am2', B);
             tc.verifyEqual(ta, -tb, 'm x B = -(B x m)');
             tc.verifyEqual(dot(ta, m), 0, 'AbsTol', 1e-20); tc.verifyEqual(dot(ta, B), 0, 'AbsTol', 1e-20);
         end
@@ -1090,7 +1090,7 @@ classdef tNgfKernel < NgfTestCase
             [rho, sp, T] = tc.gas(200);
             vb = 7600 * [ones(1, 200); 0.02 * cos(1:200); 0.01 * sin(1:200)];
             vb = vb ./ vecnorm(vb) * 7600;
-            args = {'Rho', rho, 'Species', sp, 'T_K', T, 'Vrel_body', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            args = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
             base = @() NonGravForces.kernel.dragPanelForce(tc.mm, rho, sp, T, vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300);
             fcn = @() NonGravForces.kernel.partials("drag", "alpha", tc.mm, args{:});
             tc.verifyBoundAndRecord("d(drag)/d(alpha) vs one force evaluation", tc.speedRatio(fcn, base), 9, "-", "budget 3x the expected 3: the derivative evaluates the force and the coefficients again; 5 repeats, median");
@@ -1129,9 +1129,72 @@ classdef tNgfKernel < NgfTestCase
         end
         function bodyTorquesSpeed(tc)
             r = 6.9e6 * (randn(3, 10000) ./ vecnorm(randn(3, 10000))); B = 3e-5 * randn(3, 10000);
-            q = tc.speedRatio(@() NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'B_body', B, 'Dipole_Am2', [0.1; 0.2; 0.3]), ...
-                @() NonGravForces.kernel.bodyTorques(tc.mm, r(:, 1), 'GravityGradient', true, 'Magnetic', true, 'B_body', B(:, 1), 'Dipole_Am2', [0.1; 0.2; 0.3]));
+            q = tc.speedRatio(@() NonGravForces.kernel.bodyTorques(tc.mm, r, 'GravityGradient', true, 'Magnetic', true, 'Bbody_T', B, 'Dipole_Am2', [0.1; 0.2; 0.3]), ...
+                @() NonGravForces.kernel.bodyTorques(tc.mm, r(:, 1), 'GravityGradient', true, 'Magnetic', true, 'Bbody_T', B(:, 1), 'Dipole_Am2', [0.1; 0.2; 0.3]));
             tc.verifyBoundAndRecord("bodyTorques: K = 1e4 vs one epoch, time ratio", q, 60, "-", "budget 3x the expected ~20; 5 repeats, median");
+        end
+    end
+
+    % ===================================================================== contract: deprecated option names
+    methods (Test, TestTags = {'contract'})
+        % Each renamed option (readability review 2026-12-05, A-003/A-004/A-011) keeps its old name for
+        % one MAJOR: the old name warns <unit>:deprecatedName once, gives the bitwise result of the new
+        % one, and is refused together with the new name (inputAlias).
+        function accommodationDeprecatedRelativeSpeed(tc)
+            [~, sp, T] = tc.gas(3);
+            f = @(varargin) NonGravForces.kernel.accommodation("sesam", sp, T, varargin{:});
+            [aNew, iNew] = f('RelativeSpeed_m_s', 7600);
+            [aOld, iOld] = tc.verifyWarning(@() f('RelativeSpeed_ms', 7600), 'NonGravForces:accommodation:deprecatedName');
+            tc.verifyEqual(aOld, aNew, 'old and new name give the same coefficient, bitwise');
+            tc.verifyEqual(rmfield(iOld, 'provenance'), rmfield(iNew, 'provenance'));
+            tc.verifyErrorId(@() f('RelativeSpeed_m_s', 7600, 'RelativeSpeed_ms', 7600), 'NonGravForces:accommodation:inputAlias');
+        end
+        function partialsDeprecatedRho(tc)
+            [rho, sp, T] = tc.gas(3); vb = 7600 * [1 1 1; 0.02 0.05 0.1; 0 0.01 -0.01];
+            base = {'Species', sp, 'T_K', T, 'VrelBody_m_s', vb, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            p = @(varargin) NonGravForces.kernel.partials("drag", "speed", tc.mm, base{:}, varargin{:});
+            dOld = tc.verifyWarning(@() p('Rho', rho), 'NonGravForces:partials:deprecatedName');
+            tc.verifyEqual(dOld, p('Rho_kg_m3', rho), 'old and new name give the same derivative, bitwise');
+            tc.verifyErrorId(@() p('Rho', rho, 'Rho_kg_m3', rho), 'NonGravForces:partials:inputAlias');
+        end
+        function partialsDeprecatedVrelBody(tc)
+            [rho, sp, T] = tc.gas(3); vb = 7600 * [1 1 1; 0.02 0.05 0.1; 0 0.01 -0.01];
+            base = {'Rho_kg_m3', rho, 'Species', sp, 'T_K', T, 'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
+            p = @(varargin) NonGravForces.kernel.partials("drag", "alpha", tc.mm, base{:}, varargin{:});
+            dOld = tc.verifyWarning(@() p('Vrel_body', vb), 'NonGravForces:partials:deprecatedName');
+            tc.verifyEqual(dOld, p('VrelBody_m_s', vb), 'old and new name give the same derivative, bitwise');
+            tc.verifyErrorId(@() p('Vrel_body', vb, 'VrelBody_m_s', vb), 'NonGravForces:partials:inputAlias');
+        end
+        function partialsDeprecatedRadShadow(tc)
+            d = randn(3, 2, 4); d = d ./ vecnorm(d, 2, 1);
+            src = struct('dir', d, 'P', 1e-6 * rand(2, 4), 'band', ["vis" "ir"]);
+            f = rand(tc.mm.n, 4, 2);
+            p = @(varargin) NonGravForces.kernel.partials("radiation", "pressureScale", tc.mm, 'Sources', src, varargin{:});
+            dOld = tc.verifyWarning(@() p('RadShadow', f), 'NonGravForces:partials:deprecatedName');
+            tc.verifyEqual(dOld, p('RadiationShadow', f), 'old and new name give the same derivative, bitwise');
+            tc.verifyErrorId(@() p('RadShadow', f, 'RadiationShadow', f), 'NonGravForces:partials:inputAlias');
+        end
+        function partialsDeprecatedTemperature(tc)
+            Tp = 250 + 50 * rand(tc.mm.n, 3);
+            p = @(varargin) NonGravForces.kernel.partials("thermal", "temperature", tc.mm, varargin{:});
+            dOld = tc.verifyWarning(@() p('Temperature_K', Tp), 'NonGravForces:partials:deprecatedName');
+            tc.verifyEqual(dOld, p('Tpanel_K', Tp), 'old and new name give the same derivative, bitwise');
+            tc.verifyErrorId(@() p('Temperature_K', Tp, 'Tpanel_K', Tp), 'NonGravForces:partials:inputAlias');
+        end
+        function bodyTorquesDeprecatedBbody(tc)
+            r = 6.9e6 * [1 0 0.1; 0 1 0.2; 0.1 0 1]; B = 3e-5 * rand(3, 3);
+            t = @(varargin) NonGravForces.kernel.bodyTorques(tc.mm, r, 'Magnetic', true, 'Dipole_Am2', [0.1; 0.2; 0.3], varargin{:});
+            tOld = tc.verifyWarning(@() t('B_body', B), 'NonGravForces:bodyTorques:deprecatedName');
+            tc.verifyEqual(tOld, t('Bbody_T', B), 'old and new name give the same torque, bitwise');
+            tc.verifyErrorId(@() t('B_body', B, 'Bbody_T', B), 'NonGravForces:bodyTorques:inputAlias');
+        end
+        function assembleDeprecatedCentreOfMass(tc)
+            Fk = randn(3, tc.mm.n, 4); rcm = [0.1; -0.2; 0.3];
+            a = @(varargin) NonGravForces.kernel.assemble(Fk, tc.mm, varargin{:});
+            [~, tauOld] = tc.verifyWarning(@() a('CentreOfMass', rcm), 'NonGravForces:assemble:deprecatedName');
+            [~, tauNew] = a('CentreOfMass_m', rcm);
+            tc.verifyEqual(tauOld, tauNew, 'old and new name give the same torque, bitwise');
+            tc.verifyErrorId(@() a('CentreOfMass', rcm, 'CentreOfMass_m', rcm), 'NonGravForces:assemble:inputAlias');
         end
     end
 end
