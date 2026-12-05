@@ -945,7 +945,7 @@ Radiation pressure is the second largest non-gravitational force on GRACE-FO, an
 
 \textbf{Requirements:} none - every file this tutorial reads is committed in \texttt{data/}, the CERES excerpt and the IGRF-14 coefficients included. Run time: well under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:39 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial04Radiation.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:11 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Thirty minutes of orbit with a shadow entry}
 
@@ -1024,7 +1024,7 @@ legend(models, 'Location', 'southwest'), title('Shadow entry of GRACE-C: three m
 model           nu < 0.99    nu < 0.01   penumbra
 cylindrical         750 s        750 s        0 s
 conical             742 s        758 s       16 s
-solaarsCF           713 s        768 s       55 s
+solaarsCF           713 s        769 s       56 s
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial04Radiation/cell04_fig1.png}\end{center}
@@ -2386,7 +2386,7 @@ An electrostatic accelerometer does not report the non-gravitational acceleratio
 
 \textbf{Requirements:} none - the real data are the committed excerpts in \texttt{data/}; the synthetic pair is generated. timeSeriesPreparation and lsqvce must be installed (Tutorial 1, Step 1). Run time: one to two minutes.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-04 06:50 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial09Calibration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:12 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - A planted truth: app.syntheticPair}
 
@@ -2458,9 +2458,9 @@ Warning: checkAlignment: lin_accl_y (11.48 s): lag above the 1 s threshold; noth
 stages run: mask, crn, align, qc, fill
 rows fitted per axis: [21216 21216 21216] of 21600
 axis       truth   estimate   boot sigma  error/sig
-S_11     0.96000    0.95980     2.25e-04       0.90
-S_22     0.98000    0.95600     7.92e-03       3.03
-S_33     0.95000    0.94989     9.45e-05       1.11
+S_11     0.96000    0.95980     3.22e-04       0.63
+S_22     0.98000    0.95600     1.05e-02       2.29
+S_33     0.95000    0.94989     1.66e-04       0.64
 \end{lstlisting}
 
 \subsection*{Step 3 - Bootstrap against formal sigma, inflation and the EIV bound}
@@ -2480,9 +2480,9 @@ fprintf('noise model %s, %d replicates; gates: %s (condition numbers %s)\n', u.n
 
 \begin{lstlisting}[style=tutout]
 axis        formal    bootstrap  inflation   EIV lambda    resid RMS
-1         1.18e-05     2.25e-04       19.1     0.999997    1.013e-10
-2         4.73e-04     7.92e-03       16.7     0.994948    5.086e-10
-3         1.25e-05     9.45e-05        7.6     0.999996    6.311e-11
+1         1.18e-05     3.22e-04       27.3     0.999997    1.013e-10
+2         4.73e-04     1.05e-02       22.2     0.994828    5.086e-10
+3         1.25e-05     1.66e-04       13.3     0.999996    6.311e-11
 noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [9.06 3.8 3.77])
 \end{lstlisting}
 
@@ -2504,21 +2504,21 @@ bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [
     parameter       value         sigma
     _________    ___________    __________
 
-     "S_11"           0.9598    0.00022527
-     "S_21"                0             0
-     "S_31"                0             0
-     "S_12"                0             0
-     "S_22"            0.956     0.0079179
-     "S_32"                0             0
-     "S_13"                0             0
-     "S_23"                0             0
-     "S_33"          0.94989    9.4498e-05
-     "b_x_1"      2.0003e-07    4.7026e-11
-     "b_x_2"      3.8352e-10    1.6224e-10
-     "b_y_1"     -1.0006e-07    1.2921e-10
-     "b_y_2"        5.27e-10    8.8382e-10
-     "b_z_1"      5.0005e-08    7.4178e-12
-     "b_z_2"     -5.3349e-10    4.6121e-11
+     "S_11"           0.9598    0.00032164
+     "S_21"                0           NaN
+     "S_31"                0           NaN
+     "S_12"                0           NaN
+     "S_22"            0.956      0.010486
+     "S_32"                0           NaN
+     "S_13"                0           NaN
+     "S_23"                0           NaN
+     "S_33"          0.94989    0.00016558
+     "b_x_1"      2.0003e-07    1.4345e-10
+     "b_x_2"      3.8352e-10    7.9683e-10
+     "b_y_1"     -1.0006e-07    2.4114e-10
+     "b_y_2"        5.27e-10    1.9208e-09
+     "b_z_1"      5.0005e-08    6.7183e-12
+     "b_z_2"     -5.3349e-10    5.2443e-11
 \end{lstlisting}
 
 \subsection*{Step 5 - apply and invert}
@@ -2656,18 +2656,19 @@ legend(["ACT1B" "b + S H a (fitted)"], 'Location', 'southoutside')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the
+1 s threshold; nothing was shifted.
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
-S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
+S_xx 1.0373 +- 0.0634, S_zz 0.8029 +- 0.0392 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
 residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
 attribution per axis: resolved / resolved / resolved
-                     x           y            z
-                 _________    ________    _________
+                    x           y            z
+                 ________    ________    _________
 
-    drag           -1.4072     -7.3781       6.2684
-    radiation    -0.062551    0.091673    0.0096387
-    thermal         2.0772    -0.47286    -0.061208
+    drag          -1.4073     -7.3827       6.2293
+    radiation    -0.06264    0.091608     0.009564
+    thermal        2.0789     -0.4724    -0.060261
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial09Calibration/cell10_fig1.png}\end{center}
@@ -2687,9 +2688,10 @@ fprintf('white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n', calR.scale(1, 1), 
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted.
-noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
-white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
+Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s), lin_accl_z (-12.15 s): lag above the
+1 s threshold; nothing was shifted.
+noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8029 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8029
 \end{lstlisting}
 
 \clearpage\phantomsection
@@ -3148,7 +3150,7 @@ NonGravForces computes forces; it does not integrate orbits. An integrator - her
 
 \textbf{Requirements:} none - every file read is committed in \texttt{data/}. gjToolbox must be installed (\texttt{gjToolboxSetup}) with its native stepping kernel built (\texttt{buildtool mex} in odeSuite), and NonGravForces' MEX target ``rhs'' must be built (\texttt{NonGravForces.buildMex}); the gate's \texttt{ciGate} builds both. Run time: under a minute.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 08:12 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial12OrbitIntegration.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:15 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - Check the integrator and the native evaluator}
 
@@ -3252,14 +3254,14 @@ src.release();
 
 \begin{lstlisting}[style=tutout]
  t [s]       node    |a| [m/s^2]    rel. diff
-   120          1     2.6080e-08     6.70e-16
-   150          0     2.5596e-08     1.16e-05
-   180          1     2.5551e-08     5.62e-16
-   240          1     2.5811e-08     0.00e+00
-   300          1     2.6209e-08     6.54e-16
-   360          1     2.6636e-08     4.35e-16
-   390          0     2.6962e-08     6.17e-06
-   420          1     2.7288e-08     8.94e-16
+   120          1     2.6080e-08     6.61e-16
+   150          0     2.5596e-08     6.84e-12
+   180          1     2.5550e-08     6.99e-16
+   240          1     2.5811e-08     1.25e-16
+   300          1     2.6209e-08     7.69e-16
+   360          1     2.6636e-08     3.98e-16
+   390          0     2.6962e-08     9.56e-12
+   420          1     2.7289e-08     7.79e-16
 native diagnostics at t = 180 s: rho 1.742e-14 kg/m^3 (scale 0.408), shadow factor 1.00, mass 601.214 kg
 \end{lstlisting}
 
@@ -3286,7 +3288,7 @@ srcN.release(); srcM.release();
 
 \begin{lstlisting}[style=tutout]
 native vs MATLAB path at t = 180 s: relative difference 6.18e-16
-one state: native 0.467 ms, MATLAB 28.964 ms (ratio 0.016, this host)
+one state: native 0.462 ms, MATLAB 27.687 ms (ratio 0.017, this host)
 \end{lstlisting}
 
 \subsection*{Step 6 - Propagate five minutes with both bindings}
@@ -3321,7 +3323,7 @@ one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model that knows where its own
 discontinuities are should declare them as breakpoints; a multistep method silently loses its order across
 one it did not know about.
-vectorized: 61 nodes, 163 force evaluations, 5.37 s
+vectorized: 61 nodes, 163 force evaluations, 5.69 s
 native:     61 nodes, 163 force evaluations, 0.43 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
@@ -3355,7 +3357,7 @@ xlabel('t (s from the run epoch)'), ylabel('relative difference')
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-native vs Model.accel along the arc: worst 1.01e-15 at table nodes, 8.12e-12 between them
+native vs Model.accel along the arc: worst 2.06e-15 at table nodes, 8.12e-12 between them
 \end{lstlisting}
 
 \begin{center}\includegraphics[width=0.92\linewidth]{tutorials/ngfTutorial12OrbitIntegration/cell08_fig1.png}\end{center}
@@ -3376,7 +3378,7 @@ The physics core of NonGravForces returns TRUE dynamics: the non-gravitational a
 
 \textbf{Requirements:} none - the acceleration is the standard Model's along the committed ten minutes of 2020-01-01. Run time: about ten seconds.
 
-\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 0.20.1, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-11-15 06:49 UTC (\texttt{tools/runTutorials.m}).}
+\noindent{\small\itshape Script \texttt{tutorials/ngfTutorial13OtherSensors.m}; the output below was recorded with NonGravForces 1.0.0, MATLAB 26.1.0.3346908 (R2026a) Update 5, 2026-12-05 08:15 UTC (\texttt{tools/runTutorials.m}).}
 
 \subsection*{Step 1 - The true acceleration on a 10 Hz grid}
 
@@ -3466,7 +3468,7 @@ title('An atom interferometer samples once per cycle')
 \begin{lstlisting}[style=tutout]
 299 readings in 5991 samples, dead time 1.0 s per cycle
 mean phase -0.0455 rad = -1.1298e-08 m/s^2; fringe numbers 0 .. 0; wrapped phase in [-0.051, -0.041] rad
-weighted vs sampled a_x at the readings: largest difference 1.103e-10 m/s^2
+weighted vs sampled a_x at the readings: largest difference 8.377e-11 m/s^2
 phase ASD at 1e-3 / 0.1 / 1 Hz: [0.001 0.001 Inf] rad/rtHz (Inf above half the cycle rate, 0.25 Hz)
 \end{lstlisting}
 
@@ -3513,8 +3515,8 @@ fprintf('thruster noise ASD at the same f (x axis): %s m/s^2/rtHz\n', mat2str(nz
 \end{lstlisting}
 
 \begin{lstlisting}[style=tutout]
-settling: 80 samples masked; |S| at f_c = 0.7072 (one section: 1/sqrt(2) = 0.7071)
-RMS of the true a: [1.131e-08 2.259e-08 9.852e-09], of the residual: [5.575e-11 1.372e-11 4.933e-11] m/s^2
+settling: 80 samples masked; |S| at f_c = 0.7071 (one section: 1/sqrt(2) = 0.7071)
+RMS of the true a: [1.131e-08 2.259e-08 9.854e-09], of the residual: [5.574e-11 1.372e-11 4.932e-11] m/s^2
 |S(f)| at 1/rev, 0.01, 0.1, 1 Hz: [0.00177 0.0995 0.707 0.995]
 thruster noise ASD at the same f (x axis): [1e-11 9.95e-12 7.07e-12 9.95e-13] m/s^2/rtHz
 \end{lstlisting}

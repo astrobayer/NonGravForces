@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 9 - Calibrating the accelerometer: bias and scale</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-04">
+<meta name="DC.date" content="2026-12-05">
 <meta name="DC.source" content="ngfTutorial09Calibration.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -193,9 +193,9 @@ nothing was shifted.
 stages run: mask, crn, align, qc, fill
 rows fitted per axis: [21216 21216 21216] of 21600
 axis       truth   estimate   boot sigma  error/sig
-S_11     0.96000    0.95980     2.25e-04       0.90
-S_22     0.98000    0.95600     7.92e-03       3.03
-S_33     0.95000    0.94989     9.45e-05       1.11
+S_11     0.96000    0.95980     3.22e-04       0.63
+S_22     0.98000    0.95600     1.05e-02       2.29
+S_33     0.95000    0.94989     1.66e-04       0.64
 </pre>
 <h2 id="3">Step 3 - Bootstrap against formal sigma, inflation and the EIV bound</h2>
 <p>The least-squares solve gives FORMAL sigmas, which assume white noise. A CRN-filtered residual is anything but white - it is band-limited at 0.035 Hz - so the formal sigmas are far too small. With 'NBoot' &gt; 0 the estimator therefore refits moving-block bootstrap replicates of the residual, and the covariance the Calibration carries is the BOOTSTRAP one; <tt>uncertainty.inflation</tt> is the ratio bootstrap / formal. The second check is the errors-in-variables bound: the model a is itself uncertain, which attenuates a regression scale towards zero by a factor lambda. <tt>uncertainty.eiv.lambda</tt> is a lower bound on that factor (computed with the residual variance as an upper bound on the model error), and <tt>eiv.scaleBiasBound</tt> = 1 - lambda the worst-case relative bias of the scale. It is a bound, not a correction. The gates report the observability checks the fit passed.</p>
@@ -209,9 +209,9 @@ fprintf(<span class="string">'noise model %s, %d replicates; gates: %s (conditio
     strjoin(cal.gates.verdict, <span class="string">' / '</span>), mat2str(cal.gates.cond, 3));
 </pre>
 <pre class="codeoutput">axis        formal    bootstrap  inflation   EIV lambda    resid RMS
-1         1.18e-05     2.25e-04       19.1     0.999997    1.013e-10
-2         4.73e-04     7.92e-03       16.7     0.994948    5.086e-10
-3         1.25e-05     9.45e-05        7.6     0.999996    6.311e-11
+1         1.18e-05     3.22e-04       27.3     0.999997    1.013e-10
+2         4.73e-04     1.05e-02       22.2     0.994828    5.086e-10
+3         1.25e-05     1.66e-04       13.3     0.999996    6.311e-11
 noise model white, 50 replicates; gates: pass / pass / pass (condition numbers [9.06 3.8 3.77])
 </pre>
 <h2 id="4">Step 4 - The Calibration object: scale and bias curve</h2>
@@ -228,21 +228,21 @@ bias at the first epoch: estimate [2.0003e-07 -1.0006e-07 5.0005e-08], planted [
     parameter       value         sigma   
     _________    ___________    __________
 
-     "S_11"           0.9598    0.00022527
-     "S_21"                0             0
-     "S_31"                0             0
-     "S_12"                0             0
-     "S_22"            0.956     0.0079179
-     "S_32"                0             0
-     "S_13"                0             0
-     "S_23"                0             0
-     "S_33"          0.94989    9.4498e-05
-     "b_x_1"      2.0003e-07    4.7026e-11
-     "b_x_2"      3.8352e-10    1.6224e-10
-     "b_y_1"     -1.0006e-07    1.2921e-10
-     "b_y_2"        5.27e-10    8.8382e-10
-     "b_z_1"      5.0005e-08    7.4178e-12
-     "b_z_2"     -5.3349e-10    4.6121e-11
+     "S_11"           0.9598    0.00032164
+     "S_21"                0           NaN
+     "S_31"                0           NaN
+     "S_12"                0           NaN
+     "S_22"            0.956      0.010486
+     "S_32"                0           NaN
+     "S_13"                0           NaN
+     "S_23"                0           NaN
+     "S_33"          0.94989    0.00016558
+     "b_x_1"      2.0003e-07    1.4345e-10
+     "b_x_2"      3.8352e-10    7.9683e-10
+     "b_y_1"     -1.0006e-07    2.4114e-10
+     "b_y_2"        5.27e-10    1.9208e-09
+     "b_z_1"      5.0005e-08    6.7183e-12
+     "b_z_2"     -5.3349e-10    5.2443e-11
 
 </pre>
 <h2 id="5">Step 5 - apply and invert</h2>
@@ -349,18 +349,18 @@ xlabel(<span class="string">'seconds since 2020-01-01 00:00 GPS'</span>)
 legend([<span class="string">"ACT1B"</span> <span class="string">"b + S H a (fitted)"</span>], <span class="string">'Location'</span>, <span class="string">'southoutside'</span>)
 </pre>
 <pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
-lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted. 
+lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was shifted. 
 samples with zero weight after the stages (filter edges, firings, QC): 571 of 1800
-S_xx 1.0374 +- 0.0505, S_zz 0.8030 +- 0.0727 (bootstrap), S_yy held at 1.0
+S_xx 1.0373 +- 0.0634, S_zz 0.8029 +- 0.0392 (bootstrap), S_yy held at 1.0
 bias at the first epoch [-3.042e-07 -1.128e-05 -1.617e-07] m/s^2
 residual RMS [8.182e-10 1.285e-09 1.074e-09] m/s^2
 attribution per axis: resolved / resolved / resolved
-                     x           y            z    
-                 _________    ________    _________
+                    x           y            z    
+                 ________    ________    _________
 
-    drag           -1.4072     -7.3781       6.2684
-    radiation    -0.062551    0.091673    0.0096387
-    thermal         2.0772    -0.47286    -0.061208
+    drag          -1.4073     -7.3827       6.2293
+    radiation    -0.06264    0.091608     0.009564
+    thermal        2.0789     -0.4724    -0.060261
 
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial09Calibration_04.png" alt=""> <h2 id="10">Step 10 - A declared noise law</h2>
@@ -374,9 +374,9 @@ fprintf(<span class="string">'noise %s: S_xx %.4f (formal sigma %.2e), S_zz %.4f
 fprintf(<span class="string">'white + bootstrap (Step 9): S_xx %.4f, S_zz %.4f\n'</span>, calR.scale(1, 1), calR.scale(3, 3));
 </pre>
 <pre class="codeoutput">Warning: checkAlignment: lin_accl_x (-12.11 s), lin_accl_y (-12.05 s),
-lin_accl_z (-12.16 s): lag above the 1 s threshold; nothing was shifted. 
-noise declared arma: S_xx 1.0371 (formal sigma 7.78e-03), S_zz 0.8030 (formal sigma 6.57e-03)
-white + bootstrap (Step 9): S_xx 1.0374, S_zz 0.8030
+lin_accl_z (-12.15 s): lag above the 1 s threshold; nothing was shifted. 
+noise declared arma: S_xx 1.0370 (formal sigma 7.78e-03), S_zz 0.8029 (formal sigma 6.57e-03)
+white + bootstrap (Step 9): S_xx 1.0373, S_zz 0.8029
 </pre>
 <p class="footer">
 <br>
