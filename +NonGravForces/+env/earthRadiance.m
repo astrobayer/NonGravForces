@@ -2,6 +2,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %EARTHRADIANCE Earth albedo and longwave emission on a cap of tiles around the sub-satellite point (Knocke or CERES), or as a point source.
 %
 %   tiles = NonGravForces.env.earthRadiance("knocke", epoch, [12 24], r)
+%   tiles = NonGravForces.env.earthRadiance("knocke", epoch, [12 24], r, 'RotationItrsToGcrs', R)
 %   tiles = NonGravForces.env.earthRadiance("ceres", epoch, [24 48], r, 'Ceres', cer, 'RotationItrsToGcrs', R)
 %   tiles = NonGravForces.env.earthRadiance("pointSource", epoch, [], r)
 %   tiles = NonGravForces.env.earthRadiance("ceresClimatology", epoch, [24 48], r, 'Climatology', clm, 'RotationItrsToGcrs', R)
@@ -22,8 +23,13 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %           a0 = 0.34, a1 = 0.10, a2 = 0.29, e0 = 0.68, e1 = -0.07, e2 = -0.18,
 %           w = 2 pi / 365.25 d, t0 = 22 DECEMBER (1981-12-22 00:00 UTC here;
 %           the C.1 pitfall was a toolbox that counted from 1 January). phi is
-%           the geocentric latitude of the tile centre in the frame of r (the
-%           GCRS): the model is zonal, so no Earth rotation and no EOP enter.
+%           the GEOCENTRIC latitude of the tile centre (the model's own, from
+%           Nimbus-7's Earth-fixed zones). With 'RotationItrsToGcrs' it is measured
+%           from the Earth's pole, sin(phi) = (R' n)_3, the ITRS z component of the
+%           tile normal; that is what Model passes. Without it phi is measured from
+%           the z axis of the frame of r (the GCRS z axis for a GCRS position, 0.109
+%           deg from the Earth's pole in 2020; see ACCURACY). The model is zonal, so
+%           the Earth's rotation angle itself does not enter.
 %   pointSource  the whole Earth as one Lambertian sphere with a0 and e0; no
 %           tiles (radiationSources applies the far-field phase law).
 %   ceres   the measured monthly CERES EBAF fluxes of io.importCERES on the same
@@ -89,7 +95,9 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   Climatology         1x1    struct  -      .albedo and .longwave, each an io.importGroopsGrid result;
 %                                             required by "ceresClimatology", refused by the others
 %   RotationItrsToGcrs  3x3xK  double  -      ITRS->GCRS rotation at the epochs; required by both gridded
-%                                             backends, refused by knocke and pointSource
+%                                             backends, optional for knocke (the latitude is then measured
+%                                             from the Earth's pole; default: from the z axis of the frame
+%                                             of r), refused by pointSource
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -97,7 +105,9 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   tiles    1x1   struct  -      .backend, .grid, .radius_m, .M (tiles, 0 for
 %                                 pointSource), .n (3xMxK unit normals of the
 %                                 tile centres, GCRS), .area_m2 (MxK), .lat_rad
-%                                 (MxK geocentric latitude of the centres, GCRS;
+%                                 (MxK geocentric latitude of the centres the albedo and
+%                                 emissivity were evaluated at: knocke from the ITRS pole
+%                                 with 'RotationItrsToGcrs', else from the z axis of r's frame;
 %                                 for ceres the ITRS geodetic latitude the grid was read at,
 %                                 for ceresClimatology the ITRS geocentric one),
 %                                 .capAngle_rad (1xK), .albedo (MxK; 1xK for
@@ -116,7 +126,16 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   Knocke's zonal fit to Nimbus-7 data is itself good to a few percent of the
 %   flux (~0.2 nm/s^2 in acceleration, HANDOVER C.3). Tile values are the
 %   formula at the tile-centre latitude (exact to eps; tested against an
-%   independent restatement of Table 1). Tile areas are exact spherical
+%   independent restatement of Table 1). THE LATITUDE'S POLE: the GCRS z axis is
+%   0.10943 deg from the ITRS pole on 2020-01-01 (precession-nutation since J2000,
+%   measured from referenceSystem.rotationItrsToGcrs). Measuring phi from it instead
+%   of the Earth's pole (knocke without 'RotationItrsToGcrs') moves the tile latitudes
+%   by up to 0.109 deg, the albedo by up to 7.0e-4 (RMS 5.5e-4) and the emissivity by up
+%   to 4.2e-4 (RMS 3.3e-4) on the reference day's [12 24] caps (600 epochs of the
+%   2020-01-01 GRACE-C excerpt, measured 2026-12-05; S-06 of the numerics review), and
+%   Model.accel's standard preset (unscaled density, same excerpt) by up to 5.9e-12 m/s^2 on
+%   body z (RMS 4.9e-12, nearly constant over the 10 min; x and y below 4e-13), of which
+%   3.9e-12 is the radiation and 2.0e-12 the thermal recoil of the Earth heating. Tile areas are exact spherical
 %   ring-sector areas (they sum to the cap area to eps). The tiling error of
 %   the integrated flux is measured in radiationSources' convergence test
 %   against tools/pyxcheck/knocke_check.py (0.25 deg global integration) and
@@ -155,8 +174,9 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   NonGravForces:earthRadiance:inputRange       |r| <= R (inside the Earth, or below the reference level
 %                                                of ceres or ceresClimatology)
 %   NonGravForces:earthRadiance:inputCeres       ceres without a usable 'Ceres' or 'RotationItrsToGcrs',
-%                                                'Ceres' given to another backend, or
-%                                                'RotationItrsToGcrs' given to knocke or pointSource
+%                                                'Ceres' given to another backend,
+%                                                'RotationItrsToGcrs' given to pointSource, or
+%                                                knocke's 'RotationItrsToGcrs' not a finite real 3x3xK
 %   NonGravForces:earthRadiance:dataRange        an epoch outside the months the 'Ceres' struct holds,
 %                                                or outside the nodes of the 'Climatology' grids
 %   referenceSystem:*                            propagated unwrapped
@@ -200,9 +220,14 @@ end
 if any(~isfinite(r(:)))
     NonGravForces.fail(unit, "numericNaN", "r contains NaN/Inf -> screen the positions");
 end
-gridded = backend == "ceres" || backend == "ceresClimatology";
-if ~gridded && ~isempty(nv.RotationItrsToGcrs)
-    NonGravForces.fail(unit, "inputCeres", "'RotationItrsToGcrs' belongs to the gridded backends -> remove it, or choose ceres or ceresClimatology");
+if backend == "pointSource" && ~isempty(nv.RotationItrsToGcrs)
+    NonGravForces.fail(unit, "inputCeres", "'RotationItrsToGcrs' is read by knocke, ceres and ceresClimatology, not by pointSource -> remove it, or choose a tiled backend");
+end
+if backend == "knocke" && ~isempty(nv.RotationItrsToGcrs)
+    Rk = nv.RotationItrsToGcrs;
+    if ~(isnumeric(Rk) && isreal(Rk) && isequal(size(Rk, 1:3), [3 3 K]) && ndims(Rk) <= 3 && all(isfinite(Rk(:))))
+        NonGravForces.fail(unit, "inputCeres", "knocke's 'RotationItrsToGcrs' must be a finite real 3x3x%d -> pass referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop), or omit it to measure the latitude from the z axis of the frame of r", K);
+    end
 end
 if backend ~= "ceres" && ~isempty(nv.Ceres)
     NonGravForces.fail(unit, "inputCeres", "'Ceres' belongs to backend ceres -> remove it, or choose ceres");
@@ -266,7 +291,15 @@ switch backend
         tiles.grid = grid; tiles.M = M;
         tiles.n = n;
         tiles.area_m2 = reshape(repmat(reshape(ringArea, nR, 1, K), 1, nS, 1), M, K);
-        x = reshape(n(3, :, :), M, K);                                    % sin(latitude) of each tile centre
+        if backend == "knocke" && ~isempty(nv.RotationItrsToGcrs)
+            % sin(latitude) from the EARTH'S pole: the ITRS z component of each tile centre,
+            % (R' n)_3 = R13 n1 + R23 n2 + R33 n3, in mex/ngfRhs.c's mul33t association order.
+            % The GCRS z axis is 0.109 deg from it in 2020 (precession-nutation since J2000).
+            Rp = nv.RotationItrsToGcrs;
+            x = reshape((Rp(1, 3, :) .* n(1, :, :) + Rp(2, 3, :) .* n(2, :, :)) + Rp(3, 3, :) .* n(3, :, :), M, K);
+        else
+            x = reshape(n(3, :, :), M, K);                                % sin(latitude) in the frame of r
+        end
         tiles.lat_rad = asin(max(-1, min(1, x)));
         tiles.exitanceLw_W_m2 = [];
         if backend == "knocke"
