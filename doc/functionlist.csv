@@ -1,13 +1,14 @@
 package,name,kind,level,wp,status,h1
-NonGravForces,Model,class,L5,WP-14,done,Single point of access: accel | torque | series | partials | budget
+NonGravForces,Model,class,L5,WP-14,done,Single point of access: accel | torque | evaluate | series | partials | budget
 NonGravForces,Options,class,L0,WP-00,done,Validated option set with fidelity presets
 NonGravForces,const,function,L0,WP-00,done,Constants owned by the toolbox
 NonGravForces,toolboxVersion,function,L0,WP-00,done,Semantic version (single authority)
 NonGravForces,dependencyReport,function,L0,WP-01,done,Presence and version of the ecosystem toolboxes
 NonGravForces,fail,function,L0,WP-00,done,Uniform error raising with identifier taxonomy and correction hints
 NonGravForces,provenance,function,L0,WP-00,done,Metadata record that travels with every result
-NonGravForces,buildMex,function,L0,WP-05b,done,Build the MEX gateways in mex/ (msis kernel; never committed) or report their state
-NonGravForces,fetchCatalog,function,L0,WP-I1,done,Every product the toolbox reads: where to download it; which files; the folder below the pool; whether it is there
+NonGravForces,buildMex,function,L0,WP-05b,done,Build the MEX gateways in mex/ (nrlmsise00 nrlmsis21 hwm14 dtm2020 rhs kernel; never committed) or report their state
+NonGravForces,dataCatalog,function,L0,WP-I1,done,Every product the toolbox reads: where to download it; which files; the folder below the pool; whether it is there
+NonGravForces,fetchCatalog,function,L0,WP-I1,deprecated,Deprecated since 1.1.0: forwards to dataCatalog (its old name)
 NonGravForces,dataPool,function,L0,WP-I2,done,The data-pool root: the explicit argument; else DATAPOOL; else the preference astrobayer/dataPool; else a refusal
 NonGravForces,downloadData,function,L0,WP-I3,done,Download the products the toolbox reads into the data pool: model sources; reference data; observations (the one unit that reaches the network)
 io,readACC1B,function,L1,WP-18,done,ACC1B/ACT1B/ACH1B reader over gracefoReading (3xK SRF accelerations + aux)

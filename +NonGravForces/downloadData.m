@@ -7,15 +7,12 @@ function info = downloadData(options)
 %   info = NonGravForces.downloadData('Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
 %       'FetchGroops', "never", 'FetchPool', "never")
 %
-%   THE ONE FUNCTION OF NonGravForces THAT USES THE NETWORK (owner, 2026-12-01: "Move the old
-%   download options to a function downloadData. Don't make it part of the setup"). It carries the
-%   download options setupNonGravForces had until 0.22 (FetchMsis, Models, FetchData, FetchKernels,
-%   FetchGroops, FetchPool, PoolDays, PoolMonths, SwarmMonths, DensityMonths, Items, Downloader), with
-%   their meanings, and it is called by NOTHING in the toolbox: not setupNonGravForces (which prints
-%   what is missing, NonGravForces.fetchCatalog), not ciGate, not a test (every test injects a
-%   Downloader). The user decides when bytes move, as with referenceSystem.downloadData, whose shape
-%   this function follows. It does not build: after model sources arrive, run NonGravForces.buildMex
-%   (or setupNonGravForces, which builds).
+%   THE ONE FUNCTION OF NonGravForces THAT USES THE NETWORK, and it is called by NOTHING in the
+%   toolbox: not setupNonGravForces (which prints what is missing, NonGravForces.dataCatalog), not
+%   ciGate, not a test (every test injects a Downloader). The user decides when bytes move, as with
+%   referenceSystem.downloadData, whose shape this function follows. It does not build: after model
+%   sources arrive, run NonGravForces.buildMex (or setupNonGravForces, which builds).
+%   Changed 2026-12-01: these options were setupNonGravForces' until 0.22 (FetchModels was FetchMsis).
 %
 %   WITH NO ARGUMENTS it downloads every product at the default extent: the four model sources, the
 %   reference data (SW-All, IGRF-14, the GRACE-FO Level-1B day 2020-01-01 of GRACE-C, CERES EBAF, the
@@ -26,7 +23,7 @@ function info = downloadData(options)
 %   pool are not fetched again).
 %
 %   EVERYTHING GOES TO THE POOL (docs/DATA_POOL.md; owner 2026-11-08 and 2026-11-30): the data into
-%   the product folders of NonGravForces.fetchCatalog, the model sources into <pool>/ModelSources/<id>,
+%   the product folders of NonGravForces.dataCatalog, the model sources into <pool>/ModelSources/<id>,
 %   where NonGravForces.buildMex finds them. WITHOUT A POOL THE CALL REFUSES before any transfer
 %   (NonGravForces:dataPool:dataPoolUnset); nothing is ever written into the toolbox.
 %
@@ -40,7 +37,7 @@ function info = downloadData(options)
 %   archives into the same folder; this unit does not call it.
 %
 %   EVERY FILE IS WRITTEN EXACTLY AS A DOWNLOAD BY HAND GIVES IT (docs/DATA_POOL.md section 2, revision
-%   of 2026-12-01): under its upstream name, in the folder of NonGravForces.fetchCatalog, with the
+%   of 2026-12-01): under its upstream name, in the folder of NonGravForces.dataCatalog, with the
 %   server's sub-folders where the catalogue lists them (HWM14's Check/gfortran.txt; DTM2020's
 %   src/libswamif/, data/ and LICENSE); nothing is unpacked or renamed. NRL's nrlmsis2.1.tar.gz stays a
 %   tarball; NonGravForces.buildMex extracts it into the pool's cache.
@@ -85,13 +82,15 @@ function info = downloadData(options)
 %                                       it (DATAPOOL, then the preference astrobayer/dataPool); none
 %                                       named refuses. Never written into the preference.
 %   Verbose       1x1   logical  -      Print the size, each transfer and the summary (default true).
-%   FetchMsis     1x1   string   -      The model sources: "ifMissing" (default) fetches what is absent
-%                                       from <pool>/ModelSources/<id>, "never" leaves them, "force"
+%   FetchModels   1x1   string   -      The four model sources: "ifMissing" (default) fetches what is
+%                                       absent from <pool>/ModelSources/<id>, "never" leaves them, "force"
 %                                       fetches again.
+%   FetchMsis     1x1   string   -      Deprecated alias of FetchModels (warning
+%                                       NonGravForces:downloadData:deprecatedName; removed in 2.0.0).
 %   Models        1xN   string   -      The model sources considered, any of "nrlmsise00" "nrlmsis21"
-%                                       "hwm14" "dtm2020" (fetchCatalog's ids; its licence column states
+%                                       "hwm14" "dtm2020" (dataCatalog's ids; its licence column states
 %                                       each one's terms); default all four. One left out is never
-%                                       fetched, whatever FetchMsis says, and its record says so.
+%                                       fetched, whatever FetchModels says, and its record says so.
 %   FetchData     1x1   string   -      The same three settings for the reference data: SW-All, IGRF-14,
 %                                       the Level-1B day 2020-01-01 (GNV1B, SCA1B, MAG1B of GRACE-C),
 %                                       CERES EBAF, finals2000A.
@@ -113,9 +112,12 @@ function info = downloadData(options)
 %                                       Default "2020-01".
 %   DensityMonths 1xD   string   -      TOLEOS months (CHAMP, GRACE-A, GRACE-FO 1, whichever flew).
 %                                       Default "2008-01" "2020-01".
-%   Items         1xI   string   -      Download ids to consider (info.catalog.id); default empty = all.
-%                                       An id left out is not fetched and says so when absent; a listed
-%                                       id whose setting is "never" is refused.
+%   Items         1xI   string   -      Ids to consider; default empty = all. A download id
+%                                       (info.catalog.id), or an id of NonGravForces.dataCatalog, which
+%                                       selects every download id serving that product (info.catalog.product:
+%                                       "l1b" is l1b-reference and pool-l1b, "toleos-champ" is toleos). An id
+%                                       left out is not fetched and says so when absent; a listed id whose
+%                                       setting is "never" is refused.
 %   Downloader    1x1   function_handle -  Called as Downloader(url, target, timeout_s); it writes target
 %                                       or raises. Default [] (an https/ftp transfer, 60 s timeout, one
 %                                       retry). It is passed on to referenceSystem.downloadData for EOP
@@ -129,7 +131,7 @@ function info = downloadData(options)
 %   ----  ----  ----    -----  -----------
 %   info  1x1   struct  -      .dataPool (string), .download_MB (double: the upper bound printed first),
 %                              .catalog (table, one row per download id: id, product (the
-%                              NonGravForces.fetchCatalog id), group, setting, parameter, download_MB
+%                              NonGravForces.dataCatalog id), group, setting, parameter, download_MB
 %                              (per item), selected, count (items this selection implies)),
 %                              .plan (.PoolDays, .PoolMonths, .SwarmMonths, .DensityMonths: the
 %                              expanded selection, 1xK string; .Items; .toleos; .today),
@@ -140,28 +142,31 @@ function info = downloadData(options)
 %                              "missing (...)", "incomplete: ..." or "failed: ..."; a failed one names
 %                              its cause and the url to fetch by hand.
 %
+% ACCURACY
+%   Not applicable: a transfer. The size printed first is the per-item download size times the item
+%   count (download_MB measured 2026-11-06 except where marked an estimate, good to a factor of two).
+%
 % ERRORS
 %   NonGravForces:downloadData:inputSyntax        A selection element is not a day, a month, a range or "all".
 %   NonGravForces:downloadData:inputRange         A range ends before it starts.
 %   NonGravForces:downloadData:inputSpan          A date outside the product's published span or after
 %                                                 'Today'; a DensityMonths element no TOLEOS mission flew in.
-%   NonGravForces:downloadData:inputItems         An Items id that is not a download id.
+%   NonGravForces:downloadData:inputItems         An Items id that is neither a download id nor a dataCatalog id.
 %   NonGravForces:downloadData:inputItemsNever    Items selects an id whose setting is "never".
 %   NonGravForces:downloadData:inputModelsItems   Items selects a model source that Models leaves out.
 %   NonGravForces:downloadData:inputDownloader    Downloader is neither [] nor a scalar function handle.
+%   NonGravForces:downloadData:inputFetchModels   Both FetchModels and its old name FetchMsis are given.
 %   NonGravForces:dataPool:dataPoolUnset          No pool is named (raised before any transfer).
 %   Raised inside one transfer and CAUGHT into its record, never out of the call:
 %   NonGravForces:downloadData:dataDownload       A transfer failed twice, or a dependency's download
 %                                                 function is not on the path.
-%   NonGravForces:downloadData:dataFile           A file to hash or an archive to check cannot be opened.
+%   NonGravForces:downloadData:dataFile           A file to hash, an archive to check or a member to write
+%                                                 cannot be opened.
 %
 % WARNINGS
 %   NonGravForces:downloadData:incompleteFetch    At least one record failed or is incomplete; read
 %                                                 info.sources and info.items and run again.
-%
-% ACCURACY
-%   Not applicable: a transfer. The size printed first is the per-item download size times the item
-%   count (download_MB measured 2026-11-06 except where marked an estimate, good to a factor of two).
+%   NonGravForces:downloadData:deprecatedName     FetchMsis was given (use FetchModels).
 %
 % REFERENCES
 %   docs/DATA_POOL.md (sections 4 and 6); THIRD-PARTY-NOTICES.md; referenceSystem.downloadData;
@@ -169,15 +174,15 @@ function info = downloadData(options)
 %
 % EXAMPLE
 %   % what would come, nothing fetched: every setting "never"
-%   info = NonGravForces.downloadData('FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", ...
+%   info = NonGravForces.downloadData('FetchModels', "never", 'FetchData', "never", 'FetchKernels', "never", ...
 %       'FetchGroops', "never", 'FetchPool', "never", 'Verbose', false);
 %   info.catalog(info.catalog.count > 0, ["id" "count" "download_MB"])
 %   % one source over a span
 %   info = NonGravForces.downloadData('Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31");
 %   % the standard preset's density model, then build it
-%   NonGravForces.downloadData('Items', "nrlmsise00"); NonGravForces.buildMex('Target', "msis00");
+%   NonGravForces.downloadData('Items', "nrlmsise00"); NonGravForces.buildMex('Target', "nrlmsise00");
 %
-% See also setupNonGravForces, NonGravForces.fetchCatalog, NonGravForces.dataPool, NonGravForces.buildMex,
+% See also setupNonGravForces, NonGravForces.dataCatalog, NonGravForces.dataPool, NonGravForces.buildMex,
 % referenceSystem.downloadData.
 %
 % KEYWORDS download fetch data pool model sources network
@@ -185,7 +190,9 @@ function info = downloadData(options)
 arguments
     options.DataPool (1,1) string = ""
     options.Verbose (1,1) logical = true
-    options.FetchMsis (1,1) string {mustBeMember(options.FetchMsis, ["ifMissing","never","force"])} = "ifMissing"
+    % FetchModels and its old name FetchMsis have no default: a field exists only when passed (localAliases)
+    options.FetchModels (1,1) string {mustBeMember(options.FetchModels, ["ifMissing","never","force"])}
+    options.FetchMsis (1,1) string {mustBeMember(options.FetchMsis, ["ifMissing","never","force"])}
     options.Models (1,:) string {mustBeMember(options.Models, ["nrlmsise00","nrlmsis21","hwm14","dtm2020"])} = ["nrlmsise00","nrlmsis21","hwm14","dtm2020"]
     options.FetchData (1,1) string {mustBeMember(options.FetchData, ["ifMissing","never","force"])} = "ifMissing"
     options.FetchKernels (1,1) string {mustBeMember(options.FetchKernels, ["ifMissing","never","force"])} = "ifMissing"
@@ -199,7 +206,7 @@ arguments
     options.Downloader = []
     options.Today (1,1) datetime = NaT
 end
-% THE PINS AND URLS LIVE HERE AND IN NonGravForces.fetchCatalog's TEXT, which
+% THE PINS AND URLS LIVE HERE AND IN NonGravForces.dataCatalog's TEXT, which
 % tNgfDownloadData/downloadDataReference compares (R1). Moving a pin is an act with a run behind it.
 % NRLMSISE-00: bc9a2fe is "gtd7: fix output at 32.5 km". No --depth: the server speaks dumb HTTP.
 P.MSIS_URL = "https://git.linta.de/~brodo/nrlmsise-00.git";
@@ -262,18 +269,10 @@ P.ITSG_PRODUCTS = ["attitude" "nonConservativeForces" "reducedDynamicOrbit"];
 P.HAPI = "https://vires.services/hapi/data";
 P.SWARM_SATS = ["A" "B" "C"];
 P.TIMEOUT_S = 60;
-
-dl = options.Downloader;
-if isempty(dl)
-    dl = @localDownload;
-    ownerDl = [];            % referenceSystem.downloadData's own transfer
-elseif isa(dl, 'function_handle') && isscalar(dl)
-    ownerDl = dl;
-else
-    NonGravForces.fail("downloadData", "inputDownloader", ...
-        "Downloader is a %s -> pass [] or a function handle called as Downloader(url, target, timeout_s)", class(dl));
-end
+options = localAliases(options);
+[dl, ownerDl] = localResolveDownloader(options.Downloader);
 % THE SELECTION IS EXPANDED AND CHECKED BEFORE ANY NETWORK ACTION.
+options.Items = localItemIds(options.Items, localRows());
 [catalog, plan] = localPlan(options);
 modes = localModes(catalog, options);
 modeOf = @(id) modes(id);
@@ -286,36 +285,8 @@ info.dataPool = pool;
 info.download_MB = sum(catalog.count(fetching) .* catalog.download_MB(fetching));
 say('NonGravForces.downloadData: this selection downloads up to %.0f MB (%.2f GB) of %d source(s) into %s; files already present are not fetched again\n', ...
     info.download_MB, info.download_MB / 1024, nnz(fetching & catalog.count > 0), pool);
-
-% MODEL SOURCES, into <pool>/ModelSources/<id> (fetchCatalog's folder; buildMex searches it).
-ms = fullfile(pool, "ModelSources");
-msis00 = localFetchMsis(fullfile(ms, "nrlmsise00"), P.MSIS_URL, P.MSIS_COMMIT, modeOf("nrlmsise00"), say);
-msis21 = localFetchArchive("nrlmsis21", fullfile(ms, "nrlmsis21"), "nrlmsis2.1.tar.gz", P.MSIS21_URL, P.MSIS21_SHA256, ...
-    modeOf("nrlmsis21"), "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
-    "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).", dl, P.TIMEOUT_S, say);
-hwm14 = localFetchFiles("hwm14", fullfile(ms, "hwm14"), P.HWM14_FILES, modeOf("hwm14"), dl, P.TIMEOUT_S, say);
-dtm2020 = localFetchFiles("dtm2020", fullfile(ms, "dtm2020"), P.DTM2020_FILES, modeOf("dtm2020"), dl, P.TIMEOUT_S, say);
-if dtm2020.action == "fetched"
-    dtm2020.message = "The DTM software is property of CNES, licensed for academic, non-commercial purposes only; it may not be modified " + ...
-        "or redistributed (ModelSources/dtm2020/LICENSE). Mention CNES's DTM in any publication of results based on it.";
-    say('NonGravForces.downloadData: %s\n', dtm2020.message);
-end
-msis00.id = "nrlmsise00"; msis21.id = "nrlmsis21"; hwm14.id = "hwm14"; dtm2020.id = "dtm2020";
-info.sources = [msis00, msis21, hwm14, dtm2020];
-modelIds = catalog.id(catalog.group == "Model sources")';
-info.models = unique(options.Models, 'stable');
-info.modelsLeftOut = modelIds(~ismember(modelIds, options.Models));
-for s = 1:numel(info.sources)
-    if ismember(info.sources(s).id, info.modelsLeftOut)
-        if startsWith(info.sources(s).action, "missing")
-            info.sources(s).action = "missing (not selected by Models)";
-        end
-        info.sources(s).message = strtrim(info.sources(s).message + " not selected by 'Models': nothing fetched");
-    elseif ~isempty(options.Items) && ~ismember(info.sources(s).id, options.Items) && startsWith(info.sources(s).action, "missing")
-        info.sources(s).action = "missing (not selected by Items)";
-    end
-end
-
+% MODEL SOURCES, into <pool>/ModelSources/<id> (dataCatalog's folder; buildMex searches it).
+[info.sources, info.models, info.modelsLeftOut] = localFetchModelSources(pool, P, catalog, options, modeOf, dl, say);
 % DATA, into the pool's product folders.
 items = localFetchData(pool, P, modeOf, dl, say);
 items = [items, localOwnerEop(pool, modeOf("eop"), NaT, ownerDl, v, "eop")];
@@ -344,24 +315,109 @@ info.items = items;
 info.catalog = catalog;
 info.plan = plan;
 if v
-    for s = 1:numel(info.sources)
-        fprintf('SRC  %-14s %s (%s)\n', info.sources(s).name, info.sources(s).action, info.sources(s).dir);
-    end
-    if ~isempty(info.modelsLeftOut)
-        fprintf('SRC  left out by Models: %s\n', strjoin(info.modelsLeftOut, ", "));
-    end
-    for d = 1:numel(info.items)
-        fprintf('DATA %-14s %s\n', info.items(d).name, info.items(d).action);
-    end
-    if any([info.sources.action] == "fetched")
-        fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex (or setupNonGravForces)\n');
-    end
+    localPrintSummary(info);
 end
 acts = [[info.sources.action], [info.items.action]];
 bad = startsWith(acts, ["failed" "incomplete"]);
 if any(bad)
     warning("NonGravForces:downloadData:incompleteFetch", "%d of %d record(s) failed or are incomplete -> read " + ...
         "info.sources and info.items (each names its cause and its url) and run NonGravForces.downloadData again", nnz(bad), numel(acts));
+end
+end
+
+% ============================================================================ the parts of the main call
+function options = localAliases(options)
+%LOCALALIASES FetchModels, or its old name FetchMsis with one warning; "ifMissing" when neither is given.
+if isfield(options, 'FetchMsis')
+    if isfield(options, 'FetchModels')
+        NonGravForces.fail("downloadData", "inputFetchModels", ...
+            "both 'FetchModels' and its old name 'FetchMsis' are given -> pass 'FetchModels' alone");
+    end
+    warning("NonGravForces:downloadData:deprecatedName", ...
+        "'FetchMsis' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'FetchModels'");
+    options.FetchModels = options.FetchMsis;
+    options = rmfield(options, 'FetchMsis');
+elseif ~isfield(options, 'FetchModels')
+    options.FetchModels = "ifMissing";
+end
+end
+
+function [dl, ownerDl] = localResolveDownloader(dl)
+%LOCALRESOLVEDOWNLOADER The transfer to use, and the one passed on to referenceSystem.downloadData ([] = its own).
+if isempty(dl)
+    dl = @localDownload;
+    ownerDl = [];            % referenceSystem.downloadData's own transfer
+elseif isa(dl, 'function_handle') && isscalar(dl)
+    ownerDl = dl;
+else
+    NonGravForces.fail("downloadData", "inputDownloader", ...
+        "Downloader is a %s -> pass [] or a function handle called as Downloader(url, target, timeout_s)", class(dl));
+end
+end
+
+function ids = localItemIds(ids, T)
+%LOCALITEMIDS Items as download ids: an id of NonGravForces.dataCatalog that is not itself a download id
+%   stands for every download id whose product column names it (unique, in the order given). An id that
+%   is neither is kept, so localPlan refuses it with inputItems.
+out = strings(1, 0);
+for id = ids
+    if any(T.id == id)
+        out(end+1) = id; %#ok<AGROW>
+        continue
+    end
+    serving = T.id(arrayfun(@(p) any(split(p) == id), T.product))';
+    if isempty(serving), serving = id; end
+    out = [out, serving]; %#ok<AGROW>
+end
+ids = unique(out, 'stable');
+if isempty(ids), ids = strings(1, 0); end
+end
+
+function [sources, models, leftOut] = localFetchModelSources(pool, P, catalog, options, modeOf, dl, say)
+%LOCALFETCHMODELSOURCES The four model sources into <pool>/ModelSources/<id>, one record each, marked when
+%   Models or Items leaves one out.
+ms = fullfile(pool, "ModelSources");
+msis00 = localFetchMsis(fullfile(ms, "nrlmsise00"), P.MSIS_URL, P.MSIS_COMMIT, modeOf("nrlmsise00"), say);
+msis21 = localFetchArchive("nrlmsis21", fullfile(ms, "nrlmsis21"), "nrlmsis2.1.tar.gz", P.MSIS21_URL, P.MSIS21_SHA256, ...
+    modeOf("nrlmsis21"), "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
+    "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).", dl, P.TIMEOUT_S, say);
+hwm14 = localFetchFiles("hwm14", fullfile(ms, "hwm14"), P.HWM14_FILES, modeOf("hwm14"), dl, P.TIMEOUT_S, say);
+dtm2020 = localFetchFiles("dtm2020", fullfile(ms, "dtm2020"), P.DTM2020_FILES, modeOf("dtm2020"), dl, P.TIMEOUT_S, say);
+if dtm2020.action == "fetched"
+    dtm2020.message = "The DTM software is property of CNES, licensed for academic, non-commercial purposes only; it may not be modified " + ...
+        "or redistributed (ModelSources/dtm2020/LICENSE). Mention CNES's DTM in any publication of results based on it.";
+    say('NonGravForces.downloadData: %s\n', dtm2020.message);
+end
+msis00.id = "nrlmsise00"; msis21.id = "nrlmsis21"; hwm14.id = "hwm14"; dtm2020.id = "dtm2020";
+sources = [msis00, msis21, hwm14, dtm2020];
+modelIds = catalog.id(catalog.group == "Model sources")';
+models = unique(options.Models, 'stable');
+leftOut = modelIds(~ismember(modelIds, options.Models));
+for s = 1:numel(sources)
+    if ismember(sources(s).id, leftOut)
+        if startsWith(sources(s).action, "missing")
+            sources(s).action = "missing (not selected by Models)";
+        end
+        sources(s).message = strtrim(sources(s).message + " not selected by 'Models': nothing fetched");
+    elseif ~isempty(options.Items) && ~ismember(sources(s).id, options.Items) && startsWith(sources(s).action, "missing")
+        sources(s).action = "missing (not selected by Items)";
+    end
+end
+end
+
+function localPrintSummary(info)
+%LOCALPRINTSUMMARY One line per model source and per data record, then what to do next.
+for s = 1:numel(info.sources)
+    fprintf('SRC  %-14s %s (%s)\n', info.sources(s).name, info.sources(s).action, info.sources(s).dir);
+end
+if ~isempty(info.modelsLeftOut)
+    fprintf('SRC  left out by Models: %s\n', strjoin(info.modelsLeftOut, ", "));
+end
+for d = 1:numel(info.items)
+    fprintf('DATA %-14s %s\n', info.items(d).name, info.items(d).action);
+end
+if any([info.sources.action] == "fetched")
+    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex (or setupNonGravForces)\n');
 end
 end
 
@@ -440,14 +496,14 @@ plan = struct('PoolDays', string(days, 'yyyy-MM-dd'), 'PoolMonths', string(poolM
 end
 
 function T = localRows()
-%LOCALROWS One row per download id. product is the NonGravForces.fetchCatalog id the files belong to
+%LOCALROWS One row per download id. product is the NonGravForces.dataCatalog id the files belong to
 %   (tNgfDownloadData compares the folders); download_MB per item, measured 2026-11-06 unless "estimate".
 r = { ...
 % id                   product                                        group                         setting         parameter                            download_MB
-"nrlmsise00",          "nrlmsise00",                                  "Model sources",              "FetchMsis",    "",                                  0.3;
-"nrlmsis21",           "nrlmsis21",                                   "Model sources",              "FetchMsis",    "",                                  0.3;
-"hwm14",               "hwm14",                                       "Model sources",              "FetchMsis",    "",                                  0.3;
-"dtm2020",             "dtm2020",                                     "Model sources",              "FetchMsis",    "",                                  1;      % estimate
+"nrlmsise00",          "nrlmsise00",                                  "Model sources",              "FetchModels",  "",                                  0.3;
+"nrlmsis21",           "nrlmsis21",                                   "Model sources",              "FetchModels",  "",                                  0.3;
+"hwm14",               "hwm14",                                       "Model sources",              "FetchModels",  "",                                  0.3;
+"dtm2020",             "dtm2020",                                     "Model sources",              "FetchModels",  "",                                  1;      % estimate
 "eop",                 "eop",                                         "Reference data",             "FetchData",    "",                                  3.8;
 "spaceweather",        "spaceweather",                                "Reference data",             "FetchData",    "",                                  2.9;
 "igrf",                "igrf",                                        "Reference data",             "FetchData",    "",                                  0.04;
@@ -489,25 +545,7 @@ for e = strtrim(list)
         end
         continue
     end
-    parts = split(e, "..");
-    if ~(numel(parts) <= 2 && all(matches(parts, pat)))
-        NonGravForces.fail("downloadData", "inputSyntax", ...
-            "%s element ""%s"" is not ""%s"", ""%s..%s"" or ""all"" -> e.g. ""%s""", name, e, fmt, fmt, fmt, string(today, fmt));
-    end
-    % A date that does not round-trip is not a calendar date ("2021-02-29" would roll over to March).
-    try
-        a = datetime(parts(1), 'InputFormat', fmt);
-        b = datetime(parts(end), 'InputFormat', fmt);
-        ok = ~any(isnat([a b])) && string(a, fmt) == parts(1) && string(b, fmt) == parts(end);
-    catch
-        ok = false;
-    end
-    if ~ok
-        NonGravForces.fail("downloadData", "inputSyntax", "%s element ""%s"" is not a calendar date -> correct it", name, e);
-    end
-    if b < a
-        NonGravForces.fail("downloadData", "inputRange", "%s range ""%s"" ends before it starts -> swap its ends", name, e);
-    end
+    [a, b] = localParseElement(e, pat, fmt, name, today);
     first = lower;
     if kind == "month" && ~isnat(first), first = dateshift(first, 'start', 'month'); end
     if (~isnat(first) && a < first) || b > today
@@ -518,6 +556,29 @@ for e = strtrim(list)
     d = [d, localStep(a, b, kind)]; %#ok<AGROW>
 end
 d = unique(d);
+end
+
+function [a, b] = localParseElement(e, pat, fmt, name, today)
+%LOCALPARSEELEMENT The first and last date of one element "x" or "x..y" (x, y in fmt); refuses what is none.
+parts = split(e, "..");
+if ~(numel(parts) <= 2 && all(matches(parts, pat)))
+    NonGravForces.fail("downloadData", "inputSyntax", ...
+        "%s element ""%s"" is not ""%s"", ""%s..%s"" or ""all"" -> e.g. ""%s""", name, e, fmt, fmt, fmt, string(today, fmt));
+end
+% A date that does not round-trip is not a calendar date ("2021-02-29" would roll over to March).
+try
+    a = datetime(parts(1), 'InputFormat', fmt);
+    b = datetime(parts(end), 'InputFormat', fmt);
+    ok = ~any(isnat([a b])) && string(a, fmt) == parts(1) && string(b, fmt) == parts(end);
+catch
+    ok = false;
+end
+if ~ok
+    NonGravForces.fail("downloadData", "inputSyntax", "%s element ""%s"" is not a calendar date -> correct it", name, e);
+end
+if b < a
+    NonGravForces.fail("downloadData", "inputRange", "%s range ""%s"" ends before it starts -> swap its ends", name, e);
+end
 end
 
 function d = localStep(a, b, kind)
@@ -914,7 +975,7 @@ rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', ur
 target = fullfile(dst, file);
 here = isfile(target);
 if mode == "never" || (here && mode ~= "force")
-    if ~here, rec.action = "missing (FetchMsis never)"; end
+    if ~here, rec.action = "missing (FetchModels never)"; end
     return
 end
 say('NonGravForces.downloadData: fetching %s from %s\n', name, url);
@@ -948,7 +1009,7 @@ function rec = localFetchFiles(name, dst, files, mode, dl, timeout, say)
 rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', strjoin([files.url], " "), 'message', "");
 here = all(arrayfun(@(f) isfile(fullfile(dst, f.name)), files));
 if mode == "never" || (here && mode ~= "force")
-    if ~here, rec.action = "missing (FetchMsis never)"; end
+    if ~here, rec.action = "missing (FetchModels never)"; end
     return
 end
 say('NonGravForces.downloadData: fetching %s (%d files)\n', name, numel(files));
@@ -982,7 +1043,7 @@ function m = localFetchMsis(dst, url, commit, mode, say)
 m = struct('name', "nrlmsise00", 'action', "present", 'dir', string(dst), 'source', url + " @ " + commit, 'message', "");
 here = isfile(fullfile(dst, 'nrlmsise-00.c'));
 if mode == "never" || (here && mode ~= "force")
-    if ~here, m.action = "missing (FetchMsis never)"; end
+    if ~here, m.action = "missing (FetchModels never)"; end
     return
 end
 if isfolder(dst), rmdir(dst, 's'); end
@@ -1130,7 +1191,10 @@ while true
     [~, base, ext] = fileparts(name);
     if (type == '0' || type == char(0)) && any(base + ext == names)
         data = fread(fid, sz, '*uint8');
-        out = fopen(fullfile(outDir, base + ext), 'w');
+        [out, why] = fopen(fullfile(outDir, base + ext), 'w');
+        if out < 0
+            NonGravForces.fail("downloadData", "dataFile", "cannot write the member %s into %s (%s) -> make tempdir writable", base + ext, outDir, why);
+        end
         fwrite(out, data, 'uint8');
         fclose(out);
         fseek(fid, blocks - sz, 'cof');

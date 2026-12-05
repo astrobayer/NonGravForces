@@ -38,14 +38,14 @@ function c = const()
 %   c.grace           1x1   struct  -         Launch mass (Bettadpur 2012, GRACE 327-720
 %                                             Sec. I.5.3.3): .massA .massB [kg]
 %
-% ERRORS
-%   (none) The function takes no input and cannot fail.
-%
 % ACCURACY
 %   All values are defining or nominal constants; none carries a model error.
 %   S0: the observed TSI varies by 0.1 % over a solar cycle; the toolbox
 %   therefore exposes Options.srp.tsi to override S0 per epoch if measured
 %   TSI is supplied.
+%
+% ERRORS
+%   (none) The function takes no input and cannot fail.
 %
 % REFERENCES
 %   IAU 2015 Resolution B3; CODATA 2018; Wen et al. 2019 JPL D-56935 Table 4;

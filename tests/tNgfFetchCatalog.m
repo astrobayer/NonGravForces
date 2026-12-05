@@ -1,6 +1,6 @@
 classdef tNgfFetchCatalog < NgfTestCase
-%TNGFFETCHCATALOG Tests of NonGravForces.fetchCatalog: the catalogue of every product the toolbox reads.
-%   Since 1.0.0 no setup downloads (the plan of 2026-11-29; NonGravForces.downloadData, which the user
+%TNGFFETCHCATALOG Tests of NonGravForces.dataCatalog (fetchCatalog until 1.1.0, now its deprecated forwarder).
+%   Since 1.0.0 no setup downloads (NonGravForces.downloadData, which the user
 %   calls, is tested in tNgfDownloadData): the catalogue says where
 %   each product comes from, which files, and the folder below the pool where the user puts it, and
 %   setupNonGravForces prints its report with [ok] or [missing] per product. Every pool these tests
@@ -9,10 +9,10 @@ classdef tNgfFetchCatalog < NgfTestCase
 % 2026-11-30 by Claude Opus 5.5 (Anthropic); every product as downloaded 2026-12-01.
 
     methods (Test, TestTags = {'contract'})
-        function fetchCatalogContract(tc)
-            [T, report] = NonGravForces.fetchCatalog();
+        function dataCatalogContract(tc)
+            [T, report] = NonGravForces.dataCatalog();
             tc.verifyEqual(string(T.Properties.VariableNames), ["id" "group" "description" "folder" "from" ...
-                "files" "unpack" "licence" "licenceText" "notice" "owner" "pin" "probe" "first" "last"]);
+                "files" "afterDownload" "licence" "licenceText" "notice" "owner" "pin" "probe" "first" "last"]);
             tc.verifyClass(report, 'char');
             tc.verifyEqual(numel(unique(T.id)), height(T), 'ids must be unique');
             tc.verifyClass(T.first, 'datetime'); tc.verifyClass(T.last, 'datetime');
@@ -20,13 +20,13 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyTrue(all(ismember(T.owner, ["NonGravForces" "referenceSystem" "gracefoReading"])));
             tc.verifyTrue(all(endsWith(T.folder, "/")), 'a folder ends in "/"');
             tc.verifyFalse(any(contains(T.folder, "\")), 'folders are "/"-separated');
-            tc.verifyTrue(all(strlength(T.files) > 0 & strlength(T.unpack) > 0 & strlength(T.from) > 0));
+            tc.verifyTrue(all(strlength(T.files) > 0 & strlength(T.afterDownload) > 0 & strlength(T.from) > 0));
             % EVERY FILE STAYS AS DOWNLOADED (DATA_POOL.md section 2, revision of 2026-12-01): no row tells the
             % user to unpack, rename, move or sort; the one exception is the git clone of NRLMSISE-00, which
             % has no download file
             asIs = T.id ~= "nrlmsise00";
-            tc.verifyTrue(all(startsWith(T.unpack(asIs), "save as it is")), strjoin(T.unpack(asIs & ~startsWith(T.unpack, "save as it is")), " | "));
-            tc.verifyFalse(any(contains(lower(T.unpack(asIs)), ["unpack" "rename" "license_mcm" "side by side" ...
+            tc.verifyTrue(all(startsWith(T.afterDownload(asIs), "save as it is")), strjoin(T.afterDownload(asIs & ~startsWith(T.afterDownload, "save as it is")), " | "));
+            tc.verifyFalse(any(contains(lower(T.afterDownload(asIs)), ["unpack" "rename" "license_mcm" "side by side" ...
                 "delete the archive" "without its" "unzip" "move "])));
             tc.verifyFalse(any(contains(T.folder, "<yyyy-mm-dd>")), 'no product is sorted into day folders');
             tc.verifyEqual(T.folder(T.id == "l1b"), "GRACEFO/L1B/RL04/<yyyy>/");
@@ -57,24 +57,43 @@ classdef tNgfFetchCatalog < NgfTestCase
             end
             tc.verifyEqual(T.notice == "", T.licence == "unreviewed");
             % the selection options and outputs of 0.x are gone with the downloads
-            tc.verifyError(@() NonGravForces.fetchCatalog('PoolDays', "2020-01-01"), 'MATLAB:TooManyInputs');
-            tc.verifyError(@() NonGravForces.fetchCatalog('Items', "itsg"), 'MATLAB:TooManyInputs');
+            tc.verifyError(@() NonGravForces.dataCatalog('PoolDays', "2020-01-01"), 'MATLAB:TooManyInputs');
+            tc.verifyError(@() NonGravForces.dataCatalog('Items', "itsg"), 'MATLAB:TooManyInputs');
             tc.verifyError(@() localThree(), 'MATLAB:TooManyOutputs');
-            % 'Pool' adds the column present, and nothing else
-            T2 = NonGravForces.fetchCatalog('Pool', string(tempname));
+            % 'DataPool' adds the column present, and nothing else
+            T2 = NonGravForces.dataCatalog('DataPool', string(tempname));
             tc.verifyEqual(T2(:, 1:width(T)), T);
             tc.verifyClass(T2.present, 'logical');
             % determinism
-            [T3, r3] = NonGravForces.fetchCatalog();
+            [T3, r3] = NonGravForces.dataCatalog();
             tc.verifyEqual(T3, T); tc.verifyEqual(r3, report);
+        end
+
+        function fetchCatalogDeprecatedName(tc)
+            % THE OLD NAME FORWARDS, WITH ONE WARNING PER CALL (renamed 1.1.0, removed 2.0.0): the same table
+            % and report as dataCatalog, bitwise, plus the old column unpack (= afterDownload); 'Pool' is
+            % 'DataPool'; both together are refused.
+            pool = tc.freshPool();
+            localTouch(fullfile(pool, "IGRF", "igrf14coeffs.txt"));
+            [Tn, rn] = NonGravForces.dataCatalog('DataPool', pool);
+            [To, ro] = tc.verifyWarning(@() NonGravForces.fetchCatalog('Pool', pool), 'NonGravForces:fetchCatalog:deprecatedName');
+            tc.verifyEqual(removevars(To, "unpack"), Tn);
+            tc.verifyEqual(To.unpack, Tn.afterDownload);
+            tc.verifyEqual(ro, rn);
+            T0 = tc.verifyWarning(@() NonGravForces.fetchCatalog(), 'NonGravForces:fetchCatalog:deprecatedName');
+            tc.verifyEqual(removevars(T0, "unpack"), NonGravForces.dataCatalog());
+            w = warning('off', 'NonGravForces:fetchCatalog:deprecatedName');
+            restore = onCleanup(@() warning(w));
+            tc.verifyEqual(NonGravForces.fetchCatalog('DataPool', pool), To);
+            tc.verifyErrorId(@() NonGravForces.fetchCatalog('Pool', pool, 'DataPool', pool), 'NonGravForces:fetchCatalog:inputPool');
         end
     end
 
     methods (Test, TestTags = {'reference'})
-        function fetchCatalogReference(tc)
+        function dataCatalogReference(tc)
             % The spans against an authority not written here: the HAPI headers of the committed
             % TOLEOS and Swarm excerpts (startDate, stopDate), as the server returned them.
-            T = NonGravForces.fetchCatalog();
+            T = NonGravForces.dataCatalog();
             here = fileparts(mfilename('fullpath'));
             files = dir(fullfile(fileparts(here), 'data', 'samples', 'toleos', '*.csv'));
             tc.assertEqual(numel(files), 3, 'one committed excerpt per TOLEOS dataset');
@@ -105,15 +124,15 @@ classdef tNgfFetchCatalog < NgfTestCase
     end
 
     methods (Test, TestTags = {'precision'})
-        function fetchCatalogPrecision(tc)
+        function dataCatalogPrecision(tc)
             % A pool built by hand: the probe file of igrf, NRL's tarball of nrlmsis21 as downloaded, and one
-            % file in a Swarm year folder. Exactly those three are present, and the report says so in the plan's D3 wording:
+            % file in a Swarm year folder. Exactly those three are present, and the report says so :
             % "[ok]" with the folder for each, "[missing]" with from / file / then / to for the rest.
             pool = tc.freshPool();
             localTouch(fullfile(pool, "IGRF", "igrf14coeffs.txt"));
             localTouch(fullfile(pool, "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"));
             localTouch(fullfile(pool, "Swarm", "DNSxPOD", "2020", "SW_OPER_DNSAPOD_2_2020-01.csv"));
-            [T, report] = NonGravForces.fetchCatalog('Pool', pool);
+            [T, report] = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyEqual(sort(T.id(T.present))', ["igrf" "nrlmsis21" "swarm"]);
             lines = string(splitlines(report));
             tc.verifyEqual(lines(1), "Data (pool " + pool + ")");
@@ -136,41 +155,41 @@ classdef tNgfFetchCatalog < NgfTestCase
     end
 
     methods (Test, TestTags = {'robustness'})
-        function fetchCatalogRobustness(tc)
+        function dataCatalogRobustness(tc)
             % a pool that does not exist holds nothing, and asking creates nothing
             ghost = string(tempname);
-            T = NonGravForces.fetchCatalog('Pool', ghost);
+            T = NonGravForces.dataCatalog('DataPool', ghost);
             tc.verifyFalse(any(T.present));
             tc.verifyFalse(isfolder(ghost));
             % an empty product folder is not the product; three of hwm14's four probe files are not hwm14
             pool = tc.freshPool();
             mkdir(fullfile(pool, "Swarm", "DNSxPOD"));
             localTouch(fullfile(pool, "ModelSources", "hwm14", ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat"]));
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyFalse(T.present(T.id == "swarm"), 'an empty Swarm folder is missing');
             tc.verifyFalse(T.present(T.id == "hwm14"), 'hwm14 without gd2qd.dat is missing');
             localTouch(fullfile(pool, "ModelSources", "hwm14", "gd2qd.dat"));
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyTrue(T.present(T.id == "hwm14"));
             % an UNPACKED NRLMSIS 2.1 (the 0.x layout) is not the product: the tarball is (no fallback)
             localTouch(fullfile(pool, "ModelSources", "nrlmsis21", ["msis_calc.F90" "msis21.parm"]));
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyFalse(T.present(T.id == "nrlmsis21"), 'unpacked NRLMSIS 2.1 files were taken for the tarball');
             % DTM2020 AS DOWNLOADED, with the repository's sub-folders or without them, under the name LICENSE;
             % the 0.x name LICENSE_MCM_DTM.txt is not LICENSE
             dtm = fullfile(pool, "ModelSources", "dtm2020");
             localTouch(fullfile(dtm, ["src/libswamif/dtm2020_F107_Kp-subr_MCM.f90" "data/DTM_2020_F107_Kp.dat" "LICENSE_MCM_DTM.txt"]));
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyFalse(T.present(T.id == "dtm2020"), 'LICENSE_MCM_DTM.txt was taken for LICENSE');
             localTouch(fullfile(dtm, "LICENSE"));
-            T = NonGravForces.fetchCatalog('Pool', pool);
+            T = NonGravForces.dataCatalog('DataPool', pool);
             tc.verifyTrue(T.present(T.id == "dtm2020"), 'DTM2020 in src/libswamif/ and data/ with LICENSE');
             flat = fullfile(tc.freshPool(), "ModelSources", "dtm2020");
             localTouch(fullfile(flat, ["dtm2020_F107_Kp-subr_MCM.f90" "DTM_2020_F107_Kp.dat" "LICENSE"]));
-            T = NonGravForces.fetchCatalog('Pool', fileparts(fileparts(flat)));
+            T = NonGravForces.dataCatalog('DataPool', fileparts(fileparts(flat)));
             tc.verifyTrue(T.present(T.id == "dtm2020"), 'DTM2020 with its three files side by side');
             % NO POOL: the same instructions with <pool>, the header says how to set DATAPOOL, nothing is [ok]
-            [T, report] = NonGravForces.fetchCatalog();
+            [T, report] = NonGravForces.dataCatalog();
             lines = string(splitlines(report));
             tc.verifyEqual(lines(1), "Data (no pool set: setx DATAPOOL <folder>, or setupNonGravForces('DataPool', <folder>))");
             tc.verifyEqual(nnz(startsWith(lines, "  [no pool] ")), height(T));
@@ -180,7 +199,7 @@ classdef tNgfFetchCatalog < NgfTestCase
     end
 
     methods (Test, TestTags = {'metamorphic'})
-        function fetchCatalogMetamorphic(tc)
+        function dataCatalogMetamorphic(tc)
             % (1) THE POOL'S NAME CHANGES NOTHING BUT ITSELF: two pools with the same content give the
             % same table and the same report up to the root. (2) Adding one product's files flips that
             % product, and only it, from [missing] to [ok].
@@ -188,15 +207,15 @@ classdef tNgfFetchCatalog < NgfTestCase
             for p = [a b]
                 localTouch(fullfile(p, "EOP", "finals2000A.all"));
             end
-            [Ta, ra] = NonGravForces.fetchCatalog('Pool', a);
-            [Tb, rb] = NonGravForces.fetchCatalog('Pool', b);
+            [Ta, ra] = NonGravForces.dataCatalog('DataPool', a);
+            [Tb, rb] = NonGravForces.dataCatalog('DataPool', b);
             tc.verifyEqual(Tb, Ta);
             tc.verifyEqual(string(replace(rb, b, a)), string(ra));
             localTouch(fullfile(b, "SPICE", "de440s.bsp"));
-            Tc = NonGravForces.fetchCatalog('Pool', b);
+            Tc = NonGravForces.dataCatalog('DataPool', b);
             tc.verifyEqual(find(Tc.present ~= Ta.present), find(Ta.id == "de440"));
-            % (3) the catalogue without 'Pool' is the catalogue with it, minus the column
-            tc.verifyEqual(NonGravForces.fetchCatalog(), removevars(Ta, "present"));
+            % (3) the catalogue without 'DataPool' is the catalogue with it, minus the column
+            tc.verifyEqual(NonGravForces.dataCatalog(), removevars(Ta, "present"));
         end
     end
 
@@ -218,5 +237,5 @@ end
 end
 
 function localThree()
-[~, ~, ~] = NonGravForces.fetchCatalog();
+[~, ~, ~] = NonGravForces.dataCatalog();
 end

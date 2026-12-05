@@ -59,34 +59,74 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.downloadData('Verbose', false, 'Downloader', @localRefuse), ...
                 "NonGravForces:dataPool:dataPoolUnset");
         end
+
+        function downloadDataFetchMsisDeprecatedName(tc)
+            % FetchMsis IS FetchModels UNDER ITS OLD NAME (renamed 1.1.0: it governs all four model sources,
+            % not NRLMSISE-00 alone): one warning, the same info bitwise; both together are refused.
+            pool = tc.freshPool();
+            new = tc.never('DataPool', pool);
+            old = tc.verifyWarning(@() NonGravForces.downloadData('Verbose', false, 'Today', tc.Today, 'Downloader', @localRefuse, ...
+                'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
+                'FetchPool', "never", 'DataPool', pool), 'NonGravForces:downloadData:deprecatedName');
+            tc.verifyEqual(old, new);
+            tc.verifyEqual(unique(new.catalog.setting(new.catalog.group == "Model sources")), "FetchModels");
+            tc.verifyErrorId(@() tc.never('DataPool', pool, 'FetchMsis', "never"), "NonGravForces:downloadData:inputFetchModels");
+        end
+
+        function downloadDataCatalogIdsContract(tc)
+            % 'Items' TAKES THE IDS setup PRINTS (NonGravForces.dataCatalog) as well as the download ids: a
+            % catalogue id stands for every download id that serves the product (until 1.1.0 "l1b" or
+            % "toleos-champ" were refused with inputItems). Refused transfers: nothing reaches the network.
+            pool = tc.freshPool();
+            f = @(items) NonGravForces.downloadData('DataPool', pool, 'Verbose', false, 'Today', tc.Today, ...
+                'Downloader', @localRefuse, 'Items', items, 'PoolDays', "2020-01-01", 'PoolMonths', "2020-01", ...
+                'SwarmMonths', strings(1, 0), 'DensityMonths', strings(1, 0));
+            w = warning('off', 'NonGravForces:downloadData:incompleteFetch');
+            restore = onCleanup(@() warning(w));
+            a = f("l1b");
+            tc.verifyEqual(a.plan.Items, ["l1b-reference" "pool-l1b"]);
+            b = f(["l1b-reference" "pool-l1b"]);
+            tc.verifyEqual(a.catalog, b.catalog, 'a catalogue id selects what its download ids select');
+            c = f("toleos-champ");
+            tc.verifyEqual(c.plan.Items, "toleos");
+            d = f(["igrf" "l1b" "pool-l1b"]);
+            tc.verifyEqual(d.plan.Items, ["igrf" "l1b-reference" "pool-l1b"]);
+            % every catalogue id is served by some download id, so none is refused
+            C = NonGravForces.dataCatalog();
+            rows = d.catalog;
+            for id = C.id'
+                tc.verifyTrue(any(rows.id == id) || any(arrayfun(@(p) any(split(p) == id), rows.product)), id);
+            end
+            tc.verifyErrorId(@() f("nope"), "NonGravForces:downloadData:inputItems");
+        end
     end
 
     methods (Test, TestTags = {'reference'})
         function downloadDataReference(tc)
-            % THE DOWNLOADS AGREE WITH THE CATALOGUE setup PRINTS (NonGravForces.fetchCatalog, R1):
-            % (1) every download id names fetchCatalog products, and every fetchCatalog product is served by
-            % some download id; (2) every pin fetchCatalog records is the one this unit checks, and back;
+            % THE DOWNLOADS AGREE WITH THE CATALOGUE setup PRINTS (NonGravForces.dataCatalog, R1):
+            % (1) every download id names dataCatalog products, and every dataCatalog product is served by
+            % some download id; (2) every pin dataCatalog records is the one this unit checks, and back;
             % (3) de440s.bsp's pin is the digest referenceSystem's own catalogue records (its owner).
-            C = NonGravForces.fetchCatalog();
+            C = NonGravForces.dataCatalog();
             info = tc.never('DataPool', tc.freshPool());
             products = unique(split(join(info.catalog.product, " "), " "));
-            tc.verifyTrue(all(ismember(products, C.id)), "download products not in fetchCatalog: " + ...
+            tc.verifyTrue(all(ismember(products, C.id)), "download products not in dataCatalog: " + ...
                 strjoin(setdiff(products, C.id), ", "));
             tc.verifyEqual(sort(C.id), sort(products), 'every catalogued product has a download');
             txt = string(fileread(which('NonGravForces.downloadData')));
             pinsHere = unique(string(regexp(txt, '[0-9a-f]{64}', 'match')));     % unique sorts
             pinsCat = unique(string(regexp(join(C.pin, " "), '[0-9a-f]{64}', 'match')));
-            tc.verifyEqual(pinsHere, pinsCat, 'the SHA-256 pins of downloadData and fetchCatalog differ');
+            tc.verifyEqual(pinsHere, pinsCat, 'the SHA-256 pins of downloadData and dataCatalog differ');
             commit = regexp(C.pin(C.id == "nrlmsise00"), '[0-9a-f]{40}', 'match', 'once');
             tc.verifyTrue(contains(txt, "P.MSIS_COMMIT = """ + commit + """"), 'the NRLMSISE-00 commit differs');
-            % every URL fetchCatalog prints as "from" (not a pattern, not an owner's section) is where a
+            % every URL dataCatalog prints as "from" (not a pattern, not an owner's section) is where a
             % record of this unit's plan fetches from (its source begins with it)
             sources = [[info.sources.source], [info.items.source]];
             for k = 1:height(C)
                 from = C.from(k);
                 if startsWith(from, "see ") || contains(from, "<"), continue, end
                 url = extractBefore(from + " ", " ");
-                tc.verifyTrue(any(startsWith(sources, url)), C.id(k) + ": fetchCatalog's source " + url + " is fetched by no record");
+                tc.verifyTrue(any(startsWith(sources, url)), C.id(k) + ": dataCatalog's source " + url + " is fetched by no record");
             end
             tc.assumeNotEmpty(which('referenceSystem.dataCatalogue'), 'referenceSystem on the path');
             R = referenceSystem.dataCatalogue();
@@ -224,10 +264,10 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyEqual(r.plan.DensityMonths, ["2017-10" "2018-05"]);
             tc.verifyErrorId(@() tc.never('DataPool', p, 'DensityMonths', "2017-11"), "NonGravForces:downloadData:inputSpan");
             tc.verifyErrorId(@() tc.never('DataPool', p, 'DensityMonths', "2017-12..2018-03"), "NonGravForces:downloadData:inputSpan");
-            % A MODEL LEFT OUT IS NEVER FETCHED, whatever FetchMsis says: "force" with no model reaches
+            % A MODEL LEFT OUT IS NEVER FETCHED, whatever FetchModels says: "force" with no model reaches
             % no Downloader (the injected one refuses, so a transfer would read "failed")
             m = NonGravForces.downloadData('DataPool', p, 'Verbose', false, 'Today', tc.Today, 'Downloader', @localRefuse, ...
-                'FetchMsis', "force", 'Models', strings(1, 0), 'FetchData', "never", 'FetchKernels', "never", ...
+                'FetchModels', "force", 'Models', strings(1, 0), 'FetchData', "never", 'FetchKernels', "never", ...
                 'FetchGroops', "never", 'FetchPool', "never");
             tc.verifyEqual(m.modelsLeftOut, ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"]);
             tc.verifyTrue(all([m.sources.action] == "missing (not selected by Models)"), strjoin([m.sources.action], " | "));
@@ -300,9 +340,9 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyNumElements(server.asked(), n, 'the second call asked for something');
             tc.verifyTrue(all([second.items(sel).action] == "present"));
             tc.verifyEqual([second.items.file], [first.items.file]);
-            % (4) EVERY FILE THAT ARRIVED LIES IN ITS PRODUCT'S FOLDER of NonGravForces.fetchCatalog, the
+            % (4) EVERY FILE THAT ARRIVED LIES IN ITS PRODUCT'S FOLDER of NonGravForces.dataCatalog, the
             % folder setup prints: the two say the same thing about where a product goes
-            C = NonGravForces.fetchCatalog();
+            C = NonGravForces.dataCatalog();
             T = first.catalog;
             for r = first.items(sel)
                 prods = split(T.product(T.id == r.id), " ");
@@ -316,7 +356,7 @@ classdef tNgfDownloadData < NgfTestCase
         function info = never(tc, varargin)
             % downloadData with every Fetch setting "never" (no transfer can happen), quiet, at a fixed date.
             info = NonGravForces.downloadData('Verbose', false, 'Today', tc.Today, 'Downloader', @localRefuse, ...
-                'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
+                'FetchModels', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
                 'FetchPool', "never", varargin{:});
         end
         function pool = freshPool(tc)
