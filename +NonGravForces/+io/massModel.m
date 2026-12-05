@@ -16,9 +16,15 @@ function mass = massModel(satellite, options)
 %   its (hourly) samples. The anchor is taken to hold at the FIRST sample of
 %   the series; the variation within the series is then applied exactly. The
 %   evaluator holds the nearest sample value for up to two median sample
-%   intervals beyond either end (the first MAS1B record of a day falls at
-%   3599.99 s, so the first hour would otherwise be unreachable) and refuses
-%   any epoch further out.
+%   intervals, AT MOST 2 h, beyond either end (the first MAS1B record of a day
+%   falls at 3599.99 s, so the first hour would otherwise be unreachable) and
+%   refuses any epoch further out. The 2 h cap (2026-12-04) keeps a short series
+%   with a long gap from stretching the hold: three samples with an 11-day gap
+%   have a median interval of 5.5 d, and were held 11 days past their end.
+%   An INTERIOR gap is bridged linearly whatever its length: the tank mass
+%   falls by about 1e-6 of the spacecraft mass per day (MAS1B of 2020-01-01 C:
+%   1.2e-6 over the day), so a linear bridge over days is still far inside the anchor's
+%   own uncertainty (ACCURACY).
 %
 %   MAS1B IS NOT THE SPACECRAFT MASS (HANDOVER C.1): this function is the
 %   only place tank masses become a mass, and it refuses to return anything
@@ -39,7 +45,10 @@ function mass = massModel(satellite, options)
 %                                     finite; readMAS1B's tank.total_kg).
 %   Anchor_kg    1x1   double  kg     Mass at the anchor (constant: the value;
 %                                     mas1b: the mass at the first sample).
-%                                     Default: the handbook constant.
+%                                     Default: the handbook constant. One value:
+%                                     a vector is refused (inputAnchor), it was
+%                                     silently cut to its first element until
+%                                     2026-12-04.
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -65,10 +74,10 @@ function mass = massModel(satellite, options)
 %   NonGravForces:massModel:inputMas1b    Mode "mas1b" without Epoch/GasMass_kg,
 %                                         mismatched lengths, non-finite gas
 %                                         mass, or non-increasing epochs
-%   NonGravForces:massModel:inputAnchor   Anchor_kg not finite or <= 500 kg
+%   NonGravForces:massModel:inputAnchor   Anchor_kg not one value, not finite or <= 500 kg
 %   NonGravForces:massModel:inputEpoch    (from .at) query epoch further than two
-%                                         sample intervals beyond the series, or
-%                                         not an epoch struct
+%                                         median sample intervals (at most 2 h)
+%                                         beyond the series, or not an epoch struct
 %   NonGravForces:massModel:numericRange  (from .at) a resulting mass <= 500 kg
 %   referenceSystem:*                     propagated unwrapped (scale conversion)
 %
@@ -88,7 +97,7 @@ arguments
     options.Mode (1,1) string {mustBeMember(options.Mode, ["constant","mas1b"])} = "constant"
     options.Epoch = []
     options.GasMass_kg (1,:) double = []
-    options.Anchor_kg (1,:) double = []
+    options.Anchor_kg double = []
 end
 unit = "massModel";
 c = NonGravForces.const;
@@ -96,10 +105,13 @@ if isempty(options.Anchor_kg)
     anchor = c.graceFO.("mass" + satellite);
     source = "JPL D-56935 handbook";
 else
-    anchor = options.Anchor_kg(1);
+    anchor = options.Anchor_kg;
     source = "caller";
 end
-if ~(isscalar(anchor) && isfinite(anchor) && anchor > 500)
+if ~isscalar(anchor)
+    NonGravForces.fail(unit, "inputAnchor", "Anchor_kg holds %d values -> pass one mass in kg (the mass at the anchor)", numel(anchor));
+end
+if ~(isfinite(anchor) && anchor > 500)
     NonGravForces.fail(unit, "inputAnchor", "Anchor_kg = %g must be a finite mass above 500 kg -> a GRACE-FO satellite weighs about 601 kg; tank masses (~30 kg) are not a spacecraft mass", anchor);
 end
 mass.kind = options.Mode;
@@ -121,7 +133,7 @@ switch options.Mode
             NonGravForces.fail(unit, "inputMas1b", "GasMass_kg (%d) and Epoch (%d) must have equal length >= 2, finite masses and strictly increasing epochs -> screen the MAS1B series first", ...
                 numel(gas), numel(tGas));
         end
-        step = median(diff(tGas));
+        step = min(median(diff(tGas)), 1 / 24);   % the hold is two steps, at most 2 h (see the help)
         mass.source = "MAS1B about " + source;
         mass.span = [tGas(1) tGas(end)];
         mass.scale = string(ep.scale);

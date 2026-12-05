@@ -198,4 +198,38 @@ classdef tNgfGeom < NgfTestCase
             tc.verifyNotEqual(a.mass_kg, c.mass_kg);
         end
     end
+
+    % numerics review 2026-12-04 (R-002): MacroModel takes any SIMPLE polygon, convex or not, and refuses a
+    % self-intersecting one; geom.selfShadow handles the non-convex ones (tNgfGeometry/selfShadowNonConvexPrecision).
+    methods (Test, TestTags = {'robustness'})
+        function macroModelNonConvexRobustness(tc)
+            % A dart (concave quadrilateral (0,0) (1,0.4) (2,0) (1,2), area 1.6, centroid (1, 0.8) by the shoelace
+            % formula) is accepted with its TRUE centroid: the fan from the first corner has one negatively oriented
+            % triangle, and unsigned fan areas (used until 2026-12-04) put the centroid at y = 0.578, 0.22 m off, so the
+            % 5 cm centroid check refused a correct plate. An L (six corners) is accepted. A bow-tie (two edges cross)
+            % and a polygon with a corner on a non-adjacent edge are refused (inputVertices), with the same panel built
+            % as a simple polygon accepted beside each.
+            base = struct('name',"p",'kind',"plate",'area_m2',1.6,'normal',[0;0;1],'centroid_m',[1;0.8;0],'absVis',0.3,'specVis',0.3,'diffVis',0.4, ...
+                'emisIR',0.8,'specIR',0.1,'diffIR',0.1,'group',"bus",'vertices_m',[0 1 2 1; 0 0.4 0 2; 0 0 0 0]);
+            m = NonGravForces.geom.MacroModel(base);
+            tc.verifyEqual(m.n, 1); tc.verifyTrue(m.hasVertices);
+            pL = base; pL.vertices_m = [0 1 1 0.5 0.5 0; 0 0 0.5 0.5 1 1; 0 0 0 0 0 0]; pL.area_m2 = 0.75; pL.centroid_m = [5/12; 5/12; 0];
+            tc.verifyEqual(NonGravForces.geom.MacroModel(pL).n, 1);
+            % bow-tie: (0,0) (3,0) (0,1) (1,1.5): edges 2-3 and 4-1 cross; signed area +1
+            pB = base; pB.vertices_m = [0 3 0 1; 0 0 1 1.5; 0 0 0 0];
+            x = pB.vertices_m(1, :); y = pB.vertices_m(2, :); pB.area_m2 = sum(x .* circshift(y, -1) - circshift(x, -1) .* y) / 2;
+            pB.centroid_m = nan(3, 1);
+            tc.verifyGreaterThan(pB.area_m2, 0, 'the bow-tie passes the winding check, so only the simplicity check can refuse it');
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(pB), 'NonGravForces:MacroModel:inputVertices');
+            % a corner touching a non-adjacent edge: (0,0) (2,0) (2,2) (1,0) (0,2) -- corner 4 lies on edge 1-2
+            pT = base; pT.vertices_m = [0 2 2 1 0; 0 0 2 0 2; 0 0 0 0 0]; pT.centroid_m = nan(3, 1);
+            x = pT.vertices_m(1, :); y = pT.vertices_m(2, :); pT.area_m2 = sum(x .* circshift(y, -1) - circshift(x, -1) .* y) / 2;
+            tc.verifyErrorId(@() NonGravForces.geom.MacroModel(pT), 'NonGravForces:MacroModel:inputVertices');
+            pS = pT; pS.vertices_m(2, 4) = 0.5;                   % the same corner lifted off the edge: simple, concave
+            x = pS.vertices_m(1, :); y = pS.vertices_m(2, :); pS.area_m2 = sum(x .* circshift(y, -1) - circshift(x, -1) .* y) / 2;
+            tc.verifyEqual(NonGravForces.geom.MacroModel(pS).n, 1);
+            % the delivered models are simple and convex and are accepted as before
+            tc.verifyEqual(NonGravForces.geom.graceFO("C").n, 8); tc.verifyTrue(NonGravForces.geom.grace("A").hasVertices);
+        end
+    end
 end

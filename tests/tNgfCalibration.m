@@ -287,6 +287,43 @@ classdef tNgfCalibration < NgfTestCase
         end
     end
 
+    methods (Test, TestTags = {'reference'})
+        function syntheticPairNoisePsdReference(tc)
+            % Review L-008: the planted noise has the ONE-SIDED PSD NoiseAsd^2 (1 + (NoiseCorner/f)^2),
+            % red below the corner. Oracle: the observation minus its noise-free chain (crnApply of S m
+            % plus dcGain b, as syntheticPairReference) is the filtered noise; its Hann-windowed
+            % periodogram -- computed by fft here, no Signal Processing -- averaged over a band, against the target times
+            % |H(f)|^2 of the kernel's taps (their DTFT, summed here), in two bands: 0.6-1.6 mHz, where
+            % the red term is 10-70x the white floor, and 15-25 mHz, where it is below 0.11. The two
+            % sampling errors are computed from the bins averaged (Hann: about 2/M relative variance of a
+            % mean of M bins, three axes pooled); the bound is 4 of them. Swapping the ratio's operands
+            % (a blue spectrum) moves the low band by a factor 0.04 and the high one by 17.
+            [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 1, 'Seed', 7, 'Spikes', 0, 'Gap_s', 0);
+            K = truth.kernel;
+            Hm = timeSeriesPreparation.crnApply(ref, K, OutputEpochs = obs.t);
+            d = obs.obs - (Hm.obs * truth.scale.' + K.dcGain * truth.bias.');
+            d = d(all(isfinite(d), 2), :);
+            n = size(d, 1); fs = 1;
+            w = 0.5 - 0.5 * cos(2 * pi * (0:n - 1)' / n);
+            P = 2 * abs(fft(w .* (d - mean(d)))).^2 / (fs * sum(w.^2));
+            f = (0:n - 1)' * fs / n;
+            dt = 1 / K.fs; k = (-(K.Nf - 1) / 2:(K.Nf - 1) / 2)';
+            bands = [0.6e-3 1.6e-3; 15e-3 25e-3];
+            for b = 1:2
+                sel = f >= bands(b, 1) & f <= bands(b, 2);
+                H2 = abs(exp(-2i * pi * f(sel) * k.' * dt) * K.F(:)).^2;
+                r = zeros(1, 3);
+                for m = 1:3
+                    S = truth.noise.asd(m)^2 * (1 + (truth.noise.corner ./ f(sel)).^2) .* H2;
+                    r(m) = mean(P(sel, m)) / mean(S);
+                end
+                se = sqrt(2 / (3 * nnz(sel)));
+                tc.verifyBoundAndRecord(sprintf("syntheticPair noise periodogram / one-sided target, %.1f-%.1f mHz", 1e3 * bands(b, :)), ...
+                    abs(mean(r) - 1), 4 * se, "-", sprintf("4 sampling errors of a Hann mean over %d bins x 3 axes", nnz(sel)));
+            end
+        end
+    end
+
     % ===================================================================== precision
     methods (Test, TestTags = {'precision'})
         function syntheticPairPrecision(tc)
@@ -477,6 +514,33 @@ classdef tNgfCalibration < NgfTestCase
             f2 = fullfile(folder, 'cal2.mat'); save(f2, '-struct', 's');
             back = tc.verifyWarning(@() NonGravForces.app.Calibration.load(f2), "NonGravForces:Calibration:newerSchema");
             tc.verifyEqual(back.scale, cal.scale);
+        end
+    end
+    methods (Test, TestTags = {'precision'})
+        function calibrationInvertHeldEntriesPrecision(tc)
+            % Review N-010: covScale is NaN in the rows and columns of an entry not estimated, and invert
+            % propagates the ESTIMATED block only (a held entry has dS = 0). Oracle: the Jacobian of
+            % vec(inv(S)) by central differences of MATLAB's inv over each estimated entry, independent of
+            % the class's closed form -kron(S^-T, S^-1); truncation h^2 |S^-1|^3, here ~1e-12 relative.
+            cal0 = tc.splineCal(8);
+            S = cal0.scale;
+            est = [1 5 9 4];                                   % S_xx, S_yy, S_zz, S_xy estimated
+            Ce = [4 1 0 0.5; 1 9 0 0; 0 0 1 0; 0.5 0 0 2] * 1e-8;
+            C = nan(9); C(est, est) = Ce;
+            cal = NonGravForces.app.Calibration(struct('scale', S, 'bias', cal0.bias, 'covScale', C));
+            inv = cal.invert();
+            tc.verifyTrue(all(isfinite(inv.covScale), 'all'), 'the inverse of a matrix with held entries is uncertain everywhere');
+            h = 1e-6; J = zeros(9, numel(est)); inv3x3 = @(A) A \ eye(3);
+            for q = 1:numel(est)
+                E = zeros(3); E(est(q)) = h;
+                J(:, q) = (reshape(inv3x3(S + E), 9, 1) - reshape(inv3x3(S - E), 9, 1)) / (2 * h);
+            end
+            Cfd = J * Ce * J.';
+            tc.verifyBoundAndRecord("Calibration.invert covScale with held entries vs finite-difference Jacobian", ...
+                max(abs(inv.covScale - Cfd), [], 'all') / max(abs(Cfd), [], 'all'), 1e-8, "rel", "central differences, h = 1e-6");
+            % nothing estimated: nothing to propagate, NaN stays NaN
+            none = NonGravForces.app.Calibration(struct('scale', S, 'bias', cal0.bias));
+            tc.verifyTrue(all(isnan(none.invert().covScale), 'all'));
         end
     end
 

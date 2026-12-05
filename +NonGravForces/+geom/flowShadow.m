@@ -104,10 +104,13 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %
 % ACCURACY
 %   The speed moments are closed forms (erfc and erfcx). The directional
-%   quadrature reproduces Sentman's incident closed forms to 1.6e-6 in
+%   quadrature reproduces Sentman's incident closed forms to 3.2e-6 in
 %   coefficient units (a ram plate's coefficient is ~2) over s in [1, 15] and
-%   incidence 0-180 deg at the default [12 16], measured 2026-09-15 and recorded
-%   per run by tests/tNgfGeometry.m; [8 16] gives 3e-4. Far on the lee side the
+%   incidence 0-180 deg at the default [12 16]: the maximum over a dense grid
+%   (s in steps of 0.25, incidence in steps of 0.5 deg; 20577 cases) is
+%   3.21e-6, in Cp_inc at s = 8.25 and 7 deg, measured 2026-12-04 (the 1.6e-6
+%   stated until then came from a coarser grid); recorded per run by
+%   tests/tNgfGeometry.m on a grid that holds that corner; [8 16] gives 3e-4. Far on the lee side the
 %   moments cancel (terms of order e^(-s^2) x^2 against a result of order
 %   e^(-s^2)/x^4), which costs relative digits on values below 1e-6 and nothing
 %   that reaches a force. A ratio inherits the occlusion's own error (geom.selfShadow: the

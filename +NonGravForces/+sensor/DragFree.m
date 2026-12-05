@@ -19,11 +19,19 @@ classdef DragFree < NonGravForces.sensor.Sensor
 %
 %   THE FILTER IS A CASCADE, NOT A BUTTERWORTH, and the difference is stated
 %   rather than left for someone to assume. `order` first-order sections are
-%   applied in series, each the bilinear transform of s/(s + 2 pi f_c), so the
-%   magnitude is |f/f_c|^n / (1 + (f/f_c)^2)^(n/2) and the phase is n times a
-%   first-order phase. A real loop's shape is set by its controller and is the
-%   caller's to model; what this offers is the right ASYMPTOTES -- n poles of
-%   rejection below f_c, unity above it -- with no toolbox dependency, since
+%   applied in series, each the bilinear transform of s/(s + w_c) with the
+%   corner PREWARPED, w_c = (2/dt) tan(pi f_c dt), so the magnitude is exactly
+%   |r|^n / (1 + r^2)^(n/2) with r = tan(pi f dt) / tan(pi f_c dt) -- the
+%   analog |f/f_c|^n / (1 + (f/f_c)^2)^(n/2) with the bilinear transform's
+%   frequency warping: equal to it at DC and at f_c (1/sqrt(2) per section),
+%   and off by a relative amount of order (pi f dt)^2 elsewhere -- and the
+%   phase is n times a first-order phase. Until 2026-12-04 the corner was not
+%   prewarped and |S(f_c)| was above 1/sqrt(2) by 1.6e-4 relative at
+%   f_c = fs/100, 1.67e-2 at fs/10 and 0.38 at 0.45 fs (measured from the
+%   difference-equation coefficients). A real loop's shape is set by its
+%   controller and is the caller's to model; what this offers is the right
+%   ASYMPTOTES -- n poles of rejection below f_c, unity above it -- with no
+%   toolbox dependency, since
 %   C2 rules out the Signal Processing Toolbox and a hand-written IIR is four
 %   lines.
 %
@@ -230,7 +238,7 @@ classdef DragFree < NonGravForces.sensor.Sensor
             % not the filter itself.
             f = f_Hz(:)';
             dt = 1 / obj.sampleRate;
-            c = 2 * pi * obj.bandwidth_Hz * dt;
+            c = 2 * tan(pi * obj.bandwidth_Hz * dt);      % prewarped: |S(f_c)| = 1/sqrt(2) exactly
             alpha = 2 / (2 + c);
             beta = (2 - c) / (2 + c);
             z = exp(-2i * pi * f * dt);                   % z^-1 on the unit circle
@@ -264,9 +272,9 @@ classdef DragFree < NonGravForces.sensor.Sensor
         function out = highpass(obj, x)
             %HIGHPASS The cascade, bilinear, written out rather than borrowed from a toolbox.
             % One section: y(k) = alpha (x(k) - x(k-1)) + beta y(k-1), which is s/(s + w_c) under
-            % the bilinear transform with w_c = 2 pi f_c.
+            % the bilinear transform with the prewarped w_c = (2/dt) tan(pi f_c dt).
             dt = 1 / obj.sampleRate;
-            c = 2 * pi * obj.bandwidth_Hz * dt;
+            c = 2 * tan(pi * obj.bandwidth_Hz * dt);      % prewarped: |S(f_c)| = 1/sqrt(2) exactly
             alpha = 2 / (2 + c);
             beta = (2 - c) / (2 + c);
             out = x;

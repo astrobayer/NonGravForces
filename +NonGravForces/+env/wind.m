@@ -56,6 +56,11 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %                                        the rotation cannot be guessed, rule R5)
 %   Wind_m_s      3xK      double   m/s  Air velocity in GCRS to subtract in addition,
 %                                        default [] (none)
+%   Rotation      1x2      cell     -    {R, Rdot}, 3x3xK each, from
+%                                        referenceSystem.rotationItrsToGcrs(epoch, 'Eop', Eop)
+%                                        for these epochs; given, the rotation is not computed
+%                                        again (a caller that needs R itself, such as Model,
+%                                        computes it once). Default {} (computed here)
 %   SpaceWeather  1x1      struct   -    io.spaceWeather (celestrak family): the current
 %                                        3-hour ap at each epoch. "hwm14" only.
 %   Ap            1x1|1xK  double   2 nT The current 3-hour ap, given instead of
@@ -97,6 +102,7 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %   NonGravForces:wind:inputRange      "hwm14" at a position below the ellipsoid (the model does not return there)
 %   NonGravForces:hwm14Gateway:*       the gateway's refusals, unwrapped
 %   NonGravForces:wind:numericNaN      NaN/Inf in r, v or the supplied wind
+%   NonGravForces:wind:inputRotation   'Rotation' not {R, Rdot} with R and Rdot 3x3xK
 %   referenceSystem:*                  propagated unwrapped
 %
 % REFERENCES
@@ -125,6 +131,7 @@ arguments
     options.SpaceWeather = []
     options.Ap double = []
     options.Disturbed (1,1) logical = true
+    options.Rotation cell = {}
 end
 unit = "wind";
 if model ~= "hwm14" && (~isempty(options.SpaceWeather) || ~isempty(options.Ap))
@@ -153,7 +160,15 @@ if model ~= "none"
     if isempty(options.Eop)
         NonGravForces.fail(unit, "inputEop", "%s needs 'Eop' -> pass referenceSystem.readEop(file) or the file path; the Earth rotation is not assumed", model);
     end
-    [R, Rdot] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', options.Eop);
+    if isempty(options.Rotation)
+        [R, Rdot] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', options.Eop);
+    else
+        if numel(options.Rotation) ~= 2 || ~isequal(size(options.Rotation{1}, 1:3), [3 3 K]) || ~isequal(size(options.Rotation{2}, 1:3), [3 3 K])
+            NonGravForces.fail(unit, "inputRotation", "'Rotation' must be {R, Rdot}, 3x3x%d each, from referenceSystem.rotationItrsToGcrs for these epochs -> pass that call's two outputs, or omit 'Rotation'", K);
+        end
+        R = options.Rotation{1};
+        Rdot = options.Rotation{2};
+    end
     rItrs = reshape(pagemtimes(pagetranspose(R), reshape(r_gcrs, 3, 1, K)), 3, K);
     corot = reshape(pagemtimes(Rdot, reshape(rItrs, 3, 1, K)), 3, K);   % = omega x r, carried by the dependency
     if model == "hwm14"

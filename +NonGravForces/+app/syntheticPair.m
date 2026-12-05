@@ -60,7 +60,10 @@ function [obs, ref, truth] = syntheticPair(options)
 %   Bias            3x1   double  m/s^2        True bias at Start; default [2e-7; -1e-7; 5e-8]
 %   BiasDrift       3x1   double  m/s^2/day    True linear bias drift; default [1e-9; 0; -5e-10]
 %   Quadratic       3x1   double  s^2/m        True K2 per axis; default zeros
-%   NoiseAsd        3x1   double  m/s^2/rtHz   White noise floor per axis; default [1e-10; 1e-9; 1e-10]
+%   NoiseAsd        3x1   double  m/s^2/rtHz   White noise floor per axis, a ONE-SIDED amplitude spectral
+%                                              density (the variance is the integral of its square
+%                                              over 0..fs/2, synthTimeSeries' convention); default
+%                                              [1e-10; 1e-9; 1e-10]
 %   NoiseCorner     1x1   double  Hz           1/f corner of the noise; default 5e-3
 %   Spikes          1x1   double  -            Number of planted 1 s spikes; default 3
 %   SpikeAmplitude  1x1   double  m/s^2        Their amplitude; default 5e-8
@@ -90,7 +93,11 @@ function [obs, ref, truth] = syntheticPair(options)
 % ACCURACY
 %   Exact by construction: the planted values ARE the truth. The noise is a
 %   single Gaussian realisation, so its sample variance scatters around the
-%   target like any estimate (synthTimeSeries' own accuracy). The model is a
+%   target like any estimate (synthTimeSeries' own accuracy). MEASURED
+%   (tNgfCalibration/syntheticPairNoisePsdReference, 1 d, seed 7): the Hann
+%   periodogram of the filtered noise over the one-sided target times |H|^2
+%   differs from 1 by 0.076 at 0.6-1.6 mHz and 0.017 at 15-25 mHz, within 4
+%   sampling errors (0.35, 0.11). The model is a
 %   plausible orbital-band signal, not a force model; use NonGravForces.Model
 %   for physics.
 %

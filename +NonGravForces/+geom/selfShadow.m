@@ -30,10 +30,12 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %     raycast   Stratified sampling: an m x m grid of points on each plate
 %               polygon (m = 'Samples', default 40; the polygon is mapped
 %               bilinearly from the unit square for quadrilaterals, and by fan
-%               triangles otherwise); a point is occluded when the ray from it
-%               along +d intersects any other plate polygon in front of it.
-%               Exact to the sampling: the error of the area fraction is at
-%               most ~2/m for a straight shadow edge.
+%               triangles otherwise, ear-clipped triangles for a non-convex
+%               polygon); a point is occluded when the ray from it along +d
+%               intersects any other plate polygon in front of it (half-plane
+%               test for a convex polygon, crossing number for any other simple
+%               polygon). Exact to the sampling: the error of the area fraction
+%               is at most ~2/m for a straight shadow edge.
 %     lut       Equiangular cube map. The ray cast is evaluated once at the
 %               (n+1)^2 nodes of each of the six faces of a cube projected onto
 %               the unit sphere, uniform in the two face angles (n =
@@ -50,7 +52,8 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %   ----       ----  ----                          -----  -----------
 %   macro      1x1   NonGravForces.geom.MacroModel  -      With vertices on every plate (hasVertices)
 %   dir_body   3xK   double                         -      Unit directions from the body, body frame;
-%                                                          [] with Method "lut" returns only the table
+%                                                          [] (0x0) with Method "lut" returns only the
+%                                                          table; a 3x0 list returns an N x 0 (or 1 x 0) f
 %
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type    Units  Description
@@ -80,6 +83,12 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %   edge crossing an m x m grid misclassifies at most ~2m of m^2 cells): 40
 %   samples give ~5e-2 worst case and ~1e-2 typical, measured against the
 %   pure-Python ray cast tools/pyxcheck/selfshadow_check.py (tests/tNgfGeometry.m).
+%   Non-convex plates (crossing number, ear-clipped sampling; 2026-12-04): an
+%   L-shaped occluder over a 3 m square returns the exact 1 - 0.75/9 (edges on
+%   grid lines), non-convex sampled plates within 2/m of polyshape's exact
+%   clipped areas (tests/tNgfGeometry.m selfShadowNonConvexPrecision).
+%   Until 2026-12-04 a non-convex occluder counted as its convex kernel (0.9722
+%   for that L instead of 0.9167).
 %   Table: bilinear interpolation adds the angular discretisation, 90/n deg
 %   between nodes (5.6 deg at the default 16); a shadow edge sharper than that is
 %   smeared over one cell, and the mean table-vs-ray-cast difference over random
@@ -127,7 +136,8 @@ if ~isempty(options.Plate)
     end
     plates = options.Plate;
 end
-if ~isempty(dir_body)
+tableOnly = isequal(size(dir_body), [0 0]);          % [] asks for the table; a 3x0 list is zero directions (R-4)
+if ~tableOnly
     if ~(ismatrix(dir_body) && size(dir_body, 1) == 3) || any(~isfinite(dir_body(:)))
         NonGravForces.fail(unit, "inputShape", "dir_body must be a finite 3xK array -> one unit direction per column");
     end
@@ -139,7 +149,11 @@ elseif options.Method == "raycast"
 end
 switch options.Method
     case "raycast"
-        f = localRaycast(macro, dir_body, options.Samples, plates);
+        if isempty(dir_body)
+            f = zeros(numel(plates), 0);
+        else
+            f = localRaycast(macro, dir_body, options.Samples, plates);
+        end
         lut = [];
     case "lut"
         n = options.LutResolution;
@@ -160,8 +174,10 @@ switch options.Method
         else
             lut = localBuildTable(macro, n, options.Samples);
         end
-        if isempty(dir_body)
+        if tableOnly
             f = lut;                                             % table only
+        elseif isempty(dir_body)
+            f = zeros(numel(plates), 0);                         % 3x0: no directions, not the table
         else
             f = localLookup(lut, dir_body, plates);
         end
@@ -220,7 +236,7 @@ for row = 1:numel(plates)
         Xk = reshape(P{k}, 3, S, 1) + reshape(t, 1, S, K) .* reshape(dk, 3, 1, K);    % 3xSxK hit points
         Xr = Xk - Vj(:, 1);
         hx = reshape(sum(Xr .* e1, 1), S, K); hy = reshape(sum(Xr .* e2, 1), S, K);
-        inside = localInPolygon(hx, hy, px, py);
+        inside = localInPolygon(hx, hy, px, py, localIsConvex(px, py));
         occluded = occluded | (ahead & inside & hit);
     end
     % column-wise sum (not a BLAS matrix product): the result must not depend on how many directions are batched;
@@ -234,13 +250,28 @@ f = min(1, max(0, f));
 end
 
 function [P, w] = localSamples(macro, m)
-% Stratified sample points on each plate polygon: bilinear map of an m x m grid for quadrilaterals,
-% fan triangles (each with m x m / #triangles points) otherwise. Weights are the area shares.
+% Stratified sample points on each plate polygon: bilinear map of an m x m grid for convex quadrilaterals,
+% fan triangles from the corner mean (m x m points each) for other convex polygons, ear-clipped triangles
+% for non-convex ones. Weights are the area shares.
 P = cell(1, macro.n); w = cell(1, macro.n);
 u = ((1:m) - 0.5) / m; [U, W] = ndgrid(u, u); U = U(:)'; W = W(:)';
 for k = 1:macro.n
     V = macro.V{k}; nV = size(V, 2);
-    if nV == 4
+    [px, py] = localPlaneCoordinates(V, macro.N(:, k));
+    convex = localIsConvex(px, py);
+    if ~convex
+        % A non-convex polygon: neither the bilinear map (it folds a concave quadrilateral) nor the fan
+        % from the corner mean (its triangles leave the polygon) samples it; its ear-clipped triangles do,
+        % m x m points per triangle by the square-root map, weighted by area (2026-12-04, R-002).
+        tri = localEarClip(px, py); pts = []; wts = [];
+        for i = 1:size(tri, 1)
+            a = V(:, tri(i, 1)); b = V(:, tri(i, 2)); c = V(:, tri(i, 3));
+            pt = a + sqrt(U) .* ((1 - W) .* (b - a) + W .* (c - a));
+            area = 0.5 * norm(cross(b - a, c - a));
+            pts = [pts, pt]; wts = [wts, area * ones(1, numel(U)) / numel(U)]; %#ok<AGROW>
+        end
+        P{k} = pts; w{k} = wts / sum(wts);
+    elseif nV == 4
         pts = (1 - U) .* (1 - W) .* V(:, 1) + U .* (1 - W) .* V(:, 2) + U .* W .* V(:, 3) + (1 - U) .* W .* V(:, 4);
         % bilinear map of a planar quadrilateral: Jacobian varies for non-parallelograms; weight by it
         dU = -(1 - W) .* V(:, 1) + (1 - W) .* V(:, 2) + W .* V(:, 3) - W .* V(:, 4);
@@ -261,14 +292,80 @@ for k = 1:macro.n
 end
 end
 
-function inside = localInPolygon(hx, hy, px, py)
-% Convex polygon (px, py) counter-clockwise: a point is inside when it lies left of every edge.
-inside = true(size(hx));
+function inside = localInPolygon(hx, hy, px, py, convex)
+% Point-in-polygon for a simple polygon (px, py) wound counter-clockwise. A CONVEX polygon keeps the
+% half-plane test it has used since 2026-09-07 (a point is inside when it lies left of every edge, the
+% boundary included to 1e-12): every polygon of geom.graceFO, geom.grace and geom.boxWing is convex, and
+% their numbers stay bitwise what they were. Any other simple polygon takes the crossing-number (even-odd)
+% test, which the half-plane test is not: for a non-convex polygon it returned the polygon's convex KERNEL,
+% an L-shaped occluder of 0.75 m^2 counting as 0.25 m^2 (numerics review 2026-12-04, R-002).
+if convex
+    inside = true(size(hx));
+    nV = numel(px);
+    for i = 1:nV
+        j = mod(i, nV) + 1;
+        cr = (px(j) - px(i)) .* (hy - py(i)) - (py(j) - py(i)) .* (hx - px(i));
+        inside = inside & (cr >= -1e-12);
+    end
+    return
+end
+inside = false(size(hx));
 nV = numel(px);
 for i = 1:nV
     j = mod(i, nV) + 1;
-    cr = (px(j) - px(i)) .* (hy - py(i)) - (py(j) - py(i)) .* (hx - px(i));
-    inside = inside & (cr >= -1e-12);
+    if py(i) == py(j), continue; end                 % a horizontal edge is never crossed by the rightward ray
+    straddle = (py(i) > hy) ~= (py(j) > hy);         % half-open in y: a vertex on the ray counts once
+    xCross = px(i) + (hy - py(i)) .* ((px(j) - px(i)) / (py(j) - py(i)));
+    inside = xor(inside, straddle & (hx < xCross));
+end
+end
+
+function convex = localIsConvex(px, py)
+% A counter-clockwise polygon is convex when no corner turns clockwise (collinear corners allowed); the
+% tolerance is relative to the corner's two edge lengths, so a printed corner rounded to 1e-15 is not a turn.
+nV = numel(px);
+convex = true;
+for i = 1:nV
+    a = mod(i - 2, nV) + 1; b = mod(i, nV) + 1;
+    ux = px(i) - px(a); uy = py(i) - py(a); vx = px(b) - px(i); vy = py(b) - py(i);
+    if ux * vy - uy * vx < -1e-12 * hypot(ux, uy) * hypot(vx, vy)
+        convex = false; return
+    end
+end
+end
+
+function [px, py] = localPlaneCoordinates(V, n)
+% The polygon in 2-D, in the plate's plane: first edge along x, n x e1 along y (counter-clockwise about n).
+e1 = V(:, 2) - V(:, 1); e1 = e1 / norm(e1); e2 = cross(n, e1);
+px = e1' * (V - V(:, 1)); py = e2' * (V - V(:, 1));
+end
+
+function tri = localEarClip(px, py)
+% Triangulation of a simple counter-clockwise polygon by ear clipping (O(V^2), V is a handful): rows of
+% corner indices, each triangle counter-clockwise. A corner is an ear when it turns left and no other
+% remaining corner lies inside or on its triangle.
+idx = 1:numel(px); tri = zeros(0, 3);
+cr = @(a, b, c) (px(b) - px(a)) * (py(c) - py(a)) - (py(b) - py(a)) * (px(c) - px(a));
+guard = 0;
+while numel(idx) > 3 && guard < 10 * numel(px)^2
+    guard = guard + 1;
+    m = numel(idx); clipped = false;
+    for t = 1:m
+        a = idx(mod(t - 2, m) + 1); b = idx(t); c = idx(mod(t, m) + 1);
+        if cr(a, b, c) <= 0, continue; end                % reflex or degenerate corner
+        others = setdiff(idx, [a b c]);
+        blocked = false;
+        for o = others
+            if cr(a, b, o) >= 0 && cr(b, c, o) >= 0 && cr(c, a, o) >= 0, blocked = true; break; end
+        end
+        if blocked, continue; end
+        tri(end + 1, :) = [a b c]; %#ok<AGROW>
+        idx(t) = []; clipped = true; break
+    end
+    if ~clipped, break; end                               % only collinear corners left: fan the rest
+end
+for t = 2:numel(idx) - 1
+    tri(end + 1, :) = [idx(1) idx(t) idx(t + 1)]; %#ok<AGROW>
 end
 end
 

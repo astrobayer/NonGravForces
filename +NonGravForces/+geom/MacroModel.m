@@ -54,8 +54,10 @@ classdef MacroModel
 %   keeps the value as given; positive areas, finite
 %   centroids or all-NaN. Vertices, when given: planar to 1 mm about the
 %   normal, polygon area within 5 % of area_m2 (the polygons are derived
-%   from exterior dimensions, the areas are the printed authority), and
-%   wound counter-clockwise (a clockwise polygon is refused, never flipped), and
+%   from exterior dimensions, the areas are the printed authority),
+%   wound counter-clockwise (a clockwise polygon is refused, never flipped),
+%   simple (no two edges cross or touch; convex or not: geom.selfShadow
+%   handles both since 2026-12-04), and
 %   a finite centroid_m within 5 cm of the polygon's area centroid (R1).
 %
 % PROPERTIES (read-only)
@@ -116,7 +118,7 @@ classdef MacroModel
 %   NonGravForces:MacroModel:inputEnergy     a+s+d ~= 1 in a band
 %   NonGravForces:MacroModel:inputNormal     non-unit normal
 %   NonGravForces:MacroModel:inputVertices   vertices not 3xV, not planar, area
-%                                            off by > 5 %, wound clockwise, or
+%                                            off by > 5 %, wound clockwise, self-intersecting, or
 %                                            centroid_m > 5 cm from the polygon centroid
 %
 % EXAMPLE
@@ -201,8 +203,11 @@ classdef MacroModel
                     if signedArea <= 0
                         NonGravForces.fail("MacroModel", "inputVertices", "vertices_m of panel '%s' are wound clockwise about the outward normal -> reverse the column order", panels(k).name);
                     end
+                    if localSelfIntersects(x, y)
+                        NonGravForces.fail("MacroModel", "inputVertices", "vertices_m of panel '%s' form a self-intersecting polygon -> order the corners along the boundary (a simple polygon; convex or not)", panels(k).name);
+                    end
                     if all(isfinite(C(:, k)))
-                        cPoly = localCentroid(vk);
+                        cPoly = localCentroid(vk, N(:, k));
                         if norm(cPoly - C(:, k)) > 0.05
                             NonGravForces.fail("MacroModel", "inputVertices", "centroid_m of panel '%s' is %.2f m from the centroid of its polygon -> one of the two is wrong (rule R1: derive the centroid from the polygon)", panels(k).name, norm(cPoly - C(:, k)));
                         end
@@ -247,13 +252,46 @@ classdef MacroModel
     end
 end
 
-function c = localCentroid(v)
-% Area centroid of a planar polygon by a triangle fan from the first corner.
+function c = localCentroid(v, n)
+% Area centroid of a planar polygon by a triangle fan from the first corner, each triangle's area SIGNED
+% about the normal n: exact for any simple polygon, convex or not (unsigned areas, used until 2026-12-04,
+% are exact only when the polygon is star-shaped about its first corner).
 c = zeros(3, 1); a = 0;
 for i = 2:size(v, 2) - 1
     tri = [v(:, 1), v(:, i), v(:, i + 1)];
-    ai = 0.5 * norm(cross(tri(:, 2) - tri(:, 1), tri(:, 3) - tri(:, 1)));
+    ai = 0.5 * (n' * cross(tri(:, 2) - tri(:, 1), tri(:, 3) - tri(:, 1)));
     c = c + ai * mean(tri, 2); a = a + ai;
 end
 c = c / a;
+end
+
+function tf = localSelfIntersects(x, y)
+% True when two non-adjacent edges of the closed polygon (x, y) cross properly (each separates the
+% other's end points, with a margin of 1e-12 of the edge lengths) or touch end to edge. O(V^2).
+nV = numel(x); tf = false;
+o = @(ax, ay, bx, by, cx, cy) (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+L = max(hypot(x - circshift(x, -1), y - circshift(y, -1)));
+tol = 1e-12 * L^2;
+for i = 1:nV
+    i2 = mod(i, nV) + 1;
+    for j = i + 2:nV
+        j2 = mod(j, nV) + 1;
+        if j2 == i, continue; end                         % adjacent through the closing edge
+        o1 = o(x(i), y(i), x(i2), y(i2), x(j), y(j));  o2 = o(x(i), y(i), x(i2), y(i2), x(j2), y(j2));
+        o3 = o(x(j), y(j), x(j2), y(j2), x(i), y(i));  o4 = o(x(j), y(j), x(j2), y(j2), x(i2), y(i2));
+        if o1 * o2 < 0 && o3 * o4 < 0 && min(abs([o1 o2 o3 o4])) > tol
+            tf = true; return
+        end
+        % an end point lying on the other (non-adjacent) edge
+        if localOnSegment(x(j), y(j), x(i), y(i), x(i2), y(i2), o1, tol) || localOnSegment(x(j2), y(j2), x(i), y(i), x(i2), y(i2), o2, tol) || ...
+           localOnSegment(x(i), y(i), x(j), y(j), x(j2), y(j2), o3, tol) || localOnSegment(x(i2), y(i2), x(j), y(j), x(j2), y(j2), o4, tol)
+            tf = true; return
+        end
+    end
+end
+end
+
+function tf = localOnSegment(px, py, ax, ay, bx, by, orient, tol)
+% p lies on the segment a-b: collinear (|orientation| <= tol) and between the end points.
+tf = abs(orient) <= tol && (px - ax) * (px - bx) + (py - ay) * (py - by) <= 0;
 end

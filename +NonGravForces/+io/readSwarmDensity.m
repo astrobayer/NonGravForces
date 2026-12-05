@@ -31,7 +31,10 @@ function [epoch, lla, rho, aux] = readSwarmDensity(files, options)
 %   ----     ----  ----    -----  -----------
 %   files    1xF   string  -      One or more HAPI CSV files of ONE dataset (SW_OPER_DNS<A|B|C>POD_2_,
 %                                 CH_OPER_DNS_ACC_2_, GR_OPER_DNS<1|2>ACC_2_, GF_OPER_DNS<1|2>ACC_2_);
-%                                 concatenated and sorted by time, duplicates of an epoch kept once.
+%                                 concatenated and sorted by time. An epoch present twice with
+%                                 IDENTICAL values (the same file twice, overlapping requests) is
+%                                 kept once; twice with DIFFERENT values it is refused (dataDuplicate):
+%                                 which of the two is right cannot be decided here.
 %
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units     Description
@@ -72,11 +75,14 @@ function [epoch, lla, rho, aux] = readSwarmDensity(files, options)
 %                                                 status other than 1200 (OK)
 %   NonGravForces:readSwarmDensity:dataColumn     the first parameter is not Timestamp, a required
 %                                                 parameter is missing from the header, or a data
-%                                                 line does not have the header's columns
+%                                                 line does not have the header's columns (a line
+%                                                 cut short by an interrupted download included)
 %   NonGravForces:readSwarmDensity:dataUnits      a parameter's units are not the ones converted here
 %   NonGravForces:readSwarmDensity:dataSatellite  the files are of different datasets, or of a
 %                                                 dataset this reader does not know
-%   NonGravForces:readSwarmDensity:dataEmpty      no record survives TimeRange
+%   NonGravForces:readSwarmDensity:dataEmpty      no record in the files (a header-only reply for a
+%                                                 period without data) or none survives TimeRange
+%   NonGravForces:readSwarmDensity:dataDuplicate  one epoch twice with different values
 %
 % REFERENCES
 %   ESA Swarm Level 2 Product Specification, SW_DNSxPOD_2_ (density, density_orbitmean,
@@ -108,7 +114,7 @@ units = ["deg" "deg" "m" "h" "kg/m3" "kg/m3" ""];
 mjd = zeros(0, 1); sec = zeros(0, 1); val = zeros(0, numel(need));
 dataset = ""; header = [];
 for f = files
-    [hdr, body] = localSplit(unit, f);
+    [hdr, body, data] = localSplit(unit, f);
     if dataset == ""
         dataset = string(hdr.x_dataset); header = hdr;
         satellite = localSatellite(unit, f, dataset);
@@ -135,6 +141,18 @@ for f = files
         col(k) = j;
     end
     nPar = numel(names);
+    if isempty(data)
+        continue                                  % a header-only reply: no record (dataEmpty below if none at all)
+    end
+    % Every data line must carry the header's nPar fields. Counted on the TEXT: textscan fills a line
+    % cut short with NaN and returns it as a record (an interrupted download was read without error
+    % until 2026-12-04, numerics review R-008).
+    nField = count(data, ",") + 1;
+    kBad = find(nField ~= nPar, 1);
+    if ~isempty(kBad)
+        NonGravForces.fail(unit, "dataColumn", "%s: data line %d has %d fields, the header names %d -> a line has a different number of columns (a truncated download?): %s", ...
+            f, kBad, nField(kBad), nPar, data(kBad));
+    end
     fmt = ['%4f-%2f-%2fT%2f:%2f:%fZ' repmat(',%f', 1, nPar - 1)];
     C = textscan(body, fmt, 'CollectOutput', true);
     M = C{1};
@@ -149,8 +167,19 @@ for f = files
     sec = [sec; M(:, 4) * 3600 + M(:, 5) * 60 + M(:, 6)]; %#ok<AGROW>
     val = [val; M(:, 6 + col - 1)]; %#ok<AGROW> parameter j is column 6 + j - 1 (the time takes six)
 end
-[~, order] = unique([mjd sec], 'rows');          % sorted, an epoch present in two files kept once
+[~, order] = sortrows([mjd sec]);                % sorted by time; equal epochs keep their file order
 mjd = mjd(order); sec = sec(order); val = val(order, :);
+dup = find(diff(mjd) == 0 & diff(sec) == 0);     % record dup(k)+1 repeats record dup(k)
+if ~isempty(dup)
+    differ = ~arrayfun(@(k) isequaln(val(k, :), val(k + 1, :)), dup);
+    if any(differ)
+        k = dup(find(differ, 1));
+        NonGravForces.fail(unit, "dataDuplicate", "%s: the epoch MJD %d + %.3f s appears twice with different values -> read files that do not overlap, or decide which product is right", ...
+            dataset, mjd(k), sec(k));
+    end
+    keep = true(size(mjd)); keep(dup + 1) = false;
+    mjd = mjd(keep); sec = sec(keep); val = val(keep, :);
+end
 if ~isempty(options.TimeRange)
     t = mjd + sec / 86400;
     keep = t >= options.TimeRange(1) & t <= options.TimeRange(2);
@@ -195,8 +224,8 @@ function mjd = localMjd(y, m, d)
 mjd = 367 * y - floor(7 * (y + floor((m + 9) / 12)) / 4) + floor(275 * m / 9) + d - 678987;
 end
 
-function [hdr, body] = localSplit(unit, file)
-%LOCALSPLIT The decoded HAPI header ('#' lines) and the data lines of one file.
+function [hdr, body, data] = localSplit(unit, file)
+%LOCALSPLIT The decoded HAPI header ('#' lines), the data lines joined, and the data lines.
 txt = fileread(file);
 lines = splitlines(string(txt));
 isHead = startsWith(lines, "#");

@@ -62,6 +62,8 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %                                           (files under their L1B names are refused before that, by
 %                                           gracefoReading:readL1bMulti:inconsistentSatellite/-Product)
 %   NonGravForces:readIMU1B:dataEmpty       no record survives the filters
+%   NonGravForces:readIMU1B:dataOrder       an epoch not later than the one before it (a file twice,
+%                                           files out of order)
 %   NonGravForces:readIMU1B:dataColumn      FiltAng or gyro_id is missing
 %   NonGravForces:readIMU1B:dataTimeRef     a record is not tagged in GPS time (time_ref ~= "G")
 %   gracefoReading:*, referenceSystem:*     propagated unwrapped

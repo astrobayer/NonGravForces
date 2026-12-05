@@ -59,9 +59,11 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 %                                     for tests and external ephemerides. Default [].
 %   Moon          3xK   double  m      Caller-supplied Earth -> Moon vector, used with
 %                                     'Sun' when srp.lunarEclipse is true. Default [].
-%   EclipticNormal 3xK  double  -      Caller-supplied unit ecliptic normal, needed with
-%                                     'Sun' when srp.eclipse is solaarsCF (the ephemeris
-%                                     path measures it as r_sun x v_sun). Default [].
+%   EclipticNormal 3xK  double  -      NO LONGER USED (since 2026-12-04: solaarsCF maps the
+%                                     Earth's oblateness along the spin axis, GCRS z, not
+%                                     the ecliptic normal; eclipseFactor). Accepted for
+%                                     compatibility and passed on, where it is checked to
+%                                     be a unit 3xK. Default [].
 %   Ceres         1x1   struct  -      io.importCERES result; erp.backend ceres only. Default [].
 %   Climatology   1x1   struct  -      .albedo and .longwave io.importGroopsGrid results;
 %                                      erp.backend ceresClimatology only. Default [].
@@ -84,8 +86,9 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 %
 % ACCURACY
 %   Solar irradiance uses the satellite-Sun distance for the Sun source and the
-%   Earth-Sun distance for the tiles (difference 4e-5 relative, below the 1e-3
-%   uncertainty of tsi itself). The tile sum converges to the continuous cap
+%   Earth-Sun distance for the tiles: the two distances differ by up to 4.6e-5
+%   relative at 490 km, the irradiances by up to 9.2e-5 (inverse square), below
+%   the 1e-3 uncertainty of tsi itself. The tile sum converges to the continuous cap
 %   integral as the grid is refined (measured 2026-09-07 against
 %   tools/pyxcheck/knocke_check.py: see tests/tNgfEnv.m for the numbers per
 %   grid: about 1e-3 at [12 24], the standard tier, and 3e-4 at [24 48], the precise tier). The
@@ -97,8 +100,7 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, options, nv)
 % ERRORS
 %   NonGravForces:radiationSources:inputShape      epoch not an epoch struct, r not 3xK, q not 4xK, or
 %                                                  K differs from epoch; a caller 'Sun' not a finite
-%                                                  3xK, or given without 'EclipticNormal' (solaarsCF)
-%                                                  or without 'Moon' (srp.lunarEclipse)
+%                                                  3xK, or given without 'Moon' (srp.lunarEclipse)
 %   NonGravForces:radiationSources:numericNaN      NaN/Inf in r or q
 %   NonGravForces:radiationSources:depKernel       sun.source rs.de440 without 'Ephemeris'
 %   NonGravForces:radiationSources:inputCeres      'Ceres', 'Climatology' or 'RotationItrsToGcrs' given with erp.backend none
@@ -155,10 +157,7 @@ if ~isempty(nv.Sun)
     if ~(ismatrix(nv.Sun) && isequal(size(nv.Sun), [3 K])) || any(~isfinite(nv.Sun(:)))
         NonGravForces.fail(unit, "inputShape", "Sun must be a finite 3x%d array -> one Earth->Sun vector per epoch", K);
     end
-    rs = nv.Sun; eclNormal = nv.EclipticNormal;
-    if options.srp.eclipse == "solaarsCF" && isempty(eclNormal)
-        NonGravForces.fail(unit, "inputShape", "srp.eclipse solaarsCF with a caller Sun needs 'EclipticNormal' 3x%d as well -> pass r_sun x v_sun normalised", K);
-    end
+    rs = nv.Sun;
     if options.srp.lunarEclipse
         if ~(ismatrix(nv.Moon) && isequal(size(nv.Moon), [3 K]))
             NonGravForces.fail(unit, "inputShape", "srp.lunarEclipse with a caller Sun needs 'Moon' 3x%d as well -> pass both or neither", K);
@@ -171,20 +170,18 @@ if ~isempty(nv.Sun)
 else
 switch options.sun.source
     case "rs.analytic"
-        [rs, vs] = referenceSystem.geocentricBodyState("sun", epoch);
-        eclNormal = cross(rs, vs, 1); eclNormal = eclNormal ./ vecnorm(eclNormal);   % measured ecliptic normal
+        rs = referenceSystem.geocentricBodyState("sun", epoch);
         if options.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch); else, rm = []; end
     case "rs.de440"
         if ~(isstruct(nv.Ephemeris) && ~isempty(nv.Ephemeris))
             NonGravForces.fail(unit, "depKernel", "sun.source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setupNonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
         end
-        [rs, vs] = referenceSystem.geocentricBodyState("sun", epoch, 'Ephemeris', nv.Ephemeris);
-        eclNormal = cross(rs, vs, 1); eclNormal = eclNormal ./ vecnorm(eclNormal);
+        rs = referenceSystem.geocentricBodyState("sun", epoch, 'Ephemeris', nv.Ephemeris);
         if options.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Ephemeris', nv.Ephemeris); else, rm = []; end
 end
 end
 % --- shadow and solar pressure
-[nu, ecl] = NonGravForces.env.eclipseFactor(r, rs, 'Model', options.srp.eclipse, 'Moon', rm, 'EclipticNormal', eclNormal);
+[nu, ecl] = NonGravForces.env.eclipseFactor(r, rs, 'Model', options.srp.eclipse, 'Moon', rm, 'EclipticNormal', nv.EclipticNormal);
 d = rs - r; nd = vecnorm(d);
 sunUnitSat = d ./ nd;                                              % 3xK, satellite -> Sun
 Psun = options.srp.tsi / cLight * (c.au ./ nd).^2 .* nu;            % 1xK

@@ -225,6 +225,48 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifyGreaterThan(Q.gyro(1).condition, 10, 'a nominal arc leaves the fit ill-conditioned, and the unit says so');
         end
     end
+    methods (Test, TestTags = {'precision'})
+        function attitudeQualityOrbitPrecision(tc)
+            % L-005 coverage in the FAST tier of the 'Orbit' and cpr branches (until 2026-12-04 only extended tests ran
+            % them). A uniform rotation R = R0 expm(skew(w0) t) (so skew(omega) = R' Rdot = skew(w0)) with three gyros of
+            % exact linear angles plus, on gyro 1, a planted 1 cpr rate (1e-8 rad/s, period 1000 s): omega = w0 to
+            % rounding, residuals of gyros 2 and 3 zero, the planted amplitude recovered in Q.gyro(1).cpr(1). With
+            % 'Orbit' on a circular orbit the nominal frame of that orbit, given as the attitude, reads angles 0, and a
+            % planted 1e-3 rad pitch about body y is recovered as a constant.
+            w0 = [2e-6; -1.1e-3; 1e-6]; K = 1501; t = 0:K-1; Pc = 1000; A = 1e-8; w = 2 * pi / Pc;
+            sk = @(x) [0 -x(3) x(2); x(3) 0 -x(1); -x(2) x(1) 0];
+            R0 = referenceSystem.rotationFromQuaternion([0.3; -0.5; 0.6; 0.2] / norm([0.3; -0.5; 0.6; 0.2]));
+            R = zeros(3, 3, K); for k = 1:K, R(:, :, k) = R0 * expm(sk(w0) * t(k)); end
+            q = referenceSystem.quaternionFromRotation(R);
+            eS = referenceSystem.daySecondToEpoch([58849 * ones(K, 1), 1000 + t'], "GPS");
+            ax = [0.1 0.99 0.05; 0.7 0.7 0.1; -0.2 0.95 0.3]'; ax = ax ./ vecnorm(ax); bias = [1e-7 -2e-7 3e-8];
+            ti = []; ai = []; gi = [];
+            for g = 1:3
+                tg = (0:0.375:K-1) + (g - 1) * 0.125; tg = tg(tg <= K - 1);
+                ag = (ax(:, g)' * w0 + bias(g)) * tg + (g == 1) * (A / w) * sin(w * tg);
+                ti = [ti tg]; ai = [ai ag]; gi = [gi g * ones(size(tg))]; %#ok<AGROW>
+            end
+            [ti, o] = sort(ti); ai = ai(o); gi = gi(o);
+            eI = referenceSystem.daySecondToEpoch([58849 * ones(numel(ti), 1), 1000 + ti'], "GPS");
+            Q = NonGravForces.geom.attitudeQuality(eS, q, eI, ai, gi, 'Period_s', Pc);
+            tc.verifyBoundAndRecord("attitudeQuality omega of a uniform rotation", max(abs(Q.omega_rad_s - w0), [], 'all'), 1e-14, "rad/s", "rotation vector of R_k' R_k+1, exact");
+            tc.verifyBoundAndRecord("attitudeQuality residual of exact linear gyros", max([Q.gyro(2:3).rms_rad_s]), 1e-15, "rad/s", "the fit absorbs axis, scale and bias");
+            tc.verifyBoundAndRecord("attitudeQuality planted 1 cpr rate recovered", abs(Q.gyro(1).cpr(1) - A) / A, 1e-3, "-", "mean-rate sinc 1.6e-6, 8 Hz interpolation ~1e-4");
+            % 'Orbit': the circular orbit's own nominal frame reads 0; a 1e-3 rad pitch about body y is a constant 1e-3
+            gm = referenceSystem.iersConstants().gmEarth; a = 6871e3; n = sqrt(gm / a^3); inc = deg2rad(89);
+            r = a * [cos(n * t); sin(n * t) * cos(inc); sin(n * t) * sin(inc)]; v = a * n * [-sin(n * t); cos(n * t) * cos(inc); cos(n * t) * sin(inc)];
+            qn = NonGravForces.geom.AttitudeProvider.nominal(r, v, false);
+            Rn = referenceSystem.rotationFromQuaternion(qn);
+            Rp = pagemtimes(Rn, expm(sk([0; 1e-3; 0])));
+            qp = referenceSystem.quaternionFromRotation(Rp);
+            Qn = NonGravForces.geom.attitudeQuality(eS, qn, eI, ai, gi, 'Orbit', struct('r', r, 'v', v));
+            Qp = NonGravForces.geom.attitudeQuality(eS, qp, eI, ai, gi, 'Orbit', struct('r', r, 'v', v));
+            tc.verifyBoundAndRecord("attitudeQuality nominal frame against itself", max(abs(Qn.nominal.angles_rad), [], 'all'), 1e-12, "rad", "rotation round trip");
+            tc.verifyBoundAndRecord("attitudeQuality planted pitch recovered", max(abs(Qp.nominal.angles_rad - [0; 1e-3; 0]), [], 'all'), 1e-12, "rad", "rotation vector of a constant offset");
+            tc.verifyBoundAndRecord("attitudeQuality period from the circular orbit", abs(Qn.period_s - 2 * pi / n) / (2 * pi / n), 1e-12, "-", "vis-viva semi-major axis");
+            tc.verifySize(Qn.nominal.cpr, [3 2]);
+        end
+    end
     methods (Test, TestTags = {'vectorization', 'extended'})
         function attitudeQualityVectorization(tc)
             % The gyros are processed one at a time: passing only gyro 2's records gives gyro 2's result bitwise.

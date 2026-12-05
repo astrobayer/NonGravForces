@@ -65,6 +65,34 @@ classdef tNgfGeometry < NgfTestCase
         function k = c(~)
             k = NonGravForces.const();
         end
+        function model = polygonModel(~, polys)
+            % One plate per 2-D polygon {xy (2xV, counter-clockwise), z}: horizontal plates facing +z, area and
+            % centroid from the shoelace formula (independent of MacroModel's fan).
+            base = struct('name',"",'kind',"plate",'area_m2',1,'normal',[0;0;1],'centroid_m',[0;0;0],'absVis',0.3,'specVis',0.3,'diffVis',0.4, ...
+                'emisIR',0.8,'specIR',0.1,'diffIR',0.1,'group',"bus",'vertices_m',zeros(3,0),'heatCapacity_J_m2K',1000);
+            pl = repmat(base, 1, size(polys, 1));
+            for k = 1:size(polys, 1)
+                xy = polys{k, 1}; x = xy(1, :); y = xy(2, :); xn = circshift(x, -1); yn = circshift(y, -1);
+                cr = x .* yn - xn .* y; A = sum(cr) / 2;
+                pl(k).area_m2 = A; pl(k).centroid_m = [sum((x + xn) .* cr) / (6 * A); sum((y + yn) .* cr) / (6 * A); polys{k, 2}];
+                pl(k).vertices_m = [xy; polys{k, 2} * ones(1, size(xy, 2))]; pl(k).name = "p" + k;
+            end
+            model = NonGravForces.geom.MacroModel(pl, 'Name', "polygons");
+        end
+        function [err, Tt, Tc] = forcingError(tc, dt)
+            % thermalState transient against ode45 (RelTol 1e-12) with the CONTINUOUS flux the epochs sample:
+            % 0.6 + 0.4 sin(2 pi t / 5640 s) of the solar constant on the Front plate, 3000 s from its steady state.
+            macro = tc.mm; c = referenceSystem.iersConstants().speedOfLight; sigma = NonGravForces.const().sigmaSB;
+            qfun = @(t) 1361 / c * (0.6 + 0.4 * sin(2 * pi * t / 5640)); d = [1; 0; 0];
+            tt = 0:dt:3000; K = numel(tt);
+            src = struct('dir', repmat(d, 1, 1, K), 'P', qfun(tt), 'band', "vis");
+            ep = referenceSystem.daySecondToEpoch([58849 * ones(K, 1), tt'], "GPS");
+            T0 = NonGravForces.geom.thermalState(macro, tc.constantSource(d, qfun(0)));
+            Tt = NonGravForces.geom.thermalState(macro, src, 'Model', "transient", 'Epoch', ep, 'T0_K', T0');
+            a = macro.optVis(1, 1); e = macro.optIR(1, 1); C1 = macro.heatCapacity(1);
+            [~, Tc] = ode45(@(t, T) (a * c * qfun(t) - e * sigma * T.^4) / C1, tt, T0(1), odeset('RelTol', 1e-12, 'AbsTol', 1e-10));
+            err = max(abs(Tt(1, :) - Tc'));
+        end
         function src = constantSource(~, dirBody, P)
             src = struct('dir', reshape(dirBody / norm(dirBody), 3, 1, 1), 'P', P, 'band', "vis");
         end
@@ -144,6 +172,8 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyEqual(bwA.n, 7); tc.verifyFalse(bwA.hasVertices); tc.verifyEqual(bwA.name, "Sat"); tc.verifyEqual(bwA.panels(7).name, "wing");
             tc.verifyEqual(bwA.heatCapacity, [3000*ones(1,6) 6000]); tc.verifyEqual(bwA.optVis(:, 7), [0.65; 0.05; 0.30]);
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 -1 0.7], o), 'NonGravForces:boxWing:inputDims');
+            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1e-300 0.7], o), 'NonGravForces:boxWing:inputDims');   % accepted until 2026-12-04
+            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 2e3], o), 'NonGravForces:boxWing:inputDims');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('vis', 1)), 'NonGravForces:boxWing:inputOptics');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], struct('bus', o.bus), 'Array', arr), 'NonGravForces:boxWing:inputOptics');
             tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1 0.7], o, 'Array', struct('area_m2', 2, 'normal', [0; 0; -2], 'centroid_m', [0; 0; -1])), 'NonGravForces:boxWing:inputArray');
@@ -169,6 +199,12 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(bwA, d), 'NonGravForces:selfShadow:inputMacro');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [1; 1; 0]), 'NonGravForces:selfShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, []), 'NonGravForces:selfShadow:inputShape');
+            % a 3x0 direction list is zero directions under both methods, never the table (until 2026-12-04 "lut"
+            % returned the table struct for it); [] (0x0) still asks for the table
+            tc.verifySize(NonGravForces.geom.selfShadow(tc.mm, zeros(3, 0)), [8 0]);
+            f0 = NonGravForces.geom.selfShadow(tc.mm, zeros(3, 0), 'Method', "lut", 'Lut', tab);
+            tc.verifyClass(f0, 'double'); tc.verifySize(f0, [8 0]);
+            tc.verifySize(NonGravForces.geom.selfShadow(tc.mm, zeros(3, 0), 'Method', "lut", 'Lut', tab, 'Plate', 7), [1 0]);
             for bad = {2.5, 0, 300, [4 4]}
                 tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, d, 'Method', "lut", 'LutResolution', bad{1}), 'NonGravForces:selfShadow:inputResolution');
             end
@@ -188,6 +224,18 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyTrue(all(Ti(7, :) > T(7, :))); tc.verifyEqual(sum(ii.internal_W_m2(:, 1) .* tc.mm.A'), 250, 'AbsTol', 1e-9);
             tc.verifyErrorId(@() NonGravForces.geom.thermalState(struct(), src), 'NonGravForces:thermalState:inputMacro');
             tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, struct('dir', 1)), 'NonGravForces:thermalState:inputSources');
+            % a band outside {vis, ir} is refused, not read as infrared (until 2026-12-04 "VIS" took the emissivity:
+            % 393.6 K instead of 333.6 K on the Front plate); a negative pressure is refused, not a complex temperature
+            c = referenceSystem.iersConstants().speedOfLight; s1 = tc.constantSource([1; 0; 0], 1361 / c);
+            for bad = ["VIS" "visible" "IR" ""]
+                sb = s1; sb.band = bad;
+                tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, sb), 'NonGravForces:thermalState:inputSources');
+            end
+            sb = s1; sb.band = "ir"; tc.verifyLessThan(NonGravForces.geom.thermalState(tc.mm, sb), 400);
+            sn = s1; sn.P = -1e-7;
+            tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, sn), 'NonGravForces:thermalState:inputRange');
+            tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, struct('dir', repmat(s1.dir, 1, 1, 2), 'P', [1 -1] * 1e-7, 'band', "vis"), ...
+                'Model', "transient", 'Epoch', referenceSystem.daySecondToEpoch([58849 0; 58849 10], "GPS"), 'T0_K', 300 * ones(1, 8)), 'NonGravForces:thermalState:inputRange');
             tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, src, 'InternalPower_W', 100), 'NonGravForces:thermalState:inputInternal');
             tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, src, 'Exposed', ones(8, 4)), 'NonGravForces:thermalState:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.thermalState(tc.mm, src, 'Model', "transient", 'Epoch', ep5), 'NonGravForces:thermalState:inputShape');
@@ -222,6 +270,8 @@ classdef tNgfGeometry < NgfTestCase
             [okc, repc] = NonGravForces.geom.checkAttitudeSense(referenceSystem.invertQuaternion(q), r, v);
             tc.verifyFalse(okc, 'the conjugated series must fail'); tc.verifyGreaterThan(repc.maxNadirAngle_deg, 30);
             tc.verifyErrorId(@() NonGravForces.geom.checkAttitudeSense(q, r(:, 1:10), v), 'NonGravForces:checkAttitudeSense:inputShape');
+            % no epoch: refused (until 2026-12-04 ok came back 1x0, which "if ok" reads as false and "ok == false" as empty)
+            tc.verifyErrorId(@() NonGravForces.geom.checkAttitudeSense(zeros(4, 0), zeros(3, 0), zeros(3, 0)), 'NonGravForces:checkAttitudeSense:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.checkAttitudeSense([q(:, 1:599) [NaN; 0; 0; 0]], r, v), 'NonGravForces:checkAttitudeSense:inputShape');
             tc.verifyError(@() NonGravForces.geom.checkAttitudeSense(q, r, v, 'NadirTolerance_deg', -1), 'MATLAB:validators:mustBePositive');
         end
@@ -385,23 +435,24 @@ classdef tNgfGeometry < NgfTestCase
         function flowShadowPrecision(tc)
             % Without occlusion the directional integrals ARE Sentman's incident coefficients (number flux, normal and
             % tangential momentum): an identity of kinetic theory, so the comparison measures the quadrature alone.
-            % Measured 2026-09-15 at the default [12 16]: worst 1.6e-6 in coefficient units over s = 1..15 and incidence
-            % 0..180 deg (a ram plate's coefficient is ~2). Bound 5e-6. On two plates that cannot see each other every
-            % ratio is exactly 1.
-            mm = tc.farPlates(); U = 7500; worst = 0;
-            lut = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 4);
-            for s = [1 2 5 8 15]
-                for thdeg = [0 30 60 85 90 95 120 150 180]
-                    th = deg2rad(thdeg); vb = U * [sin(th); 0; cos(th)];
-                    [S, info] = NonGravForces.geom.flowShadow(mm, vb, tc.temperatureFor(s, U), 'Method', "lut", 'Lut', lut, 'Integrals', true);
-                    g = cos(th); l = sin(th); so = S.speedRatio(2); P = exp(-(g*so)^2)/so; Z = erfc(-g*so);
-                    ref = [P/(2*sqrt(pi)) + g*Z/2, g*P/sqrt(pi) + (g^2 + 1/(2*so^2))*Z, l*(P/sqrt(pi) + g*Z)];
-                    got = [info.integrals.CN(1, 1, 2), info.integrals.CpInc(1, 1, 2), info.integrals.CtauInc(1, 1, 2)];
-                    worst = max(worst, max(abs(got - ref)));
-                    tc.verifyTrue(all(S.number(:) == 1 & S.normal(:) == 1 & S.tangential(:) == 1), 'nothing obstructs: every ratio exactly 1');
-                end
-            end
-            tc.verifyBoundAndRecord("flowShadow integrals vs Sentman incident closed forms", worst, 5e-6, "-", "measured 1.6e-6 on 2026-09-15 at [12 16]; [8 16] gives 3e-4");
+            % The maximum over a dense grid (s in steps of 0.25 over 1..15, incidence in steps of 0.5 deg; 20577 cases,
+            % 2026-12-04) is 3.21e-6 in coefficient units, in Cp_inc at s = 8.25 and 7 deg (a ram plate's coefficient
+            % is ~2); the grid here holds that corner (s 6..10 by 0.25, incidence 0..15 by 1 deg) besides the coarse
+            % sweep, and measured 3.2e-6 (the 1.6e-6 claimed until 2026-12-04 came from s {1 2 5 8 15} x 9 angles,
+            % which records 2.3e-7). Bound 5e-6. On two plates that cannot see each other every ratio is exactly 1.
+            far = tc.farPlates(); U = 7500;
+            lut = NonGravForces.geom.selfShadow(far, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 4);
+            [S1, T1] = ndgrid([1 2 3.5 5 12 15], 0:5:180); [S2, T2] = ndgrid(6:0.25:10, [0:1:15 20:5:180]);
+            sv = [S1(:); S2(:)]'; th = deg2rad([T1(:); T2(:)]');
+            vb = U * [sin(th); zeros(size(th)); cos(th)];
+            T = arrayfun(@(s) tc.temperatureFor(s, U), sv);
+            [S, info] = NonGravForces.geom.flowShadow(far, vb, T, 'Method', "lut", 'Lut', lut, 'Integrals', true);
+            g = cos(th); l = sin(th); so = S.speedRatio(2, :); P = exp(-(g .* so).^2) ./ so; Z = erfc(-g .* so);
+            ref = [P / (2 * sqrt(pi)) + g .* Z / 2; g .* P / sqrt(pi) + (g.^2 + 1 ./ (2 * so.^2)) .* Z; l .* (P / sqrt(pi) + g .* Z)];
+            got = [info.integrals.CN(1, :, 2); info.integrals.CpInc(1, :, 2); info.integrals.CtauInc(1, :, 2)];
+            tc.verifyTrue(all(S.number(:) == 1 & S.normal(:) == 1 & S.tangential(:) == 1), 'nothing obstructs: every ratio exactly 1');
+            tc.verifyBoundAndRecord("flowShadow integrals vs Sentman incident closed forms", max(abs(got - ref), [], 'all'), 5e-6, "-", ...
+                "dense-grid maximum 3.21e-6 at s 8.25, 7 deg (2026-12-04); [8 16] gives 3e-4");
         end
         function boxWingPrecision(tc)
             % Polygon corners reproduce the face areas exactly (products of two edge lengths, bitwise).
@@ -425,7 +476,7 @@ classdef tNgfGeometry < NgfTestCase
         function thermalStatePrecision(tc)
             % Transient against the linearised relaxation of a 1 K excursion on the Front plate (constant source):
             % T - Ts = exp(-t/tau), tau = C/(4 eps sigma Ts^3). The nonlinearity of T^4 for 1 K at 300 K is ~1 %;
-            % RK4 with dt <= tau/10 adds < 1e-5. Bound 5e-2 K (measured see last_run). Untouched plates stay exactly.
+            % RK4 with dt <= tau/10 adds < 1e-5. Bound 2e-3 K (measured 1.1e-3; 5e-3 until 2026-12-04). Untouched plates stay exactly.
             c = referenceSystem.iersConstants().speedOfLight; sigma = NonGravForces.const().sigmaSB;
             src1 = tc.constantSource([1; 0; 0], 1361 / c);
             K = 400; epK = referenceSystem.daySecondToEpoch([58849*ones(K, 1), (0:K-1)' * 5], "GPS");
@@ -434,7 +485,7 @@ classdef tNgfGeometry < NgfTestCase
             [Tt, it] = NonGravForces.geom.thermalState(tc.mm, srcK, 'Model', "transient", 'Epoch', epK, 'T0_K', T0');
             tau = tc.mm.heatCapacity(1) / (4 * tc.mm.optIR(1, 1) * sigma * Ts(1)^3);
             Tlin = Ts(1) + exp(-(0:K-1) * 5 / tau);
-            tc.verifyBoundAndRecord("transient vs linearised relaxation (1 K)", max(abs(Tt(1, :) - Tlin)), 5e-3, "K", "T^4 nonlinearity of a 1 K step; measured 1.1e-3");
+            tc.verifyBoundAndRecord("transient vs linearised relaxation (1 K)", max(abs(Tt(1, :) - Tlin)), 2e-3, "K", "T^4 nonlinearity of a 1 K step; measured 1.1e-3");
             tc.verifyBoundAndRecord("transient: steady plates stay put", max(abs(Tt(2:end, :) - Ts(2:end)), [], 'all'), 1e-12, "K", "fixed point of RK4");
             tc.verifyTrue(all(it.substeps >= 1));
         end
@@ -845,6 +896,112 @@ classdef tNgfGeometry < NgfTestCase
             epQ = referenceSystem.daySecondToEpoch([58849*ones(5000, 1), linspace(0, 599, 5000)'], "GPS");
             ratio = tc.speedRatio(@() ap.at(epQ), @() referenceSystem.interpolateQuaternions(q, ep, epQ));
             tc.verifyBoundAndRecord("AttitudeProvider.at / interpolateQuaternions time ratio", ratio, 8, "-", "two-output form of the dependency (info)");
+        end
+    end
+
+    % ===================================================================== numerics review 2026-12-04 (GEOM)
+    methods (Test, TestTags = {'precision'})
+        function selfShadowNonConvexPrecision(tc)
+            % R-002: non-convex plates. (1) An L-shaped occluder (0.75 m^2) 0.5 m over a 3 m square, beam +z: f = 1 - 0.75/9
+            % exactly where the L's edges fall on grid lines (60 samples, 0.05 m); the half-plane test returned its convex
+            % kernel, 0.9722. (2) A long L (1.75 m^2, its corner mean OUTSIDE it) as the SAMPLED plate under two squares,
+            % and (3) a dart (a concave quadrilateral, which the bilinear map folds) under a square over its notch: the
+            % exact fraction from base MATLAB's polyshape (independent polygon clipping), within 2/m. Ear-clipped sampling;
+            % with the corner-mean fan or the bilinear map the long L reads 0.20 off. (4) A regular hexagon (convex, the
+            % fan from the corner mean) under a 0.6 m square: f = 1 - 0.36/(3 sqrt(3)/2), within 2/m.
+            Lxy = [0 1 1 0.5 0.5 0; 0 0 0.5 0.5 1 1];
+            m1 = tc.polygonModel({[-1 2 2 -1; -1 -1 2 2], 0; Lxy, 0.5});
+            f1 = NonGravForces.geom.selfShadow(m1, [0; 0; 1], 'Samples', 60);
+            tc.verifyBoundAndRecord("selfShadow L-shaped occluder over a 3 m square", abs(f1(1) - (1 - 0.75 / 9)), 1e-12, "-", ...
+                "crossing number; edges on grid lines: exact (convex-only test: 5.6e-2)");
+            tc.verifyEqual(f1(2), 1);
+            LL = [0 2 2 0.5 0.5 0; 0 0 0.5 0.5 2 2]; dart = [0 1 2 1; 0 0.4 0 2];
+            cases = {LL, [0 0.5 0.5 0; 0 0 0.5 0.5]; LL, [0.25 2 2 0.25; 0.25 0.25 2 2]; dart, [0.6 1.4 1.4 0.6; 0.2 0.2 1 1]};
+            err = zeros(1, 3);
+            for i = 1:3
+                m = tc.polygonModel({cases{i, 1}, 0; cases{i, 2}, 0.5});
+                f = NonGravForces.geom.selfShadow(m, [0; 0; 1], 'Samples', 40);
+                P = polyshape(cases{i, 1}(1, :), cases{i, 1}(2, :)); Q = polyshape(cases{i, 2}(1, :), cases{i, 2}(2, :));
+                err(i) = abs(f(1) - (1 - area(intersect(P, Q)) / area(P)));
+            end
+            tc.verifyBoundAndRecord("selfShadow sampled long-L plate under two squares", max(err(1:2)), 2 / 40, "-", "ear-clipped triangles; ~2/m at a shadow edge");
+            tc.verifyBoundAndRecord("selfShadow sampled dart plate under a square", err(3), 2 / 40, "-", "concave quadrilateral, ear-clipped; ~2/m");
+            ang = (0:5) * pi / 3;
+            m4 = tc.polygonModel({[cos(ang); sin(ang)], 0; [-0.3 0.3 0.3 -0.3; -0.3 -0.3 0.3 0.3], 0.5});
+            f4 = NonGravForces.geom.selfShadow(m4, [0; 0; 1], 'Samples', 40);
+            tc.verifyBoundAndRecord("selfShadow sampled hexagon plate under a square", abs(f4(1) - (1 - 0.36 / (3 * sqrt(3) / 2))), 2 / 40, "-", "fan from the corner mean; ~2/m");
+            % the lut path reads the same ray cast at its nodes: straight above is a node of the +z face
+            fl = NonGravForces.geom.selfShadow(m1, [0; 0; 1], 'Method', "lut", 'LutResolution', 2, 'Samples', 60);
+            tc.verifyEqual(fl, f1);
+        end
+        function thermalStateForcingPrecision(tc)
+            % N-007: the flux is linear in time between epochs and read at every RK4 stage time. Oracle: ode45 (RelTol
+            % 1e-12) on C dT/dt = alpha E(t) - eps sigma T^4 with the CONTINUOUS forcing the epochs sample. The bound is
+            % computed: linear interpolation misses a forcing by at most dt^2/8 max|q''|, and the wall passes a flux
+            % error on with gain 1/(4 eps sigma T^3) at most (its linearised low-pass), so err <= dt^2 max|q''| /
+            % (8 * 4 eps sigma Tmin^3). The zero-order hold used until 2026-12-04 missed by 0.142 K at dt = 10 s (a
+            % dt/2 = 5 s lag); this bound is ~6e-4 K. The order is measured: dt 10 s against 5 s gives 4 (second order).
+            [e10, Tt] = tc.forcingError(10); e5 = tc.forcingError(5);
+            sigma = NonGravForces.const().sigmaSB;
+            qpp = tc.mm.optVis(1, 1) * 1361 * 0.4 * (2 * pi / 5640)^2;          % max |q''| [W/m^2/s^2]
+            bound = 10^2 * qpp / 8 / (4 * tc.mm.optIR(1, 1) * sigma * min(Tt(1, :))^3);
+            tc.verifyBoundAndRecord("thermalState transient vs ode45, continuous forcing, dt 10 s", e10, bound, "K", ...
+                "linear forcing between epochs; computed bound dt^2 max|q''|/8 / (4 eps sigma Tmin^3); zero-order hold: 0.142 K");
+            tc.verifyBoundAndRecord("thermalState transient error order (dt 10 s / 5 s), minus 4", abs(e10 / e5 - 4), 0.5, "-", ...
+                "second order in the epoch spacing; measured 4.00");
+        end
+        function attitudeProviderInterpolationPrecision(tc)
+            % S-08, the help's "a GRACE-FO attitude turning at the orbital rate is linear to 1e-7 rad over 1 s", measured
+            % on a synthetic attitude of that kind: a uniform turn about body y at the orbital rate plus pointing wobbles
+            % of 1 deg at 1 and 2 cpr (GRACE-FO's offsets are ~1 deg, attitudeProviderReference). Slerp between 1 Hz nodes
+            % against the exact attitude at the mid-points: the angle of R_true' R_slerp. Bound 1e-7 rad (the claim).
+            P = 5640; w = 2 * pi / P; t = 0:600; tm = 0.5:1:599.5; A = deg2rad(1);
+            sk = @(x) [0 -x(3) x(2); x(3) 0 -x(1); -x(2) x(1) 0];
+            att = @(s) expm(sk([0; -w * s; 0])) * expm(sk(A * [sin(w * s); sin(2 * w * s + 0.3); 0.5 * cos(w * s)]));
+            R = zeros(3, 3, numel(t)); for k = 1:numel(t), R(:, :, k) = att(t(k)); end
+            Rm = zeros(3, 3, numel(tm)); for k = 1:numel(tm), Rm(:, :, k) = att(tm(k)); end
+            q = referenceSystem.quaternionFromRotation(R);
+            ap = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([58849 * ones(numel(t), 1) t'], "GPS"), q);
+            qi = ap.at(referenceSystem.daySecondToEpoch([58849 * ones(numel(tm), 1) tm'], "GPS"));
+            D = pagemtimes(Rm, 'transpose', referenceSystem.rotationFromQuaternion(qi), 'none');
+            ang = atan2(vecnorm([squeeze(D(3, 2, :) - D(2, 3, :))'; squeeze(D(1, 3, :) - D(3, 1, :))'; squeeze(D(2, 1, :) - D(1, 2, :))']) / 2, ...
+                (squeeze(D(1, 1, :) + D(2, 2, :) + D(3, 3, :))' - 1) / 2);
+            tc.verifyBoundAndRecord("AttitudeProvider slerp between 1 Hz nodes, orbital turn + 1 deg wobble", max(ang), 1e-7, "rad", ...
+                "the help's claim; a uniform turn is slerp-exact, the wobble's angular acceleration x dt^2/8");
+        end
+    end
+    methods (Test, TestTags = {'reference'})
+        function flowShadowTableFastReference(tc)
+            % L-005/L-012: Method "table" against Method lut in the FAST tier (every other table test is extended). A coarse
+            % quadrature [4 6] and a coarse self-shadow table (their own cache entry) keep it fast: the table tabulates
+            % whatever Method lut computes, so the interpolation error is a property of the grid. Points: random over the
+            % cone about +x and -x, ASYMMETRIC in yaw and pitch (a swapped look-up reads the other angle), and points in
+            % the outermost cells in yaw, pitch and s_O, where a frozen edge cell holds its node value across the cell.
+            % One point outside the cone exercises the exact fallback.
+            macro = tc.mm; q = [4 6];
+            lut = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'LutResolution', 8, 'Samples', 20);
+            tb = NonGravForces.geom.flowShadow(macro, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q);
+            W = tb.halfWidthTan; h = tb.h; sTop = tb.s0 + (tb.ns - 1) * tb.hs;
+            rng(21); K = 48;
+            ty = W * (2 * rand(1, K) - 1); tz = 0.3 * W * (2 * rand(1, K) - 1); sO = tb.s0 + (sTop - tb.s0) * rand(1, K);
+            edge = W - h * [0.2 0.5 0.8];                          % inside the last cell of each angle axis
+            ty = [ty, edge, -edge, zeros(1, 6)]; tz = [tz, zeros(1, 6), edge, -edge];
+            sO = [sO, 8 * ones(1, 12)];
+            ty = [ty, 0.01 * ones(1, 6)]; tz = [tz, -0.02 * ones(1, 6)]; sO = [sO, tb.s0 + tb.hs * [0.2 0.5 0.8], sTop - tb.hs * [0.2 0.5 0.8]];
+            n = numel(ty); sg = 2 * (mod(1:n, 2) == 0) - 1;
+            u = [sg; ty; tz]; vb = 7600 * u ./ vecnorm(u); T = arrayfun(@(s) tc.temperatureFor(s, 7600), sO);
+            vb = [vb, 7600 * [-cosd(20); sind(20); 0]]; T = [T, 950];
+            St = NonGravForces.geom.flowShadow(macro, vb, T, 'Method', "table", 'Lut', lut, 'Quadrature', q);
+            Se = NonGravForces.geom.flowShadow(macro, vb, T, 'Method', "lut", 'Lut', lut, 'Quadrature', q);
+            tc.verifyEqual(St.tableFallback, [false(1, n) true]);
+            tc.verifyEqual(St.number(:, end, :), Se.number(:, end, :));       % the fallback IS Method lut
+            tc.verifyEqual(St.tangential(:, end, :), Se.tangential(:, end, :));
+            dif = @(F) reshape(max(abs(St.(F)(:, 1:n, :) - Se.(F)(:, 1:n, :)), [], [1 3]), 1, n);
+            e = max([dif('number'); dif('normal'); dif('tangential')], [], 1);
+            tc.verifyBoundAndRecord("flowShadow table vs Method lut, random cone points (fast tier)", max(e(1:K)), 4e-3, "-", ...
+                "trilinear at 0.5 deg and 0.5 in s_O; measured 1.1e-3 (2026-12-04); a yaw/pitch swap reads 1.8e-1");
+            tc.verifyBoundAndRecord("flowShadow table vs Method lut, outermost cells (fast tier)", max(e(K+1:end)), 1.5e-3, "-", ...
+                "trilinear in the edge cells; measured 3.8e-4 (2026-12-04); a frozen edge cell (any axis) reads 2.6e-3 to 3.2e-3");
         end
     end
 end

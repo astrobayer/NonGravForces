@@ -768,7 +768,7 @@ static void checkRefusals(void)
     ngfConstants con = makeConstants();
     bodyModel *b = findBody("graceFO_C");
     double cp, ct, F[3 * MAX_PLATES];
-    double vrel[3] = {7600.0, 0.0, 0.0}, zero[3] = {0.0, 0.0, 0.0};
+    double vrel[3] = {7600.0, 0.0, 0.0}, zero[3] = {0.0, 0.0, 0.0}, slow[3] = {1.0e-4, 0.0, 0.0}, fast[3] = {1.0e9, 0.0, 0.0};
     double species[NGF_SPECIES] = {2.0e13, 8.0e13, 4.0e11, 1.0e10, 2.0e9, 5.0e10, 1.0e12, 1.0e12};
     int bad = 0;
 
@@ -789,9 +789,21 @@ static void checkRefusals(void)
     if (ngfDragPanelForce(&b->macro, &con, -1.0, species, 950.0, vrel,
                           NGF_GSI_SENTMAN, 0.85, 300.0, 2.2, 0.0, NULL, F,
                           NULL, NULL, NULL, NULL, NULL) != NGF_BAD_RANGE) { bad++; }
+    /* 2026-12-04: a negative species density, and a speed outside [1e-3, c] m/s */
+    species[1] = -species[1];
+    if (ngfDragPanelForce(&b->macro, &con, 1e-13, species, 950.0, vrel,
+                          NGF_GSI_SENTMAN, 0.85, 300.0, 2.2, 0.0, NULL, F,
+                          NULL, NULL, NULL, NULL, NULL) != NGF_BAD_RANGE) { bad++; }
+    species[1] = -species[1];
+    if (ngfDragPanelForce(&b->macro, &con, 1e-13, species, 950.0, slow,
+                          NGF_GSI_SENTMAN, 0.85, 300.0, 2.2, 0.0, NULL, F,
+                          NULL, NULL, NULL, NULL, NULL) != NGF_BAD_RANGE) { bad++; }
+    if (ngfDragPanelForce(&b->macro, &con, 1e-13, species, 950.0, fast,
+                          NGF_GSI_SENTMAN, 0.85, 300.0, 2.2, 0.0, NULL, F,
+                          NULL, NULL, NULL, NULL, NULL) != NGF_BAD_RANGE) { bad++; }
     if (ngfThermalRecoil(&b->macro, &con, NULL, F, NULL) != NGF_NULL_ARGUMENT) { bad++; }
 
-    printf("  refusals: 11 guards provoked\n");
+    printf("  refusals: 14 guards provoked\n");
     record("guards that behaved as specified (count of misses)", (double)bad, 0.0,
            "each refusal paired with the call that must succeed");
 }

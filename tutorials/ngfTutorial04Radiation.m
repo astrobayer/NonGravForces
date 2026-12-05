@@ -46,7 +46,7 @@ fprintf('%d epochs from %s GPS, %.0f s\n', numel(t), string(datetime(ep.day(1) +
 % |referenceSystem.geocentricBodyState("sun", epoch)| returns the Earth -> Sun position and
 % velocity in the GCRS (m, m/s), from an analytic theory; against JPL's DE440 it differs by
 % 4e-9 of the solar radiation pressure (CLAUDE.md, section 7), which is why the standard preset
-% uses it and only the precise preset reads DE440. The ecliptic normal, needed by SOLAARS-CF, is
+% uses it and only the precise preset reads DE440. The ecliptic normal (SOLAARS-CF no longer reads it, 2026-12-04) is
 % r_sun x v_sun, normalised. The BETA ANGLE - the elevation of the Sun above the orbit plane -
 % decides how long the shadows are: near 0 the satellite crosses the full shadow each orbit, above
 % about 70 deg it stays in sunlight.
@@ -67,7 +67,7 @@ fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(v
 %   (Montenbruck & Gill 2000, 3.4.2) - a geometric penumbra of a few seconds;
 % * "solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the
 %   Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow
-%   wider and its edge softer. It needs the ecliptic normal.
+%   wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 %
 % Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
 % the penumbra between them. Against ACT1B, the corrected SOLAARS-CF puts both shadow edges within
