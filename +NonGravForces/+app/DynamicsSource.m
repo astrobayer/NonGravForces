@@ -481,13 +481,13 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 if isempty(M.ephemeris)
                     NonGravForces.fail(unit, "depMissing", "sun.source rs.de440 needs the Model's 'Ephemeris' -> pass referenceSystem.readEphemeris(files) at construction");
                 end
-                [rs, vs] = referenceSystem.geocentricBodyState("sun", epTab, 'Ephemeris', M.ephemeris);
+                rs = referenceSystem.geocentricBodyState("sun", epTab, 'Ephemeris', M.ephemeris);
                 rm = [];
                 if o.srp.lunarEclipse
                     rm = referenceSystem.geocentricBodyState("moon", epTab, 'Ephemeris', M.ephemeris);
                 end
             else
-                [rs, vs] = referenceSystem.geocentricBodyState("sun", epTab);
+                rs = referenceSystem.geocentricBodyState("sun", epTab);
                 rm = [];
                 if o.srp.lunarEclipse
                     rm = referenceSystem.geocentricBodyState("moon", epTab);
@@ -495,11 +495,8 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             end
             t.sun = rs;
             t.moon = rm;
-            t.eclipticNormal = [];
-            if o.srp.eclipse == "solaarsCF"
-                n = cross(rs, vs, 1);
-                t.eclipticNormal = n ./ vecnorm(n);
-            end
+            % no ecliptic-normal table since 2026-12-05 (O-75): SOLAARS-CF maps the oblateness along the spin
+            % axis (GCRS z, numerics review N-001), so the native path needs nothing beyond the Sun
             t.mass = M.mass.at(epTab);
             t.tPanel = [];
             t.thT0 = 0; t.thDt = 0; t.thN = 0;
@@ -759,7 +756,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 s.ftShaded = double(tb.shaded); s.ftPlus = tb.plus; s.ftMinus = tb.minus;
             end
             s.t0 = t.t0; s.dt = t.dt; s.nT = t.nT;
-            s.R = t.R; s.Rdot = t.Rdot; s.sun = t.sun; s.moon = t.moon; s.eclipticNormal = t.eclipticNormal; s.mass = t.mass;
+            s.R = t.R; s.Rdot = t.Rdot; s.sun = t.sun; s.moon = t.moon; s.mass = t.mass;
             s.attitude = double(obj.attitudeSource == "nominal");
             s.alongVelocity = double(obj.alongVelocity);
             s.senseTranspose = double(referenceSystem.attitudeConvention().sense == "vector");

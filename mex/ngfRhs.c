@@ -393,8 +393,9 @@ static double ngfBodyShadow(int model, const double *r, const double *rs, const 
 
 /* env.eclipseFactor localSolaars (Robertson 2015, eqs 3.80-3.86, Table 3.2) with the exact spheroid map of
    eq. 3.85 (numerics review N-001, 2026-12-04); the spin axis is the GCRS z axis, eclipseFactor's default
-   'SpinAxis'. e (the ecliptic normal, which the map stretched until 2026-12-04) is no longer used. */
-static double ngfSolaars(const double *r, const double *rs, const double *e, double aE, double bE)
+   'SpinAxis'. The ecliptic normal, which the map stretched until 2026-12-04, is no longer an input (its table
+   was removed 2026-12-05, O-75). */
+static double ngfSolaars(const double *r, const double *rs, double aE, double bE)
 {
     static const double T[8][5] = {
         {1,  0.1715,    -0.1423,     0.01061,  -0.01443},
@@ -407,7 +408,6 @@ static double ngfSolaars(const double *r, const double *rs, const double *e, dou
         {1,  6.413,     -0.0002593, -0.01479,  -0.1318}};
     double nrs = norm3(rs), Rh[3], rR, rEv[3], sd, rEz, ab2, bp2, rE, rRc, a[8], num, nu;
     int k;
-    (void)e;
     for (k = 0; k < 3; k++) {
         Rh[k] = rs[k] / nrs;
     }
@@ -889,7 +889,7 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
 {
     const ngfRhsSetup *S = &c->s;
     int status, i, j, k, m, it = 0, bT, bA, M, N = S->n;
-    double sT = 0.0, Ri[9], Rd[9], Rb[9], rI[3], vrel[3], vB[3], lla[3], sun[3], moon[3], ecl[3], mass;
+    double sT = 0.0, Ri[9], Rd[9], Rb[9], rI[3], vrel[3], vB[3], lla[3], sun[3], moon[3], mass;
     double rho = 0.0, sp[NGF_SPECIES], Tg = 0.0, utcSec, nu, FdSum[3], FrSum[3], FtSum[3], tau[3], aB[3], fScale = 1.0;
 
     status = ngfTableIndex(c, t, &it, &sT);
@@ -902,12 +902,6 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
     ngfLagrange(c, S->Rdot, 9, it, sT, Rd);
     ngfLagrange(c, S->sun, 3, it, sT, sun);
     if (S->moon != NULL) { ngfLagrange(c, S->moon, 3, it, sT, moon); }
-    if (S->eclipticNormal != NULL) {
-        double ne;
-        ngfLagrange(c, S->eclipticNormal, 3, it, sT, ecl);
-        ne = norm3(ecl);
-        for (i = 0; i < 3; i++) { ecl[i] = ecl[i] / ne; }
-    }
     ngfLagrange(c, S->mass, 1, it, sT, &mass);
     utcSec = S->utcSecAtBin[bT] + (t - (S->tb0 + NGF_BIN_S * bT));
 
@@ -1018,7 +1012,7 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         double d[3], nd, nrs = norm3(sun), sHat[3], Searth, zero[3] = {0.0, 0.0, 0.0};
         for (i = 0; i < 3; i++) { d[i] = sun[i] - r[i]; sHat[i] = sun[i] / nrs; }
         nd = norm3(d);
-        nu = (S->eclipse == NGF_ECL_SOLAARS) ? ngfSolaars(r, sun, ecl, S->aEarth, S->bEarth)
+        nu = (S->eclipse == NGF_ECL_SOLAARS) ? ngfSolaars(r, sun, S->aEarth, S->bEarth)
                                              : ngfBodyShadow(S->eclipse, r, sun, zero, S->aEarth, S->Rsun);
         if (S->lunar) {
             nu = nu * ngfBodyShadow((S->eclipse == NGF_ECL_SOLAARS) ? NGF_ECL_CONICAL : S->eclipse, r, sun, moon, S->Rmoon, S->Rsun);
@@ -1230,7 +1224,6 @@ int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
     st |= ngfOwnCopy(c, &S->Rdot, 9 * nT, 1);
     st |= ngfOwnCopy(c, &S->sun, 3 * nT, 1);
     st |= ngfOwnCopy(c, &S->moon, S->lunar ? 3 * nT : 0, S->lunar);
-    st |= ngfOwnCopy(c, &S->eclipticNormal, (S->eclipse == NGF_ECL_SOLAARS) ? 3 * nT : 0, S->eclipse == NGF_ECL_SOLAARS);
     st |= ngfOwnCopy(c, &S->mass, nT, 1);
     st |= ngfOwnCopy(c, &S->tPanel, (S->thermal == NGF_THERMAL_TABLE) ? (size_t)N * (size_t)S->thN : 0, S->thermal == NGF_THERMAL_TABLE);
     st |= ngfOwnCopy(c, &S->tq, (S->attitude == NGF_ATT_PROVIDER) ? (size_t)S->nq : 0, S->attitude == NGF_ATT_PROVIDER);

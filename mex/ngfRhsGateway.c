@@ -168,7 +168,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         S.ftMinus = array(st, "ftMinus", S.flowTable ? 24L * S.ftNShaded * S.ftN * S.ftN * S.ftNs : -1);
         S.t0 = scalar(st, "t0"); S.dt = scalar(st, "dt"); nT = (int)scalar(st, "nT"); S.nT = nT;
         S.R = array(st, "R", 9L * nT); S.Rdot = array(st, "Rdot", 9L * nT); S.sun = array(st, "sun", 3L * nT);
-        S.moon = array(st, "moon", -1); S.eclipticNormal = array(st, "eclipticNormal", -1); S.mass = array(st, "mass", nT);
+        S.moon = array(st, "moon", -1); S.mass = array(st, "mass", nT);
         if (S.thermal == NGF_THERMAL_TABLE) {
             S.thT0 = scalar(st, "thT0"); S.thDt = scalar(st, "thDt"); S.thN = (int)scalar(st, "thN");
         }
