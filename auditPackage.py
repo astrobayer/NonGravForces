@@ -295,8 +295,11 @@ if os.path.isdir(mexdir):
 #
 #    A line that legitimately NAMES one of these (this comment, for instance) carries the marker
 #    toolboxScan:allow, so every exception is visible in the diff that introduced it.
+#
+#    rms is NOT on the list (2026-12-05): it has been base MATLAB since R2022a, and this toolbox
+#    is built and tested on later releases (R2026a), so a call to it needs no product.
 TOOLBOX_FUNCTIONS = {
-    "rms": "Signal Processing", "filtfilt": "Signal Processing", "butter": "Signal Processing",
+    "filtfilt": "Signal Processing", "butter": "Signal Processing",
     "freqz": "Signal Processing", "periodogram": "Signal Processing", "pwelch": "Signal Processing",
     "findpeaks": "Signal Processing", "resample": "Signal Processing", "medfilt1": "Signal Processing",
     "sgolayfilt": "Signal Processing", "spectrogram": "Signal Processing", "hann": "Signal Processing",
@@ -609,7 +612,7 @@ for dirpath, dirnames, filenames in os.walk(ROOT):
             m = NET.search(line)
             if m:
                 note("%s:%d calls %s -> only NonGravForces.downloadData reaches the network: move the "
-                     "download there, and list the product in NonGravForces.fetchCatalog, which setup prints"
+                     "download there, and list the product in NonGravForces.dataCatalog, which setup prints"
                      % (rel, i, m.group(0).strip()))
 
 for w in warnings:

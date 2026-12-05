@@ -30,7 +30,7 @@ Setup never touches the network; the one unit that does is `NonGravForces.downlo
 
 ## Status
 
-Status: 68 catalogued units, all delivered, no stubs left (`auditPackage.py` compares this number with `doc/functionlist.csv`, the authority); one of them, `fetchCatalog`, is a deprecated forwarder to `dataCatalog`. All are verified in MATLAB. The tests run in tiers, `runNgfTests('Tier', ...)` and `ciGate('Tier', ...)`: `fast` (committed data only, every pull request), `speed` (slow tests, tutorials, demos) and `realdata` (reads the pool, skips without it), the last two run by hand. The committed test log is `tests/last_run.txt`, written by the CI runner; its first line names the version and the date of the run it records. `HANDOVER.md` Part A carries the level-by-level record. The toolbox is published via git only.
+Status: 69 catalogued units, all delivered, no stubs left (`auditPackage.py` compares this number with `doc/functionlist.csv`, the authority); two of them are deprecated forwarders, `fetchCatalog` to `dataCatalog` and `io.readSwarmDensity` to `io.readHapiDensity`. All are verified in MATLAB. The tests run in tiers, `runNgfTests('Tier', ...)` and `ciGate('Tier', ...)`: `fast` (committed data only, every pull request), `speed` (slow tests, tutorials, demos) and `realdata` (reads the pool, skips without it), the last two run by hand. The committed test log is `tests/last_run.txt`, written by the CI runner; its first line names the version and the date of the run it records. `HANDOVER.md` Part A carries the level-by-level record. The toolbox is published via git only.
 
 ## Licence
 
