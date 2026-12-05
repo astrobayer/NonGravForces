@@ -194,7 +194,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   Epoch, wind rotation guards, native diagnostics Tgas/species NaN under exponential, gateway ' -> ' tails, fitCalibration per-day results
   and bootstrap "none", calibrate two jump lists refused, plotAttribution's partial line rows, MacroModel Inf heat capacity / kind. Not
   defects: msis00 local time unwrapped (C parity; wrapping moves rho 1.3e-5), AttitudeProvider span, DragFree noiseModel (help corrected).
-  Tutorials 01-14 re-recorded on the owner's host. ☑ local gate (owner's host, R2026a): **fast 488/488, Tier all 645/645, both as
+  Tutorials 01-14 re-recorded on the owner's host. ☑ local gate (owner's host, R2026a): **fast 488/488 (487 after setupVerboseContract went extended; CI's hard stop 8 -> 10 min), Tier all 645/645, both as
   predicted** (439/596 + 49); Code Analyzer 0; audit clean. HANDOVER Part I 2026-12-05 (readability). No version bump (a MINOR: 1.1.0).
 
 - **2026-12-05, the numerics review of 1.0.0 fixed (owner: "Go ahead and fix all of the findings"):** every finding of the
