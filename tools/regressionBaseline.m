@@ -57,6 +57,8 @@ function R = regressionBaseline(options)
 %   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
+%                                    ("compare" with fewer compares those alone and leaves the
+%                                    reference unverified; each satellite in its own session halves the memory)
 %   Days        1xD   double  -      Days of the month to use; default [] = every day with a Level-1B archive in the pool
 %   Preset      1x1   string  -      Model preset; default "standard"
 %   NBoot       1x1   double  -      Bootstrap replicates over days; default 100
@@ -208,8 +210,9 @@ switch options.Mode
     case "compare"
         ref = jsondecode(fileread(refFile));
         [R.compare, R.pass] = localCompare(ref.result, result, options.K);
-        if R.pass
-            % Verified at this version: the audit reads meta.toolbox, so a release must pass here first.
+        % Verified at this version only when EVERY frozen satellite was compared and passed: the audit reads
+        % meta.toolbox, so a release must pass here first, and a run of one satellite verifies nothing.
+        if R.pass && all(ismember(string(fieldnames(ref.result)), string(fieldnames(result))))
             ref.meta.toolbox = meta.toolbox; ref.meta.verified = meta.generated;
             fid = fopen(refFile, 'w'); fwrite(fid, jsonencode(ref, PrettyPrint = true)); fclose(fid);
         end
@@ -267,7 +270,9 @@ end
 function [T, pass] = localCompare(ref, now, k)
 %LOCALCOMPARE Every frozen number against the new one, in sigmas of the frozen one.
 rows = {};
-for sat = string(fieldnames(ref))'
+% Only the satellites this run calibrated: 'Satellites', "C" compares C alone (the loop over the
+% reference's satellites raised on the one not run; found 2026-12-05 running C and D apart).
+for sat = intersect(string(fieldnames(ref))', string(fieldnames(now))', 'stable')
     a = ref.(sat); b = now.(sat);
     sameDays = isequal(string(a.usedDays(:)'), b.usedDays);
     rows(end + 1, :) = {sat, "usedDays", double(~sameDays), 0, sameDays}; %#ok<AGROW>
