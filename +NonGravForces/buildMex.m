@@ -34,7 +34,9 @@ function report = buildMex(options)
 %             the user places NRL's tarball nrlmsis2.1.tar.gz AS DOWNLOADED (its SHA-256 is
 %             fetchCatalog's pin) in <pool>/ModelSources/nrlmsis21, and this unit extracts it
 %             into <pool>/cache/NonGravForces/ModelSources/nrlmsis21/nrlmsis2.1.tar.gz/ (once per
-%             version of the archive; below tempdir when the pool is not writable);
+%             content of the archive, keyed on its SHA-256; into a folder of the call's own, renamed
+%             into place, so two sessions may build at once; below tempdir when the pool is not
+%             writable);
 %             'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
 %             The Fortran is compiled with the gfortran of the MinGW-w64 support
 %             package (the compiler MATLAB's mex uses for C), in double precision
@@ -171,7 +173,11 @@ function report = buildMex(options)
 %                                        is absent (Target "all" skips and reports it instead), or Target
 %                                        "rhs" without gjToolbox or its gj_native.h
 %   NonGravForces:buildMex:dataMissing   a source file of mex/ is missing
-%   NonGravForces:buildMex:dataArchive   an archive in a model's folder cannot be opened (the message names it)
+%   NonGravForces:buildMex:dataArchive   an archive in a model's folder cannot be opened, or its cache folder
+%                                        holds another version's extraction that is in use (the message names it)
+%   NonGravForces:buildMex:dataAmbiguous a model file is found in two or more copies with different bytes
+%                                        below the model's folder and its archives' extraction (e.g. a stale
+%                                        unpacked folder beside a newer archive); the message names them
 %   NonGravForces:buildMex:numericBuild  gfortran refused a file (its output is in the message)
 %   MATLAB:mex:*                         compiler errors propagate unwrapped
 %
@@ -377,7 +383,11 @@ function m = localModel(override, variable, pool, id, names, unit)
 % which one was compiled: buildMex puts the answer in report.sourceDir. Below the folder every file
 % is searched by name (the server's sub-folders may or may not have been kept), and every archive in
 % the folder itself is extracted into the pool's cache (poolExtract) and searched as well. A file
-% found more than once is taken from the shallowest folder. An absent file is reported at
+% found more than once is ONE file when every copy has the same bytes (taken from the shallowest
+% folder, then by path); copies that differ refuse with dataAmbiguous naming them (2026-12-05, S-07:
+% "the shallowest wins" picked a stale unpacked folder over the newer archive's extraction, since the
+% product folder is shallower than the cache, without a word). Like dataArchive, this is raised for
+% every target, because every model is resolved on every call. An absent file is reported at
 % <root>/<name>, which exists nowhere, so the caller sees it missing below the model's root.
 %   m.root  the model's folder;  m.dir  the folder of names(1) (else root);  m.file(name)  its path.
 if strlength(override) > 0
@@ -410,11 +420,25 @@ for k = 1:numel(names)
     end
     if isempty(hits)
         paths(k) = string(fullfile(root, names(k)));
-    else
-        depth = arrayfun(@(h) count(h, filesep), hits);
-        hits = sort(hits(depth == min(depth)));
-        paths(k) = hits(1);
+        continue
     end
+    depth = arrayfun(@(h) count(h, filesep), hits);
+    [~, o] = sortrows(table(depth, hits));        % shallowest first, then by path: deterministic
+    hits = hits(o);
+    differ = strings(0, 1);
+    if numel(hits) > 1                            % read only when there is something to compare
+        first = localBytes(hits(1));
+        differ = hits(arrayfun(@(h) ~isequal(localBytes(h), first), hits));
+    end
+    if ~isempty(differ)
+        % Two copies with different bytes: which one is meant cannot be decided here, and the
+        % shallowest-wins rule of 2026-12-01 picked a stale unpacked folder over the newer archive's
+        % extraction (the product folder is shallower than the cache) without a word (S-07).
+        NonGravForces.fail(unit, "dataAmbiguous", ...
+            "%s of model %s is found in %d copies that differ (%s) -> keep one copy below %s (the archive as downloaded, or its files), and delete the others", ...
+            names(k), id, numel(differ) + 1, strjoin([hits(1); differ], ", "), root);
+    end
+    paths(k) = hits(1);                           % identical copies are one file
 end
 m.root = root;
 m.file = dictionary(names, paths);
@@ -423,6 +447,13 @@ if isfile(paths(1))
 else
     m.dir = root;
 end
+end
+
+function b = localBytes(file)
+%LOCALBYTES A file's bytes (the duplicate check of localModel).
+fid = fopen(file, 'r');
+closer = onCleanup(@() fclose(fid));
+b = fread(fid, Inf, '*uint8');
 end
 
 function d = localGjDir(override)
