@@ -6,6 +6,7 @@ Non-gravitational forces, torques and partials for LEO satellites (GRACE-FO refe
 * Theory and implementation: `doc/src/NonGravForces_Theory_and_Implementation.tex` — the source is the deliverable. CI builds the PDF on every run and uploads it as the `theoryDocument` artefact; build it locally with `pdflatex` twice in `doc/src`. No PDF is committed: the one that used to be said "version 0.1.0" for three weeks because nothing compared it with anything (HANDOVER O-38). <!-- versionScan:allow -->
 * Help browser: `setupNonGravForces`, then `doc NonGravForces`
 * **Data: `docs/DATA_POOL.md`** — the astrobayer data-pool convention (one root, one folder per product, one owner per product, what a setup does by default) and, in its section 6, every product this toolbox reads: the folder below the pool, where to download it, which files and the licence
+* How to use it properly and efficiently: `docs/USAGE_GUIDE.md`
 * Release history: `CHANGELOG.md`
 
 ## Install
