@@ -181,6 +181,11 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ## 5. Current status (2026-12-05, release 1.1.0)
 
+- **2026-12-09, PR (CI on A8 only, ci-actions matlab-local v2.1.0; owner: as few GitHub-hosted minutes as possible):** the
+  hosted `audit` job (auditPackage.py, runCChecks.sh) runs first in the local job on A8 (input `script`, Git Bash, cc/gcc or
+  MATLAB's MinGW); the `theory` job (pdflatex) runs only on a manual run with `tier=docs`. Every local workflow moves to v2.1.0.
+  The required check is `local / MATLAB local` alone. No toolbox code, no version bump. The fast tier takes 7.4 min on A8,
+  over the 5-min budget (D6): open.
 - **2026-12-05, release 1.1.0 (MINOR: the numerics and readability reviews, #170-#175):** version, Contents, README, CHANGELOG.
   `app.fitCalibration`'s `'Seed'` now pins lsqvce's VCE trace probes (`TraceSeed`) under `'Noise' "estimate"`: unseeded, lsqvce draws
   them from a shuffled private stream (its documented contract), and two identical calls differed by ~3e-11 in scale; asserted in
