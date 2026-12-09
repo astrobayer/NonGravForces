@@ -134,14 +134,14 @@ jobs:
   # DATAPOOL comes from the organisation variable of that name, exported by the shared workflow
   # since v1.6.0 (READING_DATA_POOL until 2026-11-30).
   #
-  # 2026-12-09 (ci-actions matlab-local v2.1.1): the former hosted job `audit` (auditPackage.py and
+  # 2026-12-09 (ci-actions matlab-local v2.1.2): the former hosted job `audit` (auditPackage.py and
   # the C kernel checks) runs first in this job, on A8 (input `script`, Git Bash, in the
   # NonGravForces folder); a pull request costs no GitHub-hosted minute. The C checks take cc/gcc
   # from the PATH, else MATLAB's MinGW (MW_MINGW64_LOC). The only required check is
   # "local / MATLAB local".
   local:
     if: inputs.tier != 'docs'
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.1
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       script: |
         python3 auditPackage.py
