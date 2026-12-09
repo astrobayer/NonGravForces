@@ -134,21 +134,30 @@ jobs:
   # DATAPOOL comes from the organisation variable of that name, exported by the shared workflow
   # since v1.6.0 (READING_DATA_POOL until 2026-11-30).
   #
-  # 2026-12-09 (ci-actions matlab-local v2.1.0): the former hosted job `audit` (auditPackage.py and
+  # 2026-12-09 (ci-actions matlab-local v2.1.2): the former hosted job `audit` (auditPackage.py and
   # the C kernel checks) runs first in this job, on A8 (input `script`, Git Bash, in the
   # NonGravForces folder); a pull request costs no GitHub-hosted minute. The C checks take cc/gcc
   # from the PATH, else MATLAB's MinGW (MW_MINGW64_LOC). The only required check is
   # "local / MATLAB local".
   local:
     if: inputs.tier != 'docs'
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       script: |
         python3 auditPackage.py
-        if ! command -v cc >/dev/null 2>&1; then
-          if command -v gcc >/dev/null 2>&1; then export CC=gcc
-          elif [ -n "$MW_MINGW64_LOC" ]; then export CC="$(cygpath -u "$MW_MINGW64_LOC")/bin/gcc"; fi
+        if [ -z "${CC:-}" ]; then
+          for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
+        if [ -z "${CC:-}" ]; then
+          # MATLAB's MinGW support package: MW_MINGW64_LOC if the account sets it, else its
+          # default place (A8's runner account has neither cc, gcc nor MW_MINGW64_LOC).
+          for d in "${MW_MINGW64_LOC:-}" /c/ProgramData/MATLAB/SupportPackages/*/3P.instrset/mingw_w64.instrset; do
+            if [ -n "$d" ] && [ -x "$(cygpath -u "$d")/bin/gcc.exe" ]; then CC="$(cygpath -m "$(cygpath -u "$d")/bin/gcc.exe")"; break; fi
+          done
+        fi
+        if [ -z "${CC:-}" ]; then echo "::error::no C compiler: no cc or gcc on PATH, no MinGW support package"; exit 1; fi
+        export CC
+        echo "CC=$CC"
         bash mex/test/runCChecks.sh
       # The fast tier must finish in 5 min (the plan's D6); 10 is the hard stop (8 until 2026-12-05:
       # main's job already took 7.4 min, and #175's 488 tests ran out of it after GATE TRUE). The

@@ -27,7 +27,7 @@ permissions:
 jobs:
   fit:
     # The shared local workflow (CI_GUIDE B.3): the gate admits the owner's manual run only.
-    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.0
+    uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       dispatch-only: true
       timeout-minutes: 240
