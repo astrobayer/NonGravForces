@@ -31,13 +31,15 @@ classdef tNgfGeometry < NgfTestCase
         function [d, fo] = oracleDirections(tc)
             d = [tc.oracle.dx tc.oracle.dy tc.oracle.dz]'; fo = table2array(tc.oracle(:, 5:12))';
         end
-        function two = twoPlates(~, shift)
-            % lower unit square at z = 0 (normal +z), upper unit square at z = 0.5 shifted by `shift` in x
+        function two = twoPlates(~, shift, name)
+            % lower unit square at z = 0 (normal +z), upper unit square at z = 0.5 shifted by `shift` in x;
+            % the macro model's name is "twoPlates" unless `name` is given
             pl = repmat(struct('name',"",'kind',"plate",'area_m2',1,'normal',[0;0;1],'centroid_m',[0;0;0],'absVis',0.3,'specVis',0.3,'diffVis',0.4, ...
                 'emisIR',0.8,'specIR',0.1,'diffIR',0.1,'alpha',0.85,'group',"bus",'vertices_m',zeros(3,0),'heatCapacity_J_m2K',1000), 1, 2);
             pl(1).name = "lower"; pl(1).vertices_m = [-0.5 0.5 0.5 -0.5; -0.5 -0.5 0.5 0.5; 0 0 0 0];
             pl(2).name = "upper"; pl(2).centroid_m = [shift; 0; 0.5]; pl(2).vertices_m = [shift-0.5 shift+0.5 shift+0.5 shift-0.5; -0.5 -0.5 0.5 0.5; 0.5 0.5 0.5 0.5];
-            two = NonGravForces.geom.MacroModel(pl, 'Name', "twoPlates");
+            if nargin < 3, name = "twoPlates"; end
+            two = NonGravForces.geom.MacroModel(pl, 'Name', name);
         end
         function mm = tpmcWall(~)
             % The geometry of tools/pyxcheck/tpmc_check.py: a 1e-4 m target plate at the origin facing +z, and a two-sided
@@ -750,6 +752,24 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyEqual(b.C, 2 * a.C); tc.verifyEqual(b.N, a.N);
             p = NonGravForces.geom.boxWing([1 0.5 2], o);
             tc.verifyEqual(sort(p.A), sort(a.A));
+        end
+        function selfShadowTableCacheMetamorphic(tc)
+            % The session cache of the table (2026-12-10). Every table, built or served again, equals the ray cast
+            % at its own nodes, bitwise (localBuildTable casts those nodes with the same localRaycast, and a batch
+            % equals its columns, selfShadowVectorization). Each request differs from the one before in ONE key
+            % (geometry, sample count, resolution, name), so a cache that ignored that key would serve the earlier
+            % table and fail here; the repeated first request is a hit wherever the cache works. Nothing is cleared:
+            % `clear functions` would empty flowShadow's cache too and cost the tests after this one.
+            a = tc.twoPlates(0.37); b = tc.twoPlates(0.41); bn = tc.twoPlates(0.41, "twoPlatesRenamed");
+            req = {a, 6, 12; a, 6, 12; b, 6, 12; b, 6, 13; b, 5, 13; bn, 5, 13};
+            for i = 1:size(req, 1)
+                [macro, n, m] = req{i, :};
+                t = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', n, 'Samples', m);
+                tc.verifyEqual([t.resolution t.samples], [n m], sprintf('request %d: resolution and samples', i));
+                tc.verifyEqual(t.macroName, macro.name, sprintf('request %d: the name of the macro model asked for', i));
+                tc.verifyEqual(t.f, NonGravForces.geom.selfShadow(macro, t.nodes, 'Samples', m), ...
+                    sprintf('request %d: the table equals the ray cast at its nodes, bitwise', i));
+            end
         end
     end
     methods (Test, TestTags = {'metamorphic', 'extended'})
