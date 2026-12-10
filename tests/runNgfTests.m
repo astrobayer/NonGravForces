@@ -34,9 +34,10 @@ function result = runNgfTests(options)
 %   IN PARALLEL (2026-12-10, CI_GUIDE D-27 rollout). With the Parallel Computing Toolbox the
 %   tests run on a pool of (logical processors)/2 workers of two threads each, in chunks queued
 %   longest first by the durations of the last run on this machine (tempdir,
-%   NonGravForcesTestDurations.mat; a test not met before counts 1 s). A chunk holds tests of one
-%   class, packed until a third of an even share per worker (at least 20 s); a class with a class
-%   setup of its own runs it once per chunk (2026-12-10). Tests tagged speed
+%   NonGravForcesTestDurations.mat, written after every chunk). A chunk holds tests of one class,
+%   packed until a third of an even share per worker (at least 20 s); a test not met before counts
+%   a quarter of that, so an unmeasured class is cut into chunks of four tests. A class with a
+%   class setup of its own runs it once per chunk (2026-12-10). Tests tagged speed
 %   (timing ratios) run serially afterwards. The bounds a worker records come back with its
 %   results and enter the run log as before. Without the toolbox, or with 'Parallel' false, the
 %   run is serial, as it was.
@@ -147,8 +148,10 @@ end
 function res = runClasses(suite)
 %RUNCLASSES The parallel run in chunks of one class each, the longest first; their output, results
 % and recorded bounds come back to this session. A chunk's estimate is the sum of its tests'
-% durations in the last run on this machine (tempdir, NonGravForcesTestDurations.mat; a test not met
-% before counts 1 s).
+% durations in the last run on this machine (tempdir, NonGravForcesTestDurations.mat, written after
+% every chunk, so a run stopped by the job's time limit still teaches the next one).
+% A test not measured yet counts a quarter of the chunk target: on a cold machine every class is cut
+% into chunks of four tests, so no class of unknown cost runs as one task.
 names = string({suite.Name});
 cls = extractBefore(names, "/");
 store = fullfile(tempdir, "NonGravForcesTestDurations.mat");
@@ -160,16 +163,16 @@ if isfile(store)
     catch
     end
 end
-est = ones(size(names));
 have = isKey(known, names);
+est = zeros(size(names));
 est(have) = known(names(have));
 % A chunk holds tests of ONE class, packed in order until it reaches the target, a third of an
-% even share per worker (at least 20 s): the longest classes (tNgfModel, tNgfIntegration, ~300 s
-% each on the owner's host once the deep tier was sorted) would otherwise be the whole run. A class
-% with a class setup of its own runs that setup once per chunk it is cut into. A test not measured
-% yet counts 1 s.
+% even share per worker of the measured tests (at least 20 s): the longest classes (tNgfModel,
+% tNgfIntegration) would otherwise be the whole run. A class with a class setup of its own runs that
+% setup once per chunk it is cut into.
 nWorkers = workerCount();
 target = max(20, sum(est) / (3 * nWorkers));
+est(~have) = target / 4;
 chunk = zeros(size(names));
 next = 0;
 for c = unique(cls, "stable")
@@ -202,13 +205,13 @@ for k = 1:numel(futures)
     for j = 1:numel(rec)
         NgfTestCase.recordStore('add', rec(j));
     end
+    known(string({r.Name})) = [r.Duration];
+    try
+        save(store, "known");
+    catch
+    end
 end
 res = [parts{:}];
-known(string({res.Name})) = [res.Duration];
-try
-    save(store, "known");
-catch
-end
 end
 
 function n = workerCount()
