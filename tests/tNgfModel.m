@@ -102,7 +102,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function modelContract(tc)
             mm = tc.macro;
             M0 = NonGravForces.Model(mm, NonGravForces.Options("fast"));
@@ -141,7 +141,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function modelReference(tc)
             % The measured ACT1B accelerations of the same real day: shape, not level.
             [epa, aMeas] = NonGravForces.io.readACC1B(fullfile(tc.root, 'data', 'samples', 'ACT1B_2020-01-01_C_04.txt'));
@@ -279,7 +279,7 @@ classdef tNgfModel < NgfTestCase
             fprintf('  magnitude ratio %.4f, RMS difference / RMS GROOPS %.4f, drag share %.4f\n', mag, resid, median(vecnorm(info.drag) ./ vecnorm(a)));
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function modelAct1bReference(tc)
             % THE MODEL AGAINST THE MEASUREMENT, the way Huckfeldt et al. (2024, ASR 73, Sec. 3.5, eqs.
             % 7-10) validate theirs: ACT1B with the thruster firings cut, one bias per day and per axis,
@@ -356,7 +356,7 @@ classdef tNgfModel < NgfTestCase
             end
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function modelDragDiagnosis(tc)
             % WHERE THE ALONG-TRACK EXCESS COMES FROM. modelGroopsReference and modelAct1bReference found the
             % model's along-track 1.5x GROOPS's RMS (drag mean 1.67e-8 against a GROOPS total of 0.71e-8) and
@@ -497,7 +497,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function modelVectorization(tc)
             % A batch of epochs equals the same epochs one at a time, bitwise, and chunking
             % the series changes nothing: that is what makes a chunked or parallel run trustworthy.
@@ -521,7 +521,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function modelRobustness(tc)
             M0 = NonGravForces.Model(NonGravForces.geom.graceFO("D"));
             tc.verifyEqual(M0.options.preset, "standard");
@@ -568,7 +568,7 @@ classdef tNgfModel < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function modelMetamorphic(tc)
             [e, rr, vv] = tc.arc(4);
             [a, info] = tc.M.accel(e, rr, vv);
@@ -644,7 +644,7 @@ classdef tNgfModel < NgfTestCase
             S = NonGravForces.env.densityScale(files, tc.sw);
         end
     end
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         % drag.densityScale "swarm" (O-19, 2026-10-27)
         function modelDensityScaleContract(tc)
             S = tc.swarmScale();
@@ -701,7 +701,7 @@ classdef tNgfModel < NgfTestCase
             tc.verifyEqual(MP.accel(e, rr, vv), MCt.accel(e, rr, vv));
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function modelDensityScaleMetamorphic(tc)
             % The gas force is linear in the species densities, so the scaled Model's drag is the unscaled Model's
             % drag times the factor at each epoch, and nothing else moves (radiation, thermal, the factor itself is

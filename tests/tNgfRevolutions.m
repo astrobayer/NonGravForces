@@ -39,7 +39,7 @@ classdef tNgfRevolutions < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function perRevolutionContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.2, 'Seed', 2);
             [T, info] = NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0);
@@ -212,7 +212,7 @@ classdef tNgfRevolutions < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function perRevolutionRobustness(tc)
             % A window mostly lost to a gap is "window"; with the window gate lowered, the estimator's own
             % minimum-data gate refuses it and the reason is recorded -- in neither case a number.

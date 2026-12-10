@@ -83,7 +83,55 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Static)
+        function verifyDriftSize(tc, seeds)
+            % fitCalibrationDriftSizePrecision's check over the given seeds: the size of the drift Wald
+            % test under the null against the 0.999 quantile of Bin(2n, 0.05) / 2n, computed for n.
+            n = numel(seeds); p = zeros(n, 2);
+            w = warning('off', 'NonGravForces:Calibration:formalDrift');
+            restore = onCleanup(@() warning(w));
+            for r = 1:n
+                [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', seeds(r));
+                cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0, 'ScaleBasis', "linear");
+                d = cal.drift(0.05);
+                p(r, :) = d.pValue([1 9]);
+            end
+            m = 2 * n; k = 0:m;
+            cdf = cumsum(arrayfun(@(j) nchoosek(m, j), k) .* 0.05.^k .* 0.95.^(m - k));
+            kMax = k(find(cdf >= 0.999, 1));
+            tc.verifyBoundAndRecord(sprintf("fitCalibration drift Wald test size under the null (alpha 0.05), %d tests", m), ...
+                mean(p(:) < 0.05), kMax / m, "-", sprintf("0.999 quantile of Bin(%d, 0.05) / %d; the block bootstrap rejected 0.31 / 0.22", m, m));
+        end
+        function verifyTimeVarying(tc, seeds)
+            % fitCalibrationTimeVaryingPrecision's checks over the given seeds (the first carries the
+            % single-seed checks): the band criterion's bound is computed from the seeds' own spread.
+            D = zeros(3); D(1, 1) = 0.01;
+            outside = zeros(size(seeds));
+            for q = 1:numel(seeds)
+                [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.5, 'Seed', seeds(q), 'ScaleDrift', D);
+                [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'ScaleBasis', "linear", 'NBoot', 100, 'Seed', 1);
+                if q == 1
+                    g = cal.scaleCurve.coef(1, 2); sg = sqrt(cal.scaleCurve.cov{1}(2, 2));
+                    tc.verifyBoundAndRecord("fitCalibration scale drift error in bootstrap sigma", abs(g - D(1, 1)) / sg, 4, "sigma", ...
+                        "seed 4, 100 replicates; the slope of a linear S_xx(t)");
+                    tc.verifyEqual(cal.isDriftSignificant(), logical(diag([1 0 0])), ...
+                        'the planted 1 %/day drift on S_xx is detected and the undrifted S_zz is not');
+                end
+                t = obs.t(info.rows(:, 1));
+                days = double(t - obs.t(1)) / 86400e9;
+                S = squeeze(cal.scaleAt(t)); s = squeeze(cal.scaleSigmaAt(t));
+                outside(q) = mean(abs(squeeze(S(1, 1, :)) - (truth.scale(1, 1) + D(1, 1) * days)) > 2 * squeeze(s(1, 1, :)));
+            end
+            % Under a calibrated band the EXPECTED fraction outside is P(|N(0,1)| > 2) = 0.0455 whatever the
+            % correlation between epochs (linearity of expectation); a seed's fraction is 0 or large, so the
+            % mean over seeds is tested against 0.0455 plus 3 of its own standard errors (computed). The
+            % single-seed literal 0.1 it replaces is not a statistic of the band (see above).
+            bound = erfc(2 / sqrt(2)) + 3 * std(outside) / sqrt(numel(seeds));   % P(|N| > 2), no Statistics Toolbox
+            tc.verifyBoundAndRecord(sprintf("fitCalibration S(t) outside its 2-sigma band, fraction of epochs, mean over %d seeds", numel(seeds)), mean(outside), bound, "-", ...
+                "expected 0.0455 for a calibrated band, + 3 standard errors of the mean over the seeds; per seed " + mat2str(outside, 2));
+        end
+    end
+    methods (Test, TestTags = {'contract'})
         function fitCalibrationContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
             [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);
@@ -193,7 +241,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function fitCalibrationPrecision(tc)
             % Coloured noise, spikes and a gap: every diagonal scale within 5 bootstrap sigma of the
             % truth, and the bootstrap sigma no smaller than half the formal one (the filtered
@@ -209,8 +257,47 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyTrue(all(isfinite(diag(cal.covScale([1 5 9], [1 5 9])))));
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
+        function fitCalibrationDriftSizeFewSeedsPrecision(tc)
+            % The fast stand-in of fitCalibrationDriftSizePrecision (2026-12-10, CI_GUIDE D-27): the same
+            % check on the first 16 of its 48 seeds, the bound the 0.999 quantile of Bin(32, 0.05) / 32
+            % computed for that count (the moving-block bootstrap's 0.31 / 0.22 stays above it).
+            tNgfFitCalibration.verifyDriftSize(tc, 501:516);
+        end
+
+        function fitCalibrationBootstrapCalibrationFewSeedsPrecision(tc)
+            % The fast stand-in of fitCalibrationBootstrapCalibrationPrecision (2026-12-10, CI_GUIDE D-27):
+            % the same statistic, scatter / mean(bootstrap sigma) of S_xx and S_zz, on the first 16 of its
+            % 96 seeds at 0.25 d. The bound is DERIVED, not chosen: 4 standard deviations of log(ratio) for
+            % 16 seeds, 0.226, measured by drawing 16 of the 96 seeds 4000 times (sd 0.206 / 0.198, S_xx /
+            % S_zz) and correcting for drawing from a finite set (/ sqrt(1 - 16/96)); matthiaspc,
+            % 2026-12-10, the full set reading 0.883 / 1.040 with kurtosis 3.3 / 3.2. Its power is stated,
+            % not hidden: it catches a bootstrap sigma off by more than a factor exp(0.90) = 2.5, the full
+            % set (deep) catches 1.3.
+            seeds = 601:616; n = numel(seeds); e = zeros(n, 2); s = zeros(n, 2);
+            for r = 1:n
+                [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', seeds(r));
+                cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0);
+                e(r, :) = cal.scale([1 9]) - truth.scale([1 9]);
+                s(r, :) = cal.uncertainty.sigmaScaleBootstrap([1 9]);
+            end
+            ratio = std(e) ./ mean(s);
+            ax = ["S_xx" "S_zz"];
+            for a = 1:2
+                tc.verifyBoundAndRecord(sprintf("fitCalibration bootstrap sigma calibration, %s at 0.25 d, 16 seeds: |log(scatter / mean sigma)|", ax(a)), ...
+                    abs(log(ratio(a))), 4 * 0.226, "-", sprintf("4 sd of log(ratio) for 16 seeds, measured; ratio %.3f", ratio(a)));
+            end
+        end
+
+        function fitCalibrationTimeVaryingFewSeedsPrecision(tc)
+            % The fast stand-in of fitCalibrationTimeVaryingPrecision (2026-12-10, CI_GUIDE D-27): the same
+            % checks on the first 8 of its 24 seeds, the band criterion's bound computed from their spread.
+            tNgfFitCalibration.verifyTimeVarying(tc, 4:11);
+        end
+    end
+    methods (Test, TestTags = {'precision', 'deep'})
         function fitCalibrationTimeVaryingPrecision(tc)
+            % Representative: tNgfFitCalibration/fitCalibrationTimeVaryingFewSeedsPrecision (D4)
             % Coloured noise and a 1 %/day along-track drift (v3 WP-14's case): the recovered slope
             % within 4 bootstrap sigma, the drift flagged, and the pointwise 2-sigma band covering
             % the true S_xx(t) at more than 90 % of the fitted epochs -- that last criterion on AVERAGE over
@@ -222,35 +309,12 @@ classdef tNgfFitCalibration < NgfTestCase
             % large (intercept sigma 4.3e-4 against 3.1e-4; measured on 03aacf0). The MC behind the new
             % sigma, 96 seeds at 0.5 d with a linear S(t): scatter / mean sigma 0.97 / 1.09 (S_xx
             % intercept / slope), 0.99 / 0.99 (S_zz).
-            D = zeros(3); D(1, 1) = 0.01;
-            seeds = 4:27; outside = zeros(size(seeds));
-            for q = 1:numel(seeds)
-                [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', 0.5, 'Seed', seeds(q), 'ScaleDrift', D);
-                [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'ScaleBasis', "linear", 'NBoot', 100, 'Seed', 1);
-                if q == 1
-                    g = cal.scaleCurve.coef(1, 2); sg = sqrt(cal.scaleCurve.cov{1}(2, 2));
-                    tc.verifyBoundAndRecord("fitCalibration scale drift error in bootstrap sigma", abs(g - D(1, 1)) / sg, 4, "sigma", ...
-                        "seed 4, 100 replicates; the slope of a linear S_xx(t)");
-                    tc.verifyEqual(cal.isDriftSignificant(), logical(diag([1 0 0])), ...
-                        'the planted 1 %/day drift on S_xx is detected and the undrifted S_zz is not');
-                end
-                t = obs.t(info.rows(:, 1));
-                days = double(t - obs.t(1)) / 86400e9;
-                S = squeeze(cal.scaleAt(t)); s = squeeze(cal.scaleSigmaAt(t));
-                outside(q) = mean(abs(squeeze(S(1, 1, :)) - (truth.scale(1, 1) + D(1, 1) * days)) > 2 * squeeze(s(1, 1, :)));
-            end
-            % Under a calibrated band the EXPECTED fraction outside is P(|N(0,1)| > 2) = 0.0455 whatever the
-            % correlation between epochs (linearity of expectation); a seed's fraction is 0 or large, so the
-            % mean over seeds is tested against 0.0455 plus 3 of its own standard errors (computed). The
-            % single-seed literal 0.1 it replaces is not a statistic of the band (see above).
-            bound = erfc(2 / sqrt(2)) + 3 * std(outside) / sqrt(numel(seeds));   % P(|N| > 2), no Statistics Toolbox
-            tc.verifyBoundAndRecord("fitCalibration S(t) outside its 2-sigma band, fraction of epochs, mean over 24 seeds", mean(outside), bound, "-", ...
-                "expected 0.0455 for a calibrated band, + 3 standard errors of the mean over seeds 4..27; per seed " + mat2str(outside, 2));
+            tNgfFitCalibration.verifyTimeVarying(tc, 4:27);
         end
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function fitCalibrationRobustness(tc)
             % Spikes and a gap: the fit runs over the windows the filter left, nothing else.
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 5);
@@ -293,7 +357,7 @@ classdef tNgfFitCalibration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function fitCalibrationTimeVaryingRobustness(tc)
             % Knotted scale bases over a gap and spikes: every curve finite where it is evaluated,
             % and a cubic B-spline curve on an arc shorter than its knot spacing still solves.
@@ -399,7 +463,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== N-09: many arcs, one scale
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function fitCalibrationMultiArcContract(tc)
             [obs, ref] = tc.multiPair(3, true, 'Spikes', 0);
             [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'NBoot', 0);
@@ -420,7 +484,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.fitCalibration(obs([2 1 3]), ref([2 1 3]), 'NBoot', 0), "NonGravForces:fitCalibration:inputArc");
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function fitCalibrationMultiArcReference(tc)
             % Noise-free, three days, ONE planted scale and three different biases: the joint fit returns
             % them all. The scale bound is the single-arc one over all rows (the common cofactor info.Qxx
@@ -441,14 +505,16 @@ classdef tNgfFitCalibration < NgfTestCase
                 "rounding of the CRN-filtered solve; measured ~1e-15 when written");
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function fitCalibrationMultiArcDayBootstrapPrecision(tc)
             % A day-bootstrap replicate is lsqvce.solveContributions on the drawn multiplicities. Its oracle is
             % the public joint fit over the EXPANDED day list -- a day drawn twice entered twice, as a copy of
             % its data generated at another day's time (syntheticPair is shift-invariant) -- for the very
             % draws timeSeriesPreparation.bootstrap makes (same seed, same stage name). Under white noise
             % the two are one estimator, so the bootstrap sigma must agree to the solves' rounding.
-            N = 10; nb = 8; seed = 3;
+            % 5 days and 4 replicates (10 and 8 until 2026-12-10, when it returned to the fast tier: the
+            % identity holds for any draw, and the solves' rounding, not their number, sets the bound).
+            N = 5; nb = 4; seed = 3;
             [obs, ref, b0] = tc.multiPair(N, true, 'Spikes', 0);
             cal = NonGravForces.app.fitCalibration(obs, ref, 'BiasBasis', "constant", 'NBoot', nb, 'Seed', seed);
             [~, bi] = timeSeriesPreparation.bootstrap((1:N)', @(ii) ii(:).', NBoot = nb, BlockLength = 1, Seed = seed, ...
@@ -469,10 +535,10 @@ classdef tNgfFitCalibration < NgfTestCase
             sOracle = std(Sxx);
             sGot = cal(1).uncertainty.sigmaScaleBootstrap(1, 1);
             tc.verifyBoundAndRecord("day bootstrap sigma S_xx: solveContributions vs full refits of the expanded day lists", ...
-                abs(sGot / sOracle - 1), 1e-6, "rel", "lsqvce: solveContributions equals a fit over the expanded days to 1e-9 in x; the spread of 8 replicates of ~1e-4 keeps ~5 digits of that");
+                abs(sGot / sOracle - 1), 1e-6, "rel", "lsqvce: solveContributions equals a fit over the expanded days to 1e-9 in x; the spread of 4 replicates of ~1e-4 keeps ~5 digits of that");
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function fitCalibrationMultiArcPrecision(tc)
             % The algebra of pre-elimination: lsqvce's joint solve with each day's bias as a local block
             % equals the DENSE joint least squares -- a block-diagonal bias design beside the common scale
@@ -502,7 +568,7 @@ classdef tNgfFitCalibration < NgfTestCase
                 max(abs(yb(:) - xd(1:end - 1))) / max(abs(xd(1:end - 1))) / bound, 1, "-", "same solve, the local block");
         end
     end
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function fitCalibrationVectorization(tc)
             % 'ScaleMode' "perArc" is N single-arc fits, bitwise, arc k with seed Seed + k - 1.
             [obs, ref] = tc.multiPair(3, true);
@@ -516,7 +582,7 @@ classdef tNgfFitCalibration < NgfTestCase
             end
         end
     end
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function fitCalibrationMultiArcRobustness(tc)
             % Spikes and a gap inside every day (several sub-arcs per day), the held S_yy axis that has no
             % common column (it decouples into per-day fits), and the bootstrap over days: all finite.
@@ -530,7 +596,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyEqual(cal(1).uncertainty.bootstrap, "days");
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function fitCalibrationMultiArcMetamorphic(tc)
             % Doubling every day's observation doubles the common scale and every bias of the free axes,
             % bitwise (the equilibration takes a power of two out exactly); and the day's own reference is
@@ -545,7 +611,7 @@ classdef tNgfFitCalibration < NgfTestCase
     end
 
     % ===================================================================== N-11a: measured regressors
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function fitCalibrationScaleTemperatureReference(tc)
             % N-11b. Noise-free with a planted dS/dT on x and z: the coefficients return to the solve's rounding,
             % at the planted reference (the mean over the raw grid on both sides). Over three days whose
@@ -589,7 +655,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyEqual(c2(1).scale([1 9]), Sx([1 9]), 'RelTol', 1e-9);
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function fitCalibrationRegressorReference(tc)
             % Noise-free with a planted coupling to two measured series: every parameter, the
             % coefficients included, returns to the computed rounding bound; over two days in common mode
@@ -616,7 +682,7 @@ classdef tNgfFitCalibration < NgfTestCase
                 "noise-free; rounding of the joint solve, measured ~1e-13 when written");
         end
     end
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function fitCalibrationScaleTemperatureContract(tc)
             % The column names, the refusals, and the gate seeing the new columns.
             [obs, ref, truth] = tc.tempPair();
@@ -667,7 +733,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyFalse(any(info.rows(obs.t > R.t(find(half, 1, 'last')), 1)), 'no row beyond the series is fitted');
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function fitCalibrationScaleTemperatureMetamorphic(tc)
             % The temperature in another unit, T' = 10 T + 5: dS/dT' = dS/dT / 10, T0' = 10 T0 + 5, and the
             % scale at the reference is the same -- one physical coupling, two descriptions.
@@ -762,56 +828,7 @@ classdef tNgfFitCalibration < NgfTestCase
             tc.verifyFalse(any(startsWith(plain.summaryTable().parameter, "K2_")));
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
-        function fitCalibrationBootstrapCalibrationPrecision(tc)
-            % Review N-002: the single-arc bootstrap sigma must match the sampling scatter of the estimate.
-            % Monte Carlo over the noise: syntheticPair with fixed truth, seeds 601..696 (96) at 0.25 d and
-            % 601..664 (64) at 1 d, default (red) noise with spikes and the gap; NBoot 100. The statistic is
-            % scatter / mean(bootstrap sigma) of S_xx and S_zz; its nominal sampling error 1/sqrt(2 (n - 1))
-            % is 0.07-0.09, but S_xx's error distribution is heavier-tailed (kurtosis up to 3.4) and its
-            % ratio spread 0.89-1.44 over independent seed sets at 1 d (fitCalibration's ACCURACY; seeds
-            % 401..448 alone read 1.44). These seeds were the review's pre-registered MC set (mc7), not
-            % chosen by their outcome. The moving-block bootstrap it replaced measured 1.65 / 1.58 at
-            % 0.25 d and 0.61 / 0.61 at 1 d (seeds 101..148). Bound: within [1/1.3, 1.3].
-            cases = struct('days', {0.25, 1}, 'seeds', {601:696, 601:664});
-            for c = cases
-                n = numel(c.seeds); e = zeros(n, 2); s = zeros(n, 2);
-                for r = 1:n
-                    [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', c.days, 'Seed', c.seeds(r));
-                    cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0);
-                    e(r, :) = cal.scale([1 9]) - truth.scale([1 9]);
-                    s(r, :) = cal.uncertainty.sigmaScaleBootstrap([1 9]);
-                end
-                ratio = std(e) ./ mean(s);
-                se = 1 / sqrt(2 * (n - 1));
-                for a = 1:2
-                    ax = ["S_xx" "S_zz"];
-                    tc.verifyBoundAndRecord(sprintf("fitCalibration bootstrap sigma calibration, %s at %g d: |log(scatter / mean sigma)|", ax(a), c.days), ...
-                        abs(log(ratio(a))), log(1.3), "-", sprintf("%d seeds, sampling error of the ratio %.2f; ratio %.3f", n, se, ratio(a)));
-                end
-            end
-        end
-        function fitCalibrationDriftSizePrecision(tc)
-            % Review N-003: under the null (no drift planted) the Wald test of a linear S(t) on the
-            % bootstrap covariance must reject at about alpha. 48 seeds (501..548) of 0.25 d, default noise,
-            % NBoot 100, alpha 0.05; S_xx and S_zz pooled (96 tests). With the moving-block bootstrap it
-            % rejected 0.31 / 0.22. Bound: the 0.999 binomial quantile of Bin(96, 0.05) over 96 = 0.135
-            % (computed below, not written), i.e. a size above ~0.14 fails.
-            seeds = 501:548; n = numel(seeds); p = zeros(n, 2);
-            w = warning('off', 'NonGravForces:Calibration:formalDrift');
-            restore = onCleanup(@() warning(w));
-            for r = 1:n
-                [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.25, 'Seed', seeds(r));
-                cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0, 'ScaleBasis', "linear");
-                d = cal.drift(0.05);
-                p(r, :) = d.pValue([1 9]);
-            end
-            m = 2 * n; k = 0:m;
-            cdf = cumsum(arrayfun(@(j) nchoosek(m, j), k) .* 0.05.^k .* 0.95.^(m - k));
-            kMax = k(find(cdf >= 0.999, 1));
-            tc.verifyBoundAndRecord("fitCalibration drift Wald test size under the null (alpha 0.05), 96 tests", ...
-                mean(p(:) < 0.05), kMax / m, "-", "0.999 quantile of Bin(96, 0.05) / 96; the block bootstrap rejected 0.31 / 0.22");
-        end
+    methods (Test, TestTags = {'precision'})
         function fitCalibrationEivPrecision(tc)
             % Review S-04: plant a model error of known variance in the reference (white at 10 Hz, the
             % observation built from the true model) and compare the attenuation of S_xx and S_zz with the
@@ -852,6 +869,47 @@ classdef tNgfFitCalibration < NgfTestCase
                 tc.verifyBoundAndRecord("fitCalibration EIV: mean(reported lambda - lambda_true) / se (a lower bound in expectation), " + ax(a), ...
                     mean(dl) / (std(dl) / sqrt(n)), 4, "-", sprintf("reported %.4f vs true %.4f; worst arc %+.4f", mean(lamR(:, a)), mean(lamT(:, a)), max(dl)));
             end
+        end
+    end
+
+    methods (Test, TestTags = {'precision', 'deep'})
+        function fitCalibrationBootstrapCalibrationPrecision(tc)
+            % Representative: tNgfFitCalibration/fitCalibrationBootstrapCalibrationFewSeedsPrecision (D4)
+            % Review N-002: the single-arc bootstrap sigma must match the sampling scatter of the estimate.
+            % Monte Carlo over the noise: syntheticPair with fixed truth, seeds 601..696 (96) at 0.25 d and
+            % 601..664 (64) at 1 d, default (red) noise with spikes and the gap; NBoot 100. The statistic is
+            % scatter / mean(bootstrap sigma) of S_xx and S_zz; its nominal sampling error 1/sqrt(2 (n - 1))
+            % is 0.07-0.09, but S_xx's error distribution is heavier-tailed (kurtosis up to 3.4) and its
+            % ratio spread 0.89-1.44 over independent seed sets at 1 d (fitCalibration's ACCURACY; seeds
+            % 401..448 alone read 1.44). These seeds were the review's pre-registered MC set (mc7), not
+            % chosen by their outcome. The moving-block bootstrap it replaced measured 1.65 / 1.58 at
+            % 0.25 d and 0.61 / 0.61 at 1 d (seeds 101..148). Bound: within [1/1.3, 1.3].
+            cases = struct('days', {0.25, 1}, 'seeds', {601:696, 601:664});
+            for c = cases
+                n = numel(c.seeds); e = zeros(n, 2); s = zeros(n, 2);
+                for r = 1:n
+                    [obs, ref, truth] = NonGravForces.app.syntheticPair('Days', c.days, 'Seed', c.seeds(r));
+                    cal = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 100, 'Seed', 0);
+                    e(r, :) = cal.scale([1 9]) - truth.scale([1 9]);
+                    s(r, :) = cal.uncertainty.sigmaScaleBootstrap([1 9]);
+                end
+                ratio = std(e) ./ mean(s);
+                se = 1 / sqrt(2 * (n - 1));
+                for a = 1:2
+                    ax = ["S_xx" "S_zz"];
+                    tc.verifyBoundAndRecord(sprintf("fitCalibration bootstrap sigma calibration, %s at %g d: |log(scatter / mean sigma)|", ax(a), c.days), ...
+                        abs(log(ratio(a))), log(1.3), "-", sprintf("%d seeds, sampling error of the ratio %.2f; ratio %.3f", n, se, ratio(a)));
+                end
+            end
+        end
+        function fitCalibrationDriftSizePrecision(tc)
+            % Representative: tNgfFitCalibration/fitCalibrationDriftSizeFewSeedsPrecision (D4)
+            % Review N-003: under the null (no drift planted) the Wald test of a linear S(t) on the
+            % bootstrap covariance must reject at about alpha. 48 seeds (501..548) of 0.25 d, default noise,
+            % NBoot 100, alpha 0.05; S_xx and S_zz pooled (96 tests). With the moving-block bootstrap it
+            % rejected 0.31 / 0.22. Bound: the 0.999 binomial quantile of Bin(96, 0.05) over 96 = 0.135
+            % (computed below, not written), i.e. a size above ~0.14 fails.
+            tNgfFitCalibration.verifyDriftSize(tc, 501:548);
         end
     end
     methods (Test, TestTags = {'reference'})

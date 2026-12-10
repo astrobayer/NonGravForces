@@ -109,7 +109,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function flowShadowTableContract(tc)
             % Method "table": the table itself (both cones), the struct it returns, and what it refuses.
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
@@ -280,7 +280,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== reference
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function flowShadowTableReference(tc)
             % The table against the computation it tabulates (Method lut), over GRACE-FO's stream: yaw +-4 deg, pitch
             % +-1 deg about both +x and -x, s_O 7..10. Measured 2026-10-17 on 81952 epochs of ten real days (C and D):
@@ -414,7 +414,7 @@ classdef tNgfGeometry < NgfTestCase
                 -min(it.absorbed_W_m2(7, :) - itOld.absorbed_W_m2(7, :)), 0, "W/m^2", "per-source occlusion never absorbs less than the Sun column forced onto the Earth tiles");
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function flowShadowTablePrecision(tc)
             % At its own nodes the table returns what it stored, and what it stored is Method lut at that node: a node
             % read back differs from the exact evaluation there only by the rounding of the node's coordinates.
@@ -518,7 +518,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function flowShadowTableVectorization(tc)
             % Element by element, inside and outside the table alike: a batch equals its epochs one at a time, bitwise.
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true);
@@ -591,7 +591,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function flowShadowTableRobustness(tc)
             % Outside the table -- a stream 20 deg off the axis, side-on, or a speed ratio beyond [5, 12] -- the epoch is
             % computed exactly, bitwise as Method lut computes it, and flagged; the epochs inside are not disturbed.
@@ -703,7 +703,7 @@ classdef tNgfGeometry < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function flowShadowTableMetamorphic(tc)
             % Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
             % recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
@@ -772,7 +772,7 @@ classdef tNgfGeometry < NgfTestCase
             end
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function selfShadowMetamorphic(tc)
             % (1) sampling convergence: the 40- and 100-sample casts differ by less than the sampling bound 2/40;
             % (2) the table read at its own nodes returns the stored values (bilinear weights (1,0,0,0)); (3) the table

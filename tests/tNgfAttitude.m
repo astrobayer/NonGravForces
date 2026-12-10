@@ -66,7 +66,7 @@ classdef tNgfAttitude < NgfTestCase
     end
 
     % ===================================================================== io.readIMU1B
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function readIMU1BContract(tc)
             [ep, a, aux] = NonGravForces.io.readIMU1B(tc.f.imu1);
             tc.verifyEqual(aux.numRecords, 43200, 'three gyros at 8 Hz for 30 min');
@@ -78,7 +78,7 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.io.readIMU1B(tc.f.sca1), 'NonGravForces:readIMU1B:dataProduct');
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function readIMU1BReference(tc)
             % The raw text, parsed here: record k carries rcvtime_intg, rcvtime_frac (microseconds), time_ref,
             % satellite, gyro_id and FiltAng (degrees). Epoch = 2000-01-01 12:00 GPS + intg + frac, i.e. GPS day
@@ -98,7 +98,7 @@ classdef tNgfAttitude < NgfTestCase
                 "the tag's resolution is 1 us; CI 40978582699 found it off by more than 1e-9 s (value not printed)");
         end
     end
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function readIMU1BPrecision(tc)
             % The conversion is one multiplication by pi/180: back in degrees the published 15 digits return.
             [~, a] = NonGravForces.io.readIMU1B(tc.f.imu1);
@@ -107,7 +107,7 @@ classdef tNgfAttitude < NgfTestCase
                 abs(rad2deg(a(1)) / str2double(tok(6)) - 1), 4 * eps, "rel", "one multiplication there and back");
         end
     end
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function readIMU1BVectorization(tc)
             % Two days read together are the two days read alone, concatenated, bitwise.
             [e1, a1, x1] = NonGravForces.io.readIMU1B(tc.f.imu1);
@@ -119,7 +119,7 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifyEqual(double(e.sec(:))', [double(e1.sec(:))' double(e2.sec(:))']);
         end
     end
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function readIMU1BRobustness(tc)
             % A record not tagged in GPS time is refused, an empty TimeRange is refused, a TimeRange inside the
             % excerpt returns exactly the records it covers.
@@ -158,7 +158,7 @@ classdef tNgfAttitude < NgfTestCase
     end
 
     % ===================================================================== geom.attitudeQuality
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function attitudeQualityContract(tc)
             Q = tc.dayOne();
             M = numel(Q.t_s);
@@ -185,7 +185,7 @@ classdef tNgfAttitude < NgfTestCase
                 'NonGravForces:attitudeQuality:inputOrbit');
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function attitudeQualityReference(tc)
             % tools/pyxcheck/attitude_quality_check.py 2020-01-01 (standard library, raw text, the definitions):
             % omega over the 101st interval and each gyro's residual RMS after the projection.
@@ -267,7 +267,7 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifySize(Qn.nominal.cpr, [3 2]);
         end
     end
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function attitudeQualityVectorization(tc)
             % The gyros are processed one at a time: passing only gyro 2's records gives gyro 2's result bitwise.
             [eS, qS] = NonGravForces.io.readSCA1B(tc.f.sca1);
@@ -281,7 +281,7 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifyEqual(Q2.omega_rad_s, Q.omega_rad_s);
         end
     end
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function attitudeQualityRobustness(tc)
             % A gyro reset (a jump larger than the threshold) splits that gyro's series: no interval spans it,
             % and every other interval keeps its rate.
@@ -302,7 +302,7 @@ classdef tNgfAttitude < NgfTestCase
             tc.verifyEqual(QJ.gyro(2).rate_rad_s, Q.gyro(2).rate_rad_s, 'the other gyros are untouched');
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function attitudeQualityMetamorphic(tc)
             % 1. Physics: an Earth-pointing satellite turns about body y at the orbital rate, so the SCA1B
             %    rates are ~(0, 2 pi / P, 0), and against the nominal frame the attitude is off by about a degree.
