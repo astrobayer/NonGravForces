@@ -28,8 +28,20 @@ function result = runNgfTests(options)
 %   The tag "extended" exists because "speed" is already a category here: a slow contract test
 %   tagged speed would be credited as a speed test it is not.
 %
+%   IN PARALLEL (2026-12-10, CI_GUIDE D-27 rollout). With the Parallel Computing Toolbox the
+%   tests run on a pool of (logical processors)/2 workers of two threads each, one test class
+%   per task, the classes queued longest first by the durations of the last run on this machine
+%   (tempdir, NonGravForcesTestDurations.mat; a class not met before counts 1 s). A worker runs
+%   a whole class, so a class keeps the order and the state of a serial run; tests tagged speed
+%   (timing ratios) run serially afterwards. The bounds a worker records come back with its
+%   results and enter the run log as before. Without the toolbox, or with 'Parallel' false, the
+%   run is serial, as it was.
+%
 % NAME-VALUE ARGUMENTS
 %   Tier         1x1 string   "fast" (default), "speed", "realdata" or "all" (see above)
+%   Parallel     logical      [] (default): in parallel where the Parallel Computing Toolbox
+%                             is installed and licensed; true insists (refused without it);
+%                             false runs serially
 %   Name         1x1 string   class-name pattern (default "tNgf*")
 %   Strict       1x1 logical  error when not GREEN (default false)
 %   LogFile      1x1 string   where the run log goes (default "": last_run.txt on CI,
@@ -37,7 +49,7 @@ function result = runNgfTests(options)
 %
 % OUTPUT ARGUMENTS
 %   result       1x1 struct   .tier .passed .failed .incomplete .duration_s .green
-%                             .records (table) .audit (table) .logFile
+%                             .records (table) .audit (table) .logFile .parallel
 %
 % KEYWORDS test runner gate report
 % Created 2026-08-27 by Claude Fable 5 (Anthropic); tiers 2026-11-30 by Claude Opus 5.5 (Anthropic).
@@ -46,6 +58,7 @@ arguments
     options.Name (1,1) string = "tNgf*"
     options.Strict (1,1) logical = false
     options.LogFile (1,1) string = ""
+    options.Parallel logical {mustBeScalarOrEmpty} = logical.empty
 end
 import matlab.unittest.TestSuite
 import matlab.unittest.selectors.HasTag
@@ -66,10 +79,26 @@ switch options.Tier
         suite = suite.selectIf(HasTag("realdata"));
 end
 result.tier = options.Tier;
+parallelRun = options.Parallel;
+if isempty(parallelRun)
+    parallelRun = pctUsable();
+elseif parallelRun && ~pctUsable()
+    NonGravForces.fail("runNgfTests", "depParallel", "'Parallel' true, but the Parallel Computing Toolbox is not installed or not licensed -> pass 'Parallel', false or [] (serial without it)");
+end
 runner = matlab.unittest.TestRunner.withTextOutput('OutputDetail', 2);
 t0 = tic;
-res = runner.run(suite);
+if parallelRun
+    timed = arrayfun(@(t) any(t.Tags == "speed"), suite);
+    res = runClasses(suite(~timed));
+    if any(timed)
+        fprintf('runNgfTests: %d speed test(s) serially after the parallel run\n', nnz(timed));
+        res = [res, runner.run(suite(timed))];
+    end
+else
+    res = runner.run(suite);
+end
 result.duration_s = toc(t0);
+result.parallel = parallelRun;
 result.passed = nnz([res.Passed]); result.failed = nnz([res.Failed]); result.incomplete = nnz([res.Incomplete]);
 result.records = NgfTestCase.recordTable();
 result.audit = auditTestCategories('Verbose', false);
@@ -109,4 +138,70 @@ fprintf('\nGATE %s  (%d passed, %d failed, %d incomplete, %d audit shortfalls) -
 if options.Strict && ~result.green
     error('NonGravForces:runNgfTests:gate', 'gate is not GREEN -> read %s', result.logFile);
 end
+end
+
+function res = runClasses(suite)
+%RUNCLASSES One task per test class on the pool, the longest first; their output, results and
+% recorded bounds come back to this session.
+cls = extractBefore(string({suite.Name}), "/");
+names = unique(cls, "stable");
+store = fullfile(tempdir, "NonGravForcesTestDurations.mat");
+known = dictionary(string.empty, double.empty);
+if isfile(store)
+    try
+        S = load(store, "known");
+        known = S.known;
+    catch
+    end
+end
+est = ones(size(names));
+have = isKey(known, names);
+est(have) = known(names(have));
+[~, order] = sort(est, "descend");
+pool = gcp("nocreate");
+if isempty(pool)
+    logical = str2double(getenv("NUMBER_OF_PROCESSORS"));    % Windows: logical processors
+    if ~(isfinite(logical) && logical >= 1), logical = maxNumCompThreads("automatic"); end
+    pool = parpool("Processes", max(1, floor(logical / 2)));
+end
+threads = parfevalOnAll(pool, @maxNumCompThreads, 0, 2);
+wait(threads);
+fprintf('runNgfTests: %d test(s) in %d classes on %d workers of 2 threads, the longest first\n', ...
+    numel(suite), numel(names), pool.NumWorkers);
+futures = parallel.FevalFuture.empty;
+for k = order(:).'
+    futures(end + 1) = parfeval(pool, @runOneClass, 2, suite(cls == names(k))); %#ok<AGROW>
+end
+parts = cell(1, numel(futures));
+for k = 1:numel(futures)
+    [i, r, rec] = fetchNext(futures);
+    fprintf('%s', futures(i).Diary);
+    parts{i} = r;
+    for j = 1:numel(rec)
+        NgfTestCase.recordStore('add', rec(j));
+    end
+end
+res = [parts{:}];
+done = extractBefore(string({res.Name}), "/");
+for c = unique(done)
+    known(c) = sum([res(done == c).Duration]);
+end
+try
+    save(store, "known");
+catch
+end
+end
+
+function [res, rec] = runOneClass(suite)
+%RUNONECLASS One class on a worker, with the serial run's runner; its bounds returned.
+NgfTestCase.recordStore('reset');
+runner = matlab.unittest.TestRunner.withTextOutput('OutputDetail', 2);
+res = runner.run(suite);
+rec = NgfTestCase.recordStore('get');
+end
+
+function tf = pctUsable()
+%PCTUSABLE The Parallel Computing Toolbox is installed and its licence can be checked out.
+tf = ~isempty(ver("parallel")) && license("test", "Distrib_Computing_Toolbox") && ...
+    license("checkout", "Distrib_Computing_Toolbox");
 end
