@@ -420,7 +420,7 @@ for i = 1:numel(cache)
     end
 end
 lut = localBuildTable(macro, n, samples);
-if isempty(cache), cache = lut; else, cache(end + 1) = lut; end %#ok<AGROW> one per geometry, n, samples
+if isempty(cache), cache = lut; else, cache(end + 1) = lut; end  % one entry per geometry, n and samples
 end
 
 function lut = localBuildTable(macro, n, samples)

@@ -763,11 +763,11 @@ classdef tNgfGeometry < NgfTestCase
             a = tc.twoPlates(0.37); b = tc.twoPlates(0.41); bn = tc.twoPlates(0.41, "twoPlatesRenamed");
             req = {a, 6, 12; a, 6, 12; b, 6, 12; b, 6, 13; b, 5, 13; bn, 5, 13};
             for i = 1:size(req, 1)
-                [mm, n, m] = req{i, :};
-                t = NonGravForces.geom.selfShadow(mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', n, 'Samples', m);
+                [macro, n, m] = req{i, :};
+                t = NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', n, 'Samples', m);
                 tc.verifyEqual([t.resolution t.samples], [n m], sprintf('request %d: resolution and samples', i));
-                tc.verifyEqual(t.macroName, mm.name, sprintf('request %d: the name of the macro model asked for', i));
-                tc.verifyEqual(t.f, NonGravForces.geom.selfShadow(mm, t.nodes, 'Samples', m), ...
+                tc.verifyEqual(t.macroName, macro.name, sprintf('request %d: the name of the macro model asked for', i));
+                tc.verifyEqual(t.f, NonGravForces.geom.selfShadow(macro, t.nodes, 'Samples', m), ...
                     sprintf('request %d: the table equals the ray cast at its nodes, bitwise', i));
             end
         end
