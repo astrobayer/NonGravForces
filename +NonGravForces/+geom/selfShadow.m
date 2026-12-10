@@ -47,7 +47,10 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %               interpolant is continuous across face edges. The table is
 %               returned in info.lut and can be passed back as 'Lut'; with
 %               'TableOnly' true it is the only thing built and is returned as the
-%               first output.
+%               first output. A table built without 'Lut' is kept for the session,
+%               one per geometry, resolution, sample count and macro model name,
+%               and a later call with the same four returns it instead of casting
+%               again (bitwise the same numbers; `clear functions` empties it).
 %
 % INPUT ARGUMENTS
 %   Name       Size  Type                          Units  Description
@@ -126,7 +129,7 @@ function [f, info] = selfShadow(macro, dir_body, options)
 % See also NonGravForces.geom.flowShadow, NonGravForces.geom.MacroModel, NonGravForces.env.radiationSources.
 %
 % KEYWORDS self-shadowing occlusion ray cast look-up table cube map
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic); 'TableOnly' 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic); 'TableOnly' 2026-12-05, the session cache of the table 2026-12-10, by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     dir_body double
@@ -215,7 +218,7 @@ if ~(isscalar(n) && isfinite(n) && n == round(n) && n >= 1 && n <= 256)
     NonGravForces.fail(unit, "inputResolution", "LutResolution must be an integer number of cells per cube-face edge in [1, 256] -> got %s; 16 gives 5.6 deg", mat2str(n));
 end
 if isempty(options.Lut)
-    lut = localBuildTable(macro, n, options.Samples);
+    lut = localCachedTable(macro, n, options.Samples);
     return
 end
 lut = options.Lut;
@@ -399,6 +402,25 @@ end
 function g = localGeometry(macro)
 % Everything the ray cast reads, as one column: a table built for other geometry is refused.
 g = [macro.N(:); cell2mat(cellfun(@(v) v(:), macro.V(:), 'UniformOutput', false))];
+end
+
+function lut = localCachedTable(macro, n, samples)
+% The table of this geometry, resolution and sample count, kept for the session: it depends on
+% nothing else (localGeometry holds everything the ray cast reads), the cast is deterministic, and
+% building it costs ~2 s at the default 16 x 40, paid by every Model construction until 2026-12-10.
+% A hit returns the stored struct itself, so the numbers are those of a fresh build, bitwise.
+% `clear functions` empties the cache.
+persistent cache
+g = localGeometry(macro);
+for i = 1:numel(cache)
+    e = cache(i);
+    if e.resolution == n && e.samples == samples && isequal(e.macroName, macro.name) && isequal(e.geometry, g)
+        lut = e;
+        return
+    end
+end
+lut = localBuildTable(macro, n, samples);
+if isempty(cache), cache = lut; else, cache(end + 1) = lut; end  % one entry per geometry, n and samples
 end
 
 function lut = localBuildTable(macro, n, samples)

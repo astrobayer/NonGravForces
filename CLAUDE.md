@@ -185,7 +185,8 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   out by time in 1.0.0, five units without a fast contract) becomes `deep` and holds six methods (21 runs): tutorialRuns,
   demoRuns, benchmarkRunsAndKeepsItsShape and three Monte-Carlo sets, each naming a fast representative checked by
   `tests/deepRepresentatives.m`; the other 79 are fast again. The parallel run packs each class's tests into chunks by measured
-  time. Predicted fast 589, all 668 (HANDOVER Part I 2026-12-10).
+  time. Predicted fast 590, all 669 with #182's test (HANDOVER Part I 2026-12-10).
+- **2026-12-10, PR (the self-shadow table kept for the session; D-27 rollout step 2, first part, owner: "Yes continue as suggested"):** `geom.selfShadow` returns a stored table when geometry, resolution, sample count and name match; every `Model` construction cast it again before (~2 s). `tNgfModel` alone 84.9 -> 27.5 s on the owner's host, numbers bitwise unchanged. Predicted fast tier 488 (HANDOVER Part I 2026-12-10). No version bump.
 - **2026-12-10, PR #180 (tests in parallel; ci-admin CI_GUIDE D-27 rollout step 1, owner: "Go"):** `runNgfTests` runs one test class per
   task on a pool of the Parallel Computing Toolbox, the longest first (`'Parallel'` false: serial); recorded bounds come back from
   the workers. ☑ local 487/487 (78.8 s on 16 workers), ☑ CI on A8 487/487, whole job **5:00** (8:45 before; suite 245 -> 126 s).
