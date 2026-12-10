@@ -29,8 +29,48 @@ classdef tNgfTools < NgfTestCase
 %   repository. A test run must not restate the fact it is supposed to protect.
 %
 % Created 2026-09-18 by Claude Opus 5 (Anthropic).
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
+        function benchmarkParses(tc)
+            % The fast stand-in of benchmarkRunsAndKeepsItsShape (2026-12-10, CI_GUIDE D-27): the tool
+            % parses and every NonGravForces.* name it writes exists; timing it is the deep tier's.
+            tc.verifyScriptParses(which('benchmark'));
+        end
+
+        function deepTestsNameARepresentative(tc)
+            % Every test tagged deep names a fast test of the same code path (ci-admin CI_GUIDE D-27,
+            % HANDOVER Part I 2026-12-10); oracle: the rule itself, exact.
+            tc.verifyEmpty(deepRepresentatives(fileparts(mfilename('fullpath'))));
+        end
+
+        function deepRepresentativeCheckFires(tc)
+            % Fault injection of deepRepresentatives: four classes in a temporary folder -- a deep test
+            % without the line, one naming a test that does not exist, one naming a deep test, one
+            % correct. Oracle: exactly the three faulty ones are named.
+            f = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            d = string(f.Folder);
+            body = @(cls, meth, line) ["classdef " + cls + " < matlab.unittest.TestCase"
+                "    methods (Test, TestTags = {'contract'})"
+                "        function fast(tc), tc.verifyTrue(true); end"
+                "    end"
+                "    methods (Test, TestTags = {'deep'})"
+                "        function " + meth + "(tc)"
+                "            " + line
+                "            tc.verifyTrue(true);"
+                "        end"
+                "    end"
+                "end"];
+            writelines(body("tFiDeepA", "noLine", "% nothing here"), fullfile(d, "tFiDeepA.m"));
+            writelines(body("tFiDeepB", "ghost", "% Representative: tFiDeepA/missing (D3)"), fullfile(d, "tFiDeepB.m"));
+            writelines(body("tFiDeepC", "chain", "% Representative: tFiDeepA/noLine (D4)"), fullfile(d, "tFiDeepC.m"));
+            writelines(body("tFiDeepD", "good", "% Representative: tFiDeepA/fast (D2)"), fullfile(d, "tFiDeepD.m"));
+            p = deepRepresentatives(d);
+            tc.verifyEqual(numel(p), 3, strjoin(p, newline));
+            tc.verifyEqual(extractBefore(sort(p), ":"), ["tFiDeepA/noLine"; "tFiDeepB/ghost"; "tFiDeepC/chain"]);
+        end
+    end
+    methods (Test, TestTags = {'contract', 'deep'})
         function benchmarkRunsAndKeepsItsShape(tc)
+            % Representative: tNgfTools/benchmarkParses (D2)
             % The smallest run that still exercises every path: one batch size, one timed
             % repetition. The cost is dominated by reading the arc and building the two Models,
             % not by the timing loop, so asking for more would buy no coverage.

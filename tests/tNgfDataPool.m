@@ -137,7 +137,7 @@ classdef tNgfDataPool < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'contract', 'extended'})   % two full setups: ~13 s, too slow for the PR tier
+    methods (Test, TestTags = {'contract'})   % two full setups: ~13 s, too slow for the PR tier
         function setupVerboseContract(tc)
             % 'Verbose' false PRINTS NOTHING, THE MEX BUILD INCLUDED (until 1.1.0 the build lines were printed
             % whatever 'Verbose' said). A gj_native.h that refuses to compile (NGF_GJTOOLBOX) makes the rhs

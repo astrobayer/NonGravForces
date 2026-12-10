@@ -478,7 +478,7 @@ classdef tNgfEnv < NgfTestCase
                 "the residual is the polar motion and the length-of-day term; measured 2e-6 over 600 epochs spanning 256 to 467 m/s");
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function windHwm14Reference(tc)
             % Oracle: NRL's own check output for HWM14 (Check/gfortran.txt, read from the package the MEX was built from),
             % printed to 1 mm/s, for the height, latitude, local-time, longitude, day-of-year and ap profiles of

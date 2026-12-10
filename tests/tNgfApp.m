@@ -137,7 +137,7 @@ classdef tNgfApp < NgfTestCase
     end
 
     % ================================================================ vectorization
-    methods (Test, TestTags = {'vectorization', 'extended'})
+    methods (Test, TestTags = {'vectorization'})
         function forceBudgetVectorization(tc)
             % Two models in one call must give exactly what two calls give, one each: stacking is
             % bookkeeping and may not touch a number.
@@ -341,7 +341,7 @@ classdef tNgfApp < NgfTestCase
                 "the inversion has no cross-epoch term; what is left is Model.accel associating differently at K = 1 than at K = 10");
         end
     end
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function densityInversionRobustness(tc)
             [e, rr, vv, qq, a] = tc.invScene(8, 1);
             % A modelled drag below MinDrag is refused, not divided by: usable false and rho NaN.
@@ -369,7 +369,7 @@ classdef tNgfApp < NgfTestCase
             tc.verifyTrue(all(isfinite(T3.rho_kg_m3)));
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function densityInversionMetamorphic(tc)
             [e, rr, vv, qq, a, ai] = tc.invScene(10, 1);
             T1 = NonGravForces.app.densityInversion(tc.Mfast, e, rr, vv, qq, a);
@@ -403,7 +403,7 @@ classdef tNgfApp < NgfTestCase
             tc.plantedComputed("sesam");
         end
     end
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function densityInversionComputedAccommodationAll(tc)
             % the other three computed accommodations (each builds its own Model, so they ride in the extended tier)
             for acc = ["pilinski2010" "pilinski2011" "walker2014"]

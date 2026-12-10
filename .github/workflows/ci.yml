@@ -42,7 +42,7 @@ on:
       tier:
         description: >-
           The test tier (runNgfTests): fast is what every pull request runs;
-          speed adds nothing to it but runs the tags speed and extended (the
+          speed adds nothing to it but runs the tags speed and deep (the
           slow tests, tutorials and demos); realdata runs the tests that read
           the pool (skipping what is absent); all runs everything.
           docs builds the theory document and the user guide (pdflatex on a

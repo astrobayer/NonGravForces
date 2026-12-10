@@ -32,6 +32,28 @@ classdef NgfTestCase < matlab.unittest.TestCase
     end
 
     methods
+        function verifyScriptParses(tc, file)
+            %VERIFYSCRIPTPARSES The fast stand-in of running a script (2026-12-10, CI_GUIDE D-27): the file
+            % is valid MATLAB (mtree finds no syntax error) and every NonGravForces.* name it writes
+            % resolves -- the longest prefix of two or more parts that is a function, class or package.
+            % Running it is the deep tier's (tutorialRuns, demoRuns, benchmarkRunsAndKeepsItsShape).
+            code = fileread(file);
+            t = mtree(code);
+            why = "";
+            if string(t.root.kind) == "ERR", why = string(t.root.string); end
+            tc.verifyEqual(why, "", file + " does not parse");
+            for name = unique(string(regexp(code, 'NonGravForces(\.\w+)+', 'match')))
+                parts = split(name, ".");
+                found = false;
+                for k = numel(parts):-1:2
+                    p = strjoin(parts(1:k), ".");
+                    if ~isempty(which(p)) || ~isempty(meta.class.fromName(p)) || ~isempty(meta.package.fromName(p))
+                        found = true; break
+                    end
+                end
+                tc.verifyTrue(found, file + " names " + name + ", which resolves to nothing");
+            end
+        end
         function verifyErrorId(tc, fcn, identifier)
             %VERIFYERRORID fcn() must throw exactly IDENTIFIER (and must throw).
             try

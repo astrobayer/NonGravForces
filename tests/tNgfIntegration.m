@@ -169,7 +169,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function DynamicsSourceContract(tc)
             M = tc.modelFor(tc.optionsFor("standardSteady"));   % the refusals below test other arguments than the walls
             src = NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, 'TableStep_s', 60);
@@ -286,7 +286,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function DynamicsSourceThermalTableReference(tc)
             % thermal.model transient on the native path (2026-10-30, the owner's ruling that standard goes
             % transient and stays integrable): prepare integrates the walls ONCE along 'ThermalOrbit' with
@@ -323,7 +323,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function DynamicsSourceThermalEclipseEdge(tc)
             % Review MODEL-N-3: an eclipse edge is not smooth in the wall temperatures (the radiator's time constant is
             % ~44 s), and on the 60 s table grid the cubic was 1.18e-2 off between nodes (thermal 1.6e-10 m/s^2). The
@@ -376,7 +376,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'reference', 'extended'})
+    methods (Test, TestTags = {'reference'})
         function DynamicsSourceDensityScaleReference(tc)
             % drag.densityScale on the native path (2026-10-29, O-19): the daily table against Model.accel at the
             % table nodes, for Swarm's bracket (interpolated in height in C), the driver scale (one factor per
@@ -408,7 +408,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== precision
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function DynamicsSourcePrecision(tc)
             % The two PATHS of one source: the native entry and Model.accel, at a node, with everything else
             % identical. And the gravity source is added, not folded in: with it the acceleration is the sum.
@@ -432,7 +432,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== vectorization
-    methods (Test, TestTags = {'precision', 'extended'})
+    methods (Test, TestTags = {'precision'})
         function DynamicsSourceNativeGradientPrecision(tc)
             % P17 S4: the native gradient. Gr and Gv of the C evaluator (gj_native_gradient, reached as an
             % integrator reaches it, through gjToolbox.nativeStepper) against the central differences
@@ -603,7 +603,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function DynamicsSourceRobustness(tc)
             src = tc.sourceFor("standard");
             % outside the tables the evaluator REFUSES; it does not extrapolate the rotation or the drivers
@@ -638,7 +638,7 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     % ===================================================================== metamorphic
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function DynamicsSourceMetamorphicFlowTable(tc)
             % The reference test's parity covers the flow-shadow table only if BOTH paths read it: the standard
             % preset's native acceleration agrees with Model.accel at a node, and the exact flow shadow moves the
@@ -654,7 +654,7 @@ classdef tNgfIntegration < NgfTestCase
             tc.verifyGreaterThan(norm(aT - aE), 100 * norm(aN - aT));
         end
     end
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function DynamicsSourceMetamorphic(tc)
             % 1. cdScale multiplies the gas part and nothing else, through the native evaluator.
             [s1, M] = tc.sourceFor("standard");
@@ -690,7 +690,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'metamorphic', 'extended'})
+    methods (Test, TestTags = {'metamorphic'})
         function DynamicsSourceDensityScaleMetamorphic(tc)
             % The gas force is linear in the densities, so the native drag with the driver scale is the unscaled
             % native drag times the day's factor, and radiation and thermal do not notice it.
@@ -708,7 +708,7 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function DynamicsSourceDensityScaleRobustness(tc)
             % A Swarm-only scale on days without a factor prepares (the table marks them missing) and is REFUSED
             % when a step reaches one, as Model.accel refuses it; the combined scale's fallback serves the same day.

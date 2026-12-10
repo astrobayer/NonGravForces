@@ -27,8 +27,17 @@ classdef tNgfDemos < NgfTestCase
             s = cellfun(@(n) n(1:end-2), {d.name}, 'UniformOutput', false);
         end
     end
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
+        function demoParses(tc, demo)
+            % The fast stand-in of demoRuns (2026-12-10, CI_GUIDE D-27): the demo parses and every
+            % NonGravForces.* name it writes exists; running it is the deep tier's.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            tc.verifyScriptParses(fullfile(root, 'demos', demo + ".m"));
+        end
+    end
+    methods (Test, TestTags = {'contract', 'deep'})
         function demoRuns(tc, demo)
+            % Representative: tNgfDemos/demoParses (D2)
             % Demos print by design -- they are top-level scripts, not library code -- and the
             % output is swallowed so the gate's own report stays readable. evalc also means a
             % demo that starts printing megabytes is a memory problem here rather than a wall of

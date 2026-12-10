@@ -52,8 +52,17 @@ classdef tNgfTutorials < NgfTestCase
             set(groot, 'DefaultFigureVisible', old);
         end
     end
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
+        function tutorialParses(tc, tutorial)
+            % The fast stand-in of tutorialRuns (2026-12-10, CI_GUIDE D-27): the tutorial parses and every
+            % NonGravForces.* name it writes exists; running it is the deep tier's.
+            root = fileparts(fileparts(mfilename('fullpath')));
+            tc.verifyScriptParses(fullfile(root, 'tutorials', tutorial + ".m"));
+        end
+    end
+    methods (Test, TestTags = {'contract', 'deep'})
         function tutorialRuns(tc, tutorial)
+            % Representative: tNgfTutorials/tutorialParses (D2)
             % Every offline tutorial runs on the current code. What the PDF shows of it
             % (doc/src/tutorials/*/run.json) is checked against the script by
             % tools/makeTutorialsTex.py --check (auditPackage.py check 15).

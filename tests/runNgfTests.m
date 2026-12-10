@@ -17,22 +17,26 @@ function result = runNgfTests(options)
 %   THE TIERS (1.0.0, the plan of 2026-11-29, D5). A test's CATEGORY is one of its tags (contract,
 %   reference, precision, vectorization, robustness, metamorphic, speed), counted by
 %   auditTestCategories whatever tier runs; its TIER is read from two further tags:
-%     fast      every test without the tags speed, extended and realdata: committed data only,
+%     fast      every test without the tags speed, deep and realdata: committed data only,
 %               every pull request (CI's budget: 5 min for the whole job on the runner)
-%     speed     the tags speed (the timing ratios) and extended (slow tests moved out of the fast
-%               tier, the tutorials and demos among them; the coverage is unchanged, the test only
-%               waits for a manual run)
+%     speed     the tags speed (the timing ratios) and deep (on request only: the tutorials, the
+%               demos, the benchmark and the full Monte-Carlo sets; ci-admin CI_GUIDE D-27, HANDOVER
+%               Part I 2026-12-10). A deep test names a fast test that stands for it on the same
+%               code path ("Representative: tClass/method (D2|D3|D4)"; tests/deepRepresentatives.m,
+%               checked in the fast tier by tNgfTools)
 %     realdata  the tag realdata: reads the user's pool (<pool>/SPICE/de440s.bsp) and SKIPS by
 %               assumption when the file is absent
 %     all       every test
-%   The tag "extended" exists because "speed" is already a category here: a slow contract test
-%   tagged speed would be credited as a speed test it is not.
+%   The tag "deep" (until 2026-12-10 "extended", which also held tests moved out by their time alone)
+%   is a tier tag beside the categories because "speed" is already a category here: a slow contract
+%   test tagged speed would be credited as a speed test it is not.
 %
 %   IN PARALLEL (2026-12-10, CI_GUIDE D-27 rollout). With the Parallel Computing Toolbox the
-%   tests run on a pool of (logical processors)/2 workers of two threads each, one test class
-%   per task, the classes queued longest first by the durations of the last run on this machine
-%   (tempdir, NonGravForcesTestDurations.mat; a class not met before counts 1 s). A worker runs
-%   a whole class, so a class keeps the order and the state of a serial run; tests tagged speed
+%   tests run on a pool of (logical processors)/2 workers of two threads each, in chunks queued
+%   longest first by the durations of the last run on this machine (tempdir,
+%   NonGravForcesTestDurations.mat; a test not met before counts 1 s). A chunk holds tests of one
+%   class, packed until a third of an even share per worker (at least 20 s); a class with a class
+%   setup of its own runs it once per chunk (2026-12-10). Tests tagged speed
 %   (timing ratios) run serially afterwards. The bounds a worker records come back with its
 %   results and enter the run log as before. Without the toolbox, or with 'Parallel' false, the
 %   run is serial, as it was.
@@ -72,9 +76,9 @@ if isempty(suite)
 end
 switch options.Tier
     case "fast"
-        suite = suite.selectIf(~HasTag("speed") & ~HasTag("extended") & ~HasTag("realdata"));
+        suite = suite.selectIf(~HasTag("speed") & ~HasTag("deep") & ~HasTag("realdata"));
     case "speed"
-        suite = suite.selectIf(HasTag("speed") | HasTag("extended"));
+        suite = suite.selectIf(HasTag("speed") | HasTag("deep"));
     case "realdata"
         suite = suite.selectIf(HasTag("realdata"));
 end
@@ -141,10 +145,12 @@ end
 end
 
 function res = runClasses(suite)
-%RUNCLASSES One task per test class on the pool, the longest first; their output, results and
-% recorded bounds come back to this session.
-cls = extractBefore(string({suite.Name}), "/");
-names = unique(cls, "stable");
+%RUNCLASSES The parallel run in chunks of one class each, the longest first; their output, results
+% and recorded bounds come back to this session. A chunk's estimate is the sum of its tests'
+% durations in the last run on this machine (tempdir, NonGravForcesTestDurations.mat; a test not met
+% before counts 1 s).
+names = string({suite.Name});
+cls = extractBefore(names, "/");
 store = fullfile(tempdir, "NonGravForcesTestDurations.mat");
 known = dictionary(string.empty, double.empty);
 if isfile(store)
@@ -157,20 +163,36 @@ end
 est = ones(size(names));
 have = isKey(known, names);
 est(have) = known(names(have));
-[~, order] = sort(est, "descend");
+% A chunk holds tests of ONE class, packed in order until it reaches the target, a third of an
+% even share per worker (at least 20 s): the longest classes (tNgfModel, tNgfIntegration, ~300 s
+% each on the owner's host once the deep tier was sorted) would otherwise be the whole run. A class
+% with a class setup of its own runs that setup once per chunk it is cut into. A test not measured
+% yet counts 1 s.
+nWorkers = workerCount();
+target = max(20, sum(est) / (3 * nWorkers));
+chunk = zeros(size(names));
+next = 0;
+for c = unique(cls, "stable")
+    in = find(cls == c);
+    next = next + 1; acc = 0;
+    for j = in
+        if acc >= target, next = next + 1; acc = 0; end
+        chunk(j) = next; acc = acc + est(j);
+    end
+end
+total = accumarray(chunk(:), est(:));
+[~, order] = sort(total, "descend");
 pool = gcp("nocreate");
 if isempty(pool)
-    logical = str2double(getenv("NUMBER_OF_PROCESSORS"));    % Windows: logical processors
-    if ~(isfinite(logical) && logical >= 1), logical = maxNumCompThreads("automatic"); end
-    pool = parpool("Processes", max(1, floor(logical / 2)));
+    pool = parpool("Processes", nWorkers);
 end
 threads = parfevalOnAll(pool, @maxNumCompThreads, 0, 2);
 wait(threads);
-fprintf('runNgfTests: %d test(s) in %d classes on %d workers of 2 threads, the longest first\n', ...
-    numel(suite), numel(names), pool.NumWorkers);
+fprintf('runNgfTests: %d test(s) in %d classes, %d chunks, on %d workers of 2 threads, the longest first\n', ...
+    numel(suite), numel(unique(cls)), next, pool.NumWorkers);
 futures = parallel.FevalFuture.empty;
 for k = order(:).'
-    futures(end + 1) = parfeval(pool, @runOneClass, 2, suite(cls == names(k))); %#ok<AGROW>
+    futures(end + 1) = parfeval(pool, @runOneClass, 2, suite(chunk == k)); %#ok<AGROW>
 end
 parts = cell(1, numel(futures));
 for k = 1:numel(futures)
@@ -182,14 +204,20 @@ for k = 1:numel(futures)
     end
 end
 res = [parts{:}];
-done = extractBefore(string({res.Name}), "/");
-for c = unique(done)
-    known(c) = sum([res(done == c).Duration]);
-end
+known(string({res.Name})) = [res.Duration];
 try
     save(store, "known");
 catch
 end
+end
+
+function n = workerCount()
+%WORKERCOUNT The workers of a new pool, or of the open one: (logical processors)/2, two threads each.
+pool = gcp("nocreate");
+if ~isempty(pool), n = pool.NumWorkers; return, end
+logical = str2double(getenv("NUMBER_OF_PROCESSORS"));    % Windows: logical processors
+if ~(isfinite(logical) && logical >= 1), logical = maxNumCompThreads("automatic"); end
+n = max(1, floor(logical / 2));
 end
 
 function [res, rec] = runOneClass(suite)

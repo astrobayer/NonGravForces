@@ -34,7 +34,7 @@ classdef tNgfFigures < NgfTestCase
     end
 
     % ===================================================================== contract
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function plotCalibrationContract(tc)
             folder = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             [f, files] = NonGravForces.app.plotCalibration(tc.cal, tc.obs.t, 'Residual', tc.info.residual, ...
@@ -60,7 +60,7 @@ classdef tNgfFigures < NgfTestCase
                 "NonGravForces:plotCalibration:inputExport");
         end
     end
-    methods (Test, TestTags = {'contract', 'extended'})
+    methods (Test, TestTags = {'contract'})
         function plotAttributionContract(tc)
             folder = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             [f, files] = NonGravForces.app.plotAttribution(tc.T, tc.A, tc.ainfo, 'Visible', "off", 'ExportTo', folder);
@@ -109,7 +109,7 @@ classdef tNgfFigures < NgfTestCase
     end
 
     % ===================================================================== robustness
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function plotCalibrationRobustness(tc)
             % A constant calibration with no covariance (a hand-built one) draws flat lines and no bands;
             % a residual with a gap still whitens, run by run.
@@ -123,7 +123,7 @@ classdef tNgfFigures < NgfTestCase
             tc.verifyTrue(all(isfinite(findobj(g, 'Tag', "acfWhite_x").YData(1:10))));
         end
     end
-    methods (Test, TestTags = {'robustness', 'extended'})
+    methods (Test, TestTags = {'robustness'})
         function plotAttributionRobustness(tc)
             % A gated revolution is drawn as a gap (NaN), never as a point; an unresolved parameter
             % (no regression) still gets its time panel and banner.

@@ -19,7 +19,7 @@ function ciGate(options)
 %                               local layout.
 %   Tier            1x1 string  The test tier (runNgfTests): "fast" (default,
 %                               what CI runs on every pull request: committed
-%                               data only), "speed" (the speed and extended
+%                               data only), "speed" (the speed and deep
 %                               tags), "realdata" (reads the pool, skips what
 %                               is absent) or "all". CI's manual run takes it as
 %                               the workflow_dispatch input 'tier'.
