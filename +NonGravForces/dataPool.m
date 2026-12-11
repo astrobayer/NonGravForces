@@ -1,60 +1,48 @@
 function pool = dataPool(explicit, options)
-%DATAPOOL The root of the shared data pool: the argument, else DATAPOOL, else the preference astrobayer/dataPool.
+%DATAPOOL Optional helper: the root of the shared data pool, the argument else DATAPOOL, checked.
 %
-%   pool = NonGravForces.dataPool
-%   pool = NonGravForces.dataPool(options.DataPool, 'Option', "DataPool")
-%   pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', true)
+%   pool = NonGravForces.dataPool                      % the folder DATAPOOL names
+%   pool = NonGravForces.dataPool("E:\DATAPOOL")       % the folder given, checked
+%   pool = NonGravForces.dataPool("", 'Required', false)   % "" when DATAPOOL is not set
 %
-%   EVERYTHING DOWNLOADED THAT IS DATA LIVES IN THE POOL, never in the toolbox (owner,
-%   2026-11-08: "All data go always to the data pool. Only model code or libraries go to the
-%   toolbox."). The pool is laid out by PRODUCT, never by toolbox, and shared by every astrobayer
-%   toolbox, so one copy of each product serves all of them (docs/DATA_POOL.md, the convention
-%   approved 2026-11-28, whose section 6 lists this toolbox's folders):
-%     <pool>/SPICE                              de440s.bsp (owner referenceSystem)
-%     <pool>/EOP                                finals2000A.all (owner referenceSystem)
-%     <pool>/SpaceWeather                       SW-All.csv, Dst/, F30/
-%     <pool>/IGRF                               igrf14coeffs.txt
-%     <pool>/CERES/EBAF                         CERES EBAF 4.2.1 rsut / rlut / rsdt
-%     <pool>/EarthRadiationPressure             the GROOPS grids
-%     <pool>/GRACEFO/L1B/RL04/<yyyy>            Level-1B day archives, as served (owner gracefoReading)
-%     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations
-%     <pool>/ModelSources/<id>                  the four model sources buildMex compiles (1.0.0)
-%     <pool>/cache/NonGravForces                what buildMex extracts from an archive (safe to delete)
-%   Every file stays as it was downloaded: nothing is unpacked, renamed or sorted (DATA_POOL.md
-%   section 2, revision of 2026-12-01).
-%   No setup downloads (1.0.0): the user places every product, by hand or by calling
-%   NonGravForces.downloadData; NonGravForces.dataCatalog says where from. Compiled MEX and the files
-%   committed to the repository stay in the toolbox.
+%   A HELPER FOR THE CALLER, NEVER CALLED BY THE TOOLBOX (2.0.0, docs/DATA_POOL.md section 1, rule
+%   4): no NonGravForces function looks a data folder up. A function that needs the pool takes it as
+%   'DataPool' (an absolute folder) - NonGravForces.downloadData, NonGravForces.buildMex,
+%   NonGravForces.dataCatalog, setup_NonGravForces - and the tools take 'Pool'. Who keeps one pool
+%   per machine in the environment variable DATAPOOL passes NonGravForces.dataPool() there:
+%       NonGravForces.downloadData('DataPool', NonGravForces.dataPool(), 'Items', "nrlmsise00")
 %
-%   THE ROOT IS RESOLVED IN ONE ORDER, here and nowhere else (R1; DATA_POOL.md section 1):
-%     1. explicit, when it is not empty (a caller's 'DataPool');
+%   THE ROOT IS RESOLVED IN ONE ORDER:
+%     1. explicit, when it is not empty;
 %     2. getenv("DATAPOOL");
-%     3. the MATLAB preference astrobayer/dataPool, which every astrobayer setup writes when it is
-%        given 'DataPool' (here: 'Remember' true with a non-empty explicit);
-%     4. otherwise REFUSE. Nothing is ever written into the toolbox folder as a fallback.
-%   No old name is read, and NonGravForces never had a preference of its own. A value of blanks
-%   only counts as unset. The folder is not required to exist: a reader checks the file it needs.
-%   Changed 2026-11-30: READING_DATA_POOL, read with a warning in 0.22, is no longer read.
+%     3. otherwise REFUSE (or return "" with 'Required' false).
+%   The preference astrobayer/dataPool is neither read nor written (it was until 2.0.0). A value of
+%   blanks only counts as unset. The root found MUST be an absolute path of an EXISTING folder; it
+%   is not created.
+%
+%   THE POOL is laid out by PRODUCT, never by toolbox, and shared by every astrobayer toolbox
+%   (docs/DATA_POOL.md, whose section 6 lists this toolbox's folders):
+%     <pool>/SPICE, <pool>/EOP                    de440s.bsp, finals2000A.all (owner referenceSystem)
+%     <pool>/SpaceWeather, <pool>/IGRF            SW-All.csv, Dst/, F30/; igrf14coeffs.txt
+%     <pool>/CERES/EBAF, <pool>/EarthRadiationPressure   CERES EBAF 4.2.1; the GROOPS grids
+%     <pool>/GRACEFO/L1B/RL04/<yyyy>              Level-1B day archives, as served (owner gracefoReading)
+%     <pool>/ITSG/operational, <pool>/Swarm/DNSxPOD, <pool>/TOLEOS   the observations
+%     <pool>/ModelSources/<id>                    the four model sources buildMex compiles
+%     <pool>/cache/NonGravForces                  what buildMex extracts from an archive (safe to delete)
 %
 % INPUT ARGUMENTS
 %   Name      Size  Type    Units  Description
 %   ----      ----  ----    -----  -----------
-%   explicit  1x1   string  -      The caller's own pool option; "" (default) defers to the
-%                                  environment and the preference.
+%   explicit  1x1   string  -      A pool root; "" (default) defers to DATAPOOL.
 %
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type     Units  Description
 %   ----        ----  ----     -----  -----------
 %   Required    1x1   logical  -      true (default) refuses when no root is named; false returns ""
-%                                     instead (setupNonGravForces, which then prints how to set DATAPOOL).
-%   Option      1x1   string   -      The caller's option name, quoted in the refusal (default
+%                                     instead.
+%   Option      1x1   string   -      The caller's option name, quoted in a refusal (default
 %                                     "DataPool").
-%   Remember    1x1   logical  -      true writes a non-empty explicit root into the preference
-%                                     (step 3), so later sessions of every toolbox find it; default
-%                                     false (a reader never persists anything).
-%   Preference  1x1   string   -      "group/name" of the preference of step 3, default
-%                                     "astrobayer/dataPool"; the tests name a private one so that
-%                                     the user's own is neither read nor written.
+%   (The options Remember and Preference were removed in 2.0.0 with the preference itself.)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -66,56 +54,42 @@ function pool = dataPool(explicit, options)
 %   Not applicable: no numerical work.
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset   no explicit root, DATAPOOL or preference, and Required
-%                                          true.
-%   NonGravForces:dataPool:inputPreference Preference is not "group/name".
+%   NonGravForces:dataPool:dataPoolUnset          no explicit root and no DATAPOOL, and Required true
+%   NonGravForces:dataPool:inputPathNotAbsolute   the root found is not an absolute path
+%   NonGravForces:dataPool:dataNoSuchFolder       the root found is not an existing folder
 %
 % REFERENCES
-%   docs/DATA_POOL.md (the data-pool convention, approved 2026-11-28), sections 1 and 2;
-%   HANDOVER Part I (2026-11-08, 2026-11-28).
+%   docs/DATA_POOL.md sections 1 and 6; ci-admin docs/SETUP_TEST_DATA.md.
 %
 % EXAMPLE
-%   pool = NonGravForces.dataPool("", 'Required', false);
-%   kernel = fullfile(NonGravForces.dataPool(), "SPICE", "de440s.bsp");
+%   pool = NonGravForces.dataPool("", 'Required', false);   % "" when DATAPOOL is not set
+%   T = NonGravForces.dataCatalog('DataPool', NonGravForces.dataPool());
 %
-% See also setupNonGravForces, NonGravForces.dataCatalog.
+% See also setup_NonGravForces, NonGravForces.dataCatalog, NonGravForces.downloadData, NonGravForces.absolutePath.
 %
-% KEYWORDS data pool DATAPOOL preference astrobayer environment
-% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference astrobayer/dataPool and READING_DATA_POOL as a deprecated fallback 2026-11-28 by Claude Opus 5.5 (Anthropic); the fallback removed 2026-11-30 by Claude Opus 5.5 (Anthropic).
+% KEYWORDS data pool DATAPOOL environment helper absolute folder
+% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference and READING_DATA_POOL 2026-11-28..30; an optional helper that nothing in the toolbox calls, no preference, an absolute existing folder (2.0.0) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     explicit (1,1) string = ""
     options.Required (1,1) logical = true
     options.Option (1,1) string = "DataPool"
-    options.Remember (1,1) logical = false
-    options.Preference (1,1) string = "astrobayer/dataPool"
 end
-parts = split(options.Preference, "/");
-if numel(parts) ~= 2 || any(strlength(parts) == 0)
-    NonGravForces.fail("dataPool", "inputPreference", ...
-        "Preference ""%s"" is not ""group/name"" -> pass e.g. ""astrobayer/dataPool""", options.Preference);
-end
-group = char(parts(1)); name = char(parts(2));
+unit = "dataPool";
 pool = strtrim(explicit);
-if strlength(pool) > 0
-    if options.Remember
-        setpref(group, name, char(pool));
+if strlength(pool) == 0
+    pool = strtrim(string(getenv('DATAPOOL')));
+end
+if strlength(pool) == 0
+    pool = "";
+    if options.Required
+        NonGravForces.fail(unit, "dataPoolUnset", ...
+            "no data pool is named: '%s' is empty and DATAPOOL is not set -> pass the absolute folder, or set the DATAPOOL environment variable (Windows: setx DATAPOOL <folder>)", ...
+            options.Option);
     end
     return
 end
-pool = strtrim(string(getenv('DATAPOOL')));
-if strlength(pool) > 0, return, end
-if ispref(group, name)
-    stored = getpref(group, name);
-    if (ischar(stored) || isstring(stored)) && isscalar(string(stored))
-        pool = strtrim(string(stored));
-        if strlength(pool) > 0, return, end
-    end
-end
-pool = "";
-if options.Required
-    NonGravForces.fail("dataPool", "dataPoolUnset", ...
-        "no data pool is named: '%s' is empty, DATAPOOL is not set and the preference %s holds none -> " + ...
-        "set the DATAPOOL environment variable (Windows: setx DATAPOOL <folder>) or pass 'DataPool' to any astrobayer setup once", ...
-        options.Option, options.Preference);
+NonGravForces.absolutePath(pool, unit, options.Option);
+if ~isfolder(pool)
+    NonGravForces.fail(unit, "dataNoSuchFolder", "the data pool %s does not exist -> create the folder, or name an existing one", pool);
 end
 end

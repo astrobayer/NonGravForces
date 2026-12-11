@@ -25,9 +25,9 @@ the data pool:
 
 Until 0.22 `setupNonGravForces` cloned it into `mex/nrlmsise00`; since 1.0.0 no
 part of the toolbox reaches the network. `NonGravForces.buildMex` looks in
-`'MsisSource'`, then `NGF_NRLMSISE00`, then `<pool>/ModelSources/nrlmsise00`
-(`mex/nrlmsise00` is no longer searched, 2026-12-01), and **refuses** if it finds nothing.
-A build that reaches the network is a build nobody can audit. `setupNonGravForces`
+`'MsisSource'`, else `<DataPool>/ModelSources/nrlmsise00` (`mex/nrlmsise00` is no
+longer searched, 2026-12-01; `NGF_NRLMSISE00` no longer read, 2.0.0), and **refuses** if it
+finds nothing. A build that reaches the network is a build nobody can audit. `setup_NonGravForces`
 prints the row as `[missing]`, with where to get it, until the source is there.
 
 **Model authors:** Mike Picone, Alan Hedin and Doug Drob (Naval Research
@@ -89,8 +89,8 @@ What this repository does about it:
   `41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a6a8`, and
   place it, as the tarball, in `<pool>/ModelSources/nrlmsis21` (since
   2026-12-01 nothing is unpacked by hand: `NonGravForces.buildMex` extracts it
-  into `<pool>/cache/NonGravForces`, docs/DATA_POOL.md section 2). `NGF_NRLMSIS21` or
-  `buildMex('Msis21Source', ...)` point at a copy held elsewhere. (Until 0.22
+  into `<pool>/cache/NonGravForces`, docs/DATA_POOL.md section 2). 
+  `buildMex('Msis21Source', ...)` points at a copy held elsewhere. (Until 0.22
   `setupNonGravForces` downloaded and unpacked it into `mex/nrlmsis21`.)
 - **No NRL file is modified.** The seven model files are compiled as shipped
   (gfortran, `-O2 -cpp -DDBLE`) and called through two `bind(C)` wrappers of
@@ -185,7 +185,7 @@ this toolbox's to relicense.
 The toolbox is published **via git only** — `.mltbx` packaging was deprecated on
 2026-09-09 — so the question of what a package may carry does not arise.
 The full products are downloaded by the user into the data pool (`DATAPOOL`; never
-into the toolbox): `setupNonGravForces` prints, for each one missing, where it comes
+into the toolbox): `setup_NonGravForces('DataPool', <pool>)` prints, for each one missing, where it comes
 from and the folder below the pool where it goes (`NonGravForces.dataCatalog`,
 `docs/DATA_POOL.md` section 6). EOP is documented by referenceSystem and GRACE-FO
 Level-1B by gracefoReading. Until 0.22 setup downloaded them itself; the table records
@@ -206,8 +206,8 @@ exactly the filenames this toolbox's fixtures use, so setup keeps only the three
 needs (GNV1B, SCA1B, MAG1B) and discards the rest. Since 2026-09-15 every fetched
 file must also pass a check of its first lines before it replaces anything.
 
-Since 1.0.0 the toolbox touches the network nowhere; `'FetchData'` is refused
-(`NonGravForces:setupNonGravForces:inputRemovedOption`).
+Since 1.0.0 the setup touches the network nowhere (`'FetchData'` was refused until 2.0.0 and
+is an unknown option since); `NonGravForces.downloadData('DataPool', <pool>)` takes those options.
 
 ### ESA Swarm thermosphere densities (2026-10-27)
 

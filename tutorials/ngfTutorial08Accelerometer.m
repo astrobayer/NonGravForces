@@ -30,7 +30,7 @@
 % GNV1B epochs (1 Hz). |a| is the non-gravitational acceleration at the centre of mass, body frame
 % (the science reference frame, SRF), m/s^2. ACT1B and THR1B are read beside it; THR1B is the
 % WHOLE day, ACT1B the first ten minutes.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

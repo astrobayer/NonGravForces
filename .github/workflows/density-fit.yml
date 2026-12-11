@@ -4,7 +4,7 @@
 #
 # tools/densityDriverFit.m does the work and prints the tables into this log; nothing is committed.
 # On demand only (since 2026-11-22 a manual call of the shared local workflow, ci-admin CI_GUIDE
-# B.3); the Swarm months must be in the pool first (placed by hand, as setupNonGravForces prints).
+# B.3); the Swarm months must be in the pool first (placed by hand, as setup_NonGravForces prints).
 name: Density driver fit
 
 on:
@@ -41,19 +41,16 @@ jobs:
         setenv('FIT_LAST', '${{ inputs.last }}');
         setenv('FIT_MISSIONS', '${{ inputs.missions }}');
         ws = pwd;
-        % The dependency setups call savepath; the machine keeps the path it had (O-43, as ciGate does).
-        pd = which("pathdef"); before = ""; if ~isempty(pd), before = fileread(pd); end
-        run(fullfile(ws, "referenceSystem", "setupReferenceSystem.m"));
-        run(fullfile(ws, "gracefoReading", "setupGraceFOReading.m"));
-        run(fullfile(ws, "timeSeriesPreparation", "setupTimeSeriesPreparation.m"));
-        if strlength(before) > 0 && ~isequal(fileread(pd), char(before))
-            fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
+        % Each dependency's own setup, Save false: nothing is written into pathdef.m (2.0.0).
+        for d = ["referenceSystem" "gracefoReading" "timeSeriesPreparation"]
+            addpath(fullfile(ws, d)); feval("setup_" + d, 'Save', false);
         end
+        pool = string(getenv("DATAPOOL"));   % the runner's pool, passed explicitly (nothing is looked up)
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
-        rep = NonGravForces.buildMex('Target', "nrlmsise00");
+        setup_NonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'DataPool', pool);
+        rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool);
         assert(rep.upToDate, "densityFit:mex", "MEX target nrlmsise00 did not build");
-        R = densityDriverFit('First', string(getenv("FIT_FIRST")), 'Last', string(getenv("FIT_LAST")), 'Missions', split(strtrim(string(getenv("FIT_MISSIONS"))))');
+        R = densityDriverFit('Pool', pool, 'First', string(getenv("FIT_FIRST")), 'Last', string(getenv("FIT_LAST")), 'Missions', split(strtrim(string(getenv("FIT_MISSIONS"))))');
         disp(R.sets.dayTrimmed.cv);
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

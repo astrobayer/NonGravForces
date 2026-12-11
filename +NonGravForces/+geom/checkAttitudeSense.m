@@ -57,7 +57,7 @@ function [ok, report] = checkAttitudeSense(q_body2gcrs, r, v, options)
 %   referenceSystem.attitudeConvention, .rotationFromQuaternion.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces')); d = fullfile(root, 'data', 'samples');
+%   root = fileparts(which('setup_NonGravForces')); d = fullfile(root, 'data', 'samples');
 %   eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 %   [~, r, v] = NonGravForces.io.readGNV1B(fullfile(d, 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [~, q] = NonGravForces.io.readSCA1B(fullfile(d, 'SCA1B_2020-01-01_C_04.txt'));
@@ -66,7 +66,7 @@ function [ok, report] = checkAttitudeSense(q_body2gcrs, r, v, options)
 % See also NonGravForces.io.readSCA1B, NonGravForces.geom.AttitudeProvider, referenceSystem.rotationFromQuaternion.
 %
 % KEYWORDS attitude sense nadir conjugation check
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); runnable example 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); runnable example 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     q_body2gcrs double
     r double

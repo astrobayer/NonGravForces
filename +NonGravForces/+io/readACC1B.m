@@ -23,7 +23,7 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more ACC1B/ACT1B/ACH1B files of ONE
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more ACC1B/ACT1B/ACH1B files of ONE
 %                                 satellite, chronological; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
@@ -39,7 +39,7 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %                                                  rightmost) whose records are
 %                                                  removed; forwarded. Default
 %                                                  [] (nothing removed).
-%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -      Absolute folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
 %                                                  parse's own bits). Default "" (no cache).
@@ -66,6 +66,8 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %   gap handling: gaps are reported by gracefoReading.findGaps on the epochs.
 %
 % ERRORS
+%   NonGravForces:readACC1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readACC1B:dataProduct     a file is not an ACC1B/ACT1B/ACH1B product
 %   NonGravForces:readACC1B:dataSatellite   the files mix GRACE-C and GRACE-D
 %                                           (files under their L1B names are refused before that, by
@@ -82,14 +84,14 @@ function [epoch, a_srf, aux] = readACC1B(files, options)
 %   GRACE-FO Level-1 Data Product User Handbook, JPL D-56935, ACT1B format.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'ACT1B_2020-01-01_C_04.txt');
 %   [ep, a, aux] = NonGravForces.io.readACC1B(f); size(a), aux.product
 %
 % See also NonGravForces.io.readSCA1B, NonGravForces.io.readGNV1B, gracefoReading.readL1bMulti.
 %
 % KEYWORDS ACC1B ACT1B accelerometer reader SRF
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []

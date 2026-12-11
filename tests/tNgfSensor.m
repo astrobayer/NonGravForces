@@ -126,21 +126,6 @@ classdef tNgfSensor < NgfTestCase
         end
     end
     methods (Test, TestTags = {'contract'})
-        function ElectrostaticRotationAlias(tc)
-            % 'Rotation' was renamed 'RotationBodyToSensor' in 1.1.0 ('Rotation' means another rotation in
-            % env.wind and env.magneticField, and a switch in AtomInterferometer): the old name still works,
-            % warns with its own identifier, and builds the same sensor, bitwise.
-            R = [0 1 0; -1 0 0; 0 0 1];
-            args = {[1; 2; 3] * 1e-7, diag([1.01 0.99 1.02]), [1e-4; 2e-4; 3e-4], []};
-            sNew = NonGravForces.sensor.Electrostatic(args{:}, 'RotationBodyToSensor', R);
-            sOld = tc.verifyWarning(@() NonGravForces.sensor.Electrostatic(args{:}, 'Rotation', R), ...
-                'NonGravForces:Electrostatic:deprecatedName');
-            dyn = tc.scene(30);
-            tc.verifyEqual(sOld.rotation, R);
-            tc.verifyEqual(sOld.observe(dyn).value, sNew.observe(dyn).value, "'Rotation' and 'RotationBodyToSensor' read alike");
-            tc.verifyEqual(sOld.partials(dyn), sNew.partials(dyn), "and their partials agree");
-            tc.verifyWarningFree(@() NonGravForces.sensor.Electrostatic(args{:}, 'RotationBodyToSensor', R));
-        end
     end
 
     % ===================================================================== reference
@@ -616,20 +601,6 @@ classdef tNgfSensor < NgfTestCase
         end
     end
     methods (Test, TestTags = {'contract'})
-        function AtomInterferometerRotationAlias(tc)
-            % 'Rotation' was renamed 'Coriolis' in 1.1.0 (everywhere else 'Rotation' is a matrix): the old name
-            % still works, warns with its own identifier, and builds the same instrument, bitwise.
-            K = 200;
-            dyn = struct('a', [3e-7 * ones(1, K); zeros(2, K)], 'omega', repmat([0; 1.1e-3; 0], 1, K), ...
-                'atomVelocity', repmat([1e-3; 0; 2e-3], 1, K));
-            sNew = tNgfSensor.ai('Coriolis', true);
-            sOld = tc.verifyWarning(@() tNgfSensor.ai('Rotation', true), 'NonGravForces:AtomInterferometer:deprecatedName');
-            tc.verifyTrue(sOld.useRotation);
-            tc.verifyEqual(sOld.observe(dyn).value, sNew.observe(dyn).value, "'Rotation' and 'Coriolis' read alike");
-            tc.verifyEqual(sOld.partials(dyn), sNew.partials(dyn), "and their partials agree");
-            tc.verifyFalse(tNgfSensor.ai().useRotation, 'without either name there is no Coriolis phase');
-            tc.verifyWarningFree(@() tNgfSensor.ai('Coriolis', false));
-        end
     end
     methods (Test, TestTags = {'reference'})
         function AtomInterferometerReference(tc)

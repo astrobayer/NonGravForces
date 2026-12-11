@@ -29,7 +29,7 @@
 % over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the
 % same preset with |drag.densityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
 % density each model flew through, |info.densityFactor| the factor applied (1 for "none").
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

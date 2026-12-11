@@ -67,7 +67,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %   ----         ----  ----     -----      -----------
 %   Coriolis     1x1   logical  -          Include the Coriolis phase; default false. When true,
 %                                          dyn must carry .omega and .atomVelocity.
-%                                          Deprecated alias 'Rotation' (warns; removed in 2.0.0)
+%                                          (Its alias 'Rotation' was removed in 2.0.0.)
 %   SampleRate   1x1   double   Hz         Sample rate of dyn, > 0; default 1. Sets the grid the
 %                                          triangular weighting and the cycle are counted on
 %   PhaseBias    1x1   double   rad        Additive phase offset; default 0
@@ -114,7 +114,6 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 %                                                 'Coriolis' is on, or it carries the retired field
 %                                                 velocity
 %   NonGravForces:AtomInterferometer:numericNaN   an input contains NaN or Inf
-%   WARNINGS: NonGravForces:AtomInterferometer:deprecatedName  the deprecated alias 'Rotation' was used
 %
 % REFERENCES
 %   Kasevich M., Chu S. (1991) Phys. Rev. Lett. 67:181 (the pulse sequence);
@@ -137,7 +136,7 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
 % See also NonGravForces.sensor.Sensor, NonGravForces.sensor.Electrostatic, NonGravForces.app.calibrate.
 %
 % KEYWORDS cold atom interferometer quantum accelerometer phase dead time Coriolis fringe
-% Created 2026-09-09 by Claude Opus 5 (Anthropic); atomVelocity 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); atomVelocity 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         kEff (1,1) double = 1.610e7
         T_s (1,1) double = 0.5
@@ -156,7 +155,6 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
                 cycle (1,1) double = 2
                 beam double = [1; 0; 0]
                 options.Coriolis logical {mustBeScalarOrEmpty} = logical([])
-                options.Rotation logical {mustBeScalarOrEmpty} = logical([])
                 options.SampleRate (1,1) double = 1
                 options.PhaseBias (1,1) double = 0
                 options.GainError (1,1) double = 0
@@ -319,14 +317,8 @@ F = t - sign(t) .* t.^2 / (2 * halfWidth);
 end
 
 function tf = localCoriolis(options)
-%LOCALCORIOLIS 'Coriolis', or its deprecated alias 'Rotation' (warned); false when neither is given.
+%LOCALCORIOLIS 'Coriolis'; false when it is not given.
 tf = options.Coriolis;
-if ~isempty(options.Rotation)
-    warning("NonGravForces:AtomInterferometer:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'Coriolis'");
-    if isempty(tf)
-        tf = options.Rotation;
-    end
-end
 if isempty(tf)
     tf = false;
 end

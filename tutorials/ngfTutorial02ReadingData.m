@@ -37,7 +37,7 @@
 % Earth, up to about 470 m/s), which nobody forms by hand. With |'Frame', "ITRS"| you get the
 % numbers as printed and no EOP are needed. Outputs: |ep| an epoch struct (|.day| MJD, |.sec|
 % seconds of day, |.scale| "GPS"), |r| in m and |v| in m/s as 3 x K arrays, one column per epoch.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 [ep, r, v, auxG] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
@@ -280,14 +280,15 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 %
 % The committed excerpts are short on purpose. Full days and months live in the DATA POOL, one
 % folder shared by every astrobayer toolbox and laid out by product (EOP, SpaceWeather,
-% GRACEFO/L1B/RL04/<yyyy>, Swarm, TOLEOS, ...), every file as it was downloaded. |NonGravForces.dataPool| resolves its
-% root - an explicit argument, else the environment variable DATAPOOL, else the preference
-% astrobayer/dataPool - and refuses when none is set; with |'Required', false| it returns "" instead. Nothing is ever
-% written into the toolbox folder as a fallback. |NonGravForces.dataCatalog| lists every product
+% GRACEFO/L1B/RL04/<yyyy>, Swarm, TOLEOS, ...), every file as it was downloaded. |NonGravForces.dataPool| is the optional
+% helper that names its root - an explicit argument, else the environment variable DATAPOOL - and refuses
+% when none is set; with |'Required', false| it returns "" instead. No toolbox function calls it: a
+% function that needs the pool takes it as |'DataPool'| (an absolute folder), and nothing is written into
+% the toolbox folder. |NonGravForces.dataCatalog| lists every product
 % the toolbox reads: where to download it, which files, the folder below the pool where it goes,
 % and the licence class this repository has recorded. Setup downloads nothing:
-% |setupNonGravForces| prints this catalogue with [ok] or [missing] per product, and
-% |NonGravForces.downloadData|, which nothing calls, fetches what you ask it for.
+% |setup_NonGravForces('DataPool', <pool>)| prints this catalogue with [ok] or [missing] per product, and
+% |NonGravForces.downloadData('DataPool', <pool>)|, which nothing calls, fetches what you ask it for.
 p = auxG.provenance;
 fprintf('provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n', p.unit, ...
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));
@@ -295,7 +296,7 @@ mine = NonGravForces.provenance("tutorial02", 'Files', string(p.files), 'Note', 
 fprintf('my own record: unit %s, note "%s", dependencies %s\n', mine.unit, mine.note, strjoin(string({mine.dependencies.name}), ", "));
 pool = NonGravForces.dataPool("", 'Required', false);
 if pool == ""
-    fprintf('no data pool is named on this machine (neither DATAPOOL nor the preference astrobayer/dataPool is set)\n');
+    fprintf('no data pool is named on this machine (DATAPOOL is not set)\n');
 else
     fprintf('the data pool on this machine: %s\n', pool);
 end

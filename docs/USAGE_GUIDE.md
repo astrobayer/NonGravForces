@@ -55,19 +55,16 @@ from the sibling toolboxes:
    present.
 4. **In every MATLAB session**, run the five sibling setups, then NonGravForces':
    ```matlab
-   run('../referenceSystem/setupReferenceSystem.m')
-   run('../gracefoReading/setupGraceFOReading.m')
-   run('../timeSeriesPreparation/setupTimeSeriesPreparation.m')
-   run('../lsqvce/lsqvce_setup.m')
-   run('../odeSuite/gjToolboxSetup.m')
-   setupNonGravForces                    % path, MEX build ("auto"), and the [ok]/[missing] data report
+   setup_referenceSystem; setup_gracefoReading; setup_timeSeriesPreparation; setup_lsqvce; setup_odeSuite
+   pool = "E:\DATAPOOL";                 % the data pool: an ABSOLUTE folder (nothing looks it up)
+   setup_NonGravForces('DataPool', pool)  % path (saved), dependency check, MEX build, [ok]/[missing] report
    ```
-   `setupNonGravForces` compiles the MEX gateways the first time and again only when their sources change.
-   `setupNonGravForces('Save', true)` saves the path, so later sessions skip this step.
+   (each `setup_<repo>` in its own clone's folder). `setup_NonGravForces` compiles the MEX gateways the first
+   time and again only when their sources change, and saves the path, so later sessions skip this step.
 
 Without the model sources in the pool, only the `fast` preset (exponential atmosphere) and the kernel gateway
-work. Everything else refuses with a `depMissing` error that names the missing source. Run `runNgfTests` (the
-fast tier, about two minutes) to confirm the installation.
+work. Everything else refuses with a `depMissing` error that names the missing source. Run
+`runTest_NonGravForces("fast", 'DataPool', pool)` (about two minutes) to confirm the installation.
 
 ## 3. The core pattern: configure once, evaluate many
 
@@ -75,7 +72,7 @@ Everything goes through one object, `NonGravForces.Model`. Build it **once** per
 then call it on whole arcs.
 
 ```matlab
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 
 % Inputs: Earth orientation, space weather, orbit, attitude
@@ -303,8 +300,9 @@ Rules that follow:
   hash, dependency versions, input files) with every result.
 - Seeds: `fitCalibration`, `syntheticPair`, `perRevolution` and `attributeRevolutions` take `'Seed'`. Given the
   same seed, results are bitwise identical across sessions, folders and thread counts.
-- Before trusting a new installation or a new data set, run `runNgfTests`. Before a publication run, also run
-  `runNgfTests('Tier', "all")`, which includes the real-data and slow tests.
+- Before trusting a new installation or a new data set, run `runTest_NonGravForces("fast", 'DataPool', pool)`.
+  Before a publication run, also run `runTest_NonGravForces("deep", 'DataPool', pool)`, which includes the
+  real-data and slow tests.
 
 ## 9. When something is refused
 

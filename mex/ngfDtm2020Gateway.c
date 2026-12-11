@@ -85,7 +85,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     if (strcmp(file, lastFile) != 0) {
         ngf_dtm2020_init(file, (int)strlen(file), &status);
         if (status != 0) {
-            mexErrMsgIdAndTxt(GW_ID "dataMissing", "cannot open %s -> run setupNonGravForces and NonGravForces.buildMex, which copies it beside the gateway", file);
+            mexErrMsgIdAndTxt(GW_ID "dataMissing", "cannot open %s -> run setup_NonGravForces and NonGravForces.buildMex, which copies it beside the gateway", file);
         }
         strncpy(lastFile, file, sizeof lastFile - 1);
     }

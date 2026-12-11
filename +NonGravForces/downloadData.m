@@ -1,20 +1,20 @@
 function info = downloadData(options)
 %DOWNLOADDATA Download the products NonGravForces reads into the data pool: model sources, reference data, observations.
 %
-%   info = NonGravForces.downloadData
 %   info = NonGravForces.downloadData('DataPool', "E:\DATAPOOL")
-%   info = NonGravForces.downloadData('Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
-%   info = NonGravForces.downloadData('Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
+%   info = NonGravForces.downloadData('DataPool', p, 'Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
+%   info = NonGravForces.downloadData('DataPool', p, 'Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
 %       'FetchGroops', "never", 'FetchPool', "never")
 %
 %   THE ONE FUNCTION OF NonGravForces THAT USES THE NETWORK, and it is called by NOTHING in the
-%   toolbox: not setupNonGravForces (which prints what is missing, NonGravForces.dataCatalog), not
-%   ciGate, not a test (every test injects a Downloader). The user decides when bytes move, as with
+%   toolbox: not setup_NonGravForces (which prints what is missing, NonGravForces.dataCatalog), not
+%   runTest_NonGravForces, not a test (every test injects a Downloader). The user decides when bytes move, as with
 %   referenceSystem.downloadData, whose shape this function follows. It does not build: after model
-%   sources arrive, run NonGravForces.buildMex (or setupNonGravForces, which builds).
-%   Changed 2026-12-01: these options were setupNonGravForces' until 0.22 (FetchModels was FetchMsis).
+%   sources arrive, run NonGravForces.buildMex('DataPool', <pool>) (or setup_NonGravForces('DataPool',
+%   <pool>), which builds). Changed 2026-12-01: these options were the setup's until 0.22 (FetchModels was
+%   FetchMsis, an alias removed in 2.0.0).
 %
-%   WITH NO ARGUMENTS it downloads every product at the default extent: the four model sources, the
+%   WITH 'DataPool' ALONE it downloads every product at the default extent: the four model sources, the
 %   reference data (SW-All, IGRF-14, the GRACE-FO Level-1B day 2020-01-01 of GRACE-C, CERES EBAF, the
 %   GROOPS grids, finals2000A and de440s.bsp through referenceSystem), the observations of the
 %   reference days 2008-01-01 and 2020-01-01..03 (Dst, F30, TU Graz's products, Swarm and TOLEOS
@@ -24,8 +24,9 @@ function info = downloadData(options)
 %
 %   EVERYTHING GOES TO THE POOL (docs/DATA_POOL.md; owner 2026-11-08 and 2026-11-30): the data into
 %   the product folders of NonGravForces.dataCatalog, the model sources into <pool>/ModelSources/<id>,
-%   where NonGravForces.buildMex finds them. WITHOUT A POOL THE CALL REFUSES before any transfer
-%   (NonGravForces:dataPool:dataPoolUnset); nothing is ever written into the toolbox.
+%   where NonGravForces.buildMex('DataPool', <pool>) finds them. WITHOUT 'DataPool' THE CALL REFUSES
+%   before any transfer (2.0.0: no lookup of DATAPOOL or a preference); nothing is ever written into
+%   the toolbox.
 %
 %   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). finals2000A.all and de440s.bsp are
 %   referenceSystem's products: they are fetched by referenceSystem.downloadData into <pool>/EOP and
@@ -78,15 +79,13 @@ function info = downloadData(options)
 % NAME-VALUE ARGUMENTS
 %   Name          Size  Type     Units  Description
 %   ----          ----  ----     -----  -----------
-%   DataPool      1x1   string   -      Root of the data pool. Default "": NonGravForces.dataPool resolves
-%                                       it (DATAPOOL, then the preference astrobayer/dataPool); none
-%                                       named refuses. Never written into the preference.
+%   DataPool      1x1   string   -      REQUIRED: absolute path of the data pool, an existing folder.
+%                                       Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for
+%                                       the folder DATAPOOL names. Refused before any transfer.
 %   Verbose       1x1   logical  -      Print the size, each transfer and the summary (default true).
 %   FetchModels   1x1   string   -      The four model sources: "ifMissing" (default) fetches what is
 %                                       absent from <pool>/ModelSources/<id>, "never" leaves them, "force"
 %                                       fetches again.
-%   FetchMsis     1x1   string   -      Deprecated alias of FetchModels (warning
-%                                       NonGravForces:downloadData:deprecatedName; removed in 2.0.0).
 %   Models        1xN   string   -      The model sources considered, any of "nrlmsise00" "nrlmsis21"
 %                                       "hwm14" "dtm2020" (dataCatalog's ids; its licence column states
 %                                       each one's terms); default all four. One left out is never
@@ -155,8 +154,9 @@ function info = downloadData(options)
 %   NonGravForces:downloadData:inputItemsNever    Items selects an id whose setting is "never".
 %   NonGravForces:downloadData:inputModelsItems   Items selects a model source that Models leaves out.
 %   NonGravForces:downloadData:inputDownloader    Downloader is neither [] nor a scalar function handle.
-%   NonGravForces:downloadData:inputFetchModels   Both FetchModels and its old name FetchMsis are given.
-%   NonGravForces:dataPool:dataPoolUnset          No pool is named (raised before any transfer).
+%   NonGravForces:downloadData:inputDataPool      'DataPool' is not given (raised before any transfer).
+%   NonGravForces:downloadData:inputPathNotAbsolute  'DataPool' is not an absolute path.
+%   NonGravForces:downloadData:dataNoSuchFolder   'DataPool' is not an existing folder; it is not created.
 %   Raised inside one transfer and CAUGHT into its record, never out of the call:
 %   NonGravForces:downloadData:dataDownload       A transfer failed twice, or a dependency's download
 %                                                 function is not on the path.
@@ -166,7 +166,6 @@ function info = downloadData(options)
 % WARNINGS
 %   NonGravForces:downloadData:incompleteFetch    At least one record failed or is incomplete; read
 %                                                 info.sources and info.items and run again.
-%   NonGravForces:downloadData:deprecatedName     FetchMsis was given (use FetchModels).
 %
 % REFERENCES
 %   docs/DATA_POOL.md (sections 4 and 6); THIRD-PARTY-NOTICES.md; referenceSystem.downloadData;
@@ -174,25 +173,24 @@ function info = downloadData(options)
 %
 % EXAMPLE
 %   % what would come, nothing fetched: every setting "never"
-%   info = NonGravForces.downloadData('FetchModels', "never", 'FetchData', "never", 'FetchKernels', "never", ...
+%   p = NonGravForces.dataPool();                    % the folder DATAPOOL names
+%   info = NonGravForces.downloadData('DataPool', p, 'FetchModels', "never", 'FetchData', "never", 'FetchKernels', "never", ...
 %       'FetchGroops', "never", 'FetchPool', "never", 'Verbose', false);
 %   info.catalog(info.catalog.count > 0, ["id" "count" "download_MB"])
 %   % one source over a span
-%   info = NonGravForces.downloadData('Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31");
+%   info = NonGravForces.downloadData('DataPool', p, 'Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31");
 %   % the standard preset's density model, then build it
-%   NonGravForces.downloadData('Items', "nrlmsise00"); NonGravForces.buildMex('Target', "nrlmsise00");
+%   NonGravForces.downloadData('DataPool', p, 'Items', "nrlmsise00"); NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', p);
 %
-% See also setupNonGravForces, NonGravForces.dataCatalog, NonGravForces.dataPool, NonGravForces.buildMex,
+% See also setup_NonGravForces, NonGravForces.dataCatalog, NonGravForces.dataPool, NonGravForces.buildMex,
 % referenceSystem.downloadData.
 %
 % KEYWORDS download fetch data pool model sources network
-% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); every file written as downloaded (the Level-1B archives kept, nothing unpacked or renamed) 2026-12-01.
+% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); every file written as downloaded (the Level-1B archives kept, nothing unpacked or renamed) 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.DataPool (1,1) string = ""
     options.Verbose (1,1) logical = true
-    % FetchModels and its old name FetchMsis have no default: a field exists only when passed (localAliases)
-    options.FetchModels (1,1) string {mustBeMember(options.FetchModels, ["ifMissing","never","force"])}
-    options.FetchMsis (1,1) string {mustBeMember(options.FetchMsis, ["ifMissing","never","force"])}
+    options.FetchModels (1,1) string {mustBeMember(options.FetchModels, ["ifMissing","never","force"])} = "ifMissing"
     options.Models (1,:) string {mustBeMember(options.Models, ["nrlmsise00","nrlmsis21","hwm14","dtm2020"])} = ["nrlmsise00","nrlmsis21","hwm14","dtm2020"]
     options.FetchData (1,1) string {mustBeMember(options.FetchData, ["ifMissing","never","force"])} = "ifMissing"
     options.FetchKernels (1,1) string {mustBeMember(options.FetchKernels, ["ifMissing","never","force"])} = "ifMissing"
@@ -269,15 +267,14 @@ P.ITSG_PRODUCTS = ["attitude" "nonConservativeForces" "reducedDynamicOrbit"];
 P.HAPI = "https://vires.services/hapi/data";
 P.SWARM_SATS = ["A" "B" "C"];
 P.TIMEOUT_S = 60;
-options = localAliases(options);
 [dl, ownerDl] = localResolveDownloader(options.Downloader);
 % THE SELECTION IS EXPANDED AND CHECKED BEFORE ANY NETWORK ACTION.
 options.Items = localItemIds(options.Items, localRows());
 [catalog, plan] = localPlan(options);
 modes = localModes(catalog, options);
 modeOf = @(id) modes(id);
-% THE POOL: refused before any transfer when none is named; never remembered from here.
-pool = NonGravForces.dataPool(options.DataPool, 'Required', true);
+% THE POOL: given, absolute and existing, or refused before any transfer (2.0.0: nothing is looked up).
+pool = localPool(options.DataPool);
 v = options.Verbose;
 say = @(varargin) localSay(v, varargin{:});
 fetching = arrayfun(@(k) modes(catalog.id(k)) ~= "never", (1:height(catalog))');
@@ -326,19 +323,16 @@ end
 end
 
 % ============================================================================ the parts of the main call
-function options = localAliases(options)
-%LOCALALIASES FetchModels, or its old name FetchMsis with one warning; "ifMissing" when neither is given.
-if isfield(options, 'FetchMsis')
-    if isfield(options, 'FetchModels')
-        NonGravForces.fail("downloadData", "inputFetchModels", ...
-            "both 'FetchModels' and its old name 'FetchMsis' are given -> pass 'FetchModels' alone");
-    end
-    warning("NonGravForces:downloadData:deprecatedName", ...
-        "'FetchMsis' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'FetchModels'");
-    options.FetchModels = options.FetchMsis;
-    options = rmfield(options, 'FetchMsis');
-elseif ~isfield(options, 'FetchModels')
-    options.FetchModels = "ifMissing";
+function pool = localPool(pool)
+%LOCALPOOL The folder to fill: given, absolute and existing (rule 4 and DATA_POOL.md section 4).
+if strlength(strtrim(pool)) == 0
+    NonGravForces.fail("downloadData", "inputDataPool", ...
+        "no folder to fill is given -> pass 'DataPool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+NonGravForces.absolutePath(pool, "downloadData", "DataPool");
+if ~isfolder(pool)
+    NonGravForces.fail("downloadData", "dataNoSuchFolder", ...
+        "the data pool %s does not exist -> create the folder first; downloadData does not create the pool root", pool);
 end
 end
 
@@ -417,7 +411,7 @@ for d = 1:numel(info.items)
     fprintf('DATA %-14s %s\n', info.items(d).name, info.items(d).action);
 end
 if any([info.sources.action] == "fetched")
-    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex (or setupNonGravForces)\n');
+    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex(''DataPool'', <pool>) (or setup_NonGravForces(''DataPool'', <pool>))\n');
 end
 end
 
@@ -739,7 +733,7 @@ end
 function rec = localOwner(rec, product, args, pool, overwrite, ownerDl, verbose, file)
 %LOCALOWNER One file of referenceSystem's product through referenceSystem.downloadData; its status mapped.
 if strlength(string(which("referenceSystem.downloadData"))) == 0
-    rec.action = "failed: referenceSystem.downloadData is not on the path -> run setupReferenceSystem; its products " + ...
+    rec.action = "failed: referenceSystem.downloadData is not on the path -> run setup_referenceSystem; its products " + ...
         "(EOP, SPICE) are fetched by their owner, never by a second download here";
     rec.file = "";
     return

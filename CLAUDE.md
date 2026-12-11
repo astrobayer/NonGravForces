@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) by Claude Opus 5.5. Toolbox version 1.1.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) by Claude Opus 5.5. Toolbox version 2.0.0.
 
 ---
 
@@ -44,12 +44,12 @@ L3 geom     MacroModel, graceFO, grace, boxWing, selfShadow, flowShadow, thermal
             AttitudeProvider, checkAttitudeSense, attitudeQuality
 L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, earthRadiance, magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B, massModel, spaceWeather,
-            importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity (readSwarmDensity: deprecated forwarder), readIMU1B
+            importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity, readIMU1B
 L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
-            dataCatalog (fetchCatalog: deprecated forwarder), dataPool, downloadData
+            dataCatalog, dataPool (optional helper), absolutePath, filePath, downloadData
 ```
 
-69 public units, catalogued in `doc/functionlist.csv` (two of them deprecated forwarders, removed in 2.0.0; the authority; CI checks
+69 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
 both directions against the files on disk, and this sentence's number against it
 — which it genuinely did not until 2026-09-16, when the sentence said 53 and the
 catalogue held 55; `auditPackage.py` check 5 now compares both this number and
@@ -141,17 +141,13 @@ records — A.2 rule, B.4 — follow with N-02c.)
 ## 4. How to run
 
 ```matlab
-run('...\referenceSystem\setupReferenceSystem.m')
-run('...\gracefoReading\setupGraceFOReading.m')     % must run, or reader tests error
-run('...\odeSuite\gjToolboxSetup.m')                % must run, or tNgfIntegration errors
-run('...\timeSeriesPreparation\setupTimeSeriesPreparation.m')   % CRN kernel, qc, Arc (ciGate requires it)
-run('...\lsqvce\lsqvce_setup.m')                     % the estimator of app.fitCalibration (ciGate requires it)
-cd('...\NonGravForces'); setupNonGravForces          % adds root, tests/, tools/; registers doc
-% SETUP DOWNLOADS NOTHING (1.0.0): it prints the data catalogue, [ok]/[missing] per product, where
-% from and the folder below DATAPOOL. buildMex compiles the four model sources from
-% <pool>/ModelSources/<id> as downloaded (or NGF_*): the gate needs them there.
-NonGravForces.downloadData                           % the ONE unit that downloads (2026-12-01); nothing calls it
-runNgfTests                                          % 'Tier': "fast" (default) | "speed" | "realdata" | "all"
+pool = "E:\DATAPOOL";                                  % ABSOLUTE; nothing looks it up (2.0.0)
+cd('...\NonGravForces'); setup_NonGravForces('DataPool', pool)   % root, tools/, demos/, tutorials/; dependency check; MEX build
+% SETUP DOWNLOADS NOTHING: it prints the data catalogue, [ok]/[missing] per product, where from and the
+% folder below the pool. buildMex compiles the four model sources from <DataPool>/ModelSources/<id> as
+% downloaded: the tests need them there (NGF_* are no longer read).
+NonGravForces.downloadData('DataPool', pool)         % the ONE unit that downloads; nothing calls it
+runTest_NonGravForces("fast", 'DataPool', pool)      % THE test entry point: "fast" (default) | "deep"
 doc NonGravForces
 ```
 
@@ -159,15 +155,19 @@ doc NonGravForces
 the MEX gateway against a `mex.h` shim and runs `mex/ngfKernel.c` against the frozen
 mirror fixtures. CI runs it in the `audit` job.
 
-`matlab -batch ciGate` is the same gate CI runs (`'Tier'`, default "fast": what every pull request runs; the tiers speed, realdata and all are manual `workflow_dispatch` runs, 1.0.0) (installs dependencies from
-sibling folders, runs the suite, judges, raises `NonGravForces:ciGate:red`).
+`matlab -batch "runTest_NonGravForces('fast', 'Exit', true)"` is the same gate CI runs (tier "fast": what every
+pull request runs; "deep" is a manual `workflow_dispatch` run). It runs the dependencies' own `setup_<repo>`
+(Save false) from the sibling folders, builds the MEX gateways, runs the suite through `tests/runNgfTests`
+(the engine), judges, raises `NonGravForces:runTest_NonGravForces:red`, and restores path, pathdef and DATAPOOL.
+Without the dependencies' unified setups (referenceSystem >= 9.0, gracefoReading >= 4.0, odeSuite 0.14,
+timeSeriesPreparation >= 3.0, lsqvce >= 9.0) it refuses.
 
 **CI** (`.github/workflows/ci.yml`): job `audit` on `ubuntu-latest`
 (`auditPackage.py`, stdlib only: catalogue ↔ files, help template, `fail`
 taxonomy, banned constructs) → job `matlab` on the **self-hosted Windows
 runner** (checks out `astrobayer/referenceSystem` and `astrobayer/gracefoReading`
 as siblings, MATLAB probe from `astrobayer/ci-actions/matlab-probe`, `codeIssues`
-must be empty, then `ciGate`). Every third-party action is pinned to a commit SHA.
+must be empty, then `runTest_NonGravForces`). Every third-party action is pinned to a commit SHA.
 `main` is protected by a **ruleset** (not classic branch protection — the classic
 `/branches/main/protection` endpoint answers "Branch not protected" and reading only that
 would say `main` is wide open): `required_status_checks` on both jobs with strict, plus
@@ -179,7 +179,20 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 ---
 
-## 5. Current status (2026-12-05, release 1.1.0)
+## 5. Current status (2026-12-11, release 2.0.0)
+
+- **2026-12-11, release 2.0.0 (MAJOR; the unified setup, ci-admin docs/SETUP_TEST_DATA.md, owner: "Go"):**
+  `setup_NonGravForces` (dependency check that refuses a missing required one, path saved, MEX build from
+  `<DataPool>/ModelSources`, data catalogue; no preference), `runTest_NonGravForces(tier)` (fast/deep; replaces
+  ciGate; dependency setups by name, Save false; DATAPOOL hidden from the fast tier, also on the workers; the
+  model-source pool handed to the tests as runNgfTests' 'ModelPool'), nothing looks a data folder up
+  (`dataPool` an optional helper, `downloadData` requires 'DataPool', buildMex reads no NGF_*, tools require
+  'Pool'), `absolutePath`/`filePath` (rule 4, bare names via which), every deprecated name of 1.1.0 removed,
+  `docs/DATA_POOL.md` sections 1-5 the common text of 2026-12-11. Owner's answers: DataPool for the build in
+  both tiers; NGF_* removed; runTest calls the sibling setups; deprecations removed in this release.
+  Verification: HANDOVER Part I 2026-12-11.
+
+## 5. Superseded status (2026-12-05, release 1.1.0)
 
 - **2026-12-10, PR (the deep tier; ci-admin CI_GUIDE D-27 rollout step 2, owner: "Go"):** the tag `extended` (85 methods moved
   out by time in 1.0.0, five units without a fast contract) becomes `deep` and holds six methods (21 runs): tutorialRuns,

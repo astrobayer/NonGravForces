@@ -38,8 +38,8 @@
 %   heating instantly, as the preset did until 0.18.0.
 %
 % |precise| (NRLMSIS 2.1, HWM14 winds, CERES fluxes, the DE440 Sun) is not evaluated here: its
-% model sources are fetched by |setupNonGravForces| and its data live in the data pool.
-root = fileparts(which('setupNonGravForces'));
+% model sources are placed in the data pool (|setup_NonGravForces| prints where from) and its data live there too.
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

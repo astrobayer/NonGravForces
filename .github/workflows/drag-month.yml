@@ -51,21 +51,18 @@ jobs:
         d = dir(fullfile(pool, "GRACEFO", "L1B", "RL04", extractBefore(mon, 5), "gracefo_1B_" + mon + "-*_RL04.ascii.*.tgz"));
         fprintf('%s days with a Level-1B archive: %d (%s)\n', mon, numel(unique(extractBetween(string({d.name}), "gracefo_1B_", "_RL04"))), sat);
         ws = pwd;
-        % The dependency setups call savepath; the machine keeps the path it had (O-43, as ciGate does).
-        pd = which("pathdef"); before = ""; if ~isempty(pd), before = fileread(pd); end
-        run(fullfile(ws, "referenceSystem", "setupReferenceSystem.m"));
-        run(fullfile(ws, "gracefoReading", "setupGraceFOReading.m"));
-        run(fullfile(ws, "timeSeriesPreparation", "setupTimeSeriesPreparation.m"));
-        if strlength(before) > 0 && ~isequal(fileread(pd), char(before))
-            fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
+        % Each dependency's own setup, Save false: nothing is written into pathdef.m (2.0.0).
+        for d = ["referenceSystem" "gracefoReading" "timeSeriesPreparation"]
+            addpath(fullfile(ws, d)); feval("setup_" + d, 'Save', false);
         end
+        pool = string(getenv("DATAPOOL"));   % the runner's pool, passed explicitly (nothing is looked up)
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
+        setup_NonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'DataPool', pool);
         for target = ["nrlmsise00" "nrlmsis21" "dtm2020"]
-            rep = NonGravForces.buildMex('Target', target);
+            rep = NonGravForces.buildMex('Target', target, 'DataPool', pool);
             assert(rep.upToDate, "dragMonth:mex", "MEX target %s did not build", target);
         end
-        R = dragScaleMonth('Month', string(getenv("DRAG_MONTH")), 'Satellite', string(getenv("DRAG_SATELLITE")));
+        R = dragScaleMonth('Pool', pool, 'Month', string(getenv("DRAG_MONTH")), 'Satellite', string(getenv("DRAG_SATELLITE")));
         disp(R.month);
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

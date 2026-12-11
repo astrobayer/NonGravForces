@@ -4,7 +4,7 @@ classdef tNgfDownloadData < NgfTestCase
 %   a Downloader that answers from the committed excerpts (localServer) or refuses (localRefuse).
 %   The pool is a fresh temporary folder per test, so nothing is present unless a test puts it there.
 % Created 2026-12-01 by Claude Opus 5.5 (Anthropic); the plan and transfer tests ported from tNgfFetchCatalog
-% and tNgfDataPool of 0.22.0, where they tested setupNonGravForces' downloads.
+% and tNgfDataPool of 0.22.0, where they tested setup_NonGravForces' downloads.
     properties (Constant)
         % A fixed 'Today': "all" and "in the future" are judged against it.
         Today = datetime(2026, 11, 6)
@@ -34,7 +34,7 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyEqual(out, '', 'Verbose false must print nothing');
             % NOTHING IN THE TOOLBOX CALLS IT: not the setup, not the gate (owner, 2026-12-01)
             root = fileparts(fileparts(mfilename('fullpath')));
-            for f = ["setupNonGravForces.m" "ciGate.m" "tests/runNgfTests.m"]
+            for f = ["setup_NonGravForces.m" "runTest_NonGravForces.m" "tests/runNgfTests.m"]
                 code = localCode(fullfile(root, f));
                 tc.verifyFalse(contains(code, "downloadData"), f + " calls downloadData");
             end
@@ -54,23 +54,16 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyErrorId(@() f('Downloader', 42), "NonGravForces:downloadData:inputDownloader");
             tc.verifyError(@() f('Models', "jb2008"), 'MATLAB:validators:mustBeMember');
             tc.verifyEqual(localListing(pool), strings(0, 1), 'a refused call wrote nothing');
-            % NO POOL, NO TRANSFER: refused by the resolver (DATAPOOL and the preference held aside)
-            tc.holdPoolAside();
+            % NO 'DataPool', NO TRANSFER (2.0.0): refused even when DATAPOOL names a folder (nothing is
+            % looked up), and so are a relative and an absent folder
+            tc.holdPoolAside(pool);
             tc.verifyErrorId(@() NonGravForces.downloadData('Verbose', false, 'Downloader', @localRefuse), ...
-                "NonGravForces:dataPool:dataPoolUnset");
-        end
-
-        function downloadDataFetchMsisDeprecatedName(tc)
-            % FetchMsis IS FetchModels UNDER ITS OLD NAME (renamed 1.1.0: it governs all four model sources,
-            % not NRLMSISE-00 alone): one warning, the same info bitwise; both together are refused.
-            pool = tc.freshPool();
-            new = tc.never('DataPool', pool);
-            old = tc.verifyWarning(@() NonGravForces.downloadData('Verbose', false, 'Today', tc.Today, 'Downloader', @localRefuse, ...
-                'FetchMsis', "never", 'FetchData', "never", 'FetchKernels', "never", 'FetchGroops', "never", ...
-                'FetchPool', "never", 'DataPool', pool), 'NonGravForces:downloadData:deprecatedName');
-            tc.verifyEqual(old, new);
-            tc.verifyEqual(unique(new.catalog.setting(new.catalog.group == "Model sources")), "FetchModels");
-            tc.verifyErrorId(@() tc.never('DataPool', pool, 'FetchMsis', "never"), "NonGravForces:downloadData:inputFetchModels");
+                "NonGravForces:downloadData:inputDataPool");
+            tc.verifyErrorId(@() NonGravForces.downloadData('DataPool', "relative", 'Verbose', false, 'Downloader', @localRefuse), ...
+                "NonGravForces:downloadData:inputPathNotAbsolute");
+            tc.verifyErrorId(@() NonGravForces.downloadData('DataPool', fullfile(pool, "absent"), 'Verbose', false, 'Downloader', @localRefuse), ...
+                "NonGravForces:downloadData:dataNoSuchFolder");
+            tc.verifyEqual(localListing(pool), strings(0, 1), 'a refused call wrote nothing');
         end
 
         function downloadDataCatalogIdsContract(tc)
@@ -364,16 +357,11 @@ classdef tNgfDownloadData < NgfTestCase
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
         end
-        function holdPoolAside(tc)
-            % DATAPOOL and the user's astrobayer/dataPool, removed for this test and put back on teardown.
-            old = getenv('DATAPOOL');
-            tc.addTeardown(@() setenv('DATAPOOL', old));
-            setenv('DATAPOOL', '');
-            if ispref('astrobayer', 'dataPool')
-                v = getpref('astrobayer', 'dataPool');
-                tc.addTeardown(@() setpref('astrobayer', 'dataPool', v));
-                rmpref('astrobayer', 'dataPool');
-            end
+        function holdPoolAside(tc, value)
+            % DATAPOOL set to value for this test and put back on teardown.
+            had = isenv('DATAPOOL'); old = getenv('DATAPOOL');
+            tc.addTeardown(@() localRestorePool(had, old));
+            setenv('DATAPOOL', char(value));
         end
     end
 end
@@ -480,4 +468,9 @@ end
 
 function localWrite(file, text)
 fid = fopen(file, 'w'); fwrite(fid, text); fclose(fid);
+end
+
+function localRestorePool(had, value)
+%LOCALRESTOREPOOL DATAPOOL as it was before the test.
+if had, setenv('DATAPOOL', value); else, unsetenv('DATAPOOL'); end
 end

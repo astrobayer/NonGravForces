@@ -202,9 +202,8 @@ Eight layers (L0 core, L1 io, L2 env, L3 geom, L4 kernel, L5 \texttt{Model}, L6 
 
 \subsection{Workflow}
 \begin{lstlisting}
-run('.../referenceSystem/setupReferenceSystem.m'); run('.../gracefoReading/setupGraceFOReading.m')
-run('.../timeSeriesPreparation/setupTimeSeriesPreparation.m'); run('.../lsqvce/lsqvce_setup.m')
-setupNonGravForces; NonGravForces.buildMex           % path, MEX targets (sources from <pool>/ModelSources), data catalogue
+setup_referenceSystem; setup_gracefoReading; setup_timeSeriesPreparation; setup_lsqvce   % each in its own clone
+setup_NonGravForces('DataPool', pool)                % path, MEX targets (sources from <pool>/ModelSources), data catalogue
 eop       = referenceSystem.readEop(eopFile);
 sw        = NonGravForces.io.spaceWeather(celestrakFile);      % F10.7, Ap, Kp
 cls       = NonGravForces.io.spaceWeather(clsF30File);         % CLS F30, for the driver scale

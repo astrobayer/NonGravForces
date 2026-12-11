@@ -146,6 +146,8 @@ function sw = spaceWeather(files, options)
 %   filling: CLS has already interpolated its gaps and flags them).
 %
 % ERRORS
+%   NonGravForces:spaceWeather:inputPathNotAbsolute  a file is neither absolute nor a bare name on the MATLAB path
+%                                  (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:spaceWeather:inputFiles     wrong number of files for the family
 %   NonGravForces:spaceWeather:inputFormat    a file cannot be opened, its content
 %                                             matches no known family, or not the
@@ -174,7 +176,7 @@ function sw = spaceWeather(files, options)
 %   radio_flux_*_observation.txt (columns, flags; cont_day 0 = 1950-01-01).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   sw = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   d = sw.query(referenceSystem.mjdToEpoch(58849.5, "UTC"));   % d.f107 = 71.7 (2019-12-31)
 %
@@ -182,12 +184,14 @@ function sw = spaceWeather(files, options)
 %
 % KEYWORDS space weather F10.7 Ap Kp S10 M10 Y10 DTC JB2008 MSIS Dst F30 DTM2020
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); Dst and F30 2026-10-26 by Claude Opus 5.5 (Anthropic);
-% leap seconds and empty files 2026-12-04 by Claude Opus 5.5 (Anthropic).
+% leap seconds and empty files 2026-12-04 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
-    files (1,:) string {mustBeNonempty, mustBeFile}
+    files (1,:) string {mustBeNonempty}
     options.Format (1,1) string {mustBeMember(options.Format, ["auto","celestrak","jb2008","dst","f30"])} = "auto"
 end
 unit = "spaceWeather";
+files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
+mustBeFile(files);
 kinds = arrayfun(@(f) localKind(f, unit), files);
 family = localFamily(kinds, options.Format, unit);
 sw.format = family;

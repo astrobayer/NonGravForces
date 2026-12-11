@@ -42,14 +42,6 @@ classdef tNgfGeom < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.geom.MacroModel(p), 'NonGravForces:MacroModel:inputPanels');
             tc.verifyErrorId(@() NonGravForces.geom.MacroModel(mm.panels, 'Mass_kg', Inf), 'NonGravForces:MacroModel:inputMass');
         end
-        function macroModelHeatCapacityAlias(tc)
-            % The property heatCapacity (until 1.1.0) is a deprecated, hidden alias of heatCapacity_J_m2K: it warns
-            % and returns the same values bitwise.
-            mm = NonGravForces.geom.graceFO("C");
-            old = tc.verifyWarning(@() mm.heatCapacity, 'NonGravForces:MacroModel:deprecatedName');
-            tc.verifyTrue(isequal(old, mm.heatCapacity_J_m2K), 'alias and new name are bitwise equal');
-            tc.verifyFalse(any(properties(mm) == "heatCapacity"), 'the alias is hidden');
-        end
         function graceFOContract(tc)
             tc.verifyError(@() NonGravForces.geom.graceFO("E"), 'MATLAB:validators:mustBeMember');
             d = NonGravForces.geom.graceFO("D");

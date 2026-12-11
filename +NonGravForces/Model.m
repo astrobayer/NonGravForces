@@ -165,9 +165,9 @@ classdef Model
 %   tau      3xK    double  N m            torque about the centre of mass, in 'Frame'
 %   info     1x1    struct  -              .frame (string), .K (number of epochs),
 %                                          .drag .radiation .thermal 3xK, in 'Frame': the
-%                                          ACCELERATION per effect [m/s^2] (accel, evaluate)
-%                                          or, from torque, the TORQUE per effect [N m]
-%                                          (deprecated there: read info.torque),
+%                                          ACCELERATION per effect [m/s^2] (accel, evaluate;
+%                                          torque's per-effect torques under these names were
+%                                          removed in 2.0.0: read info.torque),
 %                                          .torque (torque, evaluate) .drag .radiation .thermal
 %                                          3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m]
 %                                          the gravity-gradient and magnetic torques,
@@ -175,15 +175,15 @@ classdef Model
 %                                          .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit),
 %                                          .mass_kg 1xK [kg], .vrel_body 3xK [m/s] the gas-relative
 %                                          velocity in the BODY frame, .nSources [-] the number M of
-%                                          radiation sources (Sun and Earth tiles; .sources is the
-%                                          same, deprecated), .temperature_K NxK [K] panel
+%                                          radiation sources (Sun and Earth tiles; the old name
+%                                          .sources was removed in 2.0.0), .temperature_K NxK [K] panel
 %                                          temperatures, .flowShadow (geom.flowShadow's struct, []
 %                                          without self-shadowing), .accommodation
 %                                          (kernel.accommodation's struct, [] for constantCd),
 %                                          .lla 3xK [rad; rad; m] geodetic latitude, longitude,
 %                                          height above WGS-84, .densityFactor 1xK [-] the daily
 %                                          density scale applied (ones with drag.densityScale "none";
-%                                          .densityScale is the same, deprecated), .backends (the
+%                                          its old name .densityScale was removed in 2.0.0), .backends (the
 %                                          models evaluated), .provenance
 %   OUTPUT (series / budget / partials)
 %   T        timetable            one row per epoch: ax ay az [m/s^2] and/or tx ty tz [N m]
@@ -192,8 +192,8 @@ classdef Model
 %   J        3xPxK double         d a / d parameter, one column per entry of names
 %   names    1xP   string         "rx" "ry" "rz" "vx" "vy" "vz" and the scalar parameters
 %   info     1x1   struct         .method .frame .stateStep .scalarParameters (the scalar
-%                                 parameters differentiated, in 'WithRespectTo' order; .analytic
-%                                 is the same sorted, deprecated) .K .provenance
+%                                 parameters differentiated, in 'WithRespectTo' order; the old
+%                                 .analytic was removed in 2.0.0) .K .provenance
 %
 % ACCURACY
 %   The Model adds no approximation: every number comes from the unit that owns
@@ -243,7 +243,7 @@ classdef Model
 %
 % EXAMPLE
 %   % the committed excerpts of 2020-01-01 (GRACE-C), the first minute
-%   d = fullfile(fileparts(which('setupNonGravForces')), 'data');
+%   d = fullfile(fileparts(which('setup_NonGravForces')), 'data');
 %   eop = referenceSystem.readEop(fullfile(d, 'eop', 'finals2000A_2019-09_2020-03.all'));
 %   sw  = NonGravForces.io.spaceWeather(fullfile(d, 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(fullfile(d, 'samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
@@ -262,7 +262,7 @@ classdef Model
 % See also NonGravForces.Options, NonGravForces.geom.MacroModel, NonGravForces.app.DynamicsSource, NonGravForces.kernel.assemble.
 %
 % KEYWORDS model accel torque series partials budget single point of access
-% Created 2026-08-27 by Claude Fable 5 (Anthropic); flow shadowing, per-source heating, honest options 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic); flow shadowing, per-source heating, honest options 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         macro
         options (1,1) NonGravForces.Options
@@ -357,8 +357,9 @@ classdef Model
             st = obj.environment(epoch, r, v, q, nv.T0_K);
             [tau, info] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
             if nargout > 1
-                % the per-effect torques where evaluate puts them; .drag .radiation .thermal stay (deprecated)
+                % the per-effect torques where evaluate puts them (under .drag .radiation .thermal until 2.0.0)
                 info.torque = struct('drag', info.drag, 'radiation', info.radiation, 'thermal', info.thermal);
+                info = rmfield(info, {'drag', 'radiation', 'thermal'});
                 info.provenance = localStamp(obj.provenance, "Model.torque");
             end
         end
@@ -526,7 +527,6 @@ classdef Model
             info.frame = nv.Frame;
             info.stateStep = struct('kind', "central difference", 'note', "h = eps^(1/3) * median(|r| or |v|); truncation h^2, rounding eps/h");
             info.scalarParameters = scalars;                     % in 'WithRespectTo' order, either method
-            info.analytic = intersect(nv.WithRespectTo, ["cdScale", "crScale", "alpha"]);   % deprecated: sorted, misnamed
             info.K = K;
             info.provenance = NonGravForces.provenance("Model.partials", 'Options', struct('method', method, 'wrt', strjoin(nv.WithRespectTo, ",")));
         end
@@ -818,12 +818,12 @@ classdef Model
         end
 
         function info = stateInfo(~, st, frame)
-            % sources and densityScale are the deprecated names of nSources and densityFactor (same values)
+            % (the old names sources and densityScale of nSources and densityFactor were removed in 2.0.0)
             info = struct('frame', frame, 'K', st.K, 'rho', st.rho, 'nu', st.nu, ...
-                'mass_kg', st.mass_kg, 'vrel_body', st.vrelBody, 'sources', size(st.src.dir, 2), ...
+                'mass_kg', st.mass_kg, 'vrel_body', st.vrelBody, ...
                 'nSources', size(st.src.dir, 2), ...
                 'temperature_K', st.Tpanel, 'flowShadow', st.flow, 'accommodation', st.acc, 'lla', st.lla, ...
-                'densityScale', st.densityScale, 'densityFactor', st.densityScale, 'backends', st.backends);
+                'densityFactor', st.densityScale, 'backends', st.backends);
         end
 
         function [a, tq, Tlast] = chunkEval(obj, epoch, r, v, q, i0, i1, wantA, wantT, frame, T0)

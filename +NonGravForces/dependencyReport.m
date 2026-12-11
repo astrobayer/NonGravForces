@@ -12,7 +12,7 @@ function deps = dependencyReport(options)
 %
 %   THE MINIMUM IS COMPARED over the components the MINIMUM states -- "2.1" asks nothing
 %   about a patch, a minimum such as "1.0.1" would -- and the outcome is reported in
-%   .belowMinimum. ciGate refuses on it; this unit only reports. A version that is not a
+%   .belowMinimum. runTest_NonGravForces refuses on it; this unit only reports. A version that is not a
 %   dotted number cannot be ordered and is never called too old: MICE answers
 %   CSPICE_N0067, so its .comparable is false and its minimum is documentation.
 %   Changed 2026-09-17: before, the minimum was printed and compared with nothing.
@@ -48,10 +48,10 @@ function deps = dependencyReport(options)
 % EXAMPLE
 %   d = NonGravForces.dependencyReport('Verbose', false); [d.present]
 %
-% See also setupNonGravForces.
+% See also setup_NonGravForces, runTest_NonGravForces.
 %
 % KEYWORDS dependencies versions ecosystem
-% Created 2026-08-27 by Claude Fable 5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Verbose (1,1) logical = true
 end
@@ -59,23 +59,27 @@ end
 % role, version probe. The comment above each row states why the minimum is what it is; the history of every
 % minimum is in HANDOVER Part I.
 spec = { ...
-% referenceSystem 8.0: downloadData's manifest column State and dataPool (NonGravForces.downloadData, the EXAMPLE
-% of io.readGNV1B); 7.0's j2000NanosecondsToEpoch / epochTo "j2000Nanoseconds" (app.calibrate,
-% app.attributeRevolutions) and interpolateQuaternions' output order (geom.AttitudeProvider.at).
-  "referenceSystem", true,  "8.0", "setupReferenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
-% gracefoReading 3.0: poolFiles:missingArchive (the month tools, tNgfDataPool), checkQuaternionNorm's
-% stats.numRecords (io.readSCA1B), poolFiles itself (2.2) and readGroopsInstrument on real GROOPS output (1.1).
-  "gracefoReading",  true,  "3.0", "setupGraceFOReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
-% gjToolbox 0.11, OPTIONAL (app.DynamicsSource subclasses gjToolbox.DynamicsSource; the buildMex target rhs
-% compiles against its csrc/gj_native.h; ciGate requires it): native arcs across the declared 3-hour restarts
-% (D-302) and the native gradient's ABI (0.4). versionInfo().Version is the version; versionInfo("string") is a sentence.
-  "gjToolbox",       false, "0.11", "gjToolboxSetup",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
-% timeSeriesPreparation 1.5, OPTIONAL (sensor.Electrostatic's default CRN kernel, the qc stage, the ACH1B preset;
-% ciGate requires it). It has no version function: the "% Version" line of its Contents.m, as its setup reads it.
-  "timeSeriesPreparation", false, "1.5", "setupTimeSeriesPreparation", "CRN kernel (sensor.Electrostatic, N-04); qc and the event table (N-01)", @() localTspVersion(); ...
-% lsqvce 8.0, OPTIONAL (app.fitCalibration solves through lsqvce.fit; ciGate requires it): Options.NoiseEstimation,
-% which 'Noise' "estimate" sets, and lsqvce.TaskDefinition (7.0).
-  "lsqvce",          false, "8.0",  "lsqvce_setup", "least squares: app.fitCalibration (N-02b)", @() string(lsqvce.util.toolboxVersion()); ...
+% referenceSystem 9.0: the unified setup setup_referenceSystem (runTest_NonGravForces calls it) and
+% downloadData's required DataPool (2.0.0); 8.0's manifest column State; 7.0's j2000NanosecondsToEpoch /
+% epochTo "j2000Nanoseconds" (app.calibrate, app.attributeRevolutions) and interpolateQuaternions' output order.
+  "referenceSystem", true,  "9.0", "setup_referenceSystem", "time, frames, ephemerides, attitude kinematics", @() string(referenceSystem.toolboxVersion().version); ...
+% gracefoReading 4.0: the unified setup setup_gracefoReading (runTest_NonGravForces calls it) and the
+% absolute paths of its readers (2.0.0); 3.0's poolFiles:missingArchive and checkQuaternionNorm's
+% stats.numRecords; poolFiles itself (2.2) and readGroopsInstrument on real GROOPS output (1.1).
+  "gracefoReading",  true,  "4.0", "setup_gracefoReading",  "GRACE-FO Level-1B and GROOPS instrument reading",                        @() string(gracefoReading.version()); ...
+% gjToolbox 0.14, OPTIONAL (app.DynamicsSource subclasses gjToolbox.DynamicsSource; the buildMex target rhs
+% compiles against its csrc/gj_native.h; runTest_NonGravForces requires it): the unified setup setup_odeSuite
+% (0.14, 2.0.0); native arcs across the declared 3-hour restarts (0.11, D-302) and the native gradient's ABI (0.4).
+% versionInfo().Version is the version; versionInfo("string") is a sentence.
+  "gjToolbox",       false, "0.14", "setup_odeSuite",       "orbit integration; app.DynamicsSource and the rhs MEX", @() string(gjToolbox.versionInfo().Version); ...
+% timeSeriesPreparation 3.0, OPTIONAL (sensor.Electrostatic's default CRN kernel, the qc stage, the ACH1B preset;
+% runTest_NonGravForces requires it): the unified setup setup_timeSeriesPreparation (3.0, 2.0.0); the ACH1B preset
+% (1.5). It has no version function: the "% Version" line of its Contents.m, as its setup reads it.
+  "timeSeriesPreparation", false, "3.0", "setup_timeSeriesPreparation", "CRN kernel (sensor.Electrostatic, N-04); qc and the event table (N-01)", @() localTspVersion(); ...
+% lsqvce 9.0, OPTIONAL (app.fitCalibration solves through lsqvce.fit; runTest_NonGravForces requires it): the
+% unified setup setup_lsqvce (9.0, 2.0.0); Options.NoiseEstimation, which 'Noise' "estimate" sets (8.0), and
+% lsqvce.TaskDefinition (7.0).
+  "lsqvce",          false, "9.0",  "setup_lsqvce", "least squares: app.fitCalibration (N-02b)", @() string(lsqvce.util.toolboxVersion()); ...
 % MICE, OPTIONAL and not a repository (NAIF's platform MEX, managed per site; "on the MATLAB path" is the
 % instruction): sun.source rs.de440. Its version CSPICE_N0067 is not a dotted number, so the minimum is
 % documentation. cspice_tkvrsn takes a CHAR: with a string it throws and MICE would read as absent.
@@ -98,7 +102,7 @@ for k = 1:n
                 "%s not reachable -> run %s from its own folder first", deps(k).name, deps(k).setup);
         end
     end
-    % The minimum is compared here and judged by ciGate (this unit reports, never refuses: R5). A version
+    % The minimum is compared here and judged by runTest_NonGravForces (this unit reports, never refuses: R5). A version
     % that is not a dotted number (MICE's CSPICE_N0067) is reported as not comparable, never as too old.
     if deps(k).present
         [deps(k).comparable, deps(k).belowMinimum] = localBelowMinimum(deps(k).version, deps(k).minimum);
@@ -152,7 +156,7 @@ function v = localTspVersion()
 f = which('timeSeriesPreparation.crnKernel');
 if isempty(f)
     NonGravForces.fail("dependencyReport", "depMissing", ...
-        "timeSeriesPreparation does not resolve -> run setupTimeSeriesPreparation");
+        "timeSeriesPreparation does not resolve -> run setup_timeSeriesPreparation");
 end
 tok = regexp(fileread(fullfile(fileparts(f), 'Contents.m')), '% Version (\d+\.\d+\.\d+)', 'tokens', 'once');
 if isempty(tok)

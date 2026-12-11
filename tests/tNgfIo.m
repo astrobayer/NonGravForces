@@ -153,7 +153,7 @@ classdef tNgfIo < NgfTestCase
             tc.verifyEqual(aux.torquerBranchNames, ["torque1A","torque2A","torque3A","torque1B","torque2B","torque3B"]);
             tc.verifySize(aux.calibration.magField, [3 K]);
             tc.verifySize(aux.qualflgBits, [K 8]);
-            tc.verifyEqual(aux.qualityBits, aux.qualflgBits', 'the deprecated qualityBits (until 2.0.0) is the transpose of qualflgBits');
+            tc.verifyFalse(isfield(aux, 'qualityBits'), 'qualityBits, the transpose of qualflgBits, was removed in 2.0.0');
             tc.verifyEqual(aux.provenance.files, reshape(string(aux.files), 1, []), 'the files read are recorded, as by every L1B reader (2026-10-31)');
             tc.verifyEqual(aux.product, "MAG1B");
             tc.verifyEqual(aux.satellite, "C");
@@ -1771,40 +1771,6 @@ classdef tNgfIo < NgfTestCase
     end
 
     methods (Test, TestTags = {'contract'})
-        function massModelDeprecatedNameContract(tc)
-            % 'Epoch' is the deprecated name of 'GasEpoch' (1.1.0): it warns once and gives the same model
-            [epM, tank] = NonGravForces.io.readMAS1B(tc.f.mas);
-            q = referenceSystem.mjdToEpoch(58849 + (0.05:0.1:0.95), "GPS");
-            mNew = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'GasMass_kg', tank.total_kg);
-            mOld = tc.verifyWarning(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'Epoch', epM, 'GasMass_kg', tank.total_kg), ...
-                'NonGravForces:massModel:deprecatedName');
-            tc.verifyEqual(mOld.at(q), mNew.at(q), 'old and new name give the same mass, bitwise');
-            tc.verifyEqual(rmfield(mOld, ["at" "provenance"]), rmfield(mNew, ["at" "provenance"]));
-            tc.verifyErrorId(@() NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epM, 'Epoch', epM, 'GasMass_kg', tank.total_kg), ...
-                'NonGravForces:massModel:inputMas1b');
-        end
-        function readSwarmDensityDeprecatedNameContract(tc)
-            % readSwarmDensity is the deprecated name of readHapiDensity (1.1.0): it warns on every call,
-            % returns the same values bitwise, and keeps its old error identifiers
-            [e1, l1, r1, a1] = NonGravForces.io.readHapiDensity(tc.f.tlGF);
-            [e0, l0, r0, a0] = tc.verifyWarning(@() NonGravForces.io.readSwarmDensity(tc.f.tlGF), 'NonGravForces:readSwarmDensity:deprecatedName');
-            tc.verifyEqual({e0, l0, r0, rmfield(a0, "provenance")}, {e1, l1, r1, rmfield(a1, "provenance")});
-            st = warning('off', 'NonGravForces:readSwarmDensity:deprecatedName');
-            back = onCleanup(@() warning(st));
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58851 58850]), 'NonGravForces:readSwarmDensity:inputRange');
-            tc.verifyErrorId(@() NonGravForces.io.readSwarmDensity(tc.f.thr), 'NonGravForces:readSwarmDensity:dataFormat');
-            try
-                NonGravForces.io.readSwarmDensity(tc.f.swB, 'TimeRange', [58860 58861]);
-                tc.verifyFail('an empty TimeRange must be refused');
-            catch err
-                tc.verifyEqual(string(err.identifier), "NonGravForces:readSwarmDensity:dataEmpty");
-                try
-                    NonGravForces.io.readHapiDensity(tc.f.swB, 'TimeRange', [58860 58861]);
-                catch errNew
-                    tc.verifyEqual(string(err.message), string(errNew.message), 'the forwarder keeps the message verbatim');
-                end
-            end
-        end
     end
     methods (Test, TestTags = {'metamorphic'})
         function readTHR1BQualityBitMaskMetamorphic(tc)

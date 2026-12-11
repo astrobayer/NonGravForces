@@ -29,9 +29,9 @@ classdef tNgfMex < NgfTestCase
     methods (TestClassSetup)
         function setup(tc)
             tc.root = fileparts(fileparts(mfilename('fullpath')));
-            rep = NonGravForces.buildMex('Check', true, 'Target', "kernel");
+            rep = NonGravForces.buildMex('Check', true, 'Target', "kernel", 'DataPool', NgfTestCase.modelPool());
             tc.assertTrue(rep.present, ...
-                'the single-epoch kernel MEX must be built before this class runs (ciGate builds it)');
+                'the single-epoch kernel MEX must be built before this class runs (runTest_NonGravForces builds it)');
             tc.assertTrue(rep.upToDate, ...
                 'the kernel MEX is stale against mex/ngfKernel.c -> run NonGravForces.buildMex');
             tc.mm = NonGravForces.geom.graceFO("C");
@@ -526,18 +526,5 @@ classdef tNgfMex < NgfTestCase
 
     % ===================================================================== contract: deprecated option name
     methods (Test, TestTags = {'contract'})
-        function singleEpochDeprecatedCentreOfMass(tc)
-            % 'CentreOfMass' became 'CentreOfMass_m' (readability review 2026-12-05, A-011): the old name warns
-            % once, gives the bitwise result of the new one, and is refused together with it.
-            [gas, src, Tp] = tc.scene(1);
-            args = {'Model', "sentman", 'Alpha', 0.85, 'Tw_K', 300};
-            rcm = tc.mm.centreOfMass + [0.1; -0.2; 0.05];
-            [Fo, tauOld] = tc.verifyWarning(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', rcm), ...
-                'NonGravForces:singleEpoch:deprecatedName');
-            [Fn, tauNew] = NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass_m', rcm);
-            tc.verifyEqual(Fo, Fn); tc.verifyEqual(tauOld, tauNew, 'old and new name give the same torque, bitwise');
-            tc.verifyErrorId(@() NonGravForces.kernel.singleEpoch(tc.mm, gas, src, Tp, args{:}, 'CentreOfMass', rcm, 'CentreOfMass_m', rcm), ...
-                'NonGravForces:singleEpoch:inputAlias');
-        end
     end
 end

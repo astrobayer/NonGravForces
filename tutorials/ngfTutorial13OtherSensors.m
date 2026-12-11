@@ -31,7 +31,7 @@
 % 10 Hz grid, because the atom interferometer's sensitivity window and the drag-free loop are
 % resolved in tenths of a second. The rate is held constant at the Earth-pointing value (0,
 % 1.10e-3, 0) rad/s that |geom.attitudeQuality| measures on these days (CLAUDE.md, N-12).
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

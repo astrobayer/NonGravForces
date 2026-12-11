@@ -33,7 +33,7 @@
 % in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the
 % three days' SCA1B quaternions into ONE attitude provider, which the Model and |calibrate|
 % evaluate at any epoch of the three.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

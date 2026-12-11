@@ -8,7 +8,7 @@ classdef tNgfIntegration < NgfTestCase
 %   itself: its frozen checkNativeEntry, and a propagated arc whose two bindings
 %   (MATLAB accel, C accel with the C stepper) must give one trajectory.
 %
-%   This class needs gjToolbox on the path (gjToolboxSetup) and the rhs MEX built;
+%   This class needs gjToolbox on the path (setup_odeSuite) and the rhs MEX built;
 %   it FAILS, never skips, when either is missing.
 % Created 2026-09-16 by Claude Opus 5 (Anthropic).
     properties
@@ -21,9 +21,9 @@ classdef tNgfIntegration < NgfTestCase
             % exist() does not resolve package-qualified names; which() does, and it is what
             % buildMex uses to find gjToolbox's csrc in the first place.
             tc.assertNotEmpty(which('gjToolbox.DynamicsSource'), ...
-                'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout (the app layer serves its frozen interface)');
-            rep = NonGravForces.buildMex('Check', true, 'Target', "rhs");
-            tc.assertTrue(rep.upToDate, 'the rhs MEX must be built and current before this class runs (ciGate builds it)');
+                'gjToolbox is not on the path: run setup_odeSuite from the odeSuite checkout (the app layer serves its frozen interface)');
+            rep = NonGravForces.buildMex('Check', true, 'Target', "rhs", 'DataPool', NgfTestCase.modelPool());
+            tc.assertTrue(rep.upToDate, 'the rhs MEX must be built and current before this class runs (runTest_NonGravForces builds it)');
             f = @(varargin) fullfile(tc.root, varargin{:});
             tc.eop = referenceSystem.readEop(f('data', 'eop', 'finals2000A_2019-09_2020-03.all'));
             tc.sw = NonGravForces.io.spaceWeather(f('data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -253,7 +253,7 @@ classdef tNgfIntegration < NgfTestCase
             % only to reach the accommodation enum: MATLAB and C number it independently, so a value no
             % configuration selects would let both paths run and quietly evaluate different models.
             % REALDATA: the precise configurations evaluate sun.source rs.de440 from <pool>/SPICE/de440s.bsp.
-            tc.assumeNotEmpty(tc.eph, 'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setupNonGravForces prints');
+            tc.assumeNotEmpty(tc.eph, 'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setup_NonGravForces prints');
             worstNode = 0; worstBetween = 0; worstBetweenTransient = 0;
             names = ["fast" "standard" "precise" "hwm14" "pilinski2011" "walker2014" "sesam"];
             for name = names
@@ -538,28 +538,6 @@ classdef tNgfIntegration < NgfTestCase
     end
 
     methods (Test, TestTags = {'contract'})
-        function DynamicsSourceAttitudeAlias(tc)
-            % 'Attitude' was renamed 'AttitudeSource' in 1.1.0 (Model's 'Attitude' takes a provider object, this
-            % one a string): the old name still works, warns once with its own identifier, and builds the same
-            % source, bitwise.
-            M = tc.modelFor(NonGravForces.Options("fast"));
-            D = @(varargin) NonGravForces.app.DynamicsSource(M, 'Epoch', tc.tai, 'Margin_s', 30, varargin{:});
-            sNew = D('AttitudeSource', "nominal");
-            sOld = tc.verifyWarning(@() D('Attitude', "nominal"), 'NonGravForces:DynamicsSource:deprecatedName');
-            tc.verifyEqual(sOld.attitudeSource, "nominal");
-            ctx = struct('StencilSpan', [120 420], 'MaxColumns', 2);
-            sNew = sNew.prepare(ctx); tc.addTeardown(@() sNew.release());
-            sOld = sOld.prepare(ctx); tc.addTeardown(@() sOld.release());
-            k = [181 182];
-            tc.verifyEqual(sOld.accel(180, tc.r(:, k), tc.v(:, k)), sNew.accel(180, tc.r(:, k), tc.v(:, k)), ...
-                "'Attitude' and 'AttitudeSource' build the same source");
-            tc.verifyEqual(D().attitudeSource, "provider");
-            tc.verifyWarningFree(@() D('AttitudeSource', "provider"));
-            % diagnostics are the native evaluator's: refused by name off the native path
-            sM = D('Native', false);
-            sM = sM.prepare(ctx);
-            tc.verifyErrorId(@() sM.diagnostics(180, tc.r(:, 181), tc.v(:, 181)), 'NonGravForces:DynamicsSource:inputNative');
-        end
     end
 
     methods (Test, TestTags = {'reference'})

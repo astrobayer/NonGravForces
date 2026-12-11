@@ -132,7 +132,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 % EXAMPLE
 %   % The committed 2020-01-01 GRACE-C excerpt in the fast preset; the "measurement" is the model's own
 %   % acceleration with its drag scaled by 1.3, so the inverted density is 1.3 times the model's.
-%   f = @(varargin) fullfile(fileparts(which('setupNonGravForces')), 'data', varargin{:});
+%   f = @(varargin) fullfile(fileparts(which('setup_NonGravForces')), 'data', varargin{:});
 %   eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
@@ -147,7 +147,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 % See also NonGravForces.Model, NonGravForces.app.forceBudget, NonGravForces.env.density, NonGravForces.app.calibrate.
 %
 % KEYWORDS density inversion thermosphere drag accelerometer Doornbos
-% Created 2026-09-09 by Claude Opus 5 (Anthropic).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     model
     epoch (1,1) struct

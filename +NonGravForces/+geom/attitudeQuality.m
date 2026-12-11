@@ -109,7 +109,7 @@ function Q = attitudeQuality(epochSca, qSca, epochImu, angleImu, gyroId, options
 %   (star camera and angular accelerometer combined for GRACE attitude); HANDOVER N-12 (#69).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   d = fullfile(root, 'data', 'samples', 'multiday');
 %   [eS, qS] = NonGravForces.io.readSCA1B(fullfile(d, 'SCA1B_2020-01-01_C_04.txt'));
 %   [eI, aI, auxI] = NonGravForces.io.readIMU1B(fullfile(d, 'IMU1B_2020-01-01_C_04.txt'));
@@ -119,7 +119,7 @@ function Q = attitudeQuality(epochSca, qSca, epochImu, angleImu, gyroId, options
 % See also NonGravForces.io.readIMU1B, NonGravForces.io.readSCA1B, NonGravForces.geom.AttitudeProvider.
 %
 % KEYWORDS attitude quality gyro IMU star camera SCA1B rate twice per revolution cpr
-% Created 2026-10-30 by Claude Opus 5.5 (Anthropic); split into helpers 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-10-30 by Claude Opus 5.5 (Anthropic); split into helpers 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     epochSca (1,1) struct
     qSca double

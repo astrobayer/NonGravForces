@@ -84,7 +84,7 @@ function T = benchmark(options)
 % NonGravForces.app.DynamicsSource.
 %
 % KEYWORDS benchmark timing performance per-epoch cost profiling
-% Created 2026-09-09 by Claude Opus 5 (Anthropic).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Epochs (1,:) double = [1 10 100]
     options.Repeats (1,1) double = 3
@@ -184,16 +184,16 @@ tai = referenceSystem.epochTo(referenceSystem.convertTimeScale( ...
 tAtt = 86400 * (double(epAtt.day) - double(ep.day(1))) + (double(epAtt.sec) - double(ep.sec(1)));
 tMid = 0.5 * (tAtt(1) + tAtt(end));
 tSpan = [tMid, tMid];
-rhsReport = NonGravForces.buildMex('Check', true, 'Target', "rhs");
+rhsReport = NonGravForces.buildMex('Check', true, 'Target', "rhs");   % built (currency is the build step's: runTest_NonGravForces, release-checks)
 
 % The two POINTWISE paths, timed once: they take one state whatever 'Epochs' says, so repeating
 % them per batch size would present run-to-run noise as if it were batch scaling.
 pointwise = { ...
     "kernel.singleEpoch (compiled)", @() NonGravForces.kernel.singleEpoch(macro, gas1, src1, [], 'Model', o.drag.gsi, 'Cd', o.drag.cd), ...
         "one epoch in C, environment composed outside the timing"};
-if isempty(which('gjToolbox.DynamicsSource')) || ~rhsReport.upToDate
+if isempty(which('gjToolbox.DynamicsSource')) || ~rhsReport.present
     pointwise(end+1, :) = {"app.DynamicsSource.accel (native)", [], ...
-        "NOT MEASURED: gjToolbox absent or the rhs MEX not built -> run gjToolboxSetup and NonGravForces.buildMex"};
+        "NOT MEASURED: gjToolbox absent or the rhs MEX not built -> run setup_odeSuite and NonGravForces.buildMex"};
 else
     try
         % the standard preset's transient walls (since 2026-10-31) are integrated along the fixture's own orbit

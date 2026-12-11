@@ -104,6 +104,8 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   GROOPS. Until a real excerpt is committed these numbers are history.
 %
 % ERRORS
+%   NonGravForces:importGroopsGrid:inputPathNotAbsolute  file is neither absolute nor a bare name on the MATLAB path
+%                                  (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:importGroopsGrid:inputFile       the file does not exist or cannot be opened
 %   NonGravForces:importGroopsGrid:dataFormat      not a GROOPS binary (empty, or no 'B' marker), a
 %                                                  header cut short (a count larger than the bytes
@@ -130,12 +132,13 @@ function [grid, aux] = importGroopsGrid(file, options)
 % See also NonGravForces.io.importCERES, NonGravForces.env.earthRadiance, NonGravForces.downloadData.
 %
 % KEYWORDS groops gridded data ceres albedo longwave earth radiation climatology
-% Created 2026-09-17 by Claude Opus 5 (Anthropic).
+% Created 2026-09-17 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     file (1,1) string
     options.TimeRange double = []
 end
 unit = "importGroopsGrid";
+file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path
 if ~isfile(file)
     NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure with NonGravForces.downloadData('Items', ""groops-grid"") (the 2.5 degree grids) or 'Items', ""groops-syn1deg"" (the SYN1deg climatologies)", file);
 end

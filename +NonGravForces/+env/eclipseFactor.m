@@ -66,9 +66,7 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %                                            rotationItrsToGcrs (the ITRS z axis in the GCRS).
 %                                            Default [0;0;1], the GCRS z axis (0.11 deg from
 %                                            the CIP in 2020; its effect on rE in ACCURACY).
-%   EclipticNormal  3xK|3x1   double  -      NOT USED; deprecated since 1.1.0 and removed in
-%                                            2.0.0 (warns when given). Still checked to be a
-%                                            finite real unit 3xK / 3x1. Default [].
+%   (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -124,16 +122,12 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   are held at the domain edge.
 %
 % ERRORS
-%   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon, SpinAxis (solaarsCF) or
-%                                                    EclipticNormal not 3xK / 3x1
-%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun, Moon, SpinAxis or EclipticNormal
-%   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon, SpinAxis (solaarsCF) or
-%                                                    EclipticNormal
-%   NonGravForces:eclipseFactor:inputEclipticNormal  EclipticNormal given and not unit
+%   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon or SpinAxis (solaarsCF)
+%                                                    not 3xK / 3x1
+%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun, Moon or SpinAxis
+%   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon or SpinAxis (solaarsCF)
 %   NonGravForces:eclipseFactor:inputSpinAxis        SpinAxis not unit (solaarsCF)
 %   referenceSystem:*                                propagated unwrapped
-%   WARNINGS
-%   NonGravForces:eclipseFactor:deprecatedName       EclipticNormal passed (not used; removed in 2.0.0)
 %
 % REFERENCES
 %   Montenbruck O., Gill E. (2000) Satellite Orbits, Springer, sect. 3.4.2, eqs 3.79-3.87.
@@ -147,17 +141,16 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 % See also NonGravForces.env.radiationSources, referenceSystem.geocentricBodyState.
 %
 % KEYWORDS eclipse shadow penumbra umbra conical cylindrical SOLAARS
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     r double
     r_sun double
     options.Model (1,1) string {mustBeMember(options.Model, ["cylindrical","conical","solaarsCF"])} = "conical"
     options.Moon double = []
-    options.EclipticNormal double = []
     options.SpinAxis double = [0; 0; 1]
 end
 unit = "eclipseFactor";
-if ~(isreal(r) && isreal(r_sun) && isreal(options.Moon) && isreal(options.EclipticNormal) && isreal(options.SpinAxis))
+if ~(isreal(r) && isreal(r_sun) && isreal(options.Moon) && isreal(options.SpinAxis))
     NonGravForces.fail(unit, "inputNotReal", "a position or direction is complex -> pass real values (the imaginary part would be dropped)");
 end
 if ~(ismatrix(r) && size(r, 1) == 3)
@@ -175,13 +168,6 @@ info.radiusEarth_m = ell.a;
 info.radiusSun_m = c.Rsun;
 info.radiusMoon_m = c.Rmoon;
 tolUnit = 1e-6;                                    % a direction's norm may depart from 1 by this much
-if ~isempty(options.EclipticNormal)                % not used; checked as before, removed in 2.0.0
-    warning("NonGravForces:eclipseFactor:deprecatedName", "'EclipticNormal' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'SpinAxis' (solaarsCF), or drop it");
-    e = localExpand(unit, options.EclipticNormal, K, "EclipticNormal");
-    if any(abs(vecnorm(e) - 1) > tolUnit)
-        NonGravForces.fail(unit, "inputEclipticNormal", "EclipticNormal must be unit vectors (norm off by %.2e) -> normalise, or drop it (not used)", max(abs(vecnorm(e) - 1)));
-    end
-end
 if options.Model == "solaarsCF"
     p = localExpand(unit, options.SpinAxis, K, "SpinAxis");
     if any(abs(vecnorm(p) - 1) > tolUnit)

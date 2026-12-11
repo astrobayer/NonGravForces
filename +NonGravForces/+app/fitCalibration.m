@@ -343,7 +343,7 @@ function [cal, info] = fitCalibration(obs, ref, options)
 % See also NonGravForces.app.Calibration, NonGravForces.app.syntheticPair, lsqvce.fit, timeSeriesPreparation.crnApply.
 %
 % KEYWORDS calibration accelerometer scale bias estimator lsqvce CRN bootstrap EIV VIF
-% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     obs (1,:)
     ref (1,:)
@@ -469,7 +469,7 @@ function options = localCheckInputs(obs, ref, options, unit)
 % lsqvce 8.0 is probed by what it introduced: Options' group NoiseEstimation (7.x called it Noise, and
 % lsqvce.TaskDefinition alone resolves on 7.x too, so probing it would pass a version this unit refuses).
 if isempty(which('lsqvce.Options.noiseEstimationDefaults')) || isempty(which('timeSeriesPreparation.crnApply'))
-    NonGravForces.fail(unit, "depMissing", "the estimate goes through lsqvce.fit on a lsqvce.TaskDefinition with lsqvce 8's Options (lsqvce >= 8.0) and the filter through timeSeriesPreparation.crnApply -> run lsqvce_setup (8.0 or later) and setupTimeSeriesPreparation");
+    NonGravForces.fail(unit, "depMissing", "the estimate goes through lsqvce.fit on a lsqvce.TaskDefinition with lsqvce 8's Options (lsqvce >= 8.0) and the filter through timeSeriesPreparation.crnApply -> run setup_lsqvce (8.0 or later) and setup_timeSeriesPreparation");
 end
 if ~(isa(options.Noise, 'lsqvce.Noise') && isscalar(options.Noise)) && ...
         ~((isstring(options.Noise) || ischar(options.Noise)) && any(string(options.Noise) == ["white" "estimate"]))

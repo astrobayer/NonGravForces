@@ -99,7 +99,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 % EXAMPLE
 %   % The committed 2020-01-01 GRACE-C excerpt; the standard preset as shipped, its observed density
 %   % scale from the committed Swarm and CLS excerpts of the same day.
-%   f = @(varargin) fullfile(fileparts(which('setupNonGravForces')), 'data', varargin{:});
+%   f = @(varargin) fullfile(fileparts(which('setup_NonGravForces')), 'data', varargin{:});
 %   eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 %   sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
@@ -115,7 +115,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 % See also NonGravForces.Model, NonGravForces.app.calibrate, NonGravForces.app.densityInversion.
 %
 % KEYWORDS budget force accounting per-effect RMS arc comparison
-% Created 2026-09-08 by Claude Opus 5 (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     models
     epoch (1,1) struct

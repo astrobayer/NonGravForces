@@ -69,7 +69,8 @@ function R = densityDriverFit(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool        1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   First, Last 1x1   string  -      "yyyy-mm" span of months; default 2014-01..2026-08
 %   Missions    1xM   string  -      "swarm" (A, B, C; satellites 1-3), "champ", "grace" (GRACE-A),
 %                                    "gracefo" (GRACE-FO 1), numbered on in this order; default "swarm".
@@ -102,7 +103,8 @@ function R = densityDriverFit(options)
 %   between models.
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:densityDriverFit:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:densityDriverFit:dataMissing  SW-All or the CLS F30 file is not in the pool,
 %                                               or no Swarm pass survived
 %   NonGravForces:readHapiDensity:*, NonGravForces:density:*, timeSeriesPreparation:*  propagated,
@@ -112,7 +114,7 @@ function R = densityDriverFit(options)
 % EXAMPLE
 %   R = densityDriverFit('Pool', "E:\DATAPOOL", 'First', "2019-01", 'Last', "2020-12");
 %
-% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.First (1,1) string = "2014-01"
@@ -129,11 +131,14 @@ arguments
     options.FluxGrid (1,:) double {mustBeFinite} = -60:15:30
 end
 unit = "densityDriverFit";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("densityDriverFit", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 swFile = fullfile(options.Pool, "SpaceWeather", "SW-All.csv");
 f30File = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~isfile(swFile) || ~isfile(f30File)
-    NonGravForces.fail(unit, "dataMissing", "%s or %s is not in the pool -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", swFile, f30File);
+    NonGravForces.fail(unit, "dataMissing", "%s or %s is not in the pool -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", swFile, f30File);
 end
 sw = NonGravForces.io.spaceWeather(swFile);
 cls = NonGravForces.io.spaceWeather(f30File);
@@ -216,7 +221,7 @@ for m = months
     fprintf('densityDriverFit: %s  %6d passes  (%.0f s)\n', string(m, 'yyyy-MM'), size(rows, 1), toc(t0));
 end
 if isempty(rows)
-    NonGravForces.fail(unit, "dataMissing", "no pass between %s and %s in %s -> download the months into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
+    NonGravForces.fail(unit, "dataMissing", "no pass between %s and %s in %s -> download the months into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
         options.First, options.Last, options.Pool);
 end
 rows = sortrows(rows, [1 2 3]);     % time order: crossval's blocks are blocks of time

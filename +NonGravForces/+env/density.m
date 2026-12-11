@@ -86,8 +86,8 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                                             .kpMean24h (mean Kp of the last 24 h); the names
 %                                             of spaceWeather's query. Each field 1xK or scalar.
 %                                             Overrides sw.
-%                                             dtm2020 aliases (deprecated since 1.1.0, removed
-%                                             in 2.0.0): .f107bar, .kp3, .kp24.
+%                                             (The dtm2020 aliases .f107bar, .kp3 and .kp24
+%                                             were removed in 2.0.0.)
 %   AnomalousOxygen   1x1   logical  -        true (default): the mass density includes
 %                                             anomalous oxygen (msis00: gtd7d; msis21: the
 %                                             model's default); false: it does not (gtd7).
@@ -111,9 +111,8 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                                   NaN for "exponential".
 %   info     1x1   struct  -        .backend, .drivers (struct actually used:
 %                                   f107 f107a ap for the msis backends, f107
-%                                   f107Last81 kpDelayed3h kpMean24h for dtm2020
-%                                   (plus f107bar kp3 kp24, the same values under
-%                                   the deprecated names), and .source
+%                                   f107Last81 kpDelayed3h kpMean24h for dtm2020),
+%                                   and .source
 %                                   "spaceWeather" | "caller" | "none"),
 %                                   .anomalousOxygen (false for exponential and
 %                                   dtm2020), .msisInput (struct doy sec alt_km
@@ -153,8 +152,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                                           lla not 3xK or K differs from epoch
 %   NonGravForces:density:inputDrivers      no sw and no Drivers; sw not of the
 %                                           celestrak family; Drivers or
-%                                           LocalSolarTime_h malformed; a dtm2020 driver
-%                                           given under both its name and its deprecated alias
+%                                           LocalSolarTime_h malformed
 %   NonGravForces:density:inputExponential  "exponential" without a complete
 %                                           Exponential struct
 %   NonGravForces:density:numericNaN        NaN in lla or in the drivers, or a non-finite
@@ -171,8 +169,6 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %   NonGravForces:msis21Gateway:*           path, parameter file and screening errors of the gateway, unwrapped
 %   NonGravForces:spaceWeather:*            from sw.query, unwrapped
 %   referenceSystem:*                       propagated unwrapped
-%   WARNINGS
-%   NonGravForces:density:deprecatedName    a dtm2020 driver passed as f107bar, kp3 or kp24
 %
 % REFERENCES
 %   Picone, Hedin, Drob, Aikin (2002) JGR 107(A12) 1468, NRLMSISE-00.
@@ -192,7 +188,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 % See also NonGravForces.io.spaceWeather, NonGravForces.buildMex, referenceSystem.cartesianToGeodetic.
 %
 % KEYWORDS density thermosphere NRLMSISE-00 NRLMSIS DTM2020 exponential drag
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     model (1,1) string {mustBeMember(model, ["exponential","msis00","msis21","dtm2020"])}
     epoch (1,1) struct
@@ -341,17 +337,16 @@ function here = localGatewayPath(unit, gateway, label, folder)
 here = fullfile(fileparts(mfilename('fullpath')), 'private');
 gw = fullfile(here, gateway + "." + mexext);
 if ~isfile(gw)
-    NonGravForces.fail(unit, "depMissing", "the %s MEX %s is not built -> place its source in <pool>/ModelSources/%s as setupNonGravForces prints, and NonGravForces.buildMex once on this machine", label, gw, folder);
+    NonGravForces.fail(unit, "depMissing", "the %s MEX %s is not built -> place its source in <pool>/ModelSources/%s as setup_NonGravForces prints, and NonGravForces.buildMex once on this machine", label, gw, folder);
 end
 end
 
 function drv = localDriversDtm(unit, epoch, sw, drivers, K)
 %LOCALDRIVERSDTM DTM2020's four drivers from 'Drivers' or a celestrak-family spaceWeather struct.
-%   The fields carry spaceWeather's query names; f107bar, kp3 and kp24 are deprecated aliases. The
-%   returned struct holds both spellings (the old ones deprecated, same values) and .source.
+%   The fields carry spaceWeather's query names (the aliases f107bar, kp3 and kp24 were removed in
+%   2.0.0); the returned struct holds them and .source.
 names = ["f107" "f107Last81" "kpDelayed3h" "kpMean24h"];
 if ~isempty(drivers)
-    drivers = localDtmAliases(unit, drivers);
     if ~(isstruct(drivers) && all(isfield(drivers, names)))
         NonGravForces.fail(unit, "inputDrivers", "dtm2020 Drivers must have fields f107, f107Last81, kpDelayed3h, kpMean24h -> see the help");
     end
@@ -378,33 +373,6 @@ if any(~isfinite([drv.f107 drv.f107Last81 drv.kpDelayed3h drv.kpMean24h]))
 end
 if any([drv.f107 drv.f107Last81] <= 0) || any([drv.kpDelayed3h drv.kpMean24h] < 0)
     NonGravForces.fail(unit, "inputRange", "a DTM2020 driver is outside its physical range (f107, f107Last81 > 0 sfu; kpDelayed3h, kpMean24h >= 0) -> check the caller's Drivers");
-end
-drv.f107bar = drv.f107Last81;                          % the deprecated names, same values (removed in 2.0.0)
-drv.kp3 = drv.kpDelayed3h;
-drv.kp24 = drv.kpMean24h;
-end
-
-function drivers = localDtmAliases(unit, drivers)
-%LOCALDTMALIASES Map the deprecated dtm2020 driver names onto spaceWeather's, warning once per call.
-if ~isstruct(drivers)
-    return
-end
-old = ["f107bar" "kp3" "kp24"];
-new = ["f107Last81" "kpDelayed3h" "kpMean24h"];
-used = isfield(drivers, old);
-if ~any(used)
-    return
-end
-both = used & isfield(drivers, new);
-if any(both)
-    NonGravForces.fail(unit, "inputDrivers", "dtm2020 Drivers holds both %s and its deprecated alias %s -> keep %s only", ...
-        new(find(both, 1)), old(find(both, 1)), new(find(both, 1)));
-end
-warning("NonGravForces:" + unit + ":deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", ...
-    strjoin(old(used), "', '"), strjoin(new(used), "', '"));
-for k = find(used)
-    drivers.(new(k)) = drivers.(old(k));
-    drivers = rmfield(drivers, old(k));
 end
 end
 

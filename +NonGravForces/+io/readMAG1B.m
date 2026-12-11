@@ -37,7 +37,7 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more MAG1B files of ONE satellite; .gz accepted.
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more MAG1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Units  Description
@@ -47,7 +47,7 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %                                              on the GPS scale. Default [].
 %   QualityBitMask  1xQ   double            -  qualflg bits (0-based, bit 0 rightmost) removing
 %                                              a record; forwarded. Default [] (nothing removed).
-%   CacheDir        1x1   string            -  Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -  Absolute folder of gracefoReading's content-hashed
 %                                              parse cache, forwarded to readL1b (created if
 %                                              absent; a hit returns the parse's own bits).
 %                                              Default "" (no cache).
@@ -65,10 +65,9 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   aux      1x1   struct  -      .epoch (the epoch struct again), .calibration
 %                                 (.magField 3xK, .torquer 1xK, unapplied; NaN when the
 %                                 columns are absent), .qualflgBits (Kx8 logical, column
-%                                 j = qualflg bit j-1, as every L1B reader returns it),
-%                                 .qualityBits (DEPRECATED since 1.1.0, removed in 2.0.0:
-%                                 the transpose of .qualflgBits, 8xK, row 1 = bit 0; use
-%                                 .qualflgBits), .torquerBranchNames (1x6 string),
+%                                 j = qualflg bit j-1, as every L1B reader returns it; its
+%                                 transpose .qualityBits was removed in 2.0.0),
+%                                 .torquerBranchNames (1x6 string),
 %                                 .product, .satellite ("C"|"D"),
 %                                 .files, .numRecords, .sampling_s, .obsNames, .units,
 %                                 .provenance.
@@ -78,6 +77,8 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   milliampere to ampere, each a single multiplication by a power of ten.
 %
 % ERRORS
+%   NonGravForces:readMAG1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readMAG1B:dataProduct     a file is not a MAG1B product
 %   NonGravForces:readMAG1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
@@ -100,7 +101,7 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   HANDOVER.md Part G WP-18.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   [ep, f] = NonGravForces.io.readMAG1B(fullfile(root, 'data', 'samples', 'MAG1B_2020-01-01_C_04.txt'));
 %   max(f.magnitude_T) * 1e6            % microtesla: about 37 on this 10 min excerpt (at most ~50 in orbit)
 %   any(f.torquerNet_A ~= 0, 1)         % where the magnetorquers were commanded
@@ -108,7 +109,7 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % See also NonGravForces.io.readACC1B, NonGravForces.io.readTHR1B, NonGravForces.env.magneticField.
 %
 % KEYWORDS mag1b magnetometer magnetorquer magnetic field torquer current reader
-% Created 2026-09-09 by Claude Opus 5 (Anthropic).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
@@ -152,10 +153,5 @@ K = numel(epoch.sec);
 aux.calibration = struct('magField', nan(3, K), 'torquer', nan(1, K));
 if all(iC(1:3) > 0), aux.calibration.magField = obs(:, iC(1:3))'; end
 if iC(4) > 0, aux.calibration.torquer = obs(:, iC(4))'; end
-if isfield(raw, 'qualflgBits')
-    aux.qualityBits = logical(raw.qualflgBits)';   % deprecated duplicate of aux.qualflgBits (see the help)
-else
-    aux.qualityBits = false(8, K);
-end
 aux.provenance = NonGravForces.provenance("io.readMAG1B", 'Files', aux.files, 'Options', options);
 end

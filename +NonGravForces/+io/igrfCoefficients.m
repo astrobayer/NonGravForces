@@ -61,6 +61,8 @@ function [coeff, aux] = igrfCoefficients(file, options)
 %   blend of two published numbers. Nothing is rounded, rescaled or reordered.
 %
 % ERRORS
+%   NonGravForces:igrfCoefficients:inputPathNotAbsolute  file is neither absolute nor a bare name on the MATLAB path
+%                                  (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:igrfCoefficients:dataMissing   the file does not exist
 %   NonGravForces:igrfCoefficients:dataFormat    no "g/h n m ..." header line, its epoch columns
 %                                                do not parse as years, or a row whose field
@@ -83,7 +85,7 @@ function [coeff, aux] = igrfCoefficients(file, options)
 %   HANDOVER.md Part G WP-23.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   c = NonGravForces.io.igrfCoefficients(fullfile(root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
 %   c.g(2, 1)                      % g_1^0 = -29403.41 nT, the axial dipole
 %   c.svG(2, 1)                    % 12.6 nT/year: the dipole is weakening
@@ -91,12 +93,13 @@ function [coeff, aux] = igrfCoefficients(file, options)
 % See also NonGravForces.env.magneticField, NonGravForces.io.readMAG1B.
 %
 % KEYWORDS igrf geomagnetic coefficients spherical harmonics schmidt secular variation
-% Created 2026-09-09 by Claude Opus 5 (Anthropic).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     file (1,1) string
     options.Epoch = []
 end
 unit = "igrfCoefficients";
+file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path
 if ~isfile(file)
     NonGravForces.fail(unit, "dataMissing", "the IGRF coefficient file %s does not exist -> download it from https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt", file);
 end

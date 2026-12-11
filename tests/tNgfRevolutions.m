@@ -43,8 +43,7 @@ classdef tNgfRevolutions < NgfTestCase
         function perRevolutionContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.2, 'Seed', 2);
             [T, info] = NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0);
-            tc.verifyEqual(T.Properties.VariableNames, {'window', 't0', 't1', 'tMid', 'usableFraction', 'scale', 'sigmaScale', 'bias', 'sigmaBias', 'gate', 'usable'});
-            tc.verifyEqual(T.usable, T.usableFraction, 'the deprecated column holds the same values');
+            tc.verifyEqual(T.Properties.VariableNames, {'window', 't0', 't1', 'tMid', 'usableFraction', 'scale', 'sigmaScale', 'bias', 'sigmaBias', 'gate'});
             R = height(T);
             tc.verifyEqual(R, ceil(0.2 * 86400 / 5640), 'contiguous windows of one period from the first usable epoch');
             tc.verifyClass(T.tMid, 'int64');
@@ -75,8 +74,7 @@ classdef tNgfRevolutions < NgfTestCase
         function attributeRevolutionsContract(tc)
             [T, D] = tc.densityCase(1, 40);
             [A, info] = NonGravForces.app.attributeRevolutions(T, 'Drivers', D, 'Families', tc.Fam, 'NBoot', 100);
-            tc.verifyEqual(A.Properties.VariableNames, {'parameter', 'verdict', 'reason', 'significantDrivers', 'r2', 'nRows', 'significant'});
-            tc.verifyEqual(A.significant, A.significantDrivers, 'the deprecated column holds the same values');
+            tc.verifyEqual(A.Properties.VariableNames, {'parameter', 'verdict', 'reason', 'significantDrivers', 'r2', 'nRows'});
             tc.verifyEqual(A.parameter, "S_xx", 'only estimated scales are attributed');
             tc.verifyEqual(sort(string(fieldnames(info)))', sort(["drivers" "families" "dropped" "regression"]));
             tc.verifyEqual(info.drivers.Properties.VariableNames, {'time', 'f', 'b'});
@@ -310,24 +308,5 @@ classdef tNgfRevolutions < NgfTestCase
 
     % ===================================================================== deprecated names (1.1.0)
     methods (Test, TestTags = {'contract'})
-        function perRevolutionPeriodAliasContract(tc)
-            % 'Period_s' is the deprecated alias of 'OrbitPeriod_s' (syntheticPair's name): it warns and
-            % gives the same table, bitwise.
-            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.12, 'Seed', 2);
-            Tn = NonGravForces.app.perRevolution(obs, ref, 'OrbitPeriod_s', 5000, 'NBoot', 0);
-            To = tc.verifyWarning(@() NonGravForces.app.perRevolution(obs, ref, 'Period_s', 5000, 'NBoot', 0), ...
-                "NonGravForces:perRevolution:deprecatedName");
-            tc.verifyTrue(isequaln(To, Tn), 'old and new name give the same table');
-            tc.verifyEqual(Tn.t1 - Tn.t0, repmat(int64(5000e9), height(Tn), 1), 'the option took effect');
-        end
-        function attributeRevolutionsMaxVifAliasContract(tc)
-            % 'MaxVif' is the deprecated alias of 'VifMax' (fitCalibration's name for the same gate).
-            [T, D] = tc.densityCase(1, 40);
-            [An, In] = NonGravForces.app.attributeRevolutions(T, 'Drivers', D, 'Families', tc.Fam, 'NBoot', 50, 'VifMax', 1.0001);
-            [Ao, Io] = tc.verifyWarning(@() NonGravForces.app.attributeRevolutions(T, 'Drivers', D, 'Families', tc.Fam, 'NBoot', 50, 'MaxVif', 1.0001), ...
-                "NonGravForces:attributeRevolutions:deprecatedName");
-            tc.verifyTrue(isequaln(Ao, An) && isequaln(Io, In), 'old and new name give the same attribution');
-            tc.verifyEqual(An.verdict, "unresolved", 'a gate of 1.0001 refuses the two drivers: the option took effect');
-        end
     end
 end

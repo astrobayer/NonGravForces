@@ -39,8 +39,8 @@ function [T, info] = perRevolution(obs, ref, options)
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
 %   OrbitPeriod_s      1x1   double  s      Window length, the orbital period; default 5640 (~490 km)
-%                                           (syntheticPair's name). Old name 'Period_s': deprecated
-%                                           alias since 1.1.0, removed in 2.0.0
+%                                           (syntheticPair's name). (Its old name 'Period_s' was
+%                                           removed in 2.0.0.)
 %   MinWindowFraction  1x1   double  -      Usable share of a window's rows below which it is gated;
 %                                           default 0.8
 %   NBoot              1x1   double  -      Bootstrap replicates per window, 0 for formal sigmas;
@@ -52,8 +52,6 @@ function [T, info] = perRevolution(obs, ref, options)
 %                                           'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's
 %   Effects            1xE   struct  m/s^2  .name (string) .arc (timeSeriesPreparation.Arc, 3 axes,
 %                                           any epochs); default none
-%   Period_s           1x1   double  s      Deprecated alias of 'OrbitPeriod_s' (warns
-%                                           deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -64,8 +62,8 @@ function [T, info] = perRevolution(obs, ref, options)
 %                              held or gated), bias, sigmaBias (Rx3, m/s^2), gate (Rx3 string:
 %                              "pass", "warn" -- fitted with a VIF above VifMax on one model
 %                              column -- or the reason it is NaN), and amp_<name> (Rx3, m/s^2)
-%                              per effect, and usable (deprecated since 1.1.0, removed in 2.0.0:
-%                              the old name of usableFraction, the same values). UserData:
+%                              per effect. (The column usable, the old name of usableFraction, was
+%                              removed in 2.0.0.) UserData:
 %                              .period_s .nBoot .sigma ("bootstrap" or "formal")
 %   info  1x1   struct  -      .calibrations (1xR cell of app.Calibration, [] where gated)
 %                              .messages (Rx1 string, the gate's message where gated)
@@ -86,7 +84,6 @@ function [T, info] = perRevolution(obs, ref, options)
 %   NonGravForces:perRevolution:dataEmpty     no usable observation epoch
 %   NonGravForces:fitCalibration:*            an estimator error that is not a gate
 %   timeSeriesPreparation:*, lsqvce:*         as app.fitCalibration
-%   WARNINGS: NonGravForces:perRevolution:deprecatedName  the old option name 'Period_s' was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 6.2 and 7; the v3 plan
@@ -101,7 +98,7 @@ function [T, info] = perRevolution(obs, ref, options)
 % See also NonGravForces.app.attributeRevolutions, NonGravForces.app.fitCalibration, NonGravForces.app.calibrate.
 %
 % KEYWORDS calibration per-revolution accelerometer scale bias window gate attribution
-% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     obs (1,1)
     ref (1,1)
@@ -111,13 +108,8 @@ arguments
     options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
     options.Fit cell = {}
     options.Effects struct = struct('name', {}, 'arc', {})
-    options.Period_s double {mustBeScalarOrEmpty, mustBePositive, mustBeFinite} = []   % deprecated alias of OrbitPeriod_s
 end
 unit = "perRevolution";
-if ~isempty(options.Period_s)
-    warning("NonGravForces:perRevolution:deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", "Period_s", "OrbitPeriod_s");
-    options.OrbitPeriod_s = options.Period_s;
-end
 if ~isa(obs, 'timeSeriesPreparation.Arc') || size(obs.obs, 2) ~= 3
     NonGravForces.fail(unit, "inputArc", "obs must be one timeSeriesPreparation.Arc with three acceleration columns -> got a %s", class(obs));
 end
@@ -164,7 +156,6 @@ T = table((1:R)', t0, t1, tMid, usableFraction, scale, sScale, bias, sBias, gate
 for k = 1:numel(options.Effects)
     T.("amp_" + string(options.Effects(k).name)) = amp{k};
 end
-T.usable = usableFraction;          % deprecated since 1.1.0 (removed in 2.0.0): the old name of usableFraction
 sigmaKind = "formal"; if options.NBoot > 0, sigmaKind = "bootstrap"; end
 T.Properties.UserData = struct('period_s', options.OrbitPeriod_s, 'nBoot', options.NBoot, 'sigma', sigmaKind);
 info = struct('calibrations', {cals}, 'messages', messages);

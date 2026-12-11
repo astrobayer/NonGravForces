@@ -14,14 +14,15 @@
 #            on the MATLAB (LP-6b). ubuntu-latest has cc; the owner's host is
 #            the only machine here with a MEX compiler, so a C typo would
 #            otherwise wait for the matlab job.
-#   matlab   Code Analyzer, then ciGate: dependency setups, the test suite,
-#            the category audit, and the verdict. Only reached when audit is
-#            green.
+#   matlab   Code Analyzer, then runTest_NonGravForces (2.0.0, the one test
+#            entry point): dependency setups, the MEX build from the pool's
+#            model sources, the test suite, the category audit, and the verdict.
+#            Only reached when audit is green.
 #
 # NonGravForces has TWO inviolable dependencies that live in sibling
 # repositories of the same organisation (HANDOVER A.2), and since LP-C a third
 # one, odeSuite, that the GATE requires although the toolbox does not. CI checks
-# all three out next to this repository so that ciGate's default DependencyRoot
+# all five out next to this repository so that runTest_NonGravForces' default DependencyRoot
 # (the parent folder) is the same layout the owner uses locally.
 #
 # ALL FOUR REPOSITORIES ARE PRIVATE since the move to astrobayer. That has
@@ -41,14 +42,14 @@ on:
     inputs:
       tier:
         description: >-
-          The test tier (runNgfTests): fast is what every pull request runs;
-          speed adds nothing to it but runs the tags speed and deep (the
-          slow tests, tutorials and demos); realdata runs the tests that read
-          the pool (skipping what is absent); all runs everything.
+          The test tier (runTest_NonGravForces): fast is what every pull request
+          runs; deep runs everything (the timing ratios, the deep studies -
+          tutorials, demos, benchmark - and the realdata tests, which read the
+          pool and are filtered where a file is absent).
           docs builds the theory document and the user guide (pdflatex on a
           GitHub-hosted runner), the only job that uses one; nothing else runs.
         type: choice
-        options: [fast, speed, realdata, all, docs]
+        options: [fast, deep, docs]
         default: fast
 
 permissions:
@@ -126,10 +127,10 @@ jobs:
   # THE MATLAB GATE on the local runner, through the organisation's shared
   # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
   # checkouts, upload and the printing of tests/last_run.txt into the job log
-  # live there; the pool report, Code Analyzer and ciGate are one MATLAB
+  # live there; the pool report, Code Analyzer and runTest_NonGravForces are one MATLAB
   # session. Check: "local / MATLAB local". The five siblings are read with
   # REFERENCE_READ_TOKEN (until stage 7) and checked out beside the
-  # repository, the layout ciGate installs them from. NONGRAVFORCES_CI=1 is
+  # repository, the layout runTest_NonGravForces runs their setups from. NONGRAVFORCES_CI=1 is
   # set by the command (a called workflow takes no environment);
   # DATAPOOL comes from the organisation variable of that name, exported by the shared workflow
   # since v1.6.0 (READING_DATA_POOL until 2026-11-30).
@@ -176,7 +177,7 @@ jobs:
       command: |
         setenv('NONGRAVFORCES_CI', '1');
         % The pool holds the model sources buildMex compiles (<pool>/ModelSources). The shared workflow
-        % exports it as DATAPOOL (organisation variable, v1.6.0), the name NonGravForces.dataPool reads first.
+        % exports it as DATAPOOL (organisation variable); it is passed explicitly (nothing is looked up, 2.0.0).
         fprintf('DATAPOOL = %s\n', getenv('DATAPOOL'));
         cd NonGravForces
         issues = codeIssues(fullfile(pwd, "+NonGravForces"));
@@ -186,6 +187,6 @@ jobs:
         end
         disp("Code Analyzer: clean");
         % lsqvce >= 7.0: app.fitCalibration declares a lsqvce.TaskDefinition (O-53)
-        ciGate('Tier', "${{ inputs.tier || 'fast' }}")
+        runTest_NonGravForces("${{ inputs.tier || 'fast' }}", 'DataPool', getenv('DATAPOOL'))
     secrets:
       READ_TOKEN: ${{ secrets.REFERENCE_READ_TOKEN }}

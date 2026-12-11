@@ -29,8 +29,7 @@ function [epoch, lla, rho, aux] = readHapiDensity(files, options)
 %   The Level-1B readers' aux.satellite "C" is GRACE-C, not Swarm C: read
 %   aux.mission ("Swarm" | "CHAMP" | "GRACE" | "GRACE-FO") beside it.
 %
-%   Until 1.1.0 this function was io.readSwarmDensity; that name forwards here
-%   with a deprecation warning and is removed in 2.0.0.
+%   Until 1.1.0 this function was io.readSwarmDensity; that name was removed in 2.0.0.
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -79,6 +78,8 @@ function [epoch, lla, rho, aux] = readHapiDensity(files, options)
 %   (March et al. 2019, 2021), and are likewise passed through unchanged.
 %
 % ERRORS
+%   NonGravForces:readHapiDensity:inputPathNotAbsolute  a file is neither absolute nor a bare name on the MATLAB path
+%                                  (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readHapiDensity:inputRange    TimeRange is not [mjd0 mjd1] with mjd0 <= mjd1
 %   NonGravForces:readHapiDensity:dataFormat     no HAPI JSON header, an undecodable one, or a
 %                                                status other than 1200 (OK)
@@ -102,7 +103,7 @@ function [epoch, lla, rho, aux] = readHapiDensity(files, options)
 %   geometries); HAPI 3.0 specification (header and CSV).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'swarm', 'SW_OPER_DNSBPOD_2_2020-01-01_2020-01-03.csv');
 %   [ep, lla, rho, aux] = NonGravForces.io.readHapiDensity(f); median(rho(aux.valid))
 %
@@ -111,12 +112,14 @@ function [epoch, lla, rho, aux] = readHapiDensity(files, options)
 %
 % KEYWORDS Swarm CHAMP GRACE TOLEOS density POD accelerometer thermosphere HAPI VirES drag scale
 % Created 2026-10-27 by Claude Opus 5.5 (Anthropic) as io.readSwarmDensity; renamed 2026-12-05 by
-% Claude Opus 5.5 (Anthropic).
+% Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
-    files (1,:) string {mustBeNonempty, mustBeFile}
+    files (1,:) string {mustBeNonempty}
     options.TimeRange double = []
 end
 unit = "readHapiDensity";
+files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
+mustBeFile(files);
 if ~isempty(options.TimeRange) && (numel(options.TimeRange) ~= 2 || options.TimeRange(2) < options.TimeRange(1))
     NonGravForces.fail(unit, "inputRange", "TimeRange must be [mjd0 mjd1] with mjd0 <= mjd1 -> pass two UTC MJDs");
 end

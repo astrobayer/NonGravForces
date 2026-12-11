@@ -47,6 +47,8 @@ function [epoch, obs, raw, common] = l1bLoad(unit, files, expectedProducts, opti
 %                                 field; Kx0 when the product carries no qualflg)
 %
 % ERRORS
+%   NonGravForces:<unit>:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB
+%                                        path, or CacheDir not absolute (2.0.0, rule 4)
 %   NonGravForces:<unit>:dataProduct     a file is not one of expectedProducts
 %   NonGravForces:<unit>:dataEmpty       no record left after TimeRange / QualityBitMask,
 %                                        for any number of files
@@ -62,13 +64,20 @@ function [epoch, obs, raw, common] = l1bLoad(unit, files, expectedProducts, opti
 %
 % KEYWORDS private loader L1B
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic). Changed 2026-12-05 by Claude Opus 5.5 (Anthropic):
-% the time_ref check of four readers moved here.
+% the time_ref check of four readers moved here; rule 4 of the unified setup (2.0.0) 2026-12-11 by
+% Claude Opus 5.5 (Anthropic).
 arguments
     unit (1,1) string
     files (1,:) string
     expectedProducts (1,:) string
     options (1,1) struct
     timeRef (1,1) string {mustBeMember(timeRef, ["none","file","perRecord"])} = "none"
+end
+% RULE 4 (2.0.0): a file is absolute or a bare name on the MATLAB path, the cache folder absolute;
+% resolved here under the reader's own identifier before gracefoReading sees them.
+files = NonGravForces.filePath(files, unit, "files");
+if strlength(options.CacheDir) > 0
+    NonGravForces.absolutePath(options.CacheDir, unit, "CacheDir");
 end
 fwd = {'TimeRange', options.TimeRange, 'QualityBitMask', options.QualityBitMask, ...
     'CacheDir', options.CacheDir};

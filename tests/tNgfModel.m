@@ -787,16 +787,16 @@ classdef tNgfModel < NgfTestCase
             % without 'Exponential' is dependExponential (dependWeather until 1.1.0).
             [e, rr, vv] = tc.arc(3);
             [~, ia] = tc.M.accel(e, rr, vv);
-            tc.verifyEqual(ia.densityFactor, ia.densityScale);
+            tc.verifyFalse(any(isfield(ia, {'densityScale', 'sources'})), 'the old names were removed in 2.0.0');
             tc.verifyEqual(ia.densityFactor, ones(1, 3), 'drag.densityScale "none" applies no factor');
-            tc.verifyEqual(ia.nSources, ia.sources);
             tc.verifyTrue(isscalar(ia.nSources) && ia.nSources > 1 && mod(ia.nSources, 2) == 1, ...
                 'the Sun and two sources (albedo, longwave) per Earth tile');
             [~, it] = tc.M.torque(e, rr, vv);
-            tc.verifyEqual(it.torque, struct('drag', it.drag, 'radiation', it.radiation, 'thermal', it.thermal));
+            tc.verifyEqual(string(fieldnames(it.torque))', ["drag" "radiation" "thermal"]);
+            tc.verifyFalse(any(isfield(it, {'drag', 'radiation', 'thermal'})), 'the per-effect torques live in info.torque only (2.0.0)');
             [~, ~, ip] = tc.M.partials(e, rr, vv, [], 'WithRespectTo', ["crScale" "cdScale"]);
             tc.verifyEqual(ip.scalarParameters, ["crScale" "cdScale"]);
-            tc.verifyEqual(ip.analytic, ["cdScale" "crScale"]);
+            tc.verifyFalse(isfield(ip, 'analytic'), 'info.analytic was removed in 2.0.0');
             [~, ~, ipf] = tc.M.partials(e, rr, vv, [], 'WithRespectTo', ["crScale" "cdScale"], 'Method', "finiteDiff");
             tc.verifyEqual(ipf.scalarParameters, ["crScale" "cdScale"], 'the same under finiteDiff');
             noExp = NonGravForces.Model(tc.macro, NonGravForces.Options("fast"), 'Attitude', tc.att, 'Eop', tc.eop);

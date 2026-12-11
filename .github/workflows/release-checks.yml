@@ -69,26 +69,24 @@ jobs:
         setenv('RELEASE_PRESET', '${{ inputs.preset }}');
         setenv('TUTORIAL_NAMES', '${{ inputs.names }}');
         ws = pwd;
-        % The dependency setups call savepath; the machine keeps the path it had (O-43, as ciGate does).
-        pd = which("pathdef"); before = ""; if ~isempty(pd), before = fileread(pd); end
-        for s = ["referenceSystem/setupReferenceSystem.m" "gracefoReading/setupGraceFOReading.m" "odeSuite/gjToolboxSetup.m" ...
-                "timeSeriesPreparation/setupTimeSeriesPreparation.m" "lsqvce/lsqvce_setup.m"]
-            run(fullfile(ws, s));
+        % Each dependency's own setup, Save false: nothing is written into pathdef.m (2.0.0).
+        deps = {"referenceSystem", {'Save', false}; "gracefoReading", {'Save', false}; "odeSuite", {'Save', false}; ...
+                "timeSeriesPreparation", {'Save', false}; "lsqvce", {"install", 'Save', false, 'Docs', false}};
+        for k = 1:size(deps, 1)
+            addpath(fullfile(ws, deps{k, 1})); feval("setup_" + deps{k, 1}, deps{k, 2}{:});
         end
-        if strlength(before) > 0 && ~isequal(fileread(pd), char(before))
-            fid = fopen(pd, "w"); fwrite(fid, before, "char"); fclose(fid);
-        end
+        pool = string(getenv("DATAPOOL"));   % the runner's pool, passed explicitly (nothing is looked up)
         cd(fullfile(ws, "NonGravForces"));
-        setupNonGravForces('Verbose', false, 'Build', "never", 'Save', false);
+        setup_NonGravForces('Verbose', false, 'Build', "never", 'Save', false, 'DataPool', pool);
         what = string(getenv("RELEASE_WHAT"));
         switch what
             case "baseline-freeze"
-                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
-                R = regressionBaseline('Mode', "freeze");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
+                R = regressionBaseline('Pool', pool, 'Mode', "freeze");
                 out = fullfile(pwd, "tools", "baseline_reference.json");
             case "baseline-compare"
-                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
-                R = regressionBaseline();
+                rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
+                R = regressionBaseline('Pool', pool);
                 disp(R.compare);
                 assert(R.pass, "releaseChecks:baseline", "the regression baseline did not pass");
                 out = "";
@@ -97,7 +95,7 @@ jobs:
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
                 for target = ["nrlmsise00" "rhs" "kernel"]
-                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                    rep = NonGravForces.buildMex('Target', target, 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
                 end
                 T = benchmark();
                 disp(T);
@@ -109,29 +107,29 @@ jobs:
                     targets = ["nrlmsise00" "nrlmsis21"];
                 end
                 for target = targets
-                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                    rep = NonGravForces.buildMex('Target', target, 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
                 end
                 days = [];
                 % every third day up to 01-15: precise's exact flow shadow and 24x48 CERES tiles cost several times
                 % standard, and the committed CERES excerpt holds monthly means centred 2019-12-16 and 2020-01-16, so
                 % earthRadiance refuses any epoch after 2020-01-16 (run 41187772070 stopped there on 2020-01-16)
                 if preset == "precise", days = 1:3:15; end
-                alignmentMonth('Preset', preset, 'Days', days);
+                alignmentMonth('Pool', pool, 'Preset', preset, 'Days', days);
                 out = fullfile(pwd, "tools", "alignment_month.csv");
             case "transcript"
-                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
+                rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
                 userGuideTranscript();   % prints the user guide's Steps 1-8 on the committed excerpt
                 out = "";
             case "daydiag"
-                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
-                dayDiagnosis();   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
+                rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
+                dayDiagnosis('Pool', pool);   % GRACE-D 2020-01-22 hour by hour, against D 01-23 and C 01-22
                 out = "";
             case "tutorials"
                 if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(char(fullfile(ws, "odeSuite"))).Stale   % gjToolbox >= 0.11: a stale kernel refuses "run"
                     back = pwd; cd(fullfile(ws, "odeSuite")); buildtool("mex"); cd(back);
                 end
                 for target = ["nrlmsise00" "rhs" "kernel"]
-                    rep = NonGravForces.buildMex('Target', target); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
+                    rep = NonGravForces.buildMex('Target', target, 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target %s did not build", target);
                 end
                 names = strip(string(getenv("TUTORIAL_NAMES")));
                 if strlength(names) == 0
@@ -158,8 +156,8 @@ jobs:
                 if ~isempty(failed), fprintf("TUTORIALS FAILED: %s\n", strjoin(failed, " ")); end
                 out = "";
             case "heatcapacity"
-                rep = NonGravForces.buildMex('Target', "nrlmsise00"); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
-                heatCapacityFit();
+                rep = NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', pool); assert(rep.upToDate, "releaseChecks:mex", "MEX target nrlmsise00 did not build");
+                heatCapacityFit('Pool', pool);
                 out = fullfile(pwd, "tools", "heat_capacity_fit.csv");
             otherwise
                 error("releaseChecks:what", "unknown input what = %s -> baseline-freeze, baseline-compare, benchmark, alignment, heatcapacity, daydiag, transcript or tutorials", what);

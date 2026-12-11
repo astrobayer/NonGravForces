@@ -84,6 +84,8 @@ classdef AttitudeProvider
 %   NonGravForces:AttitudeProvider:inputShape      nominal(): r or v not 3xK, or degenerate (r x v = 0)
 %   NonGravForces:AttitudeProvider:dataItsg        fromItsg(): a file is not a 4-column quaternion product, or
 %                                                  two files hold one epoch with different attitudes
+%   NonGravForces:AttitudeProvider:inputPathNotAbsolute  fromItsg(): a file neither absolute nor a bare name
+%                                                  on the MATLAB path (2.0.0, rule 4)
 %   gracefoReading:*                               fromItsg(): propagated unwrapped
 %   referenceSystem:interpolateQuaternions:*       propagated unwrapped (queryOutOfRange in particular)
 %   referenceSystem:*                              propagated unwrapped
@@ -92,7 +94,7 @@ classdef AttitudeProvider
 %   HANDOVER D.4; referenceSystem.interpolateQuaternions, .quaternionFromRotation, .attitudeConvention.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   [ep, q] = NonGravForces.io.readSCA1B(fullfile(root, 'data', 'samples', 'SCA1B_2020-01-01_C_04.txt'));
 %   ap = NonGravForces.geom.AttitudeProvider(ep, q);                 % 600 nodes from 00:00:00 GPS
 %   qk = ap.at(referenceSystem.daySecondToEpoch([58849 100.5], "GPS"));
@@ -100,7 +102,7 @@ classdef AttitudeProvider
 % See also NonGravForces.io.readSCA1B, NonGravForces.geom.checkAttitudeSense, referenceSystem.interpolateQuaternions.
 %
 % KEYWORDS attitude provider quaternion interpolation slerp squad nominal
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); help completed 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); help completed 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         source (1,1) string = "nodes"
         method (1,1) string = "slerp"
@@ -159,6 +161,7 @@ classdef AttitudeProvider
                 files (1,:) string {mustBeNonempty}
                 options.Method (1,1) string {mustBeMember(options.Method, ["slerp","squad"])} = "slerp"
             end
+            files = NonGravForces.filePath(files, "AttitudeProvider", "files");   % rule 4 (2.0.0)
             t = zeros(0, 2); qf = zeros(0, 4);
             for iFile = 1:numel(files)
                 [tk, qk] = gracefoReading.readGroopsInstrument(files(iFile));

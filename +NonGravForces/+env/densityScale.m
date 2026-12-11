@@ -47,7 +47,8 @@ function S = densityScale(files, sw, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      Swarm DNSxPOD HAPI CSV files (io.readHapiDensity), any
+%   files    1xF   string  -      Swarm DNSxPOD HAPI CSV files (io.readHapiDensity), absolute paths or
+%                                  bare names on the MATLAB path (rule 4), any
 %                                 months, of B and of A and/or C. Files of one satellite are
 %                                 read together; an epoch in two files counts once.
 %   sw       1x1   struct  -      io.spaceWeather result (celestrak family), the drivers of
@@ -59,7 +60,6 @@ function S = densityScale(files, sw, options)
 %   DensityModel  1x1   string  -      env.density backend the factor is FOR: "msis00" (default),
 %                                      "msis21" or "dtm2020". A Model refuses a scale formed for
 %                                      another density model than its drag.density.
-%   Model         1x1   string  -      deprecated alias of DensityModel (since 1.1.0, removed in 2.0.0)
 %   Stride        1x1   double  -      Every Stride-th valid 30 s record enters the sums (default
 %                                      10, i.e. 5 min; the product's own resolution is ~20 min).
 %   MinRecords    1x1   double  -      Fewer used records in a day make that day's factor NaN, which
@@ -79,8 +79,8 @@ function S = densityScale(files, sw, options)
 %                              .factor (PxD), .height_m (PxD mean geodetic height of the used
 %                              records), .nUsed (PxD), .factorLow (1xD, the A/C factor) and
 %                              .factorHigh (1xD, B's), .hLow_m .hHigh_m (1xD, their geodetic
-%                              heights), .low .high (deprecated names of factorLow and factorHigh,
-%                              same values, removed in 2.0.0), .model (the DensityModel), .stride,
+%                              heights) (the old names .low .high were removed in 2.0.0), .model
+%                              (the DensityModel), .stride,
 %                              .files, .provenance, and .at (function handle: epoch struct (any
 %                              scale), 1xK GEODETIC heights above WGS-84 [m] -> 1xK factors),
 %                              .source (function handle: epoch -> 1xK "swarm" | "driver" |
@@ -94,10 +94,11 @@ function S = densityScale(files, sw, options)
 %   on 2020-01. The day of an epoch is its UTC day.
 %
 % ERRORS
+%   NonGravForces:densityScale:inputPathNotAbsolute  a file is neither absolute nor a bare name on the MATLAB path
 %   NonGravForces:densityScale:inputSatellites  no B, or neither A nor C, among the files; or a file that is
 %                                               not Swarm A/B/C (a TOLEOS density of CHAMP, GRACE or GRACE-FO)
-%   NonGravForces:densityScale:inputModel       DensityModel is not a density backend with drivers, or it
-%                                               is given both as DensityModel and as Model
+%   NonGravForces:densityScale:inputModel       DensityModel is not a density backend with drivers (its
+%                                               old name 'Model' was removed in 2.0.0)
 %   NonGravForces:densityScale:dataDay          S.at at an epoch whose day has no factor (no file
 %                                               covers it, or fewer than MinRecords records) and no
 %                                               'Fallback' was given
@@ -107,15 +108,13 @@ function S = densityScale(files, sw, options)
 %   NonGravForces:densityScale:inputRange       S.at at a height further outside the bracket than
 %                                               its width, h not 1xK, or h not finite
 %   NonGravForces:readHapiDensity:*, NonGravForces:density:*   propagated unwrapped
-%   WARNINGS
-%   NonGravForces:densityScale:deprecatedName   'Model' passed (renamed DensityModel)
 %
 % REFERENCES
 %   ESA Swarm Level 2 Product Specification, SW_DNSxPOD_2_; van den IJssel et al. (2020),
 %   Adv. Space Res. 65, 1758-1771 (Swarm GPS-derived densities).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv");
 %   sw = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   S = NonGravForces.env.densityScale(f, sw);
@@ -124,18 +123,20 @@ function S = densityScale(files, sw, options)
 % See also NonGravForces.io.readHapiDensity, NonGravForces.env.density, NonGravForces.Model, NonGravForces.Options.
 %
 % KEYWORDS density scale Swarm observed correction drag thermosphere
-% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     sw (1,1) struct
     options.DensityModel string {mustBeScalarOrEmpty} = string.empty
-    options.Model string {mustBeScalarOrEmpty} = string.empty
     options.Stride (1,1) double {mustBeInteger, mustBePositive} = 10
     options.MinRecords (1,1) double {mustBeInteger, mustBePositive} = 100
     options.Fallback = []
 end
 unit = "densityScale";
-options = localModelAlias(unit, options);
+files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
+if isempty(options.DensityModel)
+    options.DensityModel = "msis00";                 % the default
+end
 if ~any(options.DensityModel == ["msis00" "msis21" "dtm2020"])
     NonGravForces.fail(unit, "inputModel", "DensityModel %s is not a density backend driven by space weather -> msis00, msis21 or dtm2020", options.DensityModel);
 end
@@ -188,28 +189,12 @@ S.factor = factor;
 S.height_m = height;
 S.nUsed = nUsed;
 S.factorLow = low; S.factorHigh = high; S.hLow_m = hLow; S.hHigh_m = hHigh;
-S.low = low; S.high = high;                          % deprecated names of factorLow and factorHigh (removed in 2.0.0)
 S.model = options.DensityModel;
 S.stride = options.Stride;
 S.files = files;
 S.at = @(epoch, h) localAt(unit, days, low, high, hLow, hHigh, F, epoch, h);
 S.source = @(epoch) localSource(days, low, high, F, epoch);
 S.provenance = NonGravForces.provenance("env.densityScale", 'Files', files, 'Options', localProvenanceOptions(options));
-end
-
-function options = localModelAlias(unit, options)
-%LOCALMODELALIAS Map the deprecated 'Model' onto 'DensityModel', warning once per call.
-if ~isempty(options.Model)
-    if ~isempty(options.DensityModel)
-        NonGravForces.fail(unit, "inputModel", "the density model is given twice, as DensityModel and as its deprecated alias Model -> pass DensityModel only");
-    end
-    warning("NonGravForces:" + unit + ":deprecatedName", "'Model' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'DensityModel'");
-    options.DensityModel = options.Model;
-end
-if isempty(options.DensityModel)
-    options.DensityModel = "msis00";                 % the default
-end
-options = rmfield(options, 'Model');
 end
 
 function o = localProvenanceOptions(options)
@@ -266,7 +251,7 @@ if ~(isreal(h) && all(isfinite(h)))
 end
 if any(bad) && isempty(F)
     bad = unique(utcDay(bad));
-    NonGravForces.fail(unit, "dataDay", "no Swarm density factor for UTC day(s) MJD %s -> place the Swarm DNSxPOD files of those days in the pool (setupNonGravForces prints where from), or pass 'Fallback'", mat2str(bad));
+    NonGravForces.fail(unit, "dataDay", "no Swarm density factor for UTC day(s) MJD %s -> place the Swarm DNSxPOD files of those days in the pool (setup_NonGravForces prints where from), or pass 'Fallback'", mat2str(bad));
 end
 f = nan(size(utcDay));
 g = ~bad; dg = d(g); hg = h(g);

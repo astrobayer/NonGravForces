@@ -32,7 +32,7 @@
 % 2020-01-01; the ten-minute excerpt of Tutorials 1-3 ends before the satellite reaches the
 % shadow. The orbit is read into the GCRS (m, m/s) and the attitude into an
 % |AttitudeProvider| (BODY -> GCRS), as in Tutorial 2.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 md = f('samples', 'multiday');

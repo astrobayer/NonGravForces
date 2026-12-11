@@ -351,26 +351,6 @@ classdef tNgfCalibrate < NgfTestCase
 
     % ===================================================================== deprecated names and the jump lists (1.1.0)
     methods (Test, TestTags = {'contract'})
-        function calibrateJumpsAliasContract(tc)
-            % 'Jumps' is the deprecated alias of 'FitDetectedJumps': it warns and gives the same result.
-            start = int64(7306 * 86400 - 43200 + 18) * int64(1e9);
-            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2, 'Start', start);
-            rn = NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', false, 'Fit', {'NBoot', 0});
-            ro = tc.verifyWarning(@() NonGravForces.app.calibrate(obs, ref, 'Jumps', false, 'Fit', {'NBoot', 0}), ...
-                "NonGravForces:calibrate:deprecatedName");
-            tc.verifyTrue(tc.sameCalibration(ro, rn), 'old and new name give the same calibration');
-        end
-        function calibrateVifMaxAliasContract(tc)
-            % 'VifMax' is the deprecated alias of 'AttributionVifMax' (the attribution's gate, not the
-            % fit's): on the real excerpt against the Model, the same calibration and attribution.
-            fit = {'NBoot', 0};
-            rn = NonGravForces.app.calibrate(tc.acc, tc.Mfast, 'Orbit', tc.orb, 'Attitude', tc.att, 'AttributionVifMax', 1.0001, 'Fit', fit);
-            ro = tc.verifyWarning(@() NonGravForces.app.calibrate(tc.acc, tc.Mfast, 'Orbit', tc.orb, 'Attitude', tc.att, 'VifMax', 1.0001, 'Fit', fit), ...
-                "NonGravForces:calibrate:deprecatedName");
-            tc.verifyTrue(tc.sameCalibration(ro, rn), 'old and new name give the same calibration');
-            tc.verifyTrue(isequaln(ro.attribution, rn.attribution), 'and the same attribution');
-            tc.verifyEqual(rn.attribution.verdict, repmat("unresolved", 1, 3), 'a gate of 1.0001 took effect');
-        end
         function calibrateJumpListsContract(tc)
             % Readability review, outside item: 'Jumps' true (now 'FitDetectedJumps') together with
             % 'Fit', {'Jumps', t} silently REPLACED the detected jumps by t. Refused now, before run.

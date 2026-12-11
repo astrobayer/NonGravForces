@@ -93,18 +93,14 @@ function res = calibrate(acc, reference, options)
 %                                           none); default none
 %   FitDetectedJumps   1x1   logical -      Fit run's "jump" events as bias steps; default false (they
 %                                           are reported in diagnostics.jumps either way). Refused
-%                                           beside 'Fit', {'Jumps', t}. Old name 'Jumps': deprecated
-%                                           alias since 1.1.0, removed in 2.0.0
-%   AttributionVifMax  1x1   double  -      The attribution's VIF gate (step 4); default 10. Old name
-%                                           'VifMax': deprecated alias since 1.1.0, removed in 2.0.0.
-%                                           The fit's own gate is 'Fit', {'VifMax', v}
+%                                           beside 'Fit', {'Jumps', t}. (Its old name 'Jumps' was
+%                                           removed in 2.0.0.)
+%   AttributionVifMax  1x1   double  -      The attribution's VIF gate (step 4); default 10. (Its old name
+%                                           'VifMax' was removed in 2.0.0.) The fit's own gate is
+%                                           'Fit', {'VifMax', v}
 %   Fit                1xN   cell    -      Name-value pairs for app.fitCalibration (BiasBasis, Scale,
 %                                           ScaleBasis for a time-varying scale, Noise, NBoot, Jumps,
 %                                           VifMax, ...); default {}
-%   Jumps              1x1   logical -      Deprecated alias of 'FitDetectedJumps' (warns
-%                                           deprecatedName; removed in 2.0.0)
-%   VifMax             1x1   double  -      Deprecated alias of 'AttributionVifMax' (warns
-%                                           deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -159,7 +155,6 @@ function res = calibrate(acc, reference, options)
 %   NonGravForces:fitCalibration:*           the estimate
 %   NonGravForces:Model:*                    the Model evaluation
 %   timeSeriesPreparation:*, lsqvce:*, referenceSystem:*   propagated unwrapped
-%   WARNINGS: NonGravForces:calibrate:deprecatedName  an old option name ('Jumps', 'VifMax') was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 4 (the entry and the result fields),
@@ -170,7 +165,7 @@ function res = calibrate(acc, reference, options)
 % EXAMPLE
 %   % The committed 600 s excerpt of 2020-01-01, GRACE-C, against the fast preset (the standard
 %   % preset as shipped also needs 'DensityScale': see NonGravForces.env.densityScale).
-%   root = fileparts(which('setupNonGravForces'));  f = @(varargin) fullfile(root, varargin{:});
+%   root = fileparts(which('setup_NonGravForces'));  f = @(varargin) fullfile(root, varargin{:});
 %   eop = referenceSystem.readEop(f('data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 %   sw = NonGravForces.io.spaceWeather(f('data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('data', 'samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
@@ -189,7 +184,7 @@ function res = calibrate(acc, reference, options)
 % See also NonGravForces.app.fitCalibration, NonGravForces.app.Calibration, timeSeriesPreparation.run, NonGravForces.Model.
 %
 % KEYWORDS calibration accelerometer application run lsqvce Model reference attribution jumps
-% Created 2026-09-09 by Claude Opus 5 (Anthropic); rewritten 2026-10-15 by Claude (Anthropic) for Matthias Weigelt (N-02c).
+% Created 2026-09-09 by Claude Opus 5 (Anthropic); rewritten 2026-10-15 by Claude (Anthropic) for Matthias Weigelt (N-02c); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     acc (1,:)
     reference (1,:)
@@ -201,11 +196,8 @@ arguments
     options.FitDetectedJumps (1,1) logical = false
     options.AttributionVifMax (1,1) double {mustBePositive} = 10
     options.Fit cell = {}
-    options.Jumps logical {mustBeScalarOrEmpty} = logical.empty        % deprecated alias of FitDetectedJumps
-    options.VifMax double {mustBeScalarOrEmpty, mustBePositive} = []    % deprecated alias of AttributionVifMax
 end
 unit = "calibrate";
-options = localAliases(options, unit);
 if options.FitDetectedJumps && localHasName(options.Fit, "Jumps")
     NonGravForces.fail(unit, "inputJumps", "'FitDetectedJumps' true and 'Fit', {'Jumps', t} each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass 'Fit', {'Jumps', union(res.diagnostics.jumps, t)}");
 end
@@ -315,24 +307,6 @@ end
 end
 
 % =========================================================================================
-function options = localAliases(options, unit)
-%LOCALALIASES The deprecated option names (1.1.0): each warns once and sets its new name.
-if ~isempty(options.Jumps)
-    localDeprecated(unit, "Jumps", "FitDetectedJumps");
-    options.FitDetectedJumps = options.Jumps;
-end
-if ~isempty(options.VifMax)
-    localDeprecated(unit, "VifMax", "AttributionVifMax");
-    options.AttributionVifMax = options.VifMax;
-end
-options = rmfield(options, {'Jumps', 'VifMax'});
-end
-
-function localDeprecated(unit, old, new)
-%LOCALDEPRECATED The one warning of a deprecated name.
-warning("NonGravForces:" + unit + ":deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", old, new);
-end
-
 function tf = localHasName(args, name)
 %LOCALHASNAME Whether the name-value cell args sets name (case-insensitive).
 tf = false;

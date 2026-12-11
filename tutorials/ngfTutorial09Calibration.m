@@ -178,7 +178,7 @@ fprintf('figure "%s" with %d axes\n', fig.Name, numel(findobj(fig, 'Type', 'axes
 % .r and .v) with the SCA1B attitude (BODY -> GCRS). THR1B, the thruster firings, is read with
 % |gracefoReading.readL1b| into an Arc whose |on_time_...| columns (ms) the mask stage reads: every
 % firing, widened by the preset's margin, is cut before the fit.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
