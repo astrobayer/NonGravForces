@@ -152,8 +152,8 @@ classdef tNgfPaths < NgfTestCase
             tc.verifyEqual(NonGravForces.filePath(once, "u", "file"), once);
             tc.applyFixture(matlab.unittest.fixtures.CurrentFolderFixture(tempdir));
             tc.verifyEqual(NonGravForces.filePath(once, "u", "file"), once);
-            tc.verifyErrorId(@() NonGravForces.filePath("igrf14coeffs.txt", "u", "file"), "NonGravForces:u:inputPathNotAbsolute", ...
-                'out of the current folder and off the path, the bare name is found nowhere');
+            % out of the current folder and off the path, the bare name is found nowhere
+            tc.verifyErrorId(@() NonGravForces.filePath("igrf14coeffs.txt", "u", "file"), "NonGravForces:u:inputPathNotAbsolute");
         end
     end
 end

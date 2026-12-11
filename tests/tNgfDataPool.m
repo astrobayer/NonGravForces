@@ -23,7 +23,7 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.dataPool("relative/pool"), "NonGravForces:dataPool:inputPathNotAbsolute");
             tc.verifyErrorId(@() NonGravForces.dataPool(fullfile(a, "absent")), "NonGravForces:dataPool:dataNoSuchFolder");
             tc.environment("relative");
-            tc.verifyErrorId(@() NonGravForces.dataPool(), "NonGravForces:dataPool:inputPathNotAbsolute", 'DATAPOOL is held to the same rule');
+            tc.verifyErrorId(@() NonGravForces.dataPool(), "NonGravForces:dataPool:inputPathNotAbsolute");   % DATAPOOL is held to the same rule
             % the options of the preference era are gone
             tc.verifyError(@() NonGravForces.dataPool(a, 'Remember', true), ?MException);
             tc.verifyError(@() NonGravForces.dataPool(a, 'Preference', "x/y"), ?MException);

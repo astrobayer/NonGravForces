@@ -1957,7 +1957,7 @@ classdef tNgfEnv < NgfTestCase
             e = string(tempname);
             mkdir(e);
             tc.addTeardown(@() rmdir(e, 's'));
-            r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e);
+            r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e, 'DataPool', NgfTestCase.modelPool());
             tc.verifyEqual([r.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             tc.verifyClass(r(1).message, 'string');
             tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
