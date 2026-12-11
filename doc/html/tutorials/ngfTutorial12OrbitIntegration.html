@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 12 - Driving an orbit integrator</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-11">
 <meta name="DC.source" content="ngfTutorial12OrbitIntegration.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -92,7 +92,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </ul>
 </div>
 <p>
-<b>Requirements:</b> none - every file read is committed in <tt>data/</tt>. gjToolbox must be installed (<tt>gjToolboxSetup</tt>) with its native stepping kernel built (<tt>buildtool mex</tt> in odeSuite), and NonGravForces' MEX target "rhs" must be built (<tt>NonGravForces.buildMex</tt>); the gate's <tt>ciGate</tt> builds both. Run time: under a minute.</p>
+<b>Requirements:</b> none - every file read is committed in <tt>data/</tt>. gjToolbox must be installed (<tt>setup_odeSuite</tt>) with its native stepping kernel built (<tt>buildtool mex</tt> in odeSuite), and NonGravForces' MEX target "rhs" must be built (<tt>NonGravForces.buildMex('DataPool', <a href="pool">pool</a>)</tt>); <tt>runTest_NonGravForces</tt> builds both. Run time: under a minute.</p>
 <p>Requirements: none</p>
 <p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
 <!--/introduction-->
@@ -124,19 +124,19 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Check the integrator and the native evaluator</h2>
 <p>
-<tt>app.DynamicsSource</tt> subclasses <tt>gjToolbox.DynamicsSource</tt>, so the class does not even load without gjToolbox. The native path needs the compiled evaluator <tt>mex/ngfRhs.c</tt>, the <tt>NonGravForces.buildMex</tt> target "rhs"; <tt>'Check', true</tt> only reports whether it is built and current, it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own compiled stepping kernel.</p>
-<pre class="codeinput">assert(~isempty(which(<span class="string">'gjToolbox.DynamicsSource'</span>)), <span class="string">'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout'</span>);
+<tt>app.DynamicsSource</tt> subclasses <tt>gjToolbox.DynamicsSource</tt>, so the class does not even load without gjToolbox. The native path needs the compiled evaluator <tt>mex/ngfRhs.c</tt>, the <tt>NonGravForces.buildMex</tt> target "rhs"; <tt>'Check', true</tt> only reports whether it is built (and, given the pool of its model sources as <tt>'DataPool'</tt>, whether it is current); it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own compiled stepping kernel.</p>
+<pre class="codeinput">assert(~isempty(which(<span class="string">'gjToolbox.DynamicsSource'</span>)), <span class="string">'gjToolbox is not on the path: run setup_odeSuite from the odeSuite checkout'</span>);
 rep = NonGravForces.buildMex(<span class="string">'Check'</span>, true, <span class="string">'Target'</span>, <span class="string">"rhs"</span>);
-fprintf(<span class="string">'rhs evaluator %s: up to date %d\n'</span>, rep.file, rep.upToDate);
+fprintf(<span class="string">'rhs evaluator %s: built %d\n'</span>, rep.file, rep.present);
 fprintf(<span class="string">'gjToolbox native stepping kernel available: %d\n'</span>, gjToolbox.nativeStepper(<span class="string">"available"</span>));
-assert(rep.upToDate, <span class="string">'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")'</span>);
+assert(rep.present, <span class="string">'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs", ''DataPool'', &lt;pool&gt;)'</span>);
 </pre>
-<pre class="codeoutput">rhs evaluator <toolbox>\+NonGravForces\+app\private\rhsGateway.mexw64: up to date 1
+<pre class="codeoutput">rhs evaluator <toolbox>\+NonGravForces\+app\private\rhsGateway.mexw64: built 1
 gjToolbox native stepping kernel available: 1
 </pre>
 <h2 id="2">Step 2 - The data and the run epoch</h2>
 <p>The reference day's ten minutes: the GNV1B orbit (rotated into the GCRS), the SCA1B attitude, the space weather and the EOP. An integrator counts time in SECONDS FROM A RUN EPOCH; gjToolbox takes that epoch as an unzoned datetime in TAI, and the source must be given the same one. Here it is the first GNV1B epoch, so t = 0 is 2020-01-01 00:00:00 GPS and t = k - 1 is record k. <tt>orbAll</tt> packs the whole excerpt as a struct (.epoch, .r, .v) - the form 'ThermalOrbit' takes.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -231,7 +231,7 @@ fprintf(<span class="string">'one state: native %.3f ms, MATLAB %.3f ms (ratio %
 srcN.release(); srcM.release();
 </pre>
 <pre class="codeoutput">native vs MATLAB path at t = 180 s: relative difference 7.44e-16
-one state: native 0.267 ms, MATLAB 11.671 ms (ratio 0.023, this host)
+one state: native 0.257 ms, MATLAB 15.282 ms (ratio 0.017, this host)
 </pre>
 <h2 id="6">Step 6 - Propagate five minutes with both bindings</h2>
 <p>
@@ -260,8 +260,8 @@ a multistep method silently loses its order across one it did not know about.
 Warning: 2 undeclared discontinuity flag(s), the first at 275 s. A force model
 that knows where its own discontinuities are should declare them as breakpoints;
 a multistep method silently loses its order across one it did not know about. 
-vectorized: 61 nodes, 163 force evaluations, 2.11 s
-native:     61 nodes, 163 force evaluations, 0.10 s
+vectorized: 61 nodes, 163 force evaluations, 2.60 s
+native:     61 nodes, 163 force evaluations, 0.11 s
 final positions differ by 0.000e+00 m
 height above the start: +369.8 km after 300 s (no gravity)
 </pre>
@@ -320,9 +320,9 @@ xlabel(<span class="string">'t (s from the run epoch)'</span>), ylabel(<span cla
 %   compare the accelerations along the propagated arc with |Model.accel|.
 %
 % *Requirements:* none - every file read is committed in |data/|. gjToolbox must be installed
-% (|gjToolboxSetup|) with its native stepping kernel built (|buildtool mex| in odeSuite), and
-% NonGravForces' MEX target "rhs" must be built (|NonGravForces.buildMex|); the gate's |ciGate|
-% builds both. Run time: under a minute.
+% (|setup_odeSuite|) with its native stepping kernel built (|buildtool mex| in odeSuite), and
+% NonGravForces' MEX target "rhs" must be built (|NonGravForces.buildMex('DataPool', <pool>)|);
+% |runTest_NonGravForces| builds both. Run time: under a minute.
 %
 % Requirements: none
 %
@@ -331,14 +331,14 @@ xlabel(<span class="string">'t (s from the run epoch)'</span>), ylabel(<span cla
 %% Step 1 - Check the integrator and the native evaluator
 % |app.DynamicsSource| subclasses |gjToolbox.DynamicsSource|, so the class does not even load
 % without gjToolbox. The native path needs the compiled evaluator |mex/ngfRhs.c|, the
-% |NonGravForces.buildMex| target "rhs"; |'Check', true| only reports whether it is built and
-% current, it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own
+% |NonGravForces.buildMex| target "rhs"; |'Check', true| only reports whether it is built (and,
+% given the pool of its model sources as |'DataPool'|, whether it is current); it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own
 % compiled stepping kernel.
-assert(~isempty(which('gjToolbox.DynamicsSource')), 'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout');
+assert(~isempty(which('gjToolbox.DynamicsSource')), 'gjToolbox is not on the path: run setup_odeSuite from the odeSuite checkout');
 rep = NonGravForces.buildMex('Check', true, 'Target', "rhs");
-fprintf('rhs evaluator %s: up to date %d\n', rep.file, rep.upToDate);
+fprintf('rhs evaluator %s: built %d\n', rep.file, rep.present);
 fprintf('gjToolbox native stepping kernel available: %d\n', gjToolbox.nativeStepper("available"));
-assert(rep.upToDate, 'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")');
+assert(rep.present, 'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs", ''DataPool'', <pool>)');
 
 %% Step 2 - The data and the run epoch
 % The reference day's ten minutes: the GNV1B orbit (rotated into the GCRS), the SCA1B attitude,
@@ -346,7 +346,7 @@ assert(rep.upToDate, 'build the native evaluator first: NonGravForces.buildMex('
 % takes that epoch as an unzoned datetime in TAI, and the source must be given the same one. Here
 % it is the first GNV1B epoch, so t = 0 is 2020-01-01 00:00:00 GPS and t = k - 1 is record k.
 % |orbAll| packs the whole excerpt as a struct (.epoch, .r, .v) - the form 'ThermalOrbit' takes.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
