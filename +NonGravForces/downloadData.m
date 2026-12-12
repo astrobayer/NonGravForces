@@ -168,7 +168,7 @@ function info = downloadData(options)
 %                                                 info.sources and info.items and run again.
 %
 % REFERENCES
-%   docs/DATA_POOL.md (sections 4 and 6); THIRD-PARTY-NOTICES.md; referenceSystem.downloadData;
+%   docs/DATA_POOL.md (sections 4 and 6); THIRD_PARTY_NOTICES.md; referenceSystem.downloadData;
 %   HANDOVER Part I (2026-12-01).
 %
 % EXAMPLE

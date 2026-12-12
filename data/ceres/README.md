@@ -19,7 +19,7 @@ written unchanged (single precision) to netCDF-3 classic files, together with th
 axes, their bounds and the attributes `io.importCERES` reads (`variable_id`,
 `source_id`, `source_version_number`, `tracking_id`, `doi`, `license`, `units`, ...).
 The global attributes `excerpt_of` and `excerpt_of_sha256` name the source. Classic
-format was chosen so that `tools/pyxcheck/ceres_check.py` can read the same bytes with
+format was chosen so that `tests/oracles/pyxcheck/ceres_check.py` can read the same bytes with
 a standard-library parser. Reading back gave the source values bitwise.
 
 The full files are not committed. They are downloaded by the user into the data pool,

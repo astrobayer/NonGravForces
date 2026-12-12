@@ -1,13 +1,13 @@
 function files = publishTutorials(names)
-%PUBLISHTUTORIALS Run and publish the first-time tutorials into doc/html/tutorials for the Help browser.
+%PUBLISHTUTORIALS Run and publish the first-time tutorials into html/tutorials for the Help browser.
 %
 %   files = publishTutorials
 %   files = publishTutorials(["ngfTutorial01FirstSteps" "ngfTutorial07ForceModel"])
 %
 %   Publishing RUNS each tutorial, so a published page is proof that it executed on this MATLAB
 %   release; a broken tutorial fails here instead of in front of a user. The pages go to
-%   doc/html/tutorials/<name>.html with their figures beside them; doc/html/Tutorials.html (written
-%   by tools/buildDocs.py) links them, and doc/html/helptoc.xml lists them under "Tutorials".
+%   html/tutorials/<name>.html with their figures beside them; html/Tutorials.html (written
+%   by tools/buildDocs.py) links them, and html/helptoc.xml lists them under "Tutorials".
 %   .github/workflows/release-checks.yml (what: tutorials) runs it on the CI runner together with tools/runTutorials.m and
 %   commits both outputs.
 %
@@ -16,7 +16,7 @@ function files = publishTutorials(names)
 % INPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
 %   ----   ----  ----    -----  -----------
-%   names  1xK   string  -      tutorial names without .m; default: every tutorials/ngfTutorial*.m
+%   names  1xK   string  -      tutorial names without .m; default: every examples/tutorials/ngfTutorial*.m
 %
 % OUTPUT ARGUMENTS
 %   files  1xK string  paths of the published pages
@@ -30,13 +30,13 @@ arguments
     names (1,:) string = string.empty(1, 0)
 end
 root = fileparts(fileparts(mfilename('fullpath')));
-src = fullfile(root, 'tutorials');
+src = fullfile(root, 'examples', 'tutorials');
 addpath(src);
 if isempty(names)
     d = dir(fullfile(src, 'ngfTutorial*.m'));
     names = sort(string(erase({d.name}, ".m")));
 end
-out = fullfile(root, 'doc', 'html', 'tutorials');
+out = fullfile(root, 'html', 'tutorials');
 if ~isfolder(out), mkdir(out); end
 % publish snaps VISIBLE figures only, so they stay visible here (runTutorials exports invisible ones).
 % publish evaluates in the BASE workspace: the caller's base variables are saved before each

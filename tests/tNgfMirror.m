@@ -1,14 +1,14 @@
 classdef tNgfMirror < NgfTestCase
 %TNGFMIRROR Parity of the MATLAB kernel against the independent Python mirror (WP-33).
 %
-%   The oracle is tools/pyxcheck/ngfkernel/: a standard-library Python mirror of the
+%   The oracle is tests/oracles/pyxcheck/ngfkernel/: a standard-library Python mirror of the
 %   frozen kernel, derived from the physics by agents that were denied the MATLAB
 %   sources, the existing Sentman oracle, the kernel tests and the records, so it
 %   cannot have inherited this implementation's mistakes (rule T9). The hardest
 %   quantity, the gas-surface coefficients, was derived three times by three routes
 %   and the routes reconciled numerically before the module was accepted.
 %
-%   tools/pyxcheck/kernel_mirror_check.py evaluates the mirror over a fixed case list
+%   tests/oracles/pyxcheck/kernel_mirror_check.py evaluates the mirror over a fixed case list
 %   and writes one CSV per unit holding the inputs AND the mirror's answer. This class
 %   feeds the same inputs to the MATLAB kernel and compares. Plate geometry and optics
 %   are input data exported once from geom (the ruling mirrors the kernel only), and
@@ -31,11 +31,11 @@ classdef tNgfMirror < NgfTestCase
     methods (TestClassSetup)
         function setup(tc)
             tc.root = fileparts(fileparts(mfilename('fullpath')));
-            p = @(f) fullfile(tc.root, 'tools', 'pyxcheck', f);
+            p = @(f) fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', f);
             for f = ["kernel_mirror_plates.csv", "kernel_mirror_bodies.csv", "mirror_gsi.csv", ...
                      "mirror_drag.csv", "mirror_radiation.csv", "mirror_thermal.csv", ...
                      "mirror_assemble.csv", "mirror_torques.csv"]
-                tc.assertTrue(isfile(p(f)), sprintf('mirror fixture %s is missing -> python tools/pyxcheck/kernel_mirror_check.py', f));
+                tc.assertTrue(isfile(p(f)), sprintf('mirror fixture %s is missing -> python tests/oracles/pyxcheck/kernel_mirror_check.py', f));
             end
             tc.plates = readtable(p("kernel_mirror_plates.csv"), 'TextType', 'string');
             tc.bodies = readtable(p("kernel_mirror_bodies.csv"), 'TextType', 'string');
@@ -94,7 +94,7 @@ classdef tNgfMirror < NgfTestCase
     % ===================================================================== reference
     methods (Test, TestTags = {'reference'})
         function gsiCoefficientsMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_gsi.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_gsi.csv'), 'TextType', 'string');
             n = height(T); cp = zeros(n, 1); ct = zeros(n, 1);
             for i = 1:n
                 switch T.model(i)
@@ -117,7 +117,7 @@ classdef tNgfMirror < NgfTestCase
             end
         end
         function dragPanelForceMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_drag.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_drag.csv'), 'TextType', 'string');
             dens = [T.d1 T.d2 T.d3 T.d4 T.d5 T.d6 T.d7 T.d8];
             cases = unique(T.caseId, 'stable'); worst = 0; worstNeg = 0;
             for c = cases'
@@ -144,7 +144,7 @@ classdef tNgfMirror < NgfTestCase
             tc.verifyBoundAndRecord("dragPanelForce, plates negligible in their case", worstNeg, 1e-11, "-", "leeward plates: negligible on both sides");
         end
         function radiationPanelForceMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_radiation.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_radiation.csv'), 'TextType', 'string');
             cases = unique(T.caseId, 'stable'); worst = 0; worstAbs = 0;
             for c = cases'
                 r = T(T.caseId == c, :); mm = tc.macro(char(r.body(1))); N = height(r);
@@ -167,7 +167,7 @@ classdef tNgfMirror < NgfTestCase
             tc.verifyBoundAndRecord("radiationPanelForce absorbed flux vs the mirror", worstAbs, 1e-12, "-", "a E gamma summed over sources");
         end
         function thermalRecoilMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_thermal.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_thermal.csv'), 'TextType', 'string');
             cases = unique(T.caseId, 'stable'); worst = 0;
             for c = cases'
                 r = T(T.caseId == c, :); mm = tc.macro(char(r.body(1)));
@@ -178,7 +178,7 @@ classdef tNgfMirror < NgfTestCase
             tc.verifyBoundAndRecord("thermalRecoil vs the mirror (" + numel(cases) + " cases)", worst, 1e-13, "-", "Stefan-Boltzmann and one hemispherical factor: only rounding may differ");
         end
         function assembleMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_assemble.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_assemble.csv'), 'TextType', 'string');
             cases = unique(T.caseId, 'stable'); wF = 0; wT = 0;
             for c = cases'
                 r = T(T.caseId == c, :); mm = tc.macro(char(r.body(1)));
@@ -192,7 +192,7 @@ classdef tNgfMirror < NgfTestCase
             tc.verifyBoundAndRecord("assemble torque vs the mirror", wT, 1e-12, "-", "cross products then sums, two orders");
         end
         function bodyTorquesMirror(tc)
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'mirror_torques.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'mirror_torques.csv'), 'TextType', 'string');
             worst = 0; nz = 0;
             for i = 1:height(T)
                 mm = tc.macro(char(T.body(i)));

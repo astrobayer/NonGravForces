@@ -24,7 +24,7 @@ classdef tNgfTutorials < NgfTestCase
         function s = tutorialList(requirement)
             % The tutorials whose header line "% Requirements: <x>" names this requirement.
             here = fileparts(mfilename('fullpath'));
-            d = dir(fullfile(fileparts(here), 'tutorials', 'ngfTutorial*.m'));
+            d = dir(fullfile(fileparts(here), 'examples', 'tutorials', 'ngfTutorial*.m'));
             s = {};
             for k = 1:numel(d)
                 req = tNgfTutorials.requirementOf(fullfile(d(k).folder, d(k).name));
@@ -57,17 +57,17 @@ classdef tNgfTutorials < NgfTestCase
             % The fast stand-in of tutorialRuns (2026-12-10, CI_GUIDE D-27): the tutorial parses and every
             % NonGravForces.* name it writes exists; running it is the deep tier's.
             root = fileparts(fileparts(mfilename('fullpath')));
-            tc.verifyScriptParses(fullfile(root, 'tutorials', tutorial + ".m"));
+            tc.verifyScriptParses(fullfile(root, 'examples', 'tutorials', tutorial + ".m"));
         end
     end
     methods (Test, TestTags = {'contract', 'deep'})
         function tutorialRuns(tc, tutorial)
             % Representative: tNgfTutorials/tutorialParses (D2)
             % Every offline tutorial runs on the current code. What the PDF shows of it
-            % (doc/src/tutorials/*/run.json) is checked against the script by
-            % tools/makeTutorialsTex.py --check (auditPackage.py check 15).
+            % (docs/src/tutorials/*/run.json) is checked against the script by
+            % tools/makeTutorialsTex.py --check (tools/auditPackage.py check 15).
             root = fileparts(fileparts(mfilename('fullpath')));
-            file = fullfile(root, 'tutorials', tutorial + ".m");
+            file = fullfile(root, 'examples', 'tutorials', tutorial + ".m");
             tc.assertTrue(isfile(file), 'the list is built from the folder; a missing file means it changed mid-run');
             out = tNgfTutorials.runTutorial(file);
             tc.verifyGreaterThan(strlength(out), 0, 'a tutorial that prints nothing shows nothing');
@@ -78,7 +78,7 @@ classdef tNgfTutorials < NgfTestCase
             % Every tutorial declares what it needs, one of three words; the gate runs the "none" ones
             % and there is at least one of them.
             root = fileparts(fileparts(mfilename('fullpath')));
-            d = dir(fullfile(root, 'tutorials', 'ngfTutorial*.m'));
+            d = dir(fullfile(root, 'examples', 'tutorials', 'ngfTutorial*.m'));
             tc.assertNotEmpty(d, 'tutorials/ holds no ngfTutorial*.m');
             for k = 1:numel(d)
                 req = tNgfTutorials.requirementOf(fullfile(d(k).folder, d(k).name));

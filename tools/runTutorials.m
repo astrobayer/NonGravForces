@@ -5,15 +5,15 @@ function report = runTutorials(names, options)
 %   report = runTutorials(names)
 %   report = runTutorials(names, 'OutDir', folder, 'FigureSize', [w h])
 %
-%   The tutorials tutorials/ngfTutorial*.m are documentation in three places: the scripts
+%   The tutorials examples/tutorials/ngfTutorial*.m are documentation in three places: the scripts
 %   themselves, their published pages in the Help browser (tools/publishTutorials.m) and the
 %   tutorials chapter of the user guide PDF. A PDF cannot run MATLAB, so this tool runs each
 %   tutorial ONCE, cell by cell (a cell starts at a line beginning with %%), and records per cell
 %   the code that ran, what it printed (evalc) and every figure it created (PNG at 200 dpi: a
-%   built PDF is never committed, auditPackage.py check 6b, so the figures are raster).
+%   built PDF is never committed, tools/auditPackage.py check 6b, so the figures are raster).
 %   Paths of the recording machine never reach a record (hostNeutral): the data pool, tempdir, the
 %   toolbox root and the home folder are written as <pool>, <tempdir>, <toolbox> and <home>, so a
-%   record carries no user name; auditPackage.py check 15 refuses a record or page that still holds
+%   record carries no user name; tools/auditPackage.py check 15 refuses a record or page that still holds
 %   a home path.
 %   tools/makeTutorialsTex.py builds the chapter from that record and REFUSES a record whose code
 %   differs from the script (full-line comments and blank lines excepted), so the PDF never shows
@@ -30,10 +30,10 @@ function report = runTutorials(names, options)
 % INPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
 %   ----   ----  ----    -----  -----------
-%   names  1xK   string  -      tutorial names without .m; default: every tutorials/ngfTutorial*.m
+%   names  1xK   string  -      tutorial names without .m; default: every examples/tutorials/ngfTutorial*.m
 %
 % NAME-VALUE ARGUMENTS
-%   OutDir      1x1  string  -    default doc/src/tutorials
+%   OutDir      1x1  string  -    default docs/src/tutorials
 %   FigureSize  1x2  double  px   figure width and height; default [760 420]
 %
 % OUTPUT ARGUMENTS
@@ -52,13 +52,13 @@ arguments
     options.FigureSize (1,2) double {mustBePositive} = [760 420]
 end
 root = fileparts(fileparts(mfilename('fullpath')));
-addpath(fullfile(root, 'tutorials'));
+addpath(fullfile(root, 'examples', 'tutorials'));
 if isempty(names)
-    d = dir(fullfile(root, 'tutorials', 'ngfTutorial*.m'));
+    d = dir(fullfile(root, 'examples', 'tutorials', 'ngfTutorial*.m'));
     names = sort(string(erase({d.name}, ".m")));
 end
 if options.OutDir == ""
-    options.OutDir = fullfile(root, 'doc', 'src', 'tutorials');
+    options.OutDir = fullfile(root, 'docs', 'src', 'tutorials');
 end
 try
     feature('hotlinks', false);
@@ -74,7 +74,7 @@ v = NonGravForces.toolboxVersion();
 report = struct('name', {}, 'cells', {}, 'seconds', {}, 'folder', {});
 for name = names
     out = fullfile(options.OutDir, name);
-    cells = localSplitCells(fullfile(root, 'tutorials', name + ".m"));
+    cells = localSplitCells(fullfile(root, 'examples', 'tutorials', name + ".m"));
     close all force
     total = tic;
     [rec, figs] = localRunCells(cells);

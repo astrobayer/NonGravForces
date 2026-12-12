@@ -127,7 +127,7 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %   m/s^2 (rms 1.8e-13) of a 2.1e-8 m/s^2 drag, measured 2026-10-17; it costs 2-8
 %   us per epoch against ~450 us. What is NOT modelled: molecules re-emitted from one plate
 %   that strike another (multiple reflections). Against the independent
-%   test-particle Monte Carlo tools/pyxcheck/tpmc_check.py the incident fluxes on
+%   test-particle Monte Carlo tests/oracles/pyxcheck/tpmc_check.py the incident fluxes on
 %   a plate screened by a wall agree within its standard errors (recorded per run).
 %
 % ERRORS

@@ -11,7 +11,7 @@
 #      on the owner's host, which is the only machine in this project that has a
 #      MEX compiler.
 #   2. The kernel is built and run against the frozen Python mirror fixtures in
-#      tools/pyxcheck (WP-33), with the same bounds tests/tNgfMirror.m applies to
+#      tests/oracles/pyxcheck (WP-33), with the same bounds tests/tNgfMirror.m applies to
 #      the MATLAB. That is the C's reference oracle, and it needs neither MATLAB
 #      nor numpy, so the ubuntu audit job can gate it.
 #
@@ -41,6 +41,6 @@ $CC -std=c99 -O2 -Wall -Wextra -Werror \
     -I "$ROOT/mex" \
     -o "$TMP/ngfKernelParity" \
     "$ROOT/mex/test/ngfKernelParity.c" "$ROOT/mex/ngfKernel.c" -lm
-"$TMP/ngfKernelParity" "$ROOT/tools/pyxcheck"
+"$TMP/ngfKernelParity" "$ROOT/tests/oracles/pyxcheck"
 
 echo "runCChecks: clean"

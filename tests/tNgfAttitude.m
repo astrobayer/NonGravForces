@@ -3,7 +3,7 @@ classdef tNgfAttitude < NgfTestCase
 %
 %   Oracle: the committed 30 min excerpts of 2020-01-01..03 GRACE-C in data/samples/multiday (SCA1B,
 %   GNV1B and IMU1B, cut by tools/cutFixtures.py on the CI runner, records unchanged), the raw IMU1B
-%   text parsed here with split/str2double (not gracefoReading), and tools/pyxcheck/attitude_quality_check.py,
+%   text parsed here with split/str2double (not gracefoReading), and tests/oracles/pyxcheck/attitude_quality_check.py,
 %   a standard-library recomputation of the star-camera rates, the gyro rates over the same intervals and
 %   the fit residual from their definitions. TU Graz's attitude excerpt (data/samples/itsg) is the oracle of
 %   fromItsg: it is SCA1B's quaternion in the other convention (CLAUDE.md section 7).
@@ -187,7 +187,7 @@ classdef tNgfAttitude < NgfTestCase
     end
     methods (Test, TestTags = {'reference'})
         function attitudeQualityReference(tc)
-            % tools/pyxcheck/attitude_quality_check.py 2020-01-01 (standard library, raw text, the definitions):
+            % tests/oracles/pyxcheck/attitude_quality_check.py 2020-01-01 (standard library, raw text, the definitions):
             % omega over the 101st interval and each gyro's residual RMS after the projection.
             Q = tc.dayOne();
             % (the oracle normalises the file quaternions as referenceSystem.invertQuaternion does; before it did,

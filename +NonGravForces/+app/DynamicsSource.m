@@ -221,7 +221,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               the arc's end -> move the end away from the edge
 %
 % REFERENCES
-%   gjToolbox.DynamicsSource (the frozen interface) and csrc/gj_native.h (ABI 1);
+%   gjToolbox.DynamicsSource (the frozen interface) and gj_native.h (ABI 1; odeSuite's mex/);
 %   HANDOVER.md Part G LP-C, WP-C9.
 %
 % EXAMPLE

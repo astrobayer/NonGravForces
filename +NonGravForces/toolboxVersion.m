@@ -7,9 +7,9 @@ function v = toolboxVersion(format)
 %
 %   THE NUMERIC FIELDS ARE THE AUTHORITY AND THE STRING IS COMPOSED FROM THEM
 %   (rule R1): an edit changes major/minor/patch below and nothing else. Every
-%   copy of the version elsewhere (Contents.m, README.md, doc/html footers) and
+%   copy of the version elsewhere (Contents.m, README.md, html footers) and
 %   the release date (.date against the date of Contents.m's "% Version" line)
-%   are compared against this function by auditPackage.py; tests compare, never
+%   are compared against this function by tools/auditPackage.py; tests compare, never
 %   pin a literal.
 %
 %   WHAT THE THREE COMPONENTS MEAN: MAJOR is a breaking interface, MINOR is added
@@ -54,10 +54,10 @@ function v = toolboxVersion(format)
 arguments
     format (1,1) string {mustBeMember(format, ["struct","string","char"])} = "struct"
 end
-major = uint16(2); minor = uint16(0); patch = uint16(0);
+major = uint16(2); minor = uint16(0); patch = uint16(1);
 v = struct('major', major, 'minor', minor, 'patch', patch, ...
            'semantic', string(sprintf('%d.%d.%d', major, minor, patch)), ...
-           'date', "2026-12-11", 'concept', uint8(3), ...
+           'date', "2026-12-12", 'concept', uint8(3), ...
            'model', "Claude Opus 5.5 (Anthropic)");
 if format == "string"
     v = v.semantic;

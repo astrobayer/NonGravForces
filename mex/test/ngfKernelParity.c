@@ -1,13 +1,13 @@
 /*
  * ngfKernelParity.c
  * -----------------
- * Runs mex/ngfKernel.c against the FROZEN kernel fixtures in tools/pyxcheck and
+ * Runs mex/ngfKernel.c against the FROZEN kernel fixtures in tests/oracles/pyxcheck and
  * reports the worst disagreement per unit. No MATLAB, no MEX, no numpy: a C99
  * compiler and the CSV files, so the CI `audit` job on ubuntu-latest can gate
  * the C exactly as `tests/tNgfMirror.m` gates the MATLAB.
  *
  * WHY THIS IS THE RIGHT ORACLE
- *   tools/pyxcheck/ngfkernel/ is an independently derived mirror of the kernel,
+ *   tests/oracles/pyxcheck/ngfkernel/ is an independently derived mirror of the kernel,
  *   written from the equations and frozen when LP-5 went green (WP-33). The
  *   MATLAB kernel is measured against it by tests/tNgfMirror.m; this program
  *   measures the C against the SAME files with the SAME bounds and the same
@@ -21,7 +21,7 @@
  * BUILD AND RUN
  *   cc -std=c99 -O2 -I mex -o ngfKernelParity mex/test/ngfKernelParity.c \
  *      mex/ngfKernel.c -lm
- *   ./ngfKernelParity tools/pyxcheck
+ *   ./ngfKernelParity tests/oracles/pyxcheck
  *
  * Exit status 0 when every bound holds, 1 otherwise; every measured number is
  * printed whether it passes or not (rule T3: a passing bound leaves its number).
@@ -810,7 +810,7 @@ static void checkRefusals(void)
 
 int main(int argc, char **argv)
 {
-    const char *dir = (argc > 1) ? argv[1] : "tools/pyxcheck";
+    const char *dir = (argc > 1) ? argv[1] : "tests/oracles/pyxcheck";
     int i;
 
     printf("ngfKernelParity: NonGravForces C kernel %s against the frozen mirror in %s\n",

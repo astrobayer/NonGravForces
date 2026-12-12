@@ -7,7 +7,7 @@ function info = setup_NonGravForces(options)
 %
 %   THE SETUP OF EVERY ASTROBAYER TOOLBOX (2.0.0; docs/DATA_POOL.md section 5, ci-admin
 %   docs/SETUP_TEST_DATA.md). It replaces setupNonGravForces. In this order it
-%     1. puts the toolbox root, tools/, demos/ and tutorials/ on the MATLAB path (not tests/:
+%     1. puts the toolbox root, tools/, examples/ and tutorials/ on the MATLAB path (not tests/:
 %        runTest_NonGravForces adds that for its run);
 %     2. CHECKS the dependencies (NonGravForces.dependencyReport): referenceSystem and
 %        gracefoReading are required, and a required one that is absent or below its minimum is
@@ -39,7 +39,7 @@ function info = setup_NonGravForces(options)
 %   Verbose    1x1   logical  -      Print the dependency table, each MEX build, the MEX state and the
 %                                    data catalogue (default true). false prints nothing.
 %   Save       1x1   logical  -      true (default): savepath after the path is set and build the Help
-%                                    browser's search database in doc/html. false writes nothing that
+%                                    browser's search database in html. false writes nothing that
 %                                    outlives the session (CI and the tests pass false).
 %   Build      1x1   string   -      "auto" (default) builds every MEX target that is not built or is
 %                                    stale and whose sources are found; "always" rebuilds them all;
@@ -84,7 +84,7 @@ function info = setup_NonGravForces(options)
 %
 % REFERENCES
 %   docs/DATA_POOL.md (the data convention, sections 1-6); ci-admin docs/SETUP_TEST_DATA.md;
-%   THIRD-PARTY-NOTICES.md; HANDOVER Part I (2026-12-11).
+%   THIRD_PARTY_NOTICES.md; HANDOVER Part I (2026-12-11).
 %
 % EXAMPLE
 %   info = setup_NonGravForces('Save', false, 'Build', "never", 'Verbose', false);
@@ -111,7 +111,7 @@ if strlength(pool) > 0
     end
 end
 pathBefore = path;
-addpath(root, fullfile(root,'tools'), fullfile(root,'demos'), fullfile(root,'tutorials'));
+addpath(root, fullfile(root,'tools'), fullfile(root,'examples'), fullfile(root,'examples','tutorials'));
 info.root    = root;
 info.version = NonGravForces.toolboxVersion("char");
 info.dataPool = pool;
@@ -133,9 +133,9 @@ if options.Save
         warning('NonGravForces:setup_NonGravForces:depSavepath', '%s', "savepath could not write pathdef.m: the path holds for this " + ...
             "session only -> run MATLAB with write access to pathdef.m, or call setup_NonGravForces in startup.m");
     end
-    % The Help browser's search database is a file written into doc/html: built only with 'Save'.
+    % The Help browser's search database is a file written into html: built only with 'Save'.
     try
-        builddocsearchdb(fullfile(root,'doc','html'));
+        builddocsearchdb(fullfile(root,'html'));
     catch
         % optional; the pages are readable without it
     end

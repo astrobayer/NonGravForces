@@ -8,10 +8,10 @@
 # through the transient thermal model; ~2 h). "transcript" runs tools/userGuideTranscript.m (the user
 # guide's Steps 1-8 on the committed excerpt, minutes) for the guide's transcript. "daydiag" runs
 # tools/dayDiagnosis.m (GRACE-D 2020-01-22 hour by hour against D 01-23 and C 01-22, minutes).
-# "tutorials" RECORDS the first-time tutorials (tutorials/ngfTutorial*.m; input names, empty = all):
-# tools/runTutorials.m writes doc/src/tutorials/<name>/run.json and each cell's figures (the user guide's
+# "tutorials" RECORDS the first-time tutorials (examples/tutorials/ngfTutorial*.m; input names, empty = all):
+# tools/runTutorials.m writes docs/src/tutorials/<name>/run.json and each cell's figures (the user guide's
 # tutorials chapter is built from them by tools/makeTutorialsTex.py, which refuses a record whose code
-# differs from the script), tools/publishTutorials.m the Help-browser pages doc/html/tutorials/. That
+# differs from the script), tools/publishTutorials.m the Help-browser pages html/tutorials/. That
 # record IS committed, by the job "commit" on GitHub's machine (fetch-data.yml, which did the same for excerpts, is gone with 1.0.0):
 # the sessions that write this toolbox have no MATLAB and cannot reach the artefact storage. A push made
 # with GITHUB_TOKEN starts no CI on its commit (CLAUDE.md section 7): push once more by hand afterwards.
@@ -57,7 +57,7 @@ jobs:
       # The artefact only for "tutorials" (the record the job "commit-tutorials" commits); the name
       # also names the local job's concurrency group, so two different measurements queue.
       artifact-name: ${{ inputs.what == 'tutorials' && 'tutorial-record' || format('release-{0}-{1}', inputs.what, inputs.preset) }}
-      artifacts: ${{ inputs.what == 'tutorials' && 'NonGravForces/doc/*/tutorials' || '' }}
+      artifacts: ${{ inputs.what == 'tutorials' && 'NonGravForces/**/tutorials/' || '' }}
       siblings: >-
         [{"repository": "astrobayer/referenceSystem", "ref": "", "path": "referenceSystem"},
          {"repository": "astrobayer/gracefoReading", "ref": "", "path": "gracefoReading"},
@@ -133,7 +133,7 @@ jobs:
                 end
                 names = strip(string(getenv("TUTORIAL_NAMES")));
                 if strlength(names) == 0
-                    d = dir(fullfile(pwd, "tutorials", "ngfTutorial*.m")); names = sort(string(erase({d.name}, ".m")));
+                    d = dir(fullfile(pwd, "examples", "tutorials", "ngfTutorial*.m")); names = sort(string(erase({d.name}, ".m")));
                 else
                     names = split(names, " ")';
                 end
@@ -178,17 +178,18 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.ref_name }}
-      # The artefact's root is doc/ (the common ancestor of its two paths).
+      # The artefact's root is the repository root (the common ancestor of docs/src/tutorials,
+      # html/tutorials and examples/tutorials, whose scripts come back unchanged).
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: tutorial-record
-          path: doc
+          path: .
       - name: Rebuild the tutorials chapter and commit the record to this branch
         run: |
           python3 tools/makeTutorialsTex.py --allow-missing
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A doc/src/tutorials doc/html/tutorials
+          git add -A docs/src/tutorials html/tutorials
           git status --short
           if git diff --cached --quiet; then
             echo "the recorded tutorials equal the committed ones"

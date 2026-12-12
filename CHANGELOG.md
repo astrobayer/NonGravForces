@@ -4,6 +4,20 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 2.0.1 (2026-12-12, PATCH)
+
+The file layout every astrobayer toolbox shares (ci-admin `docs/REPO_LAYOUT.md`). No function, option
+or error identifier changes.
+
+- `doc/html` is `html` (`info.xml`), `doc/src` is `docs/src`, `doc/functionlist.csv` is
+  `docs/functionlist.csv`.
+- `demos/` is `examples/`, `tutorials/` is `examples/tutorials/` (both on the path after the setup).
+- The Python oracles `tools/pyxcheck` are in `tests/oracles/pyxcheck`; `auditPackage.py` is in `tools/`.
+- `THIRD-PARTY-NOTICES.md` is `THIRD_PARTY_NOTICES.md`.
+- `NonGravForces.buildMex` finds odeSuite's `gj_native.h` in both odeSuite layouts: `mex/` beside
+  `+gjToolbox` (odeSuite 0.14.2, the same layout change) and `csrc/` (up to 0.14.1).
+- The README opens with Install, Tests, Data, Layout, Documentation and Licence.
+
 ## 2.0.0 (2026-12-11, MAJOR)
 
 One setup, one test entry point, absolute paths: the convention every astrobayer toolbox follows

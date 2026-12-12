@@ -2,7 +2,7 @@ classdef tNgfKernel < NgfTestCase
 %TNGFKERNEL Tests of the LP-5 kernel units: gsiCoefficients, accommodation, dragPanelForce, radiationPanelForce, thermalRecoil, assemble, bodyTorques.
 %
 %   Oracles (none built here): the pure-Python kinetic-theory integration
-%   tools/pyxcheck/sentman_check.py (Simpson quadrature of the momentum flux
+%   tests/oracles/pyxcheck/sentman_check.py (Simpson quadrature of the momentum flux
 %   of a drifting Maxwellian, no erf/exp closed form), the hyperthermal and
 %   static-gas limits in closed form, Doornbos' (2011) published drag and lift
 %   forms as the projections of the normal/tangential pair, the Lambert sphere
@@ -24,7 +24,7 @@ classdef tNgfKernel < NgfTestCase
             tc.mm = NonGravForces.geom.graceFO("C");
             o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]));
             tc.cube = NonGravForces.geom.boxWing([1 1 1], o, 'Name', "cube");
-            tc.oracle = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'sentman_oracle.csv'));
+            tc.oracle = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'sentman_oracle.csv'));
             tc.c = NonGravForces.const();
         end
     end
@@ -415,14 +415,14 @@ classdef tNgfKernel < NgfTestCase
             tc.verifyGreaterThan(abs(wrong - o.Ctau(i)) / o.Ctau(i), 0.05, 'the D1 regression must be distinguishable from the correct value');
         end
         function accommodationReference(tc)
-            % Oracle: tools/pyxcheck/accommodation_check.py, a standard-library evaluation of BOTH published Pilinski fits
+            % Oracle: tests/oracles/pyxcheck/accommodation_check.py, a standard-library evaluation of BOTH published Pilinski fits
             % (2010 paper eq. 8, K = 7.50e-17 m^3/K; 2011 thesis eq. 7.1, K = 4.98e-17) and of Paul et al. (2022) eqs. 10-13,
             % written from the source texts by an agent that did not open this toolbox (T9), over 12 thermosphere cases from
             % 1e12 to 1e17 m^-3 of atomic oxygen and both substrate masses in circulation. Ar and anomalous O are in the
             % inputs and must not enter the mean mass.
             % Bound: the same closed forms in two languages, rounding only; the oracle's mass conversion through N_A u
             % (0.99999999965e-3 kg/mol) is the same as this toolbox's, so 1e-13 relative covers every column.
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'accommodation_oracle.csv'));
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'accommodation_oracle.csv'));
             sp = [T.He T.O T.N2 T.O2 T.Ar T.H T.N T.Oanom]';
             worst = 0; worstS0 = 0; worstTh = 0;
             for i = 1:height(T)
@@ -470,7 +470,7 @@ classdef tNgfKernel < NgfTestCase
             % the ngfkernel mirror, Sentman's incident closed forms -- is this project's own reading,
             % so a shared misreading would survive all of them. Walker, Mehta & Koller (2014, JSR
             % 51(5) 1522, eq. 12) print a closed-form drag coefficient for a flat plate under diffuse
-            % reflection with incomplete accommodation; tools/pyxcheck/dria_plate_check.py evaluates it.
+            % reflection with incomplete accommodation; tests/oracles/pyxcheck/dria_plate_check.py evaluates it.
             %
             % AT alpha = 1 IT IS AN IDENTITY. Their sqrt(T_kr/T_inf)/s and this toolbox's
             % Doornbos-form v_re/v_in are sqrt((2/3)(1-a) + 2 a k T_s/(m U^2)) and
@@ -478,7 +478,7 @@ classdef tNgfKernel < NgfTestCase
             % treatment of the unaccommodated fraction below it. So the a = 1 rows are asserted to
             % rounding and the rest are MEASURED and recorded -- a modelling difference is not an error
             % and must not be bounded as if it were one.
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'dria_plate_oracle.csv'));
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'dria_plate_oracle.csv'));
             worstOne = 0; worstBelow = 0;
             for i = 1:height(T)
                 % theta = 0 is normal incidence, where the tangential coefficient vanishes and the

@@ -19,7 +19,7 @@ function R = regressionBaseline(options)
 %   IT LIVES IN tools/, LIKE benchmark.m, and for the same reasons: a month in
 %   the standard preset takes about 1.5 h on the owner's host (measured
 %   2026-10-16: 86 s per satellite-day), which no CI job allows, and the
-%   result is a property of a release, not of a commit. auditPackage.py makes
+%   result is a property of a release, not of a commit. tools/auditPackage.py makes
 %   it unavoidable all the same: it refuses a tree whose toolbox version is not
 %   the one the reference file records, so a version bump without a baseline
 %   run cannot pass the audit.
