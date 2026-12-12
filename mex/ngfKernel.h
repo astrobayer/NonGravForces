@@ -17,7 +17,7 @@
   *   the +NonGravForces/+kernel units so that the two agree to rounding, and the
  *   agreement is asserted, not assumed -- see mex/test/ngfKernelParity.c, which
  *   runs the same frozen fixtures the MATLAB kernel is checked against
- *   (tools/pyxcheck/mirror_*.csv, WP-33).
+ *   (tests/oracles/pyxcheck/mirror_*.csv, WP-33).
  *
  *   It computes NO environment: no density, no radiation source list, no
  *   attitude, no self-shadowing, no panel temperature. Those are env/geom and

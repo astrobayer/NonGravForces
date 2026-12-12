@@ -1,7 +1,7 @@
 classdef tNgfGeometry < NgfTestCase
 %TNGFGEOMETRY Tests of the LP-4 geom units: boxWing, selfShadow, thermalState, AttitudeProvider, checkAttitudeSense.
 %
-%   Oracles (none built here): the pure-Python ray cast tools/pyxcheck/selfshadow_check.py
+%   Oracles (none built here): the pure-Python ray cast tests/oracles/pyxcheck/selfshadow_check.py
 %   on the GRACE-FO polygons (160 x 160 samples), an analytic two-plate occlusion, the real
 %   2020-01-01 GRACE-C attitude and state (data/samples), Wöske (2019) eq. 5.17/5.18 in
 %   closed form (energy balance, linearised exponential relaxation), and
@@ -18,7 +18,7 @@ classdef tNgfGeometry < NgfTestCase
         function setup(tc)
             tc.root = fileparts(fileparts(mfilename('fullpath')));
             tc.mm = NonGravForces.geom.graceFO("C");
-            tc.oracle = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'selfshadow_oracle.csv'), 'VariableNamingRule', 'preserve');
+            tc.oracle = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'selfshadow_oracle.csv'), 'VariableNamingRule', 'preserve');
             tc.au = NonGravForces.const().au;
         end
     end
@@ -42,7 +42,7 @@ classdef tNgfGeometry < NgfTestCase
             two = NonGravForces.geom.MacroModel(pl, 'Name', name);
         end
         function mm = tpmcWall(~)
-            % The geometry of tools/pyxcheck/tpmc_check.py: a 1e-4 m target plate at the origin facing +z, and a two-sided
+            % The geometry of tests/oracles/pyxcheck/tpmc_check.py: a 1e-4 m target plate at the origin facing +z, and a two-sided
             % wall in the plane x = 0.5 spanning y in [-2, 2], z in [0, 0.5].
             h = 0.5e-4;
             pl = repmat(struct('name',"",'kind',"plate",'area_m2',1,'normal',[0;0;1],'centroid_m',[0;0;0],'absVis',0.3,'specVis',0.3,'diffVis',0.4, ...
@@ -301,7 +301,7 @@ classdef tNgfGeometry < NgfTestCase
     end
     methods (Test, TestTags = {'reference'})
         function flowShadowReference(tc)
-            % Oracle: tools/pyxcheck/tpmc_check.py, a standard-library test-particle Monte Carlo of the incident number,
+            % Oracle: tests/oracles/pyxcheck/tpmc_check.py, a standard-library test-particle Monte Carlo of the incident number,
             % normal-momentum and tangential-momentum fluxes on a tiny plate screened by a wall, written from a physics
             % statement by an agent that did not open this toolbox (T9). The model is the flow ratios times Sentman's
             % incident closed forms. Measured 2026-09-15 at quadrature [96 128] with an exact ray cast: worst |z| = 2.58
@@ -310,7 +310,7 @@ classdef tNgfGeometry < NgfTestCase
             % to 20 standard errors and converged as the nodes were refined, so the fine quadrature is what isolates the
             % physics from the discretisation. Bound |z| <= 4. Where the Monte Carlo saw too few unoccluded molecules to
             % measure a value, the model must lie below the oracle's detection bound instead.
-            tp = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'tpmc_oracle.csv'));
+            tp = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'tpmc_oracle.csv'));
             mm = tc.tpmcWall(); U = 7500; worst = 0;
             for i = 1:height(tp)
                 vh = [tp.vhat_x(i); tp.vhat_y(i); tp.vhat_z(i)];

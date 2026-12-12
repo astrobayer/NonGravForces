@@ -8,7 +8,7 @@ classdef tNgfIo < NgfTestCase
 %   the raw file text (parsed here with regexp, not with gracefoReading), the
 %   IAU 1982 GMST polynomial, the IERS leap-second count and JPL D-56935.
 %   importCERES: the CERES EBAF 4.2.1 excerpt in data/ceres (December 2019 and
-%   January 2020, values unchanged) against tools/pyxcheck/ceres_check.py, a
+%   January 2020, values unchanged) against tests/oracles/pyxcheck/ceres_check.py, a
 %   standard-library netCDF-3 reader written from the format specification.
 %   Every bound carries the number it was measured at on 2026-09-06.
 %
@@ -36,7 +36,7 @@ classdef tNgfIo < NgfTestCase
                 'rsut', fullfile(root, 'data', 'ceres', 'rsut_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc'), ...
                 'rlut', fullfile(root, 'data', 'ceres', 'rlut_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc'), ...
                 'rsdt', fullfile(root, 'data', 'ceres', 'rsdt_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc'), ...
-                'ceresCells', fullfile(root, 'tools', 'pyxcheck', 'ceres_cells.csv'), ...
+                'ceresCells', fullfile(root, 'tests', 'oracles', 'pyxcheck', 'ceres_cells.csv'), ...
                 'sw', fullfile(W, 'SW-All_2019-09_2020-03.csv'), ...
                 'solfsmy', fullfile(W, 'SOLFSMY_2019-09_2020-03.TXT'), 'dtc', fullfile(W, 'DTCFILE_2019-09_2020-03.TXT'), ...
                 'eop', fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'), ...
@@ -267,7 +267,7 @@ classdef tNgfIo < NgfTestCase
     % ===================================================================== reference
     methods (Test, TestTags = {'reference'})
         function importCERESReference(tc)
-            % Oracle: tools/pyxcheck/ceres_check.py reads the same netCDF-3 files with its own parser (T9). Cell values
+            % Oracle: tests/oracles/pyxcheck/ceres_check.py reads the same netCDF-3 files with its own parser (T9). Cell values
             % at eight cells per field and month, chosen at the corners, the equator, both hemispheres and the longitude
             % seam, pin the axis order and orientation: they must agree BITWISE (one float, printed with 17 digits).
             % The area-weighted global means are the whole grid in one number each.

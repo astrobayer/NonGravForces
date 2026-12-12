@@ -24,7 +24,7 @@ classdef tNgfTools < NgfTestCase
 %   suffered: a collaborator's signature moved and nobody noticed.
 %
 %   'Write' IS FALSE, and that is load-bearing rather than tidy: with it true the
-%   gate would overwrite tools/benchmark_reference.csv, which auditPackage.py
+%   gate would overwrite tools/benchmark_reference.csv, which tools/auditPackage.py
 %   check 13 treats as the authority for every per-epoch figure in the
 %   repository. A test run must not restate the fact it is supposed to protect.
 %

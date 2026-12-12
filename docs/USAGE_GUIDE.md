@@ -3,8 +3,8 @@
 A practical guide for version 1.1.0: what to set up, how a typical session goes, which choices matter,
 and how to keep runs fast. It complements three other documents:
 
-- **Tutorials** (`tutorials/ngfTutorial01..14`): one topic each, step by step, with recorded output.
-- **User guide** (`doc/src/NonGravForces_UserGuide.tex`): the reference manual.
+- **Tutorials** (`examples/tutorials/ngfTutorial01..14`): one topic each, step by step, with recorded output.
+- **User guide** (`docs/src/NonGravForces_UserGuide.tex`): the reference manual.
 - **Help text**: `help NonGravForces.Model` and the like. It states units, frames, accuracy and every error
   identifier.
 
@@ -326,7 +326,7 @@ Each unit's help lists every identifier it can raise under ERRORS.
 | Topic | Read |
 |---|---|
 | Every concept, step by step | tutorials 01–14 (`tutorials/`); their recorded output is in the user guide |
-| The physics and its accuracy | `doc/src/NonGravForces_Theory_and_Implementation.tex` |
+| The physics and its accuracy | `docs/src/NonGravForces_Theory_and_Implementation.tex` |
 | The data pool layout | `docs/DATA_POOL.md` |
 | What changed between versions | `CHANGELOG.md` |
 | Design decisions and open items | `HANDOVER.md` (Part I decisions, Part H obligations) |

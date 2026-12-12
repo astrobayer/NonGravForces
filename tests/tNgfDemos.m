@@ -1,9 +1,9 @@
 classdef tNgfDemos < NgfTestCase
-%TNGFDEMOS Every demo in demos/ runs to completion under the gate.
+%TNGFDEMOS Every demo in examples/ runs to completion under the gate.
 %
 %   WHY THIS EXISTS. A demo nobody executes rots exactly as a hand-written
 %   documentation page does, and this project watched that happen: until
-%   2026-09-09 doc/html/Sensors.html credited sensor.Electrostatic with a filter
+%   2026-09-09 html/Sensors.html credited sensor.Electrostatic with a filter
 %   the class deliberately does not build, because nothing regenerated it. The
 %   answer there was to generate the page; the answer here is to RUN the demo.
 %
@@ -23,7 +23,7 @@ classdef tNgfDemos < NgfTestCase
     methods (Static)
         function s = demoList()
             here = fileparts(mfilename('fullpath'));
-            d = dir(fullfile(fileparts(here), 'demos', 'demo*.m'));
+            d = dir(fullfile(fileparts(here), 'examples', 'demo*.m'));
             s = cellfun(@(n) n(1:end-2), {d.name}, 'UniformOutput', false);
         end
     end
@@ -32,7 +32,7 @@ classdef tNgfDemos < NgfTestCase
             % The fast stand-in of demoRuns (2026-12-10, CI_GUIDE D-27): the demo parses and every
             % NonGravForces.* name it writes exists; running it is the deep tier's.
             root = fileparts(fileparts(mfilename('fullpath')));
-            tc.verifyScriptParses(fullfile(root, 'demos', demo + ".m"));
+            tc.verifyScriptParses(fullfile(root, 'examples', demo + ".m"));
         end
     end
     methods (Test, TestTags = {'contract', 'deep'})
@@ -43,11 +43,11 @@ classdef tNgfDemos < NgfTestCase
             % demo that starts printing megabytes is a memory problem here rather than a wall of
             % text in the run log.
             root = fileparts(fileparts(mfilename('fullpath')));
-            tc.assertTrue(isfile(fullfile(root, 'demos', demo + ".m")), ...
+            tc.assertTrue(isfile(fullfile(root, 'examples', demo + ".m")), ...
                 'the demo list is built from the folder, so a missing file here means the folder changed mid-run');
             old = pwd;
             cleanup = onCleanup(@() cd(old));
-            cd(fullfile(root, 'demos'));
+            cd(fullfile(root, 'examples'));
             out = evalc(demo);
             tc.verifyGreaterThan(strlength(out), 0, ...
                 'a demo that prints nothing shows nothing; give it at least one line of result');

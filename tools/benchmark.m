@@ -34,7 +34,7 @@ function T = benchmark(options)
 %   tools/benchmark_last.txt is APPENDED and GITIGNORED: it accumulates every run
 %   on this machine, which is what a developer reads and what nobody wants in a
 %   diff. tools/benchmark_reference.csv is OVERWRITTEN and COMMITTED, and is the
-%   authority auditPackage.py check 13 compares every per-epoch figure in the
+%   authority tools/auditPackage.py check 13 compares every per-epoch figure in the
 %   repository against. The authority has to be the committed one: the ignored log
 %   does not exist in a fresh clone or on the CI audit job, and a check whose
 %   authority is absent everywhere but one laptop protects nothing.
@@ -297,7 +297,7 @@ end
 
 function localWriteReference(out, T, reps, unit)
 %LOCALWRITEREFERENCE The machine-readable authority: OVERWRITTEN, and COMMITTED.
-%   auditPackage.py check 13 compares every per-epoch figure quoted anywhere in the repository
+%   tools/auditPackage.py check 13 compares every per-epoch figure quoted anywhere in the repository
 %   against this file, so it has to travel with the source. The append-only log cannot serve:
 %   it is gitignored, so on a fresh checkout -- the CI audit job, or any new clone -- it does not
 %   exist, and a check whose authority is absent everywhere except the machine that wrote it
@@ -315,7 +315,7 @@ end
 closer = onCleanup(@() fclose(fid));
 fprintf(fid, '# NonGravForces per-epoch costs. WRITTEN BY tools/benchmark.m -- do not hand-edit.\n');
 fprintf(fid, '# The authority for every "<x> ms per epoch" figure quoted in this repository;\n');
-fprintf(fid, '# auditPackage.py check 13 compares each of them against the perEpoch_ms column.\n');
+fprintf(fid, '# tools/auditPackage.py check 13 compares each of them against the perEpoch_ms column.\n');
 fprintf(fid, '# generated %s  toolbox %s  MATLAB %s  median of %d\n', ...
     string(datetime('now', 'Format', 'uuuu-MM-dd HH:mm')), ...
     NonGravForces.toolboxVersion('string'), version('-release'), reps);

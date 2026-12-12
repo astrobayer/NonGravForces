@@ -1,5 +1,5 @@
 classdef tNgfStubs < NgfTestCase
-%TNGFSTUBS Every stub in doc/functionlist.csv raises NonGravForces:<name>:notImplemented.
+%TNGFSTUBS Every stub in docs/functionlist.csv raises NonGravForces:<name>:notImplemented.
 %
 %   This is the mechanism behind "fail loudly": a stub that resolved to
 %   something else, or a catalogue row without a file, is caught here.
@@ -10,7 +10,7 @@ classdef tNgfStubs < NgfTestCase
     methods (Static)
         function s = stubList()
             here = fileparts(mfilename('fullpath'));
-            fl = readtable(fullfile(fileparts(here), 'doc', 'functionlist.csv'), 'TextType', 'string');
+            fl = readtable(fullfile(fileparts(here), 'docs', 'functionlist.csv'), 'TextType', 'string');
             rows = fl(fl.status == "stub", :);
             s = cellfun(@(p, n) char(p + "." + n), num2cell(rows.package), num2cell(rows.name), 'UniformOutput', false);
         end

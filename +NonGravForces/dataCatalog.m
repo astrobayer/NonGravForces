@@ -55,7 +55,7 @@ function [T, report] = dataCatalog(options)
 %                                patterns), afterDownload (what to do with the files after the
 %                                download: "save as it is" everywhere but the NRLMSISE-00 clone),
 %                                licence ("open" | "academic" | "unstated" | "unreviewed"),
-%                                licenceText, notice (the THIRD-PARTY-NOTICES.md heading, "" for
+%                                licenceText, notice (the THIRD_PARTY_NOTICES.md heading, "" for
 %                                unreviewed), owner (the toolbox that documents the product), pin
 %                                (git commit or SHA-256 of the files, "" when none), probe
 %                                (";"-separated paths below the pool), first, last (datetime: the
@@ -77,7 +77,7 @@ function [T, report] = dataCatalog(options)
 %   An unknown name-value argument is refused by the arguments block.
 %
 % REFERENCES
-%   docs/DATA_POOL.md (the data-pool convention, sections 4-6); THIRD-PARTY-NOTICES.md.
+%   docs/DATA_POOL.md (the data-pool convention, sections 4-6); THIRD_PARTY_NOTICES.md.
 %
 % EXAMPLE
 %   T = NonGravForces.dataCatalog;

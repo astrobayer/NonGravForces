@@ -100,7 +100,7 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   relative at 490 km, the irradiances by up to 9.2e-5 (inverse square), below
 %   the 1e-3 uncertainty of tsi itself. The tile sum converges to the continuous cap
 %   integral as the grid is refined (measured against
-%   tools/pyxcheck/knocke_check.py: see tests/tNgfEnv.m for the numbers per
+%   tests/oracles/pyxcheck/knocke_check.py: see tests/tNgfEnv.m for the numbers per
 %   grid: about 1e-3 at [12 24], the standard tier, and 3e-4 at [24 48], the precise tier). The
 %   point source is a far-field model: at 490 km it differs from the tile sum
 %   by the finite-distance geometry (measured and recorded per run).

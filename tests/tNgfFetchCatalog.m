@@ -46,14 +46,14 @@ classdef tNgfFetchCatalog < NgfTestCase
             % the model sources sit in the pool's ModelSources/ (owner, 2026-11-30)
             tc.verifyEqual(T.id(T.group == "Model sources")', ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"]);
             tc.verifyEqual(T.folder(T.group == "Model sources")', "ModelSources/" + ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"] + "/");
-            % THE LICENCE CLASS IS WHAT THIRD-PARTY-NOTICES.md RECORDS: every named heading exists,
+            % THE LICENCE CLASS IS WHAT THIRD_PARTY_NOTICES.md RECORDS: every named heading exists,
             % and only "unreviewed" has none (a class without a record would be a declaration, R3).
             here = fileparts(mfilename('fullpath'));
-            notices = string(splitlines(fileread(fullfile(fileparts(here), 'THIRD-PARTY-NOTICES.md'))));
+            notices = string(splitlines(fileread(fullfile(fileparts(here), 'THIRD_PARTY_NOTICES.md'))));
             headings = strtrim(extractAfter(notices(startsWith(notices, "## ") | startsWith(notices, "### ")), " "));
             named = T.notice(T.notice ~= "");
             for k = 1:numel(named)
-                tc.verifyTrue(any(headings == named(k)), "THIRD-PARTY-NOTICES.md has no heading """ + named(k) + """");
+                tc.verifyTrue(any(headings == named(k)), "THIRD_PARTY_NOTICES.md has no heading """ + named(k) + """");
             end
             tc.verifyEqual(T.notice == "", T.licence == "unreviewed");
             % the selection options and outputs of 0.x are gone with the downloads

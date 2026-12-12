@@ -57,7 +57,7 @@ function [rho, species, T, info] = density(model, epoch, lla, sw, options)
 %                  copy of the subroutine blends towards the Met Office's whole-atmosphere
 %                  model and is no longer DTM2020 as published.
 %                  CNES LICENCE: academic, non-commercial use only; no modification, no
-%                  redistribution (THIRD-PARTY-NOTICES.md).
+%                  redistribution (THIRD_PARTY_NOTICES.md).
 %   JB2008 is not provided.
 %
 %   NaN POLICY: a NaN anywhere in lla or in the drivers raises numericNaN,

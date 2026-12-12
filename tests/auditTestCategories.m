@@ -3,7 +3,7 @@ function T = auditTestCategories(options)
 %
 %   T = auditTestCategories
 %
-%   A unit is a "done" or "partial" row of doc/functionlist.csv. A test method
+%   A unit is a "done" or "partial" row of docs/functionlist.csv. A test method
 %   covers a unit when that unit's name is the LONGEST catalogued name that the
 %   METHOD name begins with (case-insensitively), and the method carries a
 %   category tag. The class name plays no part.
@@ -34,7 +34,7 @@ end
 cats = ["contract","reference","precision","vectorization","robustness","metamorphic","speed"];
 here = fileparts(mfilename('fullpath'));
 root = fileparts(here);
-fl = readtable(fullfile(root, 'doc', 'functionlist.csv'), 'TextType', 'string');
+fl = readtable(fullfile(root, 'docs', 'functionlist.csv'), 'TextType', 'string');
 units = fl.name(fl.status ~= "stub" & fl.status ~= "interface" & fl.status ~= "deprecated");
 suite = matlab.unittest.TestSuite.fromFolder(here);
 names = string({suite.Name}); tags = {suite.Tags};

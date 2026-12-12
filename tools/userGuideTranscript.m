@@ -8,7 +8,7 @@ function userGuideTranscript()
 %   and nothing regenerated it. This tool runs the same calls as the guide's listings -- the standard
 %   preset as shipped, with the combined density scale from the committed Swarm and CLS excerpts -- and
 %   prints each step in the transcript's format. release-checks.yml runs it ("what: transcript"); the
-%   printed block is pasted into doc/src/NonGravForces_UserGuide.tex by hand, with the run it came from.
+%   printed block is pasted into docs/src/NonGravForces_UserGuide.tex by hand, with the run it came from.
 %
 %   Lives in tools/: a documentation instrument, not part of the scientific surface, not gated.
 %

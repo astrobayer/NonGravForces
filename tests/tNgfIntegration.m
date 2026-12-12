@@ -19,7 +19,7 @@ classdef tNgfIntegration < NgfTestCase
         function setup(tc)
             tc.root = fileparts(fileparts(mfilename('fullpath')));
             % exist() does not resolve package-qualified names; which() does, and it is what
-            % buildMex uses to find gjToolbox's csrc in the first place.
+            % buildMex uses to find gjToolbox's gj_native.h in the first place.
             tc.assertNotEmpty(which('gjToolbox.DynamicsSource'), ...
                 'gjToolbox is not on the path: run setup_odeSuite from the odeSuite checkout (the app layer serves its frozen interface)');
             rep = NonGravForces.buildMex('Check', true, 'Target', "rhs", 'DataPool', NgfTestCase.modelPool());

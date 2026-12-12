@@ -188,7 +188,7 @@ The authority for every row is `NonGravForces.dataCatalog` (columns `id`, `folde
 `owner`, `licence`; also `afterDownload`, which since 2026-12-01 says "save as it is" for every row but the git
 clone of NRLMSISE-00, the pins in `pin`, the files `[ok]` looks for in `probe`, and the
 published span in `first`/`last`); `tNgfDataPool/dataPoolDocReference` compares this table with it, row
-by row. Folders are below the pool. Licence classes are those `THIRD-PARTY-NOTICES.md` records (`open`,
+by row. Folders are below the pool. Licence classes are those `THIRD_PARTY_NOTICES.md` records (`open`,
 `academic`, `unstated`, `unreviewed`). `[ok]` means every probe of the row is there; for a dated product
 that is "at least one file", not every day or month.
 

@@ -5,7 +5,7 @@
 #   section 2), and toolboxVersion and every help block's provenance footer
 #   are checked against it. So nothing in this workflow decides a number:
 #   the bump happens INSIDE the pull request that earns it, where
-#   auditPackage.py verifies the agreement, and the action only asks whether
+#   tools/auditPackage.py verifies the agreement, and the action only asks whether
 #   a tag for the stated version exists yet.
 #
 #   A merge that does not touch Contents.m releases nothing and says so.

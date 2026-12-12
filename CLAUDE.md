@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) by Claude Opus 5.5. Toolbox version 2.0.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) by Claude Opus 5.5. Toolbox version 2.0.1.
 
 ---
 
@@ -49,10 +49,10 @@ L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, 
             dataCatalog, dataPool (optional helper), absolutePath, filePath, downloadData
 ```
 
-69 public units, catalogued in `doc/functionlist.csv` (the authority; CI checks
+69 public units, catalogued in `docs/functionlist.csv` (the authority; CI checks
 both directions against the files on disk, and this sentence's number against it
 — which it genuinely did not until 2026-09-16, when the sentence said 53 and the
-catalogue held 55; `auditPackage.py` check 5 now compares both this number and
+catalogue held 55; `tools/auditPackage.py` check 5 now compares both this number and
 this file's version stamp).
 
 ### Dependencies — called by qualified name, never copied, wrapped or aliased
@@ -128,7 +128,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
   A passing bound leaves its measured number in the run log: `tests/last_run.txt` on CI (tracked),
   `tests/last_run_local.txt` (git-ignored) on any other host since 2026-11-09.
   Assert ratios, not host-dependent absolutes. Tests assert identifiers, not
-  messages. **An oracle is independent code** (`tools/pyxcheck/*.py`, published
+  messages. **An oracle is independent code** (`tests/oracles/pyxcheck/*.py`, published
   tables, real data), never a copy of the unit under test.
 - **Only base MATLAB + Parallel Computing Toolbox.** No other toolboxes on
   default paths. No MATLAB Coder.
@@ -142,7 +142,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
 
 ```matlab
 pool = "E:\DATAPOOL";                                  % ABSOLUTE; nothing looks it up (2.0.0)
-cd('...\NonGravForces'); setup_NonGravForces('DataPool', pool)   % root, tools/, demos/, tutorials/; dependency check; MEX build
+cd('...\NonGravForces'); setup_NonGravForces('DataPool', pool)   % root, tools/, examples/, tutorials/; dependency check; MEX build
 % SETUP DOWNLOADS NOTHING: it prints the data catalogue, [ok]/[missing] per product, where from and the
 % folder below the pool. buildMex compiles the four model sources from <DataPool>/ModelSources/<id> as
 % downloaded: the tests need them there (NGF_* are no longer read).
@@ -163,7 +163,7 @@ Without the dependencies' unified setups (referenceSystem >= 9.0, gracefoReading
 timeSeriesPreparation >= 3.0, lsqvce >= 9.0) it refuses.
 
 **CI** (`.github/workflows/ci.yml`): job `audit` on `ubuntu-latest`
-(`auditPackage.py`, stdlib only: catalogue ↔ files, help template, `fail`
+(`tools/auditPackage.py`, stdlib only: catalogue ↔ files, help template, `fail`
 taxonomy, banned constructs) → job `matlab` on the **self-hosted Windows
 runner** (checks out `astrobayer/referenceSystem` and `astrobayer/gracefoReading`
 as siblings, MATLAB probe from `astrobayer/ci-actions/matlab-probe`, `codeIssues`
@@ -176,6 +176,27 @@ rule** — this file claimed it was until 2026-09-08. Changes arriving by PR is 
 here, not a guardrail. A second ruleset protects `~ALL` tags against deletion and
 non-fast-forward, which is what makes a tag genuinely immutable.
 Work goes on a branch → PR → green → merge → `git pull` on the host.
+
+---
+
+## 4a. Layout (2.0.1, the common layout of ci-admin `docs/REPO_LAYOUT.md`)
+
+```
++NonGravForces/       the code (the eight layers of section 2)
+setup_NonGravForces.m runTest_NonGravForces.m info.xml
+README.md  CHANGELOG.md  HANDOVER.md  CLAUDE.md  LICENSE  THIRD_PARTY_NOTICES.md
+docs/                 DATA_POOL.md, USAGE_GUIDE.md, functionlist.csv (the catalogue);
+                      src/ (theory and user-guide LaTeX, generated .tex, tutorial records)
+html/                 the Help pages (tools/buildDocs.py) and html/tutorials (published)
+tests/                the suite; oracles/pyxcheck (the independent Python oracles)
+examples/             the demos; tutorials/ (ngfTutorial01..14)
+tools/                auditPackage.py, buildDocs.py, makeTutorialsTex.py, the release tools
+mex/                  the C kernel, the gateways, test/ (runCChecks.sh)
+data/                 the committed excerpts
+```
+
+Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials/`,
+`tools/pyxcheck`, `auditPackage.py` at the root and `THIRD-PARTY-NOTICES.md`.
 
 ---
 
@@ -205,7 +226,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   the workers. ☑ local 487/487 (78.8 s on 16 workers), ☑ CI on A8 487/487, whole job **5:00** (8:45 before; suite 245 -> 126 s).
   Step 2 (the 85 tests tagged extended by time in 1.0.0) is its own PR. No version bump.
 - **2026-12-09, PR (CI on A8 only, ci-actions matlab-local v2.1.0; owner: as few GitHub-hosted minutes as possible):** the
-  hosted `audit` job (auditPackage.py, runCChecks.sh) runs first in the local job on A8 (input `script`, Git Bash, cc/gcc or
+  hosted `audit` job (tools/auditPackage.py, runCChecks.sh) runs first in the local job on A8 (input `script`, Git Bash, cc/gcc or
   MATLAB's MinGW); the `theory` job (pdflatex) runs only on a manual run with `tier=docs`. Every local workflow moves to v2.1.0.
   The required check is `local / MATLAB local` alone. No toolbox code, no version bump. The fast tier takes 7.4 min on A8,
   over the 5-min budget (D6): open.
@@ -371,7 +392,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 - **2026-11-12..15, PR #144 (review of 0.20.1 and the first-time tutorials, owner: "review correctness, robustness and
   validity, sync the documentation, tutorials as in lgdToolbox"):** four review lanes (HANDOVER: findings R1-R9, O-56..O-63;
   every documentation mismatch fixed except `tests/last_run.txt`, which CI's log refreshes). Fourteen tutorials
-  `tutorials/ngfTutorial01..14` (13 offline, 14 needs the data pool), recorded cell by cell on the runner
+  `examples/tutorials/ngfTutorial01..14` (13 offline, 14 needs the data pool), recorded cell by cell on the runner
   (`release-checks` what `tutorials`, `tools/runTutorials.m`; `tools/publishTutorials.m` for the Help browser), built
   into the user guide by `tools/makeTutorialsTex.py`, which refuses a record whose code differs from the script; audit
   check 15 refuses a stale or missing record or page, and one holding a home path (`tools/hostNeutral.m` writes
@@ -437,7 +458,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 - **2026-11-06, PR #136 (fetch catalogue, owner: the toolbox installer):** `NonGravForces.fetchCatalog` (65 units) owns the
   fetchable ids, the products' spans (measured: ITSG GRACE 2002-04-04..2017-06-29, GRACE-FO from 2018-06-01; Swarm from
-  2014-01), per-item sizes, the licence class THIRD-PARTY-NOTICES.md records, and the expansion of "a..b" / "all";
+  2014-01), per-item sizes, the licence class THIRD_PARTY_NOTICES.md records, and the expansion of "a..b" / "all";
   `setupNonGravForces` expands through it, takes `'Items'` (a selected id whose setting is "never" is refused) and tags
   every record with its id. 5 tests in `tests/tNgfFetchCatalog.m`; the metamorphic one compares the catalogue with
   setup's records per id (fault-injected). An empty `PoolDays` now fetches no reference-day observation
@@ -509,7 +530,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   agents, comment lines only (stale errors lists, missing info fields, wrong defaults, examples a standard Model would
   refuse; Options gained the template sections it lacked); (2) the theory document brought to 0.17+: the observed density
   scale (new section), DTM2020 as delivered, transient walls, the IMU attitude check, the workflow listing, and the false
-  claim that the MEX links rsApiRotation removed; (3) a GENERATED test catalogue (`doc/src/tests_generated.tex`, appendix
+  claim that the MEX links rsApiRotation removed; (3) a GENERATED test catalogue (`docs/src/tests_generated.tex`, appendix
   of the theory PDF): every test method, its category and credited unit, its comment, each recorded bound with its reason
   and the value of `tests/last_run.txt`; audit check 6 refuses a stale one; (4) `GettingStarted.html` rewritten, and
   `tools/userGuideTranscript.m` (release-checks `what: transcript`) regenerates the guide's transcript. The audit found
@@ -521,7 +542,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   EXIT 1-3 s later than the conical model, every day, all axes -- the real shadow is wider (atmosphere), not a time tag;
   solaarsCF fixes the entry but holds the shadow ~9 s too long after exit (suspect implementation, next to check).
   User guide transcript regenerated by `tools/userGuideTranscript.m` (release-checks run 41189157722, standard as shipped).
-- **2026-10-31, PR #127 (user guide):** `doc/src/NonGravForces_UserGuide.tex` follows the transient standard preset
+- **2026-10-31, PR #127 (user guide):** `docs/src/NonGravForces_UserGuide.tex` follows the transient standard preset
   (preset table, opt-in exceptions, native refusal, TRP paragraph; the Cost table is marked as predating the walls and is
   re-measured at the next release). PDF not rebuilt (O-38). Documentation only: gate stays 510.
 - **2026-10-31, PR #126: THE STANDARD PRESET IS TRANSIENT.** Heat-capacity fit (run 41140282748, 21 days of 2020-01):
@@ -565,7 +586,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   `geom.attitudeQuality` (SCA1B mean body rate over each 1 s interval from the rotation vector of R_k' R_k+1, each gyro's
   angle interpolated to the same epochs and differenced, rate_g = a.omega + b fitted, the residual as an exact
   projection; with 'Orbit' the attitude against the nominal frame; 1 and 2 cpr amplitudes). **Measured by the stdlib
-  oracle `tools/pyxcheck/attitude_quality_check.py`: on an Earth-pointing arc omega ~ (0, 1.10e-3, 0) rad/s is nearly
+  oracle `tests/oracles/pyxcheck/attitude_quality_check.py`: on an Earth-pointing arc omega ~ (0, 1.10e-3, 0) rad/s is nearly
   constant, so axis, scale and bias are NOT separable (minimum-norm parameters plus the condition number are
   reported); the residual is the result: 3.6-4.3e-7 rad/s RMS per gyro on 2020-01-01..03 against 9.0e-4 rad/s of rate.**
   64 units. 16 tests in the new `tests/tNgfAttitude.m`. Written without MATLAB, predicted gate 509 (493 + 16). First CI run 40978582699: 507/509 -- the oracle had not normalised
@@ -728,7 +749,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   operational DTM2020 (F10.7, Kp) through `mex/ngfDtm2020Shim.F90` + `mex/ngfDtm2020Gateway.c`, built by
   `buildMex` target `dtm2020` (gfortran `-fdefault-real-8`) from SWAMI MCM files `setupNonGravForces` fetches at a
   pinned commit and SHA-256 into `mex/dtm2020`. **CNES licence: academic, non-commercial use only, no modification,
-  no redistribution** (THIRD-PARTY-NOTICES.md). Drivers from the celestrak query's new `f107Last81`,
+  no redistribution** (THIRD_PARTY_NOTICES.md). Drivers from the celestrak query's new `f107Last81`,
   `kpDelayed3h`, `kpMean24h`; refused below 150 km and on the native path (O-52). Oracle: CNES's four benchmark
   cases. CI 40470246057: 457/459 -- the two red tests were OLDER contracts still asserting the 2026-09-15 refusal
   of dtm2020 (fixed); ☑ CI 40485043763: 459/459, predicted 459.
@@ -741,7 +762,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   **0.443** (per day 0.34-0.57), GROOPS 0.48 -- two independent references say the along-track drag is about TWICE
   too large. Median daily RMS x / y / z 6.36 / 2.84 / 3.60 nm/s^2; msis21 + constantCd 2.4 gives 3.86 nm/s^2 and
   still wants k_drag 0.61. The workflow runs on demand (`workflow_dispatch`, month and satellite) in ~22 min.
-  Decomposition (`tools/pyxcheck/gracefo_cda.py`): Sentman at alpha 0.85 is Cd 3.5-3.8 on the 0.955 m^2 frontal plate
+  Decomposition (`tests/oracles/pyxcheck/gracefo_cda.py`): Sentman at alpha 0.85 is Cd 3.5-3.8 on the 0.955 m^2 frontal plate
   (~30 % edge-on shear) against Huckfeldt's 2.4 -- 0.66-0.74 of the factor; the remaining ~0.6 is the MSIS density in
   solar minimum [SUPERSEDED by PR #111's DTM2020 month: the density is the whole factor]. With Huckfeldt's configuration the month reproduces their 3-5 nm/s^2: no implementation defect.
 - **2026-10-27, PR #109 (drag diagnosis, `tNgfModel/modelDragDiagnosis`):** the along-track difference to GROOPS is a
@@ -862,7 +883,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 
 - **379/379 GREEN on Tier A** (2026-09-17, LP-E complete, R2026a Update 4): `matlab -batch ciGate`
   over an isolated dependency root, predicted 379, 0 failed, 0 incomplete, 0 category shortfalls,
-  Code Analyzer clean on `+NonGravForces`, `auditPackage.py` clean (56 units, 56 catalogue rows,
+  Code Analyzer clean on `+NonGravForces`, `tools/auditPackage.py` clean (56 units, 56 catalogue rows,
   version 0.12.0). Rounds through the level: 374 (WP-E1, E3, E7), 379 (E2), 379 (E5, E6).
 - **LP-E closed five obligations and opened two.** O-16 (SESAM) closed by implementing it; O-41
   (the GROOPS licensing question) closed the day it opened, because the data is public and is
@@ -890,7 +911,7 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
 - **365/365 GREEN ON BOTH TIERS** (2026-09-16, LP-C complete, R2026a Update 4): on Tier A by
   `matlab -batch ciGate` over an isolated dependency root, and **on the CI runner** (run
   `35054822337`, both jobs, `GATE TRUE`). Predicted 365, 0 failed, 0 incomplete, 0 category shortfalls;
-  Code Analyzer clean on `+NonGravForces`, `auditPackage.py` clean (55 units, 55 catalogue rows,
+  Code Analyzer clean on `+NonGravForces`, `tools/auditPackage.py` clean (55 units, 55 catalogue rows,
   version 0.10.0), `mex/test/runCChecks.sh` clean (14 bounds). Earlier rounds of LP-C: 334
   (C1–C4, C7), 352 (C8, C10), 358 (C11). **`Model.rhs` is gone** and the integrator's entry point
   is `app.DynamicsSource`, whose native C evaluator agrees with `Model.accel` to 2.5e-14 relative
@@ -914,8 +935,8 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   `env.density` (exponential, msis00 through the MEX of the vendored Brodowski C in
   `mex/`, built by `NonGravForces.buildMex`), `eclipseFactor` (cylindrical, conical,
   lunar), `earthRadiance` (pointSource, knocke cap tiles), `radiationSources`;
-  pure-Python oracles in `tools/pyxcheck` (tests in `tests/tNgfEnv.m`); `eclipseFactor`
-  solaarsCF (Robertson 2015, coefficients in `tools/pyxcheck/solaars_cf_coefficients.csv`);
+  pure-Python oracles in `tests/oracles/pyxcheck` (tests in `tests/tNgfEnv.m`); `eclipseFactor`
+  solaarsCF (Robertson 2015, coefficients in `tests/oracles/pyxcheck/solaars_cf_coefficients.csv`);
   and the LP-4 geometry: `MacroModel` plate polygons and heat capacities, `graceFO` closed
   polygons, `boxWing`, `selfShadow` (ray cast + icosphere LUT), `AttitudeProvider` with
   `nominal`, `checkAttitudeSense`, `thermalState` (tests in `tests/tNgfGeometry.m`);
@@ -923,12 +944,12 @@ Work goes on a branch → PR → green → merge → `git pull` on the host.
   constantCd), `accommodation` (fixed), `dragPanelForce` (per species), `radiationPanelForce`,
   `thermalRecoil`, `assemble`, `bodyTorques`; `qc.residuals`, `detectImpulses`, `detectJumps`
   (PELT), `screen` (tests in `tests/tNgfKernel.m`, `tests/tNgfQcScreen.m`; oracles
-  `tools/pyxcheck/sentman_check.py`, `pelt_check.py`); and the LP-5x cross-validation tooling:
-  `tools/pyxcheck/ngfkernel/`, an independent standard-library Python mirror of the frozen
+  `tests/oracles/pyxcheck/sentman_check.py`, `pelt_check.py`); and the LP-5x cross-validation tooling:
+  `tests/oracles/pyxcheck/ngfkernel/`, an independent standard-library Python mirror of the frozen
   kernel with its parity driver and `tests/tNgfMirror.m` (WP-33; WP-34 needs GROOPS, O-19).
 - **No stubs left.** `io.importCERES` (WP-C8) and `env.magneticField` (WP-C10) were the last two;
   every catalogued unit is `done` except the `sensor.Sensor` interface row. The catalogue's
-  `status` column is the authority (`doc/functionlist.csv`), not this sentence.
+  `status` column is the authority (`docs/functionlist.csv`), not this sentence.
 - LP-6 added five of the `Model` evaluation methods (`accel`, `torque`, `series`, `partials`,
   `budget`), `env.wind` (co-rotation) and `kernel.partials` (analytic derivatives). A sixth,
   `rhs`, existed from LP-6 to LP-C and is **removed**: the integrator's entry point is
@@ -1011,15 +1032,15 @@ The Coriolis phase is driven by the ATOM velocity relative to the instrument (`d
 `sensor.DragFree` (WP-29) closes the level: the residual a loop FAILS to remove, as a cascade of
 bilinear high-pass sections with actuator saturation and a masked start-up transient.
 
-**LP-7 IS COMPLETE; LP-R is open** — the C2 toolbox scan (`auditPackage.py` check 9) is delivered:
+**LP-7 IS COMPLETE; LP-R is open** — the C2 toolbox scan (`tools/auditPackage.py` check 9) is delivered:
 no call into Signal Processing, Statistics, Optimization, Curve Fitting, Symbolic, Aerospace or
 Mapping, in code **or help text**, since an example that needs a forbidden product misleads the
 reader who copies it. A name the file assigns to is treated as a variable, not a call.
-**`tools/buildDocs.py` now generates every `doc/html` page and `helptoc.xml`**, each fact from its
+**`tools/buildDocs.py` now generates every `html` page and `helptoc.xml`**, each fact from its
 own authority, and the audit refuses a stale one by CONTENT. O-11 is closed. It had already
 failed: `Sensors.html` credited `Electrostatic` with a CRN filter the class deliberately does not
 build, and called all three sensors future work months after two shipped.
-**`demos/` is delivered and the gate RUNS every demo** (`tests/tNgfDemos.m`, discovered from the
+**`examples/` is delivered and the gate RUNS every demo** (`tests/tNgfDemos.m`, discovered from the
 folder): a demo nobody executes rots the same way that page did. Completion is asserted, not the
 numbers — those are already bounded by the tests of the units the demo calls.
 `tools/benchmark.m` regenerates the per-epoch costs (including O-29's 88 ms, which had been
@@ -1100,7 +1121,7 @@ repository had written down about them.
 
 **LP-5x cross-validation** (owner rulings of 2026-08-27):
 - WP-33: standard-library mirror of the **kernel layer only** under
-  `tools/pyxcheck/ngfkernel/`, written from the equations (not transcribed from
+  `tests/oracles/pyxcheck/ngfkernel/`, written from the equations (not transcribed from
   the MATLAB), **frozen once LP-5 is GREEN** as a regression oracle.
 - WP-34: GROOPS as a **black box** (GPLv3 — no source transcribed in any
   language). `SimulateAccelerometer` output for the real day is frozen as CSV
@@ -1116,7 +1137,7 @@ Housekeeping: **both halves of this paragraph are stale and kept as a warning.**
 carried `LICENSE` (MIT) since 2026-09-09, and NRLMSISE-00 is no longer vendored at all (O-34
 closed the same day) — `setupNonGravForces` clones it at a pinned commit. Every third-party model
 this toolbox uses is now fetched, never redistributed, and each is recorded in
-`THIRD-PARTY-NOTICES.md`. Corrected 2026-09-16 (LP-C WP-C12); it had been wrong for a week because
+`THIRD_PARTY_NOTICES.md`. Corrected 2026-09-16 (LP-C WP-C12); it had been wrong for a week because
 nothing compares this file with the repository.
 
 **Version rule (owner's ruling, 2026-09-21 — supersedes the local rule of
@@ -1129,9 +1150,9 @@ HANDOVER amendment) is dead; 0.12.0 is not renumbered, and the meaning
 changes at the next bump. The repository's one DELIBERATE, argued deviation from
 `VERSIONING.md`, the `gracefoReading >= 1.0.1` PATCH minimum of O-12/O-25, ended on
 2026-10-26 when the minimum rose to 1.1 (O-19).
-`auditPackage.py` compares every copy
-(Contents.m, README, doc/html footers) and checks `FunctionList.html` against
-`tools/buildDocs.py`, which regenerates every page of `doc/html` and `helptoc.xml`; run both before every push.
+`tools/auditPackage.py` compares every copy
+(Contents.m, README, html footers) and checks `FunctionList.html` against
+`tools/buildDocs.py`, which regenerates every page of `html` and `helptoc.xml`; run both before every push.
 
 ---
 
@@ -1209,7 +1230,7 @@ Every one of these was an actual defect found in a predecessor or a dependency.
 - **A BLAS matrix product sums in a batch-size-dependent order**; use column-wise sums
   where a vectorisation test must be bitwise.
 - **The owner's host has Signal Processing and Statistics; the CI runner does not.** Anything
-  from them (`corr`, `filtfilt`, `prctile`, ...) passes locally and fails on CI. `auditPackage.py`
+  from them (`corr`, `filtfilt`, `prctile`, ...) passes locally and fails on CI. `tools/auditPackage.py`
   scans for them since 2026-09-08; base MATLAB and the PCT only (HANDOVER D.7 C2).
 - **`max`, `min` and `sum` omit NaN by default**, so a test bound can read 0 while the unit
   returned NaN. `NgfTestCase.verifyBoundAndRecord` now refuses a non-finite measurement; that
@@ -1221,7 +1242,7 @@ Every one of these was an actual defect found in a predecessor or a dependency.
   derives Cp (normal) and Ctau (tangential) from the momentum integrals and asserts both
   projections. Three independent derivations reached the same conclusion in LP-5x. The limit
   that settles it: edge-on, Cp = 1/(2s^2) and Ctau = l/(s*sqrt(pi)). The theory document §2.3
-  mislabelled them until 0.10.0; `doc/src/*.tex` is corrected and **the committed PDF is not
+  mislabelled them until 0.10.0; `docs/src/*.tex` is corrected and **the committed PDF is not
   rebuilt** — no LaTeX on the host (O-38).
 - **The speed ratio is per SPECIES, not from a mean molar mass**: the mean-mass form is
   harmless on a ram face, -24 % at 100 deg incidence and collapses at 135 deg (measured 2026-09-07).
@@ -1382,7 +1403,7 @@ Every one of these was an actual defect found in a predecessor or a dependency.
   it. This happened twice on 2026-09-18, once after #54 merged and once after #55. Recovery is
   cheap (branch from HEAD, push, open a new PR, delete the recreated one) but only if it is noticed,
   and the failure mode is indistinguishable from success in every check except the run list.
-- **RE-RUN `auditPackage.py` AFTER THE GATE, NOT BEFORE IT.** The gate writes `tests/last_run.txt` (on CI;
+- **RE-RUN `tools/auditPackage.py` AFTER THE GATE, NOT BEFORE IT.** The gate writes `tests/last_run.txt` (on CI;
   a local gate writes `tests/last_run_local.txt` since 2026-11-09, and the committed file comes from CI's log)
   and check 11 compares `README.md`'s quoted test count against it, so an audit run before the gate
   is an audit of the previous run's numbers. On 2026-09-18 that reddened CI on a branch whose local
@@ -1406,7 +1427,7 @@ Every one of these was an actual defect found in a predecessor or a dependency.
   0.16.0's 11.9 / 0.440 were the owner's host), because one call pays most of its cost as setup before any
   per-epoch work (fast: 14.8 ms and 0.242). A day at 1 Hz through `Model.series` was 1 min 16 s on 2026-09-18 -- a figure
   `tools/benchmark.m` does NOT produce, so nothing regenerates it. The authority is `tools/benchmark_reference.csv`,
-  which `tools/benchmark.m` writes and `auditPackage.py` check 13 compares every quoted figure
+  which `tools/benchmark.m` writes and `tools/auditPackage.py` check 13 compares every quoted figure
   against; `tools/benchmark_last.txt` is the gitignored host log and is NOT the authority, because a
   check whose authority is absent in a fresh clone protects nothing.
 - **An OPEN obligation row is a standing instruction to repeat what it says.** O-29 was discharged by
@@ -1421,5 +1442,5 @@ Every one of these was an actual defect found in a predecessor or a dependency.
   benchmark still stamped 0.22.0, and the measurements reached `main` one PR later (#157), outside the
   tag, which a protected tag cannot take back. Dispatch `release-checks.yml` (`what` baseline-compare and
   benchmark) ON THE VERSION-BUMP BRANCH (`gh workflow run release-checks.yml --ref <branch>`), commit
-  the two files from its log to that same PR, and merge only when `auditPackage.py` is clean with 0
+  the two files from its log to that same PR, and merge only when `tools/auditPackage.py` is clean with 0
   warnings. The audit's D7 warnings do not stop a merge; that is exactly why they must be read first.

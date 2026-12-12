@@ -77,7 +77,7 @@ classdef Options
 % PROPERTIES (read-only after construction; change through set())
 %   preset      string    "fast" | "standard" | "precise"
 %   drag        struct    .density  "exponential" | "msis00" | "msis21" | "dtm2020" (CNES licence:
-%                                   academic, non-commercial use only; THIRD-PARTY-NOTICES.md)
+%                                   academic, non-commercial use only; THIRD_PARTY_NOTICES.md)
 %                         .wind     "none" | "corotation" | "hwm14"
 %                         .gsi      "constantCd" | "sentman" | "maxwell"
 %                         .accommodation "fixed" | "pilinski2010" | "pilinski2011" | "walker2014" | "sesam"

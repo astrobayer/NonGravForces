@@ -4,5 +4,5 @@
   <name>NonGravForces</name>
   <type>toolbox</type>
   <icon></icon>
-  <help_location>doc/html</help_location>
+  <help_location>html</help_location>
 </productinfo>

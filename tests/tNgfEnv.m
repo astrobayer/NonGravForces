@@ -7,8 +7,8 @@ classdef tNgfEnv < NgfTestCase
 %   cannot silently invalidate it); NRL's msis2.1_test_in.txt and
 %   msis2.1_test_ref_dp.txt (200 cases, read from the NRLMSIS 2.1 package the
 %   msis21 MEX was built from, for the same reason);
-%   tools/pyxcheck/eclipse_check.py (pure-Python disc-overlap integration);
-%   tools/pyxcheck/knocke_check.py (pure-Python 0.25 deg cap integration and an
+%   tests/oracles/pyxcheck/eclipse_check.py (pure-Python disc-overlap integration);
+%   tests/oracles/pyxcheck/knocke_check.py (pure-Python 0.25 deg cap integration and an
 %   independent restatement of Knocke's Table 1); the real 2020-01-01 GRACE-C
 %   state from data/samples. Every bound carries the number measured on
 %   2026-09-07.
@@ -38,7 +38,7 @@ classdef tNgfEnv < NgfTestCase
             docPath = fullfile(r00.sourceDir, 'DOCUMENTATION');
             tc.assertTrue(isfile(docPath), ...
                 sprintf(['the NRLMSISE-00 source is not at %s. It is not redistributed with this ' ...
-                         'toolbox (THIRD-PARTY-NOTICES.md): place it in <pool>/ModelSources/nrlmsise00 ' ...
+                         'toolbox (THIRD_PARTY_NOTICES.md): place it in <pool>/ModelSources/nrlmsise00 ' ...
                          'as setup_NonGravForces prints.'], docPath));
             L = splitlines(string(fileread(docPath)));
             rows = L(~cellfun(@isempty, regexp(L, '^\d\.\d{6}E[+-]\d{2} ', 'once')));
@@ -50,8 +50,8 @@ classdef tNgfEnv < NgfTestCase
             in.doy(2) = 81; in.sec(3) = 75000; in.alt_km(3) = 1000; in.alt_km(4) = 100; in.alt_km(11) = 0; in.alt_km(12) = 10; in.alt_km(13) = 30;
             in.alt_km(14) = 50; in.alt_km(15) = 70; in.alt_km(17) = 100; in.lat(5) = 0; in.lon(6) = 0; in.lst(7) = 4; in.f107a(8) = 70; in.f107(9) = 180; in.ap(10) = 40;
             tc.msisInput = in;
-            tc.eclipse = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'eclipse_oracle.csv'), 'VariableNamingRule', 'preserve');
-            tc.knocke  = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_oracle.csv'), 'VariableNamingRule', 'preserve');
+            tc.eclipse = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'eclipse_oracle.csv'), 'VariableNamingRule', 'preserve');
+            tc.knocke  = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'knocke_oracle.csv'), 'VariableNamingRule', 'preserve');
             tc.au = NonGravForces.const().au;
             tc.cLight = referenceSystem.iersConstants().speedOfLight;
             tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool()).present, 'the MSIS MEX must be built before this class runs (runTest_NonGravForces builds it)');
@@ -426,7 +426,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyTrue(all(isfile(fullfile(fileparts(r21.file), ["msis21.parm" "nrlmsis2.1_license..txt"]))), 'the parameter file and NRL''s licence are copied beside the gateway');
             % rhs (LP-C WP-C9): the one target that links everything -- its own C, the kernel's,
             % NRLMSISE-00's, and the NRLMSIS 2.1 and HWM14 Fortran -- and the one that compiles
-            % against a source it does not own, gjToolbox's csrc/gj_native.h.
+            % against a source it does not own, gjToolbox's gj_native.h.
             % dtm2020 (2026-10-27): the gateway, CNES's subroutine file, the shim, the coefficient file and
             % CNES's licence, all digested; the coefficients and the licence travel beside the binary.
             rd = all2(4);
@@ -436,7 +436,8 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyTrue(rr.upToDate); tc.verifyTrue(endsWith(rr.file, "rhsGateway." + mexext));
             tc.verifyEqual(numel(rr.sources), 19);                    % 9 C/H + 8 msis21 F90 + 2 hwm14 F90
             tc.verifyTrue(any(endsWith(rr.sources, "gj_native.h")), 'the frozen ABI header takes part in the digest, so a new ABI rebuilds this target');
-            tc.verifyTrue(endsWith(rr.sourceDir, "csrc"), 'the rhs target''s third-party source is odeSuite''s csrc');
+            tc.verifyTrue(endsWith(rr.sourceDir, "mex") || endsWith(rr.sourceDir, "csrc"), ...
+                'the rhs target''s third-party source is odeSuite''s C folder (mex/ since 0.14.2, csrc/ before)');
             % ... and it resolves through the gjToolbox on the path alone, the branch CI depends on (until
             % 2.0.0 every run on the owner's host set NGF_GJTOOLBOX, so a stray '..' in the folder walk
             % went unseen, LP-C 2026-09-16); 'GjToolboxSource' naming that folder gives the same report.
@@ -548,7 +549,7 @@ classdef tNgfEnv < NgfTestCase
             bound = 64 * eps * max(1, max(abs(tan(latO(:)))));
             tc.verifyBoundAndRecord("Knocke tile latitude from the ITRS pole vs an LU solve and atan2", max(abs(t.lat_rad(:) - latO(:))), bound, "rad", ...
                 "the GCRS z component instead misses by up to 1.9e-3 rad (S-06)");
-            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
+            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
             kv = split(Lc, ","); names = strtrim(kv(:, 1)); values = strtrim(kv(:, 2));
             val = @(n) str2double(values(names == n));
             x = sin(latO); seasonal = cos(2 * pi / val("period_days") * t.daysSinceT0);
@@ -610,7 +611,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("msis21 vs NRL msis2.1_test_ref_dp (200 cases, 10 columns), in half last printed digits", max(ratio, [], 'all'), 1, "-", "the package's own statement: double precision reproduces its reference exactly; rounding of the print only");
         end
         function radiationSourcesCeresReference(tc)
-            % Oracle: tools/pyxcheck/ceres_check.py integrates the SAME continuous CERES field (geodetic bilinear in space,
+            % Oracle: tests/oracles/pyxcheck/ceres_check.py integrates the SAME continuous CERES field (geodetic bilinear in space,
             % linear in time, albedo = SWup/SWdown on the instantaneous insolation, longwave as given, on the 20 km
             % reference sphere) over the visible cap by Gauss-Legendre quadrature to < 2e-5, written from a specification
             % by an agent that did not open this toolbox (T9). Eight cases: sub-solar, terminator, polar summer and night,
@@ -618,7 +619,7 @@ classdef tNgfEnv < NgfTestCase
             % THE CLAIM IS IDENTITY OF THE MODEL, and the tile sum converges to it at second order in the ring width. So
             % the Richardson extrapolation of [24 48] and [48 96] must meet the oracle to its own quadrature error, and
             % the ratio of the two tiling errors must be 4; a model that differed would leave a floor and break the ratio.
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'ceres_oracle.csv'), 'TextType', 'string');
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'ceres_oracle.csv'), 'TextType', 'string');
             err = zeros(height(T), 4, 2);                        % case x [albSum lwSum albVec lwVec] x grid
             for g = 1:2
                 grid = [24 48] * g;
@@ -646,11 +647,11 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyTrue(any(T.w_t == 0) && any(T.w_t == 1), 'the oracle must exercise both month nodes exactly');
         end
         function magneticFieldReference(tc)
-            % Oracle 1: tools/pyxcheck/igrf_check.py, an independent standard-library synthesis written from the IGRF
+            % Oracle 1: tests/oracles/pyxcheck/igrf_check.py, an independent standard-library synthesis written from the IGRF
             % description by an agent that did not open this toolbox (T9), for 12 cases: both poles exactly, the dipole
             % alone, the time rule inside a five-year step and in the secular-variation extrapolation, 1900, and a
             % geostationary radius. Each case takes its coefficients from io.igrfCoefficients at the case's year.
-            T = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'igrf_oracle.csv'));
+            T = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'igrf_oracle.csv'));
             worst = 0;
             for i = 1:height(T)
                 c = NonGravForces.io.igrfCoefficients(fullfile(tc.root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', T.year(i));
@@ -691,8 +692,8 @@ classdef tNgfEnv < NgfTestCase
             % SOLAARS-CF: Table 3.2 against the independent restatement, and the formula against the pure-Python
             % evaluation on a (rR, rE) grid; the satellite is displaced in the ecliptic plane, where the
             % oblateness scaling does not act (it stretches the normal component), so rE is exactly the grid value.
-            C = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'solaars_cf_coefficients.csv'), 'TextType', 'string');
-            O = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'solaars_oracle.csv'));
+            C = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'solaars_cf_coefficients.csv'), 'TextType', 'string');
+            O = readtable(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'solaars_oracle.csv'));
             rS = [-O.rR_Mm' * 1e6; O.rE_Mm' * 1e6; zeros(1, height(O))];
             [nuS, infoS] = NonGravForces.env.eclipseFactor(rS, [tc.au; 0; 0], 'Model', "solaarsCF");
             tc.verifyEqual(infoS.solaars.rE_Mm, O.rE_Mm', 'AbsTol', 1e-12); tc.verifyEqual(infoS.solaars.rR_Mm, O.rR_Mm', 'AbsTol', 1e-12);
@@ -701,7 +702,7 @@ classdef tNgfEnv < NgfTestCase
         end
         function earthRadianceReference(tc)
             % Oracle: knocke_coefficients.csv (independent restatement of Table 1) and the formula evaluated here from it.
-            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
+            Lc = splitlines(strtrim(string(fileread(fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', 'knocke_coefficients.csv'))))); Lc = Lc(2:end);
             kv = split(Lc, ","); names = strtrim(kv(:, 1)); values = strtrim(kv(:, 2));
             val = @(n) str2double(values(names == n));
             ep = referenceSystem.datetimeToEpoch(datetime(1981, 12, 22) + days([0 100 200]), "UTC"); r = repmat([6.88e6; 0; 0], 1, 3);

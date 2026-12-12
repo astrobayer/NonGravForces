@@ -13,7 +13,7 @@ function report = buildMex(options)
 %             NonGravForces.env.density can call it and nothing else can.
 %
 %             THE NRLMSISE-00 SOURCE IS NOT IN THIS REPOSITORY. Its package
-%             carries no redistribution grant (THIRD-PARTY-NOTICES.md), so it is
+%             carries no redistribution grant (THIRD_PARTY_NOTICES.md), so it is
 %             obtained from its maintainer by the user (NonGravForces.dataCatalog
 %             row nrlmsise00 names the URL and the pinned commit):
 %
@@ -63,8 +63,8 @@ function report = buildMex(options)
 %             built into +app/private/rhsGateway, where NonGravForces.app.DynamicsSource
 %             can reach it and nothing else can. It links the kernel, NRLMSISE-00,
 %             NRLMSIS 2.1 and HWM14, and it compiles against gjToolbox's frozen
-%             contract csrc/gj_native.h, which is NOT copied here: 'GjToolboxSource' or
-%             the csrc folder of the gjToolbox on the MATLAB path is read (rule R1).
+%             contract gj_native.h, which is NOT copied here: 'GjToolboxSource' or
+%             the C folder of the gjToolbox on the MATLAB path is read (rule R1).
 %             Without gjToolbox this target is REPORTED as unbuildable and the other
 %             targets still build, because integrating is optional and computing forces
 %             is not; asking for it by name refuses with depMissing instead.
@@ -129,8 +129,8 @@ function report = buildMex(options)
 %                                  extracted archive. Default "": the pool is not searched (nothing is
 %                                  looked up, 2.0.0: neither DATAPOOL, the preference nor NGF_*), and an
 %                                  archive given through an option is extracted below tempdir.
-%   GjToolboxSource 1x1 string -   Absolute path of the folder holding gj_native.h (odeSuite's csrc).
-%                                  Default "": the csrc folder of the gjToolbox on the MATLAB path.
+%   GjToolboxSource 1x1 string -   Absolute path of the folder holding gj_native.h (odeSuite's mex).
+%                                  Default "": the C folder of the gjToolbox on the MATLAB path.
 %   (The deprecated alias 'Pool' and the variables NGF_NRLMSISE00, NGF_NRLMSIS21, NGF_HWM14,
 %   NGF_DTM2020 and NGF_GJTOOLBOX were removed in 2.0.0.)
 %
@@ -158,7 +158,7 @@ function report = buildMex(options)
 %                                 .sourceDir (string, the folder holding the model's
 %                                 first file -- for nrlmsis21 from the pool, the cache
 %                                 folder of the extracted tarball -- or, when it is
-%                                 absent, where it was looked for; gjToolbox's csrc for rhs; "" for
+%                                 absent, where it was looked for; gjToolbox's C folder for rhs; "" for
 %                                 the kernel, which has none, and for an unbuildable rhs).
 %                                 The digest covers whatever source was actually
 %                                 used, so a different NRLMSISE-00 release marks
@@ -193,7 +193,7 @@ function report = buildMex(options)
 %
 % REFERENCES
 %   HANDOVER C3, LP-C WP-C6/C9/C11, O-14 (MinGW location), O-34 (NRLMSISE-00 not vendored);
-%   THIRD-PARTY-NOTICES.md.
+%   THIRD_PARTY_NOTICES.md.
 %
 % EXAMPLE
 %   r = NonGravForces.buildMex('Check', true); [r.target; r.upToDate]
@@ -290,8 +290,8 @@ for t = 1:numel(targets)
         if options.Target == "rhs"
             localRefuseRhs(unit);
         end
-        report(t) = localSkipped(tg, strings(1, 0), "", "skipped: gjToolbox's csrc/gj_native.h was not found -> " + ...
-            "run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's csrc folder");
+        report(t) = localSkipped(tg, strings(1, 0), "", "skipped: gjToolbox's gj_native.h was not found -> " + ...
+            "run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's mex folder");
         continue
     end
     allFiles = [tg.sources, tg.fortran, tg.data];
@@ -353,10 +353,10 @@ function localRefuseRhs(unit)
 %   (gjToolbox absent, or present with no header beside it).
 if strlength(string(which('gjToolbox.DynamicsSource'))) == 0
     NonGravForces.fail(unit, "depMissing", ...
-        "the rhs target compiles against gjToolbox's csrc/gj_native.h and gjToolbox is not on the path -> run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's csrc folder");
+        "the rhs target compiles against gjToolbox's gj_native.h and gjToolbox is not on the path -> run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's mex folder");
 end
 NonGravForces.fail(unit, "depMissing", ...
-    "gjToolbox is on the path (%s) but no gj_native.h was found beside it -> point 'GjToolboxSource' at odeSuite's csrc folder", ...
+    "gjToolbox is on the path (%s) but no gj_native.h was found beside it -> point 'GjToolboxSource' at odeSuite's mex folder", ...
     which('gjToolbox.DynamicsSource'));
 end
 
@@ -365,12 +365,12 @@ function localRefuseMissing(unit, tg, absent, missing)
 %   (Under 'Check' a missing source is REPORTED instead: "report its state" is what Check is for.)
 if ~isempty(absent)
     NonGravForces.fail(unit, "depMissing", ...
-        "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
+        "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD_PARTY_NOTICES.md). Place %s in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
         tg.name, strjoin(absent, ", "), strjoin(missing, ", "), strjoin(absent, ", "), strjoin(arrayfun(@localSourceHint, absent), "; "));
 end
 if strlength(tg.sourceDir) > 0 && any(startsWith(missing, tg.sourceDir))
     NonGravForces.fail(unit, "depMissing", ...
-        "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
+        "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD_PARTY_NOTICES.md). Place it in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
         tg.name, tg.sourceDir, strjoin(missing, ", "), localSourceHint(tg.name));
 end
 NonGravForces.fail(unit, "dataMissing", "source file(s) missing: %s -> restore the mex/ folder from the repository", strjoin(missing, ", "));
@@ -490,19 +490,29 @@ end
 end
 
 function d = localGjDir(override)
-%LOCALGJDIR odeSuite's csrc folder, which owns gj_native.h: the option, else the gjToolbox on the
+%LOCALGJDIR odeSuite's C folder, which owns gj_native.h: the option, else the gjToolbox on the
 % path. "" when there is none.
-%   The layout this walks: <odeSuite>/toolbox/+gjToolbox/DynamicsSource.m, so three fileparts
-%   reach <odeSuite> and csrc sits directly in it. A stray '..' here sent the search to the
-%   PARENT of odeSuite until 2026-09-16, and every run on this host had set NGF_GJTOOLBOX (read
-%   until 2.0.0), so the branch CI actually depends on was never once exercised (LP-C).
+%   The two layouts this walks: since odeSuite 0.14.2 (the common repository layout)
+%   <odeSuite>/+gjToolbox/DynamicsSource.m with the header in <odeSuite>/mex; up to 0.14.1
+%   <odeSuite>/toolbox/+gjToolbox/DynamicsSource.m with it in <odeSuite>/csrc. Both are
+%   accepted because the dependency table admits both odeSuite versions; the first folder
+%   that holds gj_native.h wins. A stray '..' here sent the search to the PARENT of odeSuite
+%   until 2026-09-16, and every run on this host had set NGF_GJTOOLBOX (read until 2.0.0), so
+%   the branch CI actually depends on was never once exercised (LP-C).
 d = "";
 if strlength(override) > 0
     d = override;
 else
     w = string(which('gjToolbox.DynamicsSource'));
     if strlength(w) > 0
-        d = string(fullfile(fileparts(fileparts(fileparts(w))), 'csrc'));
+        pkg = fileparts(w);                                  % .../+gjToolbox
+        for c = [string(fullfile(fileparts(pkg), 'mex')), ...            % 0.14.2 on
+                 string(fullfile(fileparts(fileparts(pkg)), 'csrc'))]   % up to 0.14.1
+            if isfile(fullfile(c, 'gj_native.h'))
+                d = c;
+                break
+            end
+        end
     end
 end
 if strlength(d) > 0 && ~isfile(fullfile(d, 'gj_native.h'))

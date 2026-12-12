@@ -201,7 +201,7 @@ if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(odeRoot).Sta
         rethrow(err);
     end
     if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(odeRoot).Stale
-        NonGravForces.fail(unit, "depMissing", "gjToolbox's native stepping kernel is still missing or older than its csrc after buildtool mex in %s -> the native binding cannot be tested without a current one", odeRoot);
+        NonGravForces.fail(unit, "depMissing", "gjToolbox's native stepping kernel is still missing or older than its C sources after buildtool mex in %s -> the native binding cannot be tested without a current one", odeRoot);
     end
 end
 % 4. this toolbox, its gateways and the dependencies' verdict

@@ -141,11 +141,11 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   3.9e-12 is the radiation and 2.0e-12 the thermal recoil of the Earth heating. Tile areas are exact spherical
 %   ring-sector areas (they sum to the cap area to eps). The tiling error of
 %   the integrated flux is measured in radiationSources' convergence test
-%   against tools/pyxcheck/knocke_check.py (0.25 deg global integration) and
+%   against tests/oracles/pyxcheck/knocke_check.py (0.25 deg global integration) and
 %   recorded per run for [6 12], [12 24], [24 48].
 %   ceres: the tile values are the interpolated product (exact to rounding for a
 %   field that is linear across a cell, tested); the tile sum is checked against
-%   tools/pyxcheck/ceres_check.py, an independent standard-library integration of
+%   tests/oracles/pyxcheck/ceres_check.py, an independent standard-library integration of
 %   the same continuous field over the visible cap. The model error is the
 %   product's (a few W m^-2 per cell and month) plus the missing diurnal cycle of
 %   the longwave and of the albedo itself. TWILIGHT: EBAF's SWup includes a
@@ -531,7 +531,7 @@ end
 
 function co = localCoefficients()
 %LOCALCOEFFICIENTS Knocke, Ries & Tapley (1988) Table 1. The test compares these against
-% tools/pyxcheck/knocke_coefficients.csv, an independent restatement.
+% tests/oracles/pyxcheck/knocke_coefficients.csv, an independent restatement.
 co = struct('a0', 0.34, 'a1', 0.10, 'a2', 0.29, 'e0', 0.68, 'e1', -0.07, 'e2', -0.18, ...
             'period_days', 365.25, 't0', "1981-12-22");
 end

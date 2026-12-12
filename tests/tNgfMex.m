@@ -188,7 +188,7 @@ classdef tNgfMex < NgfTestCase
             % replayed through the composite by silencing the other two effects: a zero source list
             % and no panel temperature leave only the gas force, and a zero species vector leaves
             % only the radiation and the recoil.
-            p = @(f) fullfile(tc.root, 'tools', 'pyxcheck', f);
+            p = @(f) fullfile(tc.root, 'tests', 'oracles', 'pyxcheck', f);
             noSrc = struct('dir', zeros(3, 0), 'P', zeros(0, 1), 'band', strings(1, 0), 'shadow', []);
             zeroGas = struct('rho', 0, 'species', zeros(8, 1), 'T_K', 950, ...
                              'vrel_body', [7600; 0; 0], 'shadow', []);

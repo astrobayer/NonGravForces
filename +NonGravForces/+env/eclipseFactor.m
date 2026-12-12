@@ -83,7 +83,7 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   The conical formula treats the two discs in the tangent plane (small
 %   angles for the Sun; the Earth's disc is 1.2 rad at LEO), which is the
 %   Montenbruck & Gill approximation; against a numerical integration of the
-%   same PLANAR disc overlap (tools/pyxcheck/eclipse_check.py) it agrees to
+%   same PLANAR disc overlap (tests/oracles/pyxcheck/eclipse_check.py) it agrees to
 %   1e-12 (measured). Against the overlap of the two SPHERICAL caps (the
 %   uniform solar disc per steradian, integrated in polar coordinates) the
 %   planar formula is high by up to 2.2e-4 in nu, at the half-disc point at
@@ -107,7 +107,7 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %   SOLAARS-CF: the thesis quotes a curve-fit residual below 3 % of nu against
 %   the full SOLAARS model (Fig. 3.30); the coefficients here were transcribed
 %   from Table 3.2 by three agreeing text extractions and reproduce the
-%   sigmoid centres of Fig. 3.28 (tools/pyxcheck/solaars_check.py is the
+%   sigmoid centres of Fig. 3.28 (tests/oracles/pyxcheck/solaars_check.py is the
 %   independent restatement); no published numeric nu value exists. The
 %   oblateness mapping is exact for the spheroid: on the true WGS84 shadow
 %   boundary (the silhouette found independently, by bisection on whether
@@ -279,7 +279,7 @@ end
 
 function T = localSolaarsTable()
 % Robertson (2015) Table 3.2: form (1: b1 e^{b2 rR} + b3 e^{b4 rR}; 2: b1 rR + b2; 3: b1 rR^b2 + b3), b1..b4.
-% Independently restated in tools/pyxcheck/solaars_cf_coefficients.csv (tested to agree).
+% Independently restated in tests/oracles/pyxcheck/solaars_cf_coefficients.csv (tested to agree).
 T = [1,  0.1715,    -0.1423,     0.01061,  -0.01443;   % a1
      2,  0.008162,   0.3401,     0,         0;         % a2
      1,  260.9,     -0.4661,     27.81,    -0.009437;  % a3

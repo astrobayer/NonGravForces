@@ -91,7 +91,7 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %   Ray cast: area-fraction error <= ~2/Samples at a shadow edge (a straight
 %   edge crossing an m x m grid misclassifies at most ~2m of m^2 cells): 40
 %   samples give ~5e-2 worst case and ~1e-2 typical, measured against the
-%   pure-Python ray cast tools/pyxcheck/selfshadow_check.py (tests/tNgfGeometry.m).
+%   pure-Python ray cast tests/oracles/pyxcheck/selfshadow_check.py (tests/tNgfGeometry.m).
 %   Non-convex plates (crossing number, ear-clipped sampling; 2026-12-04): an
 %   L-shaped occluder over a 3 m square returns the exact 1 - 0.75/9 (edges on
 %   grid lines), non-convex sampled plates within 2/m of polyshape's exact

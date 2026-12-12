@@ -102,7 +102,7 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %   plate is exact to far below any other error in the chain (HANDOVER O-20).
 %   Z = erfc(-gamma s) keeps leeward plates positive where 1 + erf(gamma s)
 %   cancels to 0 or below (measured 2026-09-07). Agreement with the numerical kinetic-theory integration in
-%   tools/pyxcheck/sentman_check.py is measured by the reference test (the
+%   tests/oracles/pyxcheck/sentman_check.py is measured by the reference test (the
 %   oracle's own Simpson error is below 1e-10). The model error is the gas-
 %   surface interaction itself: Sentman with alpha = 0.85 agrees with GRACE/
 %   CHAMP-derived coefficients to 5-10 % (March et al. 2019); the tangential
@@ -112,7 +112,7 @@ function [Cp, Ctau, info] = gsiCoefficients(model, s, theta, alpha, Tw_K, Tinf_K
 %   at normal incidence IS the flat-plate drag coefficient of Walker, Mehta &
 %   Koller (2014, JSR 51(5) 1522, eq. 12), and reproduces it to 1.6e-15 relative
 %   at speed ratios 5, 7 and 9 (tests/tNgfKernel, oracle
-%   tools/pyxcheck/dria_plate_check.py). That is the first check of this chain
+%   tests/oracles/pyxcheck/dria_plate_check.py). That is the first check of this chain
 %   against arithmetic written outside this project.
 %
 %   WHERE THIS IMPLEMENTATION SITS AMONG THE PUBLISHED ONES, and it is not the

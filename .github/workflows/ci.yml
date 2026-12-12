@@ -6,7 +6,7 @@
 #   <pool>/ModelSources/<id>, where NonGravForces.buildMex finds them. The fast
 #   tier reads nothing else from the pool: only the committed excerpts.
 #
-#   audit    auditPackage.py, stdlib only, seconds: catalogue <-> files, help
+#   audit    tools/auditPackage.py, stdlib only, seconds: catalogue <-> files, help
 #            template, fail taxonomy, banned constructs (HANDOVER E.2/E.3, R1),
 #            then the C-side checks that need no MATLAB: the MEX gateway is
 #            compiled against a mex.h shim, and mex/ngfKernel.c is run against
@@ -60,13 +60,13 @@ jobs:
   # The theory document is BUILT, never committed (O-38). A PDF committed beside its own source
   # has no instrument keeping the two in step: the one in this repository was generated on
   # 2026-08-27, said "version 0.1.0" for three weeks and nine minor versions, and named three
-  # options the toolbox refuses. So doc/src is the deliverable, this job is what proves it still
+  # options the toolbox refuses. So docs/src is the deliverable, this job is what proves it still
   # compiles, and the PDF is a run artefact anyone can download. A .tex that does not build is a
   # red gate, which is the whole point: it is the check that never existed.
   #
   # Since 2026-12-09 it runs on a manual run with tier=docs only (owner: heavy work only when
   # started by hand; it took up to 60 GitHub-hosted minutes per pull request). Run it before a
-  # release that touches doc/src.
+  # release that touches docs/src.
   theory:
     if: inputs.tier == 'docs'
     runs-on: ubuntu-latest
@@ -79,14 +79,14 @@ jobs:
             texlive-latex-base texlive-latex-recommended texlive-latex-extra \
             texlive-science texlive-fonts-recommended
       - name: Build the theory document
-        working-directory: doc/src
+        working-directory: docs/src
         run: |
           # Twice: the table of contents needs the first pass's .aux. -halt-on-error so a broken
           # macro fails here and not in a reader's hands.
           pdflatex -halt-on-error -interaction=nonstopmode NonGravForces_Theory_and_Implementation.tex
           pdflatex -halt-on-error -interaction=nonstopmode NonGravForces_Theory_and_Implementation.tex
       - name: Refuse an undefined reference or citation
-        working-directory: doc/src
+        working-directory: docs/src
         run: |
           # LaTeX reports these as warnings and still writes a PDF, so the exit code is not enough.
           if grep -qE "undefined (references|citations)|Undefined control sequence" \
@@ -97,7 +97,7 @@ jobs:
             exit 1
           fi
       - name: Build the user guide
-        working-directory: doc/src
+        working-directory: docs/src
         run: |
           # The guide inputs theory_body.tex, references.tex, generated.tex and the 4000-line
           # api_generated.tex, so this is also what proves those inputs typeset. Three passes: the
@@ -106,7 +106,7 @@ jobs:
           pdflatex -halt-on-error -interaction=nonstopmode NonGravForces_UserGuide.tex
           pdflatex -halt-on-error -interaction=nonstopmode NonGravForces_UserGuide.tex
       - name: Refuse an undefined reference or citation in the guide
-        working-directory: doc/src
+        working-directory: docs/src
         run: |
           if grep -qE "undefined (references|citations)|Undefined control sequence" \
                NonGravForces_UserGuide.log; then
@@ -118,11 +118,11 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: theoryDocument
-          path: doc/src/NonGravForces_Theory_and_Implementation.pdf
+          path: docs/src/NonGravForces_Theory_and_Implementation.pdf
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: userGuide
-          path: doc/src/NonGravForces_UserGuide.pdf
+          path: docs/src/NonGravForces_UserGuide.pdf
 
   # THE MATLAB GATE on the local runner, through the organisation's shared
   # workflow (CI_GUIDE stage 2, 2026-11-22): gate job, MATLAB probe,
@@ -135,7 +135,7 @@ jobs:
   # DATAPOOL comes from the organisation variable of that name, exported by the shared workflow
   # since v1.6.0 (READING_DATA_POOL until 2026-11-30).
   #
-  # 2026-12-09 (ci-actions matlab-local v2.1.2): the former hosted job `audit` (auditPackage.py and
+  # 2026-12-09 (ci-actions matlab-local v2.1.2): the former hosted job `audit` (tools/auditPackage.py and
   # the C kernel checks) runs first in this job, on A8 (input `script`, Git Bash, in the
   # NonGravForces folder); a pull request costs no GitHub-hosted minute. The C checks take cc/gcc
   # from the PATH, else MATLAB's MinGW (MW_MINGW64_LOC). The only required check is
@@ -145,7 +145,7 @@ jobs:
     uses: astrobayer/ci-actions/.github/workflows/matlab-local.yml@v2.1.2
     with:
       script: |
-        python3 auditPackage.py
+        python3 tools/auditPackage.py
         if [ -z "${CC:-}" ]; then
           for c in cc gcc; do if command -v "$c" >/dev/null 2>&1; then CC="$c"; break; fi; done
         fi
