@@ -103,7 +103,6 @@ function [acc, info] = accommodation(model, species, T_K, options)
 %   SurfaceMass_amu   1x1       double  amu    Surface lattice particle mass, > 0; required by "walker2014", refused by "sesam" (which fixes 65),
 %                                              ignored by "fixed" and "pilinski20xx"
 %   RelativeSpeed_m_s 1x1|1xK   double  m/s    Satellite speed relative to the gas, > 0; required by "sesam", refused by the others.
-%   RelativeSpeed_ms  1x1|1xK   double  m/s    Deprecated alias of RelativeSpeed_m_s (warns deprecatedName, same result)
 %
 % OUTPUT ARGUMENTS
 %   Name      Size  Type    Units  Description
@@ -157,14 +156,12 @@ function [acc, info] = accommodation(model, species, T_K, options)
 %       walker2014's fitted domain, and the adsorption models return 0.11-0.17 where the fitted
 %       literature reports 0.82-0.93 (measured 2026-09-17). That is the extrapolation this warning
 %       exists to name, and it is why all three presets take a fixed alpha instead.
-%   NonGravForces:accommodation:deprecatedName  the old option name 'RelativeSpeed_ms' was used.
 %
 % ERRORS
 %   NonGravForces:accommodation:inputShape       species not 8xK or T_K not 1xK with the same K
 %   NonGravForces:accommodation:inputAlpha       fixed without 'Alpha', Alpha outside [0, 1] or not 1x1/1xK, or Alpha given to another model
 %   NonGravForces:accommodation:inputSurfaceMass walker2014 without a positive 'SurfaceMass_amu', or a mass given to sesam
 %   NonGravForces:accommodation:inputSpeed       sesam without a positive 'RelativeSpeed_m_s', or a speed given to another model
-%   NonGravForces:accommodation:inputAlias       'RelativeSpeed_m_s' and its deprecated name 'RelativeSpeed_ms' both given
 %   NonGravForces:accommodation:numericNaN       NaN/Inf in Alpha, species or T_K (species and T_K are screened for
 %                                                EVERY model, fixed included)
 %   NonGravForces:accommodation:inputRange       a negative density or a non-positive temperature (every model but fixed)
@@ -198,7 +195,7 @@ function [acc, info] = accommodation(model, species, T_K, options)
 %
 % KEYWORDS accommodation coefficient adsorption Langmuir atomic oxygen gas-surface interaction
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); pilinski2010 and walker2014 2026-09-15,
-% pilinski2011 and the 2010 constant from the paper itself 2026-09-16, by Claude Opus 5 (Anthropic).
+% pilinski2011 and the 2010 constant from the paper itself 2026-09-16, by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     model (1,1) string {mustBeMember(model, ["fixed","pilinski2010","pilinski2011","walker2014","sesam"])}
     species double
@@ -206,10 +203,8 @@ arguments
     options.Alpha double = []
     options.SurfaceMass_amu double = []
     options.RelativeSpeed_m_s double = []
-    options.RelativeSpeed_ms double = []        % deprecated alias of RelativeSpeed_m_s
 end
 unit = "accommodation";
-options = renamedOptions(unit, options, ["RelativeSpeed_ms"; "RelativeSpeed_m_s"]);
 K = size(T_K, 2);
 if ~(ismatrix(species) && size(species, 1) == 8 && size(species, 2) == K && isrow(T_K) || (K == 0 && isempty(species)))
     NonGravForces.fail(unit, "inputShape", "species must be 8xK and T_K 1xK with the same K -> got species %s, T_K %s", mat2str(size(species)), mat2str(size(T_K)));

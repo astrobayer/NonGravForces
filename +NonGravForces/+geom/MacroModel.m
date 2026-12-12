@@ -88,8 +88,7 @@ classdef MacroModel
 %   V           1xN cell   m, vertices (3xV each, body frame) or empty cells
 %   hasVertices logical    every panel carries vertices
 %   heatCapacity_J_m2K 1xN double J/(m^2 K), NaN where unknown
-%   heatCapacity       1xN double DEPRECATED name of heatCapacity_J_m2K (same value; reading it
-%                      warns NonGravForces:MacroModel:deprecatedName; removed in 2.0.0)
+%   (The old property name heatCapacity was removed in 2.0.0.)
 %   internalShare 1xN double internal dissipation shares, NaN where not given
 %   mass_kg     1x1 double kg, spacecraft mass, NaN if not given
 %   inertia     3x3 double kg m^2, about the CoM, body frame (NaN if not given)
@@ -126,9 +125,6 @@ classdef MacroModel
 %                                             clockwise, self-intersecting, or centroid_m > 5 cm from
 %                                             the polygon centroid
 %
-% WARNINGS
-%   NonGravForces:MacroModel:deprecatedName   the deprecated property heatCapacity was read
-%
 % REFERENCES
 %   HANDOVER O-2 (normals renormalised once), O-23 (per-panel alpha removed), rule R1 (centroid
 %   from the polygon); Wen et al. (2019) JPL D-56935 Tab. 4-5 for the GRACE-FO instance.
@@ -139,7 +135,7 @@ classdef MacroModel
 % See also NonGravForces.geom.graceFO, NonGravForces.geom.boxWing, NonGravForces.geom.selfShadow.
 %
 % KEYWORDS macro model panels geometry optical properties vertices
-% Created 2026-08-27 by Claude Fable 5 (Anthropic); vertices and heat capacity 2026-09-07 by Claude Fable 5.1; mass and internal shares, alpha removed 2026-09-15 by Claude Opus 5; units, kind check and heatCapacity_J_m2K 2026-12-05 by Claude Opus 5.5.
+% Created 2026-08-27 by Claude Fable 5 (Anthropic); vertices and heat capacity 2026-09-07 by Claude Fable 5.1; mass and internal shares, alpha removed 2026-09-15 by Claude Opus 5; units, kind check and heatCapacity_J_m2K 2026-12-05 by Claude Opus 5.5; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         name (1,1) string = ""
         n (1,1) double = 0
@@ -158,9 +154,6 @@ classdef MacroModel
         centreOfMass (3,1) double = zeros(3,1)
         proofMassOffset (3,1) double = zeros(3,1)
         reference (1,1) string = ""
-    end
-    properties (Dependent, Hidden)
-        heatCapacity        % deprecated since 1.1.0, removed in 2.0.0 -> heatCapacity_J_m2K
     end
     methods
         function obj = MacroModel(panels, nv)
@@ -216,11 +209,6 @@ classdef MacroModel
         function s = silhouetteDefect(obj)
             %SILHOUETTEDEFECT sum_k A_k n_k [m^2]; zero for any closed body, convex or not.
             s = sum(obj.A .* obj.N, 2);
-        end
-        function hc = get.heatCapacity(obj)
-            % The deprecated name of heatCapacity_J_m2K (since 1.1.0; removed in 2.0.0).
-            warning("NonGravForces:MacroModel:deprecatedName", "'heatCapacity' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'heatCapacity_J_m2K'");
-            hc = obj.heatCapacity_J_m2K;
         end
     end
 end

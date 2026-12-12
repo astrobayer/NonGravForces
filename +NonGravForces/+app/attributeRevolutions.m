@@ -58,24 +58,20 @@ function [A, info] = attributeRevolutions(T, options)
 %                                                        and extends the defaults above
 %   Significance  1x1   double                    -      |coef/sigma| above which a driver counts;
 %                                                        default 3
-%   VifMax        1x1   double                    -      regressDrivers' VIF gate; default 10. Old
-%                                                        name 'MaxVif': deprecated alias since
-%                                                        1.1.0, removed in 2.0.0
+%   VifMax        1x1   double                    -      regressDrivers' VIF gate; default 10. (Its old
+%                                                        name 'MaxVif' was removed in 2.0.0.)
 %   NBoot         1x1   double                    -      regressDrivers' replicates; default 1000
 %   Seed          1x1   double                    -      regressDrivers' seed; default 0
 %   BlockLength   1x1   double                    -      regressDrivers' block length in revolutions;
 %                                                        default [] = automatic (needs >= 20 rows)
-%   MaxVif        1x1   double                    -      Deprecated alias of 'VifMax' (warns
-%                                                        deprecatedName; removed in 2.0.0)
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   A     Jx7   table   -      One row per estimated per-revolution scale: parameter ("S_xx", ...),
+%   A     Jx6   table   -      One row per estimated per-revolution scale: parameter ("S_xx", ...),
 %                              verdict, reason, significantDrivers (string, the names of the
-%                              significant drivers joined by ", "), r2, nRows, and significant
-%                              (deprecated since 1.1.0, removed in 2.0.0: the old name of
-%                              significantDrivers, the same values)
+%                              significant drivers joined by ", "), r2 and nRows. (The column
+%                              significant, the old name of significantDrivers, was removed in 2.0.0.)
 %   info  1x1   struct  -      .drivers (R-row table of every driver offered) .families (struct)
 %                              .dropped (string) .regression (1xJ cell of regressDrivers results,
 %                              [] where it refused)
@@ -106,7 +102,6 @@ function [A, info] = attributeRevolutions(T, options)
 %   timeSeriesPreparation:regressDrivers:tooFewRows  fewer revolutions than drivers + 2
 %   timeSeriesPreparation:blockLength:tooShort       fewer than 20 revolutions and no 'BlockLength'
 %   referenceSystem:*, NonGravForces:spaceWeather:*  from the geometry and the index lookup
-%   WARNINGS: NonGravForces:attributeRevolutions:deprecatedName  the old option name 'MaxVif' was used
 %
 % REFERENCES
 %   timeSeriesPreparation docs/CONCEPT.md 6.2 and 7; the v3 plan
@@ -124,7 +119,7 @@ function [A, info] = attributeRevolutions(T, options)
 % See also NonGravForces.app.perRevolution, timeSeriesPreparation.regressDrivers, referenceSystem.orbitSunGeometry.
 %
 % KEYWORDS calibration attribution per-revolution drivers regression VIF density geometry sensor
-% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     T table
     options.Orbit struct = struct([])
@@ -136,13 +131,8 @@ arguments
     options.NBoot (1,1) double {mustBeInteger, mustBePositive} = 1000
     options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
     options.BlockLength double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
-    options.MaxVif double {mustBeScalarOrEmpty, mustBeGreaterThanOrEqual(options.MaxVif, 1)} = []   % deprecated alias of VifMax
 end
 unit = "attributeRevolutions";
-if ~isempty(options.MaxVif)
-    warning("NonGravForces:attributeRevolutions:deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", "MaxVif", "VifMax");
-    options.VifMax = options.MaxVif;
-end
 if ~all(ismember(["t0" "t1" "tMid" "scale"], string(T.Properties.VariableNames))) || size(T.scale, 2) ~= 3
     NonGravForces.fail(unit, "inputTable", "T must be app.perRevolution's table, with t0, t1, tMid and a three-column scale -> got %s", strjoin(string(T.Properties.VariableNames), ", "));
 end
@@ -186,8 +176,8 @@ for jj = 1:J
     dropped = unique([dropped, droppedHere]);
     if ~isempty(regs{jj}), r2(jj) = regs{jj}.r2; nRows(jj) = regs{jj}.nRows; end
 end
-A = table(param, verdict, reason, sig, r2, nRows, sig, ...
-    'VariableNames', {'parameter', 'verdict', 'reason', 'significantDrivers', 'r2', 'nRows', 'significant'});
+A = table(param, verdict, reason, sig, r2, nRows, ...
+    'VariableNames', {'parameter', 'verdict', 'reason', 'significantDrivers', 'r2', 'nRows'});
 info = struct('drivers', D, 'families', fam, 'dropped', dropped, 'regression', {regs});
 end
 

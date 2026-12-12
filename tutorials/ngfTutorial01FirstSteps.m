@@ -21,8 +21,8 @@
 % NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
 
 %% Step 1 - Check the installation
-% |setupNonGravForces| (run once per MATLAB session, after the setups of the five sibling
-% toolboxes; see the user guide's chapter Installation) puts the toolbox, its tests, tools,
+% |setup_NonGravForces| (run once per MATLAB session, after the setups of the five sibling
+% toolboxes; see the user guide's chapter Installation) puts the toolbox, its tools,
 % demos and these tutorials on the path. |NonGravForces.toolboxVersion| tells you which
 % release you run - quote it when you report a result - and |NonGravForces.dependencyReport|
 % which siblings it found: referenceSystem (time scales, frames, the Sun) and gracefoReading
@@ -43,7 +43,7 @@ disp(struct2table(rmfield(deps, {'setup', 'role'})))
 % the space weather (CelesTrak SW-All, CLS F30) of 2019-09..2020-03, and three days of Swarm
 % POD densities. Full months live in the DATA POOL (the folder DATAPOOL names), never in the
 % toolbox. |f| below is a helper that builds a path into |data/|.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 d = dir(f('samples', '*.txt'));
 fprintf('%-28s %8s\n', 'file', 'bytes');

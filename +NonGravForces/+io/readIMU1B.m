@@ -28,7 +28,7 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more IMU1B files of ONE satellite, chronological; .gz accepted.
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more IMU1B files of ONE satellite, chronological; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type              Units  Description
@@ -38,7 +38,7 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %                                                  Default [].
 %   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0 rightmost) removing a record;
 %                                                  forwarded. Default [].
-%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -      Absolute folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
 %                                                  parse's own bits). Default "" (no cache).
@@ -60,6 +60,8 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %   1e-14 deg on a 5000 deg accumulator). Nothing is interpolated, merged or filtered here.
 %
 % ERRORS
+%   NonGravForces:readIMU1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readIMU1B:dataProduct     a file is not an IMU1B product
 %   NonGravForces:readIMU1B:dataSatellite   the files mix GRACE-C and GRACE-D
 %                                           (files under their L1B names are refused before that, by
@@ -77,14 +79,14 @@ function [epoch, angle_rad, aux] = readIMU1B(files, options)
 %   gyro_id, FiltAng, qualflg; "8-Hz IMU data").
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   [ep, a, aux] = NonGravForces.io.readIMU1B(fullfile(root, 'data', 'samples', 'multiday', 'IMU1B_2020-01-01_C_04.txt'));
 %   g1 = aux.gyroId == 1;                       % one gyro's accumulated angle
 %
 % See also NonGravForces.geom.attitudeQuality, NonGravForces.io.readSCA1B, gracefoReading.readL1b.
 %
 % KEYWORDS IMU1B gyro angle rate attitude inertial measurement unit
-% Created 2026-10-30 by Claude Opus 5.5 (Anthropic).
+% Created 2026-10-30 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []

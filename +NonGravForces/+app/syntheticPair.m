@@ -133,7 +133,7 @@ function [obs, ref, truth] = syntheticPair(options)
 % See also NonGravForces.app.Calibration, NonGravForces.app.calibrate, timeSeriesPreparation.crnApply.
 %
 % KEYWORDS synthetic truth generator calibration accelerometer CRN test
-% Created 2026-10-14 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-14 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Days (1,1) double {mustBePositive, mustBeFinite} = 1
     options.Start (1,1) int64 = int64(7305 * 86400 - 43200 + 18) * int64(1e9)
@@ -156,7 +156,7 @@ arguments
 end
 unit = "syntheticPair";
 if isempty(which('timeSeriesPreparation.crnApply'))
-    NonGravForces.fail(unit, "depMissing", "the observation goes through timeSeriesPreparation.crnApply and timeSeriesPreparation is not on the path -> run setupTimeSeriesPreparation");
+    NonGravForces.fail(unit, "depMissing", "the observation goes through timeSeriesPreparation.crnApply and timeSeriesPreparation is not on the path -> run setup_timeSeriesPreparation");
 end
 [S, D, b0, drift, k2, asd] = localCheckShapes(options, unit);
 

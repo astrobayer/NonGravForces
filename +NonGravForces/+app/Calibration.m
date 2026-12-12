@@ -170,7 +170,7 @@ classdef Calibration
 %                               coefficient (dS_xx_dT, ...); sigma NaN where not estimated. The
 %                               scale rows were named by index (S_11, s_11_1, dS_11_dT) before
 %                               1.1.0; they now use the axis letters fitCalibration's info.names uses
-%   save(obj, file)             versioned MAT file (schemaVersion "4"; "1" to "3" files load)
+%   save(obj, file)             versioned MAT file at an absolute path (schemaVersion "4"; "1" to "3" files load)
 %   cal = Calibration.load(file)
 %   B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs t; bias is a bias or a
 %                               scaleCurve struct (.basis .t0 .knots, optional .jumps)
@@ -206,6 +206,8 @@ classdef Calibration
 %   uncertainty.inflation.
 %
 % ERRORS
+%   NonGravForces:Calibration:inputPathNotAbsolute  save: the file is not an absolute path; load: neither
+%                                    absolute nor a bare name on the MATLAB path (2.0.0, rule 4)
 %   NonGravForces:Calibration:inputFit       the fit struct lacks a field, or one has the wrong size
 %   NonGravForces:Calibration:inputBasis     unknown basis, knots or jumps not increasing, too few knots,
 %                                            or epochs that are not int64 ns
@@ -246,7 +248,7 @@ classdef Calibration
 % See also NonGravForces.app.calibrate, NonGravForces.app.syntheticPair, NonGravForces.sensor.Electrostatic.
 %
 % KEYWORDS calibration accelerometer bias scale apply invert spline provenance
-% Created 2026-10-14 by Claude (Anthropic) for Matthias Weigelt; temperature-dependent scale 2026-10-20.
+% Created 2026-10-14 by Claude (Anthropic) for Matthias Weigelt; temperature-dependent scale 2026-10-20; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (Constant)
         SchemaVersion = "4"
     end
@@ -593,6 +595,7 @@ classdef Calibration
                 obj (1,1) NonGravForces.app.Calibration
                 file (1,1) string
             end
+            NonGravForces.absolutePath(file, "Calibration", "file");   % rule 4: a file written is absolute (2.0.0)
             calibration = obj.toStruct(); %#ok<NASGU>
             builtin('save', file, 'calibration', '-v7');
         end
@@ -604,6 +607,7 @@ classdef Calibration
             arguments
                 file (1,1) string
             end
+            file = NonGravForces.filePath(file, "Calibration", "file");   % rule 4: absolute or a bare name (2.0.0)
             s = builtin('load', file);
             if ~isfield(s, 'calibration') || ~isfield(s.calibration, 'schemaVersion')
                 NonGravForces.fail("Calibration", "dataSchema", "%s holds no calibration with a schemaVersion -> save it with NonGravForces.app.Calibration.save", file);

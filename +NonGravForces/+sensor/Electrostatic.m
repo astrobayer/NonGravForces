@@ -97,7 +97,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %   Name                  Size  Type    Units       Description
 %   ----                  ----  ----    -----       -----------
 %   RotationBodyToSensor  3x3   double  -           Body -> accelerometer frame; default eye(3).
-%                                                   Deprecated alias 'Rotation' (warns; removed in 2.0.0)
+%                                                   (Its alias 'Rotation' was removed in 2.0.0.)
 %   SampleRate            1x1   double  Hz          Rate of dyn; must equal a CRN kernel's fs; default 10
 %   OutputRate            1x1   double  Hz          Rate of y: every (SampleRate/OutputRate)-th filtered
 %                                                   sample from the first, an integer ratio; default []
@@ -152,7 +152,6 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 %                                            kernel: dyn.epoch missing, of the wrong length or type, or
 %                                            not on the kernel's grid
 %   NonGravForces:Electrostatic:numericNaN   an input contains NaN or Inf
-%   WARNINGS: NonGravForces:Electrostatic:deprecatedName  the deprecated alias 'Rotation' was used
 %
 % REFERENCES
 %   Montenbruck O., Gill E. (2000) Satellite Orbits, sect. 3.7 (specific force at
@@ -179,7 +178,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 % See also timeSeriesPreparation.crnKernel, NonGravForces.sensor.Sensor, timeSeriesPreparation.qc.residuals, NonGravForces.app.calibrate, referenceSystem.angularVelocityFromRotationRate.
 %
 % KEYWORDS accelerometer electrostatic bias scale factor centre of mass offset calibration
-% Created 2026-09-08 by Claude Opus 5 (Anthropic); CRN default kernel 2026-10-14 by Claude (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); CRN default kernel 2026-10-14 by Claude (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         bias (3,1) double = zeros(3, 1)
         scale (3,3) double = eye(3)
@@ -199,7 +198,6 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
                 dr double = zeros(3, 1)
                 kernel = "crn"
                 options.RotationBodyToSensor double = []
-                options.Rotation double = []
                 options.SampleRate (1,1) double {mustBePositive, mustBeFinite} = 10
                 options.OutputRate double {mustBeScalarOrEmpty} = []
                 options.NoiseAsd double = [1e-10; 1e-9; 1e-10]
@@ -411,7 +409,7 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
                 end
                 % exist() does not resolve package functions (CLAUDE.md section 7); which() does.
                 if isempty(which('timeSeriesPreparation.crnKernel'))
-                    NonGravForces.fail(unit, "depMissing", "the default kernel is timeSeriesPreparation.crnKernel(""ACC"") and timeSeriesPreparation is not on the path -> run setupTimeSeriesPreparation, or pass [] for an unfiltered sensor");
+                    NonGravForces.fail(unit, "depMissing", "the default kernel is timeSeriesPreparation.crnKernel(""ACC"") and timeSeriesPreparation is not on the path -> run setup_timeSeriesPreparation, or pass [] for an unfiltered sensor");
                 end
                 crn = timeSeriesPreparation.crnKernel("ACC");
             elseif isstruct(kernel)
@@ -484,14 +482,8 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
 end
 
 function rotation = localRotation(options)
-%LOCALROTATION 'RotationBodyToSensor', or its deprecated alias 'Rotation' (warned); eye(3) when neither is given.
+%LOCALROTATION 'RotationBodyToSensor'; eye(3) when it is not given.
 rotation = options.RotationBodyToSensor;
-if ~isempty(options.Rotation)
-    warning("NonGravForces:Electrostatic:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'RotationBodyToSensor'");
-    if isempty(rotation)
-        rotation = options.Rotation;
-    end
-end
 if isempty(rotation)
     rotation = eye(3);
 end

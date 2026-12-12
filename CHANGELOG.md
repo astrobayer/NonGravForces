@@ -4,6 +4,65 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 2.0.0 (2026-12-11, MAJOR)
+
+One setup, one test entry point, absolute paths: the convention every astrobayer toolbox follows
+(`docs/DATA_POOL.md` sections 1-5, the common text; ci-admin `docs/SETUP_TEST_DATA.md`, CI_GUIDE D-28).
+
+- **`setup_NonGravForces`** replaces `setupNonGravForces` (same options `'Verbose'`, `'Save'`, `'Build'`,
+  `'DataPool'`). It puts the toolbox root, `tools/`, `demos/` and `tutorials/` on the path (not `tests/`),
+  checks the dependencies and REFUSES when referenceSystem (>= 9.0) or gracefoReading (>= 4.0) is absent or
+  too old, before anything is saved; saves the path; builds the MEX gateways from
+  `<DataPool>/ModelSources/<id>`; prints the data catalogue. It reads and writes no preference: the
+  `'DataPool'` it is given is no longer written into `astrobayer/dataPool`.
+- **`runTest_NonGravForces(tier)`** replaces `ciGate`; tiers `"fast"` (default, every pull request) and
+  `"deep"` (everything). It runs the five dependencies' own setups (`setup_<repo>`, `Save = false`) from the
+  sibling checkouts, builds the gateways with `'DataPool'` (else the folder `DATAPOOL` names), hides
+  `DATAPOOL` from the fast tier (also on the parallel workers) and hands it to the deep tier, judges, and
+  puts path, `pathdef.m` and `DATAPOOL` back. `'Exit', true` for `matlab -batch`. `runNgfTests` stays its
+  engine (new `'ModelPool'`: the folder of the model sources, for the models' own oracles). A realdata test
+  whose pool file is absent is incomplete, never red, in every tier.
+- **Nothing looks a data folder up.** `NonGravForces.dataPool` is an optional helper (the argument, else
+  `DATAPOOL`; an absolute existing folder; `'Remember'` and `'Preference'` removed) that no toolbox function
+  calls. `NonGravForces.downloadData` requires `'DataPool'`; `NonGravForces.buildMex` reads its options and
+  `'DataPool'` only (the variables `NGF_NRLMSISE00`, `NGF_NRLMSIS21`, `NGF_HWM14`, `NGF_DTM2020` and
+  `NGF_GJTOOLBOX` are no longer read); `NonGravForces.dataCatalog`'s `'DataPool'` must be absolute; the tools
+  (`regressionBaseline`, `dragScaleMonth`, `alignmentMonth`, `heatCapacityFit`, `dayDiagnosis`,
+  `densityDriverFit`) require `'Pool'`.
+- **Absolute paths** (new units `NonGravForces.absolutePath` and `NonGravForces.filePath`): a folder and a
+  file a function writes are absolute paths (`CacheDir`, the model-source options, `Calibration.save`); a
+  file a function reads is an absolute path or a bare file name on the MATLAB path (the Level-1B readers,
+  `io.spaceWeather`, `io.readHapiDensity`, `io.igrfCoefficients`, `io.importGroopsGrid`, `io.importCERES`,
+  `env.densityScale`, `geom.AttitudeProvider.fromItsg`, `app.Calibration.load`, `io.readGNV1B`'s `'Eop'`
+  file). Anything else raises `NonGravForces:<unit>:inputPathNotAbsolute`.
+- **The deprecated names of 1.1.0 are removed** (migration: the new name, as 1.1.0 listed it below):
+  `fetchCatalog` -> `dataCatalog`; `io.readSwarmDensity` -> `io.readHapiDensity`; `buildMex` `"msis"`,
+  `"msis21"`, `'Pool'` -> `"nrlmsise00"`, `"nrlmsis21"`, `'DataPool'`; `downloadData` `'FetchMsis'` ->
+  `'FetchModels'`; `Model` `info.densityScale`, `info.sources`, `partials`' `info.analytic`, `torque`'s
+  `info.drag/.radiation/.thermal` -> `info.densityFactor`, `info.nSources`, `info.scalarParameters`,
+  `info.torque`; `io.massModel` `'Epoch'` -> `'GasEpoch'`; `io.readMAG1B` `aux.qualityBits` ->
+  `aux.qualflgBits'`; `env.densityScale`/`env.densityDriverScale` `'Model'`, `.low`, `.high` ->
+  `'DensityModel'`, `.factorLow`, `.factorHigh`; `env.wind` `'Rotation'`, `'Ap'` -> `'RotationItrsToGcrs'` +
+  `'RotationRateItrsToGcrs'`, `'Ap3h'`; `env.magneticField` `'Rotation'` -> `'RotationFromItrs'`;
+  `env.density` dtm2020 drivers `f107bar`, `kp3`, `kp24` -> `f107Last81`, `kpDelayed3h`, `kpMean24h`;
+  `env.eclipseFactor`/`env.radiationSources` `'EclipticNormal'` (unused) removed; `geom.MacroModel.heatCapacity`
+  -> `heatCapacity_J_m2K`; `geom.boxWing` `'Array'` -> `'SolarArray'`; `geom.selfShadow`/`geom.flowShadow`
+  `[]` table forms -> `'TableOnly', true` (refused with `inputShape` without it); `kernel.accommodation`
+  `'RelativeSpeed_ms'`, `kernel.assemble`/`kernel.singleEpoch` `'CentreOfMass'`, `kernel.bodyTorques`
+  `'B_body'`, `kernel.partials` `'Rho'`, `'Vrel_body'`, `'RadShadow'`, `'Temperature_K'` -> the `_unit`
+  names; `sensor.Electrostatic` `'Rotation'` -> `'RotationBodyToSensor'`; `sensor.AtomInterferometer`
+  `'Rotation'` -> `'Coriolis'`; `app.DynamicsSource` `'Attitude'` -> `'AttitudeSource'`; `app.calibrate`
+  `'Jumps'`, `'VifMax'` -> `'FitDetectedJumps'`, `'AttributionVifMax'`; `app.attributeRevolutions`
+  `'MaxVif'` and the column `significant` -> `'VifMax'`, `significantDrivers`; `app.perRevolution`
+  `'Period_s'` and the column `usable` -> `'OrbitPeriod_s'`, `usableFraction`. MATLAB matches a name-value
+  option by an unambiguous prefix, so an old name that is a prefix of its own new name with the same meaning
+  (`'CentreOfMass'`, `'Rho'`, `'Attitude'`, `'Ap'`, the `'Rotation'` of `env.magneticField` and
+  `sensor.Electrostatic`) still binds to it; every other old name is an unknown name now.
+- Dependency minimums: referenceSystem 9.0, gracefoReading 4.0, gjToolbox 0.14, timeSeriesPreparation 3.0,
+  lsqvce 9.0 (their unified setups).
+- CI: `runTest_NonGravForces` instead of `ciGate`; dispatch tiers `fast`, `deep`, `docs`; the other
+  workflows run each dependency's `setup_<repo>(Save = false)` and pass the pool explicitly.
+
 ## 1.1.0 (2026-12-05, MINOR)
 
 - Numerics review of 1.0.0 (2026-12-04/05). Results that move:

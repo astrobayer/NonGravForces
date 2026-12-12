@@ -32,14 +32,14 @@ classdef tNgfEnv < NgfTestCase
             % The oracle travels WITH the source: section 7 of the package's own DOCUMENTATION
             % is its published testing output, so whichever NRLMSISE-00 release is present is
             % checked against its own table. Since 2026-09-09 that source is not in this
-            % repository (O-34): it is read from where buildMex found it (option, NGF_NRLMSISE00
-            % or <pool>/ModelSources/nrlmsise00 since 1.0.0), never from a path guessed here.
-            r00 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
+            % repository (O-34): it is read from where buildMex found it (<pool>/ModelSources/nrlmsise00,
+            % the pool runTest_NonGravForces hands the tests, NgfTestCase.modelPool), never from a guessed path.
+            r00 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool());
             docPath = fullfile(r00.sourceDir, 'DOCUMENTATION');
             tc.assertTrue(isfile(docPath), ...
                 sprintf(['the NRLMSISE-00 source is not at %s. It is not redistributed with this ' ...
                          'toolbox (THIRD-PARTY-NOTICES.md): place it in <pool>/ModelSources/nrlmsise00 ' ...
-                         'as setupNonGravForces prints.'], docPath));
+                         'as setup_NonGravForces prints.'], docPath));
             L = splitlines(string(fileread(docPath)));
             rows = L(~cellfun(@isempty, regexp(L, '^\d\.\d{6}E[+-]\d{2} ', 'once')));
             tc.assertEqual(numel(rows), 17, 'DOCUMENTATION §7 must hold the 17 published rows');
@@ -54,10 +54,10 @@ classdef tNgfEnv < NgfTestCase
             tc.knocke  = readtable(fullfile(tc.root, 'tools', 'pyxcheck', 'knocke_oracle.csv'), 'VariableNamingRule', 'preserve');
             tc.au = NonGravForces.const().au;
             tc.cLight = referenceSystem.iersConstants().speedOfLight;
-            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00").present, 'the MSIS MEX must be built before this class runs (ciGate builds it)');
+            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool()).present, 'the MSIS MEX must be built before this class runs (runTest_NonGravForces builds it)');
             % NRLMSIS 2.1: the oracle is read from the package the MEX was built from (buildMex reports where).
-            r21 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21");
-            tc.assertTrue(r21.upToDate, 'the NRLMSIS 2.1 MEX must be built and current before this class runs (its package in <pool>/ModelSources/nrlmsis21, ciGate builds it)');
+            r21 = NonGravForces.buildMex('Check', true, 'Target', "nrlmsis21", 'DataPool', NgfTestCase.modelPool());
+            tc.assertTrue(r21.upToDate, 'the NRLMSIS 2.1 MEX must be built and current before this class runs (its package in <pool>/ModelSources/nrlmsis21, runTest_NonGravForces builds it)');
             tc.msis21In = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_in.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
             tc.msis21Ref = readmatrix(fullfile(r21.sourceDir, 'msis2.1_test_ref_dp.txt'), 'FileType', 'text', 'NumHeaderLines', 1);
             tc.assertSize(tc.msis21In, [200 9], 'msis2.1_test_in.txt holds 200 cases of 9 inputs');
@@ -65,8 +65,8 @@ classdef tNgfEnv < NgfTestCase
             tc.assertEqual(tc.msis21Ref(:, 1:2), tc.msis21In(:, 1:2), 'the reference rows are the input rows, in order');
             tc.msis21Ref = tc.msis21Ref(:, 10:20);
             % DTM2020 (2026-10-27): the oracle is CNES's own benchmark (Mod_DTM2020F107Kp_Benchmark.f90), transcribed below.
-            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "dtm2020").upToDate, ...
-                'the DTM2020 MEX must be built and current before this class runs (CNES''s files in <pool>/ModelSources/dtm2020, ciGate builds them)');
+            tc.assertTrue(NonGravForces.buildMex('Check', true, 'Target', "dtm2020", 'DataPool', NgfTestCase.modelPool()).upToDate, ...
+                'the DTM2020 MEX must be built and current before this class runs (CNES''s files in <pool>/ModelSources/dtm2020, runTest_NonGravForces builds them)');
             tc.igrf = NonGravForces.io.igrfCoefficients(fullfile(tc.root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
             tc.cer = NonGravForces.io.importCERES(string(fullfile(tc.root, 'data', 'ceres', ...
                 ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc")));
@@ -233,7 +233,7 @@ classdef tNgfEnv < NgfTestCase
             [~, ~, ~, i2] = NonGravForces.env.density("dtm2020", e2, l2, sw);
             q = sw.query(e2);
             tc.verifyEqual([i2.drivers.f107; i2.drivers.f107Last81; i2.drivers.kpDelayed3h; i2.drivers.kpMean24h], [q.f107; q.f107Last81; q.kpDelayed3h; q.kpMean24h]);
-            tc.verifyEqual([i2.drivers.f107bar; i2.drivers.kp3; i2.drivers.kp24], [q.f107Last81; q.kpDelayed3h; q.kpMean24h], 'the deprecated names carry the same values');
+            tc.verifyFalse(any(isfield(i2.drivers, ["f107bar" "kp3" "kp24"])), 'the old driver names were removed in 2.0.0');
             tc.verifyEqual(i2.drivers.source, "spaceWeather");
             % refusals, each paired with the call that must succeed
             e1 = referenceSystem.mjdToEpoch(58849.5, "UTC");
@@ -356,7 +356,7 @@ classdef tNgfEnv < NgfTestCase
             pool = NonGravForces.dataPool("", 'Required', false);
             kernel = fullfile(pool, 'SPICE', 'de440s.bsp');
             tc.assumeTrue(strlength(pool) > 0 && isfile(kernel), ...
-                'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setupNonGravForces prints');
+                'needs <pool>/SPICE/de440s.bsp (realdata tier): place it as setup_NonGravForces prints, then runTest_NonGravForces("deep", ''DataPool'', <pool>)');
             eph = referenceSystem.readEphemeris(string(kernel));
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
@@ -406,13 +406,13 @@ classdef tNgfEnv < NgfTestCase
         function buildMexContract(tc)
             % 'Target' names one gateway and the report is scalar; the default "all" returns one
             % element per target and is asserted at the end of this method.
-            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
+            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool());
             tc.verifyTrue(rep.present); tc.verifyTrue(rep.upToDate); tc.verifyFalse(rep.built); tc.verifyEqual(rep.compiler, "");
             tc.verifyEqual(strlength(rep.sourceDigest), 64); tc.verifyEqual(rep.sourceDigest, rep.binaryDigest);
             tc.verifyTrue(all(isfile(rep.sources))); tc.verifyEqual(numel(rep.sources), 4);
             tc.verifyTrue(endsWith(rep.file, "msisGateway." + mexext));
             tc.verifyEqual(rep.target, "nrlmsise00");
-            all2 = NonGravForces.buildMex('Check', true);
+            all2 = NonGravForces.buildMex('Check', true, 'DataPool', NgfTestCase.modelPool());
             tc.verifyEqual([all2.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             rh = all2(3);
             % 7 = the gateway, the shared chdir-guarded loader ngfHwm14Load.c (which the rhs target
@@ -437,19 +437,17 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyEqual(numel(rr.sources), 19);                    % 9 C/H + 8 msis21 F90 + 2 hwm14 F90
             tc.verifyTrue(any(endsWith(rr.sources, "gj_native.h")), 'the frozen ABI header takes part in the digest, so a new ABI rebuilds this target');
             tc.verifyTrue(endsWith(rr.sourceDir, "csrc"), 'the rhs target''s third-party source is odeSuite''s csrc');
-            % ... and it must resolve WITHOUT the environment variable, which is the branch CI
-            % depends on and the only one nothing had ever exercised: every run on the owner's host
-            % set NGF_GJTOOLBOX, so a stray '..' in the folder walk sent buildMex to the parent of
-            % odeSuite and four green gates in a row said nothing (LP-C, 2026-09-16).
-            saved = getenv('NGF_GJTOOLBOX');
-            restore = onCleanup(@() setenv('NGF_GJTOOLBOX', saved));
-            setenv('NGF_GJTOOLBOX', '');
-            fromPath = NonGravForces.buildMex('Check', true, 'Target', "rhs");
-            tc.verifyEqual(fromPath.sourceDir, rr.sourceDir, 'the path walk must reach the same csrc the environment variable names');
-            tc.verifyTrue(fromPath.sourcesPresent, 'gj_native.h must be found through the gjToolbox on the path alone');
-            clear restore
+            % ... and it resolves through the gjToolbox on the path alone, the branch CI depends on (until
+            % 2.0.0 every run on the owner's host set NGF_GJTOOLBOX, so a stray '..' in the folder walk
+            % went unseen, LP-C 2026-09-16); 'GjToolboxSource' naming that folder gives the same report.
+            tc.verifyTrue(rr.sourcesPresent, 'gj_native.h must be found through the gjToolbox on the path alone');
+            given = NonGravForces.buildMex('Check', true, 'Target', "rhs", 'DataPool', NgfTestCase.modelPool(), 'GjToolboxSource', rr.sourceDir);
+            tc.verifyEqual(given.sourceDir, rr.sourceDir);
+            tc.verifyEqual(given.sourceDigest, rr.sourceDigest, 'the option and the path walk name the same header');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'GjToolboxSource', "csrc"), 'NonGravForces:buildMex:inputPathNotAbsolute');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'DataPool', "pool"), 'NonGravForces:buildMex:inputPathNotAbsolute');
             tc.verifyEqual(all2(6).sourceDir, "", 'the kernel has no third-party source');
-            tc.verifyError(@() NonGravForces.buildMex('Check', true, 'Target', "nosuch"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() NonGravForces.buildMex('Check', true, 'Target', "nosuch", 'DataPool', NgfTestCase.modelPool()), 'MATLAB:validators:mustBeMember');
         end
     end
 
@@ -489,7 +487,7 @@ classdef tNgfEnv < NgfTestCase
             % whose UT the driver pushes past 86400 s (a date interface normalises them into the next day), and the
             % surface row (a point on the ellipsoid comes back from the geodetic round trip a nanometre below it,
             % where the unit refuses because HWM14 does not return).
-            r21 = NonGravForces.buildMex('Check', true, 'Target', "hwm14");
+            r21 = NonGravForces.buildMex('Check', true, 'Target', "hwm14", 'DataPool', NgfTestCase.modelPool());
             % as downloaded, gfortran.txt sits in NRL's Check/ folder (DATA_POOL.md section 2, 2026-12-01)
             g = dir(fullfile(r21.sourceDir, '**', 'gfortran.txt'));
             tc.assertNotEmpty(g, 'NRL''s Check/gfortran.txt is not below ' + r21.sourceDir);
@@ -498,7 +496,7 @@ classdef tNgfEnv < NgfTestCase
             % on the host's data folder (data/eop/README.md). This line read referenceSystem.dataFolder() until
             % 2026-11-09, which since referenceSystem 3.0 is the pool root (EOP in <pool>/EOP) or, on a host with
             % a stored 2.x preference, an old per-toolbox folder -- red on the one, green on the other by accident.
-            eop = referenceSystem.readEop(fullfile(fileparts(which('setupReferenceSystem')), 'data', 'finals2000A.all'));
+            eop = referenceSystem.readEop(fullfile(fileparts(which('setup_referenceSystem')), 'data', 'finals2000A.all'));
             prof = struct('title', {"height profile", "latitude profile", "local time profile", "longitude profile", "day of year profile", "magnetic activity profile"});
             worst = 0; rows = 0;
             for p = 1:numel(prof)
@@ -1255,15 +1253,15 @@ classdef tNgfEnv < NgfTestCase
         end
         function buildMexRobustness(tc)
             % A tampered digest makes the state STALE by content; restoring it makes it current again.
-            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
+            rep = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool());
             digestFile = fullfile(fileparts(rep.file), 'msisGateway.digest.txt');
             original = fileread(digestFile);
             tc.addTeardown(@() writelines(string(strtrim(original)), digestFile));
             writelines("0000", digestFile);
-            tampered = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00");
+            tampered = NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool());
             tc.verifyTrue(tampered.present); tc.verifyFalse(tampered.upToDate); tc.verifyEqual(tampered.binaryDigest, "0000");
             writelines(string(strtrim(original)), digestFile);
-            tc.verifyTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00").upToDate);
+            tc.verifyTrue(NonGravForces.buildMex('Check', true, 'Target', "nrlmsise00", 'DataPool', NgfTestCase.modelPool()).upToDate);
         end
     end
 
@@ -1959,7 +1957,7 @@ classdef tNgfEnv < NgfTestCase
             e = string(tempname);
             mkdir(e);
             tc.addTeardown(@() rmdir(e, 's'));
-            r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e);
+            r = NonGravForces.buildMex('Check', true, 'Msis21Source', e, 'Dtm2020Source', e, 'DataPool', NgfTestCase.modelPool());
             tc.verifyEqual([r.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
             tc.verifyClass(r(1).message, 'string');
             tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
@@ -1991,11 +1989,6 @@ classdef tNgfEnv < NgfTestCase
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
-            for v = ["NGF_NRLMSIS21" "NGF_HWM14" "NGF_DTM2020"]
-                old = getenv(v);
-                tc.addTeardown(@() setenv(v, old));
-                setenv(v, '');
-            end
             names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
                 "msis21.parm" "nrlmsis2.1_license..txt"];
             product = fullfile(pool, "ModelSources", "nrlmsis21");
@@ -2057,9 +2050,6 @@ classdef tNgfEnv < NgfTestCase
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
-            old = getenv('NGF_NRLMSIS21');
-            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
-            setenv('NGF_NRLMSIS21', '');
             names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
                 "msis21.parm" "nrlmsis2.1_license..txt"];
             arc = string(fullfile(pool, "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"));
@@ -2096,9 +2086,6 @@ classdef tNgfEnv < NgfTestCase
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
-            old = getenv('NGF_NRLMSIS21');
-            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
-            setenv('NGF_NRLMSIS21', '');
             names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
                 "msis21.parm" "nrlmsis2.1_license..txt"];
             localTarball(fullfile(pool, "ModelSources", "nrlmsis21", "nrlmsis2.1.tar.gz"), names, "! v1");
@@ -2134,9 +2121,6 @@ classdef tNgfEnv < NgfTestCase
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
-            old = getenv('NGF_NRLMSIS21');
-            tc.addTeardown(@() setenv('NGF_NRLMSIS21', old));
-            setenv('NGF_NRLMSIS21', '');
             names = [["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90", ...
                 "msis21.parm" "nrlmsis2.1_license..txt"];
             product = string(fullfile(pool, "ModelSources", "nrlmsis21"));
@@ -2162,99 +2146,6 @@ classdef tNgfEnv < NgfTestCase
 
     % ===================================================================== renamed interfaces (1.1.0): one test per deprecated alias
     methods (Test, TestTags = {'contract'})
-        function windDeprecatedRotationContract(tc)
-            % 'Rotation', {R, Rdot} is the deprecated spelling of RotationItrsToGcrs + RotationRateItrsToGcrs: it warns
-            % once and gives the new names' result bitwise; together they are refused.
-            [ep, r, ~, eop, v] = tc.sampleState();
-            [R, Rdot] = referenceSystem.rotationItrsToGcrs(ep, 'Eop', eop);
-            [vNew, iNew] = NonGravForces.env.wind("corotation", ep, r, v, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot);
-            [vOld, iOld] = tc.verifyWarning(@() NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop, 'Rotation', {R, Rdot}), ...
-                'NonGravForces:wind:deprecatedName');
-            tc.verifyEqual(vOld, vNew); tc.verifyEqual(iOld.corotation_m_s, iNew.corotation_m_s);
-            tc.verifyThat(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R, Rdot}), ...
-                matlab.unittest.constraints.IssuesWarnings({'NonGravForces:wind:deprecatedName'}, 'Exactly', true), 'one warning per call');
-            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R, Rdot}, 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot), ...
-                'NonGravForces:wind:inputRotation');
-            tc.verifyErrorId(@() NonGravForces.env.wind("corotation", ep, r, v, 'Rotation', {R}), 'NonGravForces:wind:inputRotation');
-        end
-        function windDeprecatedApContract(tc)
-            % 'Ap' is the deprecated spelling of 'Ap3h' (the 3-hour ap, not the daily Ap): it warns and gives Ap3h's result.
-            [ep, r, ~, eop, v] = tc.sampleState();
-            idx = 1:100:600;
-            e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
-            [vNew, iNew] = NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap3h', 12);
-            [vOld, iOld] = tc.verifyWarning(@() NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 12), 'NonGravForces:wind:deprecatedName');
-            tc.verifyEqual(vOld, vNew); tc.verifyEqual(iOld.hwm14, iNew.hwm14);
-            tc.verifyErrorId(@() NonGravForces.env.wind("hwm14", e, r(:, idx), v(:, idx), 'Eop', eop, 'Ap', 12, 'Ap3h', 12), 'NonGravForces:wind:inputAp');
-        end
-        function magneticFieldDeprecatedRotationContract(tc)
-            % 'Rotation' is the deprecated spelling of 'RotationFromItrs'.
-            r = [[6.8e6; 1e6; 2e6] [-3e6; 2e6; 5.5e6]];
-            M = referenceSystem.rotationFromQuaternion([cos([0.4 1.1]); zeros(1, 2); sin([0.4 1.1]); zeros(1, 2)]);
-            [Bn, in] = NonGravForces.env.magneticField(tc.igrf, r, 'RotationFromItrs', M);
-            [Bo, io] = tc.verifyWarning(@() NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M), 'NonGravForces:magneticField:deprecatedName');
-            tc.verifyEqual(Bo, Bn); tc.verifyEqual(rmfield(io, 'provenance'), rmfield(in, 'provenance'));
-            tc.verifyErrorId(@() NonGravForces.env.magneticField(tc.igrf, r, 'Rotation', M, 'RotationFromItrs', M), 'NonGravForces:magneticField:inputShape');
-        end
-        function eclipseFactorDeprecatedEclipticNormalContract(tc)
-            % 'EclipticNormal' is not read (the oblateness is mapped along the spin axis); passing it warns, changes
-            % nothing, and a non-unit one is still refused. Removed in 2.0.0.
-            r = [-(6378137 + 490e3) * cosd([0 68.25 90]); 0 0 0; (6378137 + 490e3) * sind([0 68.25 90])]; s = [tc.au; 0; 0];
-            nuS = NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF");
-            nuE = tc.verifyWarning(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0.6; 0.8]), ...
-                'NonGravForces:eclipseFactor:deprecatedName');
-            tc.verifyEqual(nuE, nuS, 'EclipticNormal is not used');
-            w = warning('off', 'NonGravForces:eclipseFactor:deprecatedName'); tc.addTeardown(@() warning(w));
-            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'EclipticNormal', [0; 0; 2]), 'NonGravForces:eclipseFactor:inputEclipticNormal');
-        end
-        function radiationSourcesDeprecatedEclipticNormalContract(tc)
-            % radiationSources warns with its own identifier (once: eclipseFactor's is not repeated) and is unchanged.
-            ep = referenceSystem.mjdToEpoch(58849.5, "UTC"); r = [-6.88e6; 0; 0]; q = [1; 0; 0; 0]; sun = [tc.au; 0; 0];
-            o = NonGravForces.Options("standard", "srp.eclipse", "solaarsCF");
-            s0 = NonGravForces.env.radiationSources(ep, r, q, o, 'Sun', sun);
-            f = @() NonGravForces.env.radiationSources(ep, r, q, o, 'Sun', sun, 'EclipticNormal', [0; 0.6; 0.8]);
-            tc.verifyThat(f, matlab.unittest.constraints.IssuesWarnings({'NonGravForces:radiationSources:deprecatedName'}, 'Exactly', true));
-            before = warning('query', 'NonGravForces:eclipseFactor:deprecatedName');
-            w = warning('off', 'NonGravForces:radiationSources:deprecatedName'); tc.addTeardown(@() warning(w));
-            s1 = f();
-            tc.verifyEqual(s1.P, s0.P); tc.verifyEqual(s1.dir, s0.dir); tc.verifyEqual(s1.nu, s0.nu);
-            tc.verifyEqual(warning('query', 'NonGravForces:eclipseFactor:deprecatedName').state, before.state, 'the eclipseFactor warning state is restored');
-        end
-        function densityDtm2020DeprecatedDriversContract(tc)
-            % dtm2020's Drivers take spaceWeather's names; f107bar, kp3 and kp24 are deprecated aliases (one warning
-            % per call, the same result bitwise); a driver under both names is refused.
-            [ep, lla, drv, lst] = tc.dtmBenchmark();
-            [rho, sp, T, info] = NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', drv, 'LocalSolarTime_h', lst);
-            old = struct('f107', drv.f107, 'f107bar', drv.f107Last81, 'kp3', drv.kpDelayed3h, 'kp24', drv.kpMean24h);
-            f = @() NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', old, 'LocalSolarTime_h', lst);
-            tc.verifyThat(f, matlab.unittest.constraints.IssuesWarnings({'NonGravForces:density:deprecatedName'}, 'Exactly', true));
-            w = warning('off', 'NonGravForces:density:deprecatedName'); tc.addTeardown(@() warning(w));
-            [rho2, sp2, T2, info2] = f();
-            tc.verifyEqual(rho2, rho); tc.verifyEqual(sp2, sp); tc.verifyEqual(T2, T); tc.verifyEqual(info2.drivers, info.drivers);
-            tc.verifyEqual([info.drivers.f107bar; info.drivers.kp3; info.drivers.kp24], [info.drivers.f107Last81; info.drivers.kpDelayed3h; info.drivers.kpMean24h]);
-            both = old; both.f107Last81 = drv.f107Last81;
-            tc.verifyErrorId(@() NonGravForces.env.density("dtm2020", ep, lla, [], 'Drivers', both, 'LocalSolarTime_h', lst), 'NonGravForces:density:inputDrivers');
-        end
-        function densityScaleDeprecatedModelContract(tc)
-            % 'Model' is the deprecated spelling of 'DensityModel'; S.low and S.high are the deprecated names of
-            % S.factorLow and S.factorHigh and hold the same values.
-            [S, files, sw] = tc.swarmScale();
-            So = tc.verifyWarning(@() NonGravForces.env.densityScale(files, sw, 'Model', "msis00"), 'NonGravForces:densityScale:deprecatedName');
-            tc.verifyEqual(rmfield(So, ["at" "source" "provenance"]), rmfield(S, ["at" "source" "provenance"])); tc.verifyEqual(So.provenance.optionHash, S.provenance.optionHash);
-            e = referenceSystem.daySecondToEpoch([58849 0; 58850 43200], "UTC");
-            tc.verifyEqual(So.at(e, [480e3 490e3]), S.at(e, [480e3 490e3]));
-            tc.verifyEqual(S.low, S.factorLow); tc.verifyEqual(S.high, S.factorHigh);
-            tc.verifyErrorId(@() NonGravForces.env.densityScale(files, sw, 'Model', "msis00", 'DensityModel', "msis00"), 'NonGravForces:densityScale:inputModel');
-        end
-        function densityDriverScaleDeprecatedModelContract(tc)
-            % 'Model' is the deprecated spelling of 'DensityModel'.
-            [S, sw, cls] = tc.driverScale();
-            So = tc.verifyWarning(@() NonGravForces.env.densityDriverScale(sw, cls, 'Model', "msis00"), 'NonGravForces:densityDriverScale:deprecatedName');
-            tc.verifyEqual(rmfield(So, ["at" "drivers" "provenance"]), rmfield(S, ["at" "drivers" "provenance"])); tc.verifyEqual(So.provenance.optionHash, S.provenance.optionHash);
-            e = referenceSystem.daySecondToEpoch([58849 0; 58850 43200], "UTC");
-            tc.verifyEqual(So.at(e, [490e3 490e3]), S.at(e, [490e3 490e3]));
-            tc.verifyErrorId(@() NonGravForces.env.densityDriverScale(sw, cls, 'Model', "msis00", 'DensityModel', "msis00"), 'NonGravForces:densityDriverScale:inputModel');
-        end
         function windGivenRotationContract(tc)
             % A caller that gives the rotation and its rate needs no 'Eop' (nothing reads it then), and gets the
             % computed rotation's result bitwise.

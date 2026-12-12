@@ -180,83 +180,78 @@ Run each dependency's setup first, then the toolbox's. Order matters, because th
 probes what is already on the path.
 
 \begin{lstlisting}
-run('~/MATLAB/referenceSystem/setupReferenceSystem.m')
-run('~/MATLAB/gracefoReading/setupGraceFOReading.m')
-run('~/MATLAB/odeSuite/gjToolboxSetup.m')
-run('~/MATLAB/timeSeriesPreparation/setupTimeSeriesPreparation.m')
-run('~/MATLAB/lsqvce/lsqvce_setup.m')
+cd('~/MATLAB/referenceSystem'); setup_referenceSystem
+cd('~/MATLAB/gracefoReading'); setup_gracefoReading
+cd('~/MATLAB/odeSuite'); setup_odeSuite
+cd('~/MATLAB/timeSeriesPreparation'); setup_timeSeriesPreparation
+cd('~/MATLAB/lsqvce'); setup_lsqvce
 cd('~/MATLAB/NonGravForces')
-setupNonGravForces
+pool = "/data/pool";                   % the data pool: an ABSOLUTE folder
+setup_NonGravForces('DataPool', pool)
 \end{lstlisting}
 
-\noindent \texttt{setupNonGravForces} adds the toolbox root, \texttt{tests/}, \texttt{tools/},
-\texttt{demos/} and \texttt{tutorials/} to the path and registers the documentation. It prints a line for everything it does.
+\noindent Every astrobayer toolbox has one \texttt{setup\_<repo>.m} and one \texttt{runTest\_<repo>.m} in
+its root (2.0.0). \texttt{setup\_NonGravForces} adds the toolbox root, \texttt{tools/}, \texttt{demos/}
+and \texttt{tutorials/} to the path (not \texttt{tests/}: the test entry point adds that for its run),
+checks the dependencies --- and refuses, before anything is saved, when referenceSystem ($\ge$ 9.0) or
+gracefoReading ($\ge$ 4.0) is absent or too old --- saves the path, builds the MEX gateways and registers
+the documentation. It prints a line for everything it does.
 
 \section{What setup does, and where the data come from}
-\textbf{Setup does not touch the network} (1.0.0): \texttt{setupNonGravForces} downloads nothing; it
+\textbf{Setup does not touch the network}: \texttt{setup\_NonGravForces} downloads nothing; it
 tells you what is missing from the data pool, where it comes from and where it goes. You download every
-data product and every model source into the pool yourself, or call \texttt{NonGravForces.downloadData}
-(2026-12-01), the one unit that fetches: it takes the download options setup had until 0.22, and
-nothing in the toolbox calls it. A static check refuses \texttt{websave}, \texttt{webread},
-\texttt{urlread} and their relatives in every other file of the toolbox.
+data product and every model source into the pool yourself, or call
+\texttt{NonGravForces.downloadData('DataPool', pool)}, the one unit that fetches; nothing in the toolbox
+calls it. A static check refuses \texttt{websave}, \texttt{webread}, \texttt{urlread} and their relatives
+in every other file of the toolbox.
 
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}llp{7.2cm}@{}}\toprule
 Option & Default & What it controls\\\midrule
 \texttt{'Verbose'} & \texttt{true} & Print the dependency table, the MEX state and the data catalogue.\\
-\texttt{'Save'} & \texttt{true} & \texttt{savepath} after the path is set, and a given \texttt{'DataPool'}
- written into the preference \texttt{astrobayer/dataPool}; \texttt{false} writes neither.\\
+\texttt{'Save'} & \texttt{true} & \texttt{savepath} after the path is set; \texttt{false} writes nothing
+ that outlives the session.\\
 \texttt{'Build'} & \texttt{"auto"} & \texttt{NonGravForces.buildMex} for every MEX target that is missing or
- stale and whose sources are on disk (\texttt{"always"} rebuilds all, \texttt{"never"} only checks). A
+ stale and whose sources are found (\texttt{"always"} rebuilds all, \texttt{"never"} only checks). A
  failed build is reported in \texttt{info.build}, never raised.\\
-\texttt{'DataPool'} & \texttt{""} & The root of the data pool. The default is the \texttt{DATAPOOL}
- environment variable, then the preference \texttt{astrobayer/dataPool}, then (for one more release,
- with a warning) the older \texttt{READING\_DATA\_POOL} (\texttt{NonGravForces.dataPool}). Without one,
- setup prints the catalogue with \texttt{<pool>} and how to set \texttt{DATAPOOL}.\\
+\texttt{'DataPool'} & \texttt{""} & The absolute folder of the data pool. Nothing is looked up: without
+ it, setup inspects nothing, builds no model, and prints the catalogue with \texttt{<pool>}. Who keeps one
+ pool in the \texttt{DATAPOOL} environment variable passes \texttt{NonGravForces.dataPool()}.\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\noindent The options of 0.x that downloaded --- \texttt{'FetchMsis'}, \texttt{'Models'},
-\texttt{'FetchData'}, \texttt{'FetchKernels'}, \texttt{'FetchGroops'}, \texttt{'FetchPool'},
-\texttt{'PoolDays'}, \texttt{'PoolMonths'}, \texttt{'SwarmMonths'}, \texttt{'DensityMonths'},
-\texttt{'Items'} and \texttt{'Downloader'} --- were removed in 1.0.0 and raise
-\texttt{NonGravForces:\allowbreak{}setupNonGravForces:\allowbreak{}inputRemovedOption} (\texttt{setupNonGravForces:removedOption} until 1.1.0), so a script written for 0.22 cannot silently skip a step it
-relied on.
-
-\noindent \textbf{The data catalogue.} A bare \texttt{setupNonGravForces} puts the toolbox on the path
-(saved), builds the MEX gateways, and prints one line per product: \texttt{[ok]} with its folder when the
-product is in the pool, \texttt{[missing]} followed by where to download it, which files, what to do with
-them and the folder below the pool where they go, or \texttt{[no pool]} with the same instructions when
-no pool is named. Missing data never make setup fail; \texttt{info.missing} lists them.
+\noindent \textbf{The data catalogue.} \texttt{setup\_NonGravForces('DataPool', pool)} prints one line
+per product: \texttt{[ok]} with its folder when the product is in the pool, \texttt{[missing]} followed by
+where to download it, which files, what to do with them and the folder below the pool where they go.
+Missing data never make setup fail; \texttt{info.missing} lists them.
 \texttt{NonGravForces.dataCatalog} returns the same table (one row per product: folder, source, files,
 licence, owner and pins) and \texttt{docs/DATA\_POOL.md} section 6 prints it. EOP and the DE440 kernel
 \texttt{de440s.bsp} are documented by referenceSystem, GRACE-FO Level-1B by gracefoReading; the
 catalogue points there for them.
 
-\noindent \textbf{Data go to the pool, never into the toolbox}. The pool is laid out by product and
-shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/}, \texttt{SpaceWeather/},
-\texttt{IGRF/}, \texttt{CERES/EBAF/}, \texttt{EarthRadiationPressure/},
+\noindent \textbf{Data go to the pool, never into the toolbox, and every path is absolute}. The pool is
+laid out by product and shared by every astrobayer toolbox: \texttt{SPICE/}, \texttt{EOP/},
+\texttt{SpaceWeather/}, \texttt{IGRF/}, \texttt{CERES/EBAF/}, \texttt{EarthRadiationPressure/},
 \texttt{GRACEFO/L1B/RL04/<yyyy>/}, \texttt{ITSG/}, \texttt{Swarm/}, \texttt{TOLEOS/},
-\texttt{ModelSources/}. Every file stays as it was downloaded: nothing is unpacked, renamed or sorted
-into day folders (the Level-1B days are the server's archives, which gracefoReading opens). Only the compiled MEX and the committed excerpts under \texttt{data/} live in
-the toolbox.
+\texttt{ModelSources/}. Every file stays as it was downloaded. A function takes a folder, and a file it
+writes, as an absolute path; a file it reads as an absolute path or a bare file name on the MATLAB path;
+anything else raises \texttt{NonGravForces:<unit>:inputPathNotAbsolute}.
 
 \noindent \textbf{The model sources.} NRLMSISE-00, NRLMSIS~2.1, HWM14 and DTM2020 carry no right to
 redistribute them (\texttt{THIRD-PARTY-NOTICES.md}), so you obtain each once, at the version the
 catalogue pins, and place it in \texttt{<pool>/ModelSources/<id>} (\texttt{nrlmsise00},
 \texttt{nrlmsis21}, \texttt{hwm14}, \texttt{dtm2020}). \texttt{NonGravForces.buildMex} looks for each in
 its option (\texttt{'MsisSource'}, \texttt{'Msis21Source'}, \texttt{'Hwm14Source'},
-\texttt{'Dtm2020Source'}), then the environment variable (\texttt{NGF\_NRLMSISE00},
-\texttt{NGF\_NRLMSIS21}, \texttt{NGF\_HWM14}, \texttt{NGF\_DTM2020}), then the pool, where each
+\texttt{'Dtm2020Source'}, absolute folders), else in \texttt{<DataPool>/ModelSources/<id>}, where each
 stays as downloaded (NRL's \texttt{nrlmsis2.1.tar.gz} is extracted by \texttt{buildMex} into
-\texttt{<pool>/cache/NonGravForces}). Check a copy against the catalogue's pins (\texttt{pin} column) before
-you build it.
+\texttt{<pool>/cache/NonGravForces}). Check a copy against the catalogue's pins (\texttt{pin} column)
+before you build it.
 
 \noindent To install without building anything and without writing \texttt{pathdef.m}:
 
 \begin{lstlisting}
-info = setupNonGravForces('Build', "never", 'Save', false);
+info = setup_NonGravForces('Build', "never", 'Save', false, 'DataPool', pool);
 info.missing                       % the products not in the pool
 \end{lstlisting}
 
@@ -265,33 +260,32 @@ and HWM14 winds works without any model source.
 
 \section{Building the compiled parts}
 \begin{lstlisting}
-NonGravForces.buildMex                 % all targets
-NonGravForces.buildMex('Check', true)  % report only: what is built, and from which sources
+NonGravForces.buildMex('DataPool', pool)                 % all targets
+NonGravForces.buildMex('Check', true, 'DataPool', pool)  % report only: what is built, from which sources
 \end{lstlisting}
 
-\noindent There are six targets: \texttt{msis}, \texttt{msis21}, \texttt{hwm14}, \texttt{dtm2020}
+\noindent There are six targets: \texttt{nrlmsise00}, \texttt{nrlmsis21}, \texttt{hwm14}, \texttt{dtm2020}
 (gfortran), \texttt{kernel} (the single-epoch force kernel) and \texttt{rhs} (the integrator's
 right-hand side, which needs \texttt{gjToolbox}). \texttt{buildMex} reports an unbuildable target
 rather than raising, so a user without \texttt{gjToolbox} still gets the other five.
 
 \section{Verifying the installation}
 \begin{lstlisting}
-runNgfTests                      % the fast tier: committed data only
-runNgfTests('Tier', "all")       % adds the speed tier and the realdata tier
-NonGravForces.dependencyReport   % what is present, which version, and what is missing
-doc NonGravForces                % the browsable documentation
+runTest_NonGravForces("fast", 'DataPool', pool)   % committed data only
+runTest_NonGravForces("deep", 'DataPool', pool)   % everything, the pool's data included
+NonGravForces.dependencyReport                    % what is present, which version, and what is missing
+doc NonGravForces                                 % the browsable documentation
 \end{lstlisting}
 
-\noindent The tests come in tiers: \texttt{"fast"} (the default; every test without the tags
-\texttt{speed}, \texttt{extended} and \texttt{realdata}, on committed data only, run on every pull
-request), \texttt{"speed"} (the slow tests, the tutorials and the demos), \texttt{"realdata"} (reads
-\texttt{<pool>/SPICE/de440s.bsp} and skips when it is absent) and \texttt{"all"}; the last three are run
-by hand. If you want exactly what continuous integration runs --- dependencies installed from the
-sibling folders, the suite, and a single verdict --- run \texttt{matlab -batch ciGate}
-(\texttt{ciGate('Tier', ...)} picks the tier, \texttt{"fast"} by default). It raises
-\texttt{NonGravForces:ciGate:red} on any failure, so a batch call exits non-zero. It restores your
-saved MATLAB path afterwards: dependency setups call \texttt{savepath}, and a gate has no business
-rewriting your environment.
+\noindent \texttt{runTest\_NonGravForces} is the one test entry point and what continuous integration
+runs. It runs the five dependencies' own setups from the sibling folders (without saving), builds the
+MEX gateways from \texttt{<DataPool>/ModelSources}, runs a tier and gives one verdict. \texttt{"fast"}
+(the default) is every test without the tags \texttt{speed}, \texttt{deep} and \texttt{realdata}, on
+committed data only, run on every pull request; it never sees \texttt{DATAPOOL}. \texttt{"deep"} adds
+the timing ratios, the tutorials, demos and Monte-Carlo studies and the realdata tests, which read
+\texttt{<pool>/SPICE/de440s.bsp} and are filtered (incomplete) when it is absent. It raises
+\texttt{NonGravForces:runTest\_NonGravForces:red} on any failure (\texttt{'Exit', true} ends a batch
+MATLAB with status 1), and it puts the path, \texttt{pathdef.m} and \texttt{DATAPOOL} back afterwards.
 
 \section{When something goes wrong}
 \begin{description}[leftmargin=1.4em,style=nextline]
@@ -1020,7 +1014,7 @@ The first and last 703 samples (\SI{70.3}{s}) of an arc are marked invalid in \t
 \section{Data the toolbox does not ship}
 Level-1B products, CERES grids, the DE440 ephemeris and the atmosphere model sources are downloaded
 by you into the data pool (the folder \texttt{DATAPOOL} names), never redistributed;
-\texttt{setupNonGravForces} prints where each comes from. What
+\texttt{setup\_NonGravForces} prints where each comes from. What
 the toolbox does ship are short EXCERPTS of real data in \texttt{data/} (ten minutes of GRACE-C's
 2020-01-01, 30 minutes of 2020-01-01..03, the Earth orientation, space weather and Swarm densities
 around them): every demo, every tutorial that says \emph{Requirements: none} and every test runs on

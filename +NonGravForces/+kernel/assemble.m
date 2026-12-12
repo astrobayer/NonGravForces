@@ -24,7 +24,6 @@ function [F, tau, info] = assemble(Fk, macro, options)
 %   ----            ----  ----    -----  -----------
 %   CentreOfMass_m  3x1   double  m      Reference point of the torque, body frame, default
 %                                        macro.centreOfMass
-%   CentreOfMass    3x1   double  m      Deprecated alias of CentreOfMass_m (warns deprecatedName, same result)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -43,8 +42,6 @@ function [F, tau, info] = assemble(Fk, macro, options)
 %   NonGravForces:assemble:inputShape   Fk not 3xNxK with N = macro.n, or CentreOfMass_m not 3x1
 %   NonGravForces:assemble:numericNaN   NaN/Inf in Fk or CentreOfMass_m, or non-finite panel centroids
 %   NonGravForces:assemble:numericComplex  Fk or CentreOfMass_m is complex
-%   NonGravForces:assemble:inputAlias   'CentreOfMass_m' and its deprecated name 'CentreOfMass' both given
-%   WARNINGS: NonGravForces:assemble:deprecatedName  the old option name 'CentreOfMass' was used
 %
 % REFERENCES
 %   HANDOVER D.2 principle P2 and Part C defect D8; theory §7.
@@ -58,15 +55,13 @@ function [F, tau, info] = assemble(Fk, macro, options)
 % See also NonGravForces.kernel.dragPanelForce, NonGravForces.kernel.radiationPanelForce, NonGravForces.kernel.bodyTorques.
 %
 % KEYWORDS assemble force torque reduction per-panel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     Fk double
     macro
     options.CentreOfMass_m double = []
-    options.CentreOfMass double = []            % deprecated alias of CentreOfMass_m
 end
 unit = "assemble";
-options = renamedOptions(unit, options, ["CentreOfMass"; "CentreOfMass_m"]);
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> the same model the per-panel forces were computed with");
 end

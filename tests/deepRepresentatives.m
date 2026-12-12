@@ -3,7 +3,7 @@ function problems = deepRepresentatives(folder)
 %
 %   problems = deepRepresentatives(folder)
 %
-%   A test tagged deep runs on request only (runNgfTests 'Tier' "speed"; ci-admin CI_GUIDE D-27,
+%   A test tagged deep runs on request only (runTest_NonGravForces "deep"; ci-admin CI_GUIDE D-27,
 %   HANDOVER Part I 2026-12-10). It may leave the fast tier only when a fast test covers the same
 %   code path at the same tolerance, which it names on a comment line within its first 15 lines:
 %       % Representative: tClass/method (D2)

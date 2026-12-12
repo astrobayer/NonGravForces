@@ -22,7 +22,7 @@
 % * how |kernel.partials| compares with finite differences of the force.
 %
 % *Requirements:* none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the
-% compiled kernel (|NonGravForces.buildMex('Target', "kernel")|; |ciGate| builds it) and says
+% compiled kernel (|NonGravForces.buildMex('Target', "kernel")|; |runTest_NonGravForces| builds it) and says
 % so if it is missing. Run time: about ten seconds.
 %
 % Requirements: none
@@ -38,7 +38,7 @@
 % order of |const.speciesName|) and the temperatures |T| (K; |T(2)| is the gas temperature at
 % the satellite). No observed density scale is applied here - it multiplies every species alike
 % and changes nothing in what this tutorial shows.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

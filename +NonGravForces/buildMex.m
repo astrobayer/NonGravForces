@@ -8,7 +8,7 @@ function report = buildMex(options)
 %   The six places compiled code is sanctioned (HANDOVER C3, LP-C WP-C6, WP-C9, WP-C11 and DTM2020, Part I
 %   2026-10-27), and no others:
 %
-%     nrlmsise00  (alias "msis") the NRLMSISE-00 C source plus the marshalling gateway
+%     nrlmsise00  the NRLMSISE-00 C source plus the marshalling gateway
 %             mex/ngfMsisGateway.c, built into +env/private/msisGateway, where
 %             NonGravForces.env.density can call it and nothing else can.
 %
@@ -19,13 +19,13 @@ function report = buildMex(options)
 %
 %                 git clone https://git.linta.de/~brodo/nrlmsise-00.git <pool>/ModelSources/nrlmsise00
 %
-%             Three places are searched here, in order: the 'MsisSource' option,
-%             the NGF_NRLMSISE00 environment variable, then
-%             <pool>/ModelSources/nrlmsise00. If none holds the source this refuses
-%             with depMissing. A BUILD NEVER FETCHES: the user places the source, by
-%             hand or with NonGravForces.downloadData (2026-12-01), and
-%             setupNonGravForces prints where.
-%     nrlmsis21  (alias "msis21") the UNMODIFIED NRLMSIS 2.1 Fortran of NRL, a bind(C) shim of this
+%             Two places are searched here, in order: the 'MsisSource' option, then
+%             <DataPool>/ModelSources/nrlmsise00 when 'DataPool' is given. If neither
+%             holds the source this refuses with depMissing. A BUILD NEVER FETCHES AND
+%             LOOKS NOTHING UP (2.0.0: no environment variable, no preference): the user
+%             places the source, by hand or with NonGravForces.downloadData, and
+%             setup_NonGravForces prints where.
+%     nrlmsis21  the UNMODIFIED NRLMSIS 2.1 Fortran of NRL, a bind(C) shim of this
 %             toolbox's own (mex/ngfMsis21Shim.F90) and the C gateway
 %             mex/ngfMsis21Gateway.c, built into +env/private/msis21Gateway with the
 %             model's parameter file msis21.parm and NRL's licence agreement copied
@@ -37,7 +37,7 @@ function report = buildMex(options)
 %             content of the archive, keyed on its SHA-256; into a folder of the call's own, renamed
 %             into place, so two sessions may build at once; below tempdir when the pool is not
 %             writable);
-%             'Msis21Source' and NGF_NRLMSIS21 point elsewhere.
+%             'Msis21Source' points elsewhere.
 %             The Fortran is compiled with the gfortran of the MinGW-w64 support
 %             package (the compiler MATLAB's mex uses for C), in double precision
 %             (-cpp -DDBLE, which the package names as the setting that reproduces its
@@ -48,7 +48,7 @@ function report = buildMex(options)
 %             +env/private/hwm14Gateway with the model's three data files beside it.
 %             The user places the files as downloaded (dataCatalog's pins; gfortran.txt
 %             stays in its Check/ folder) in <pool>/ModelSources/hwm14;
-%             'Hwm14Source' and NGF_HWM14 point elsewhere. Same compiler and static
+%             'Hwm14Source' points elsewhere. Same compiler and static
 %             runtime as msis21; the model itself is single precision.
 %     dtm2020 CNES's UNMODIFIED DTM2020 operational subroutines (F10.7, Kp) as SWAMI's MCM
 %             repository ships them, a bind(C) shim (mex/ngfDtm2020Shim.F90) and the
@@ -56,15 +56,15 @@ function report = buildMex(options)
 %             the coefficient file and CNES's licence beside it. Not redistributed (CNES:
 %             academic, non-commercial use only, no modification): the user places the
 %             files as downloaded (dataCatalog's pins; CNES's licence under its name LICENSE, copied
-%             beside the binary as LICENSE_MCM_DTM.txt) in <pool>/ModelSources/dtm2020; 'Dtm2020Source' and
-%             NGF_DTM2020 point elsewhere. Same compiler and static runtime as msis21, compiled in
+%             beside the binary as LICENSE_MCM_DTM.txt) in <pool>/ModelSources/dtm2020; 'Dtm2020Source'
+%             points elsewhere. Same compiler and static runtime as msis21, compiled in
 %             double precision (-fdefault-real-8), as CNES's benchmark program asks.
 %     rhs     the WHOLE non-gravitational chain for one state in C (mex/ngfRhs.c),
 %             built into +app/private/rhsGateway, where NonGravForces.app.DynamicsSource
 %             can reach it and nothing else can. It links the kernel, NRLMSISE-00,
 %             NRLMSIS 2.1 and HWM14, and it compiles against gjToolbox's frozen
-%             contract csrc/gj_native.h, which is NOT copied here: 'GjToolboxSource',
-%             NGF_GJTOOLBOX or the folder of an installed gjToolbox is read (rule R1).
+%             contract csrc/gj_native.h, which is NOT copied here: 'GjToolboxSource' or
+%             the csrc folder of the gjToolbox on the MATLAB path is read (rule R1).
 %             Without gjToolbox this target is REPORTED as unbuildable and the other
 %             targets still build, because integrating is optional and computing forces
 %             is not; asking for it by name refuses with depMissing instead.
@@ -115,27 +115,24 @@ function report = buildMex(options)
 %   Target   1x1   string   -      "all" (default), "nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", "rhs" or
 %                                  "kernel" (the model targets are the model ids of NonGravForces.dataCatalog).
 %                                  "all" returns one report per target, in that order.
-%                                  "msis" and "msis21" are deprecated aliases of "nrlmsise00" and "nrlmsis21"
-%                                  (warning NonGravForces:buildMex:deprecatedName; removed in 2.0.0).
-%   MsisSource 1x1 string   -      Directory holding the NRLMSISE-00 C source (a git clone). Default:
-%                                  the NGF_NRLMSISE00 environment variable if set, else
-%                                  <pool>/ModelSources/nrlmsise00.
-%   Msis21Source 1x1 string -      Directory holding the NRLMSIS 2.1 package, as the tarball or its
-%                                  files. Default: the NGF_NRLMSIS21 environment variable if set, else
-%                                  <pool>/ModelSources/nrlmsis21.
-%   Hwm14Source 1x1 string  -      Directory holding the HWM14 files. Default: the NGF_HWM14
-%                                  environment variable if set, else <pool>/ModelSources/hwm14.
-%   Dtm2020Source 1x1 string -     Directory holding the DTM2020 files. Default: the NGF_DTM2020
-%                                  environment variable if set, else <pool>/ModelSources/dtm2020.
-%   DataPool   1x1 string   -      Root of the data pool whose ModelSources/ is searched last, and whose
-%                                  cache/NonGravForces/ receives an extracted archive. Default
-%                                  "": NonGravForces.dataPool resolves it (DATAPOOL, the preference
-%                                  astrobayer/dataPool); none set means the pool is not searched.
-%   Pool       1x1 string   -      Deprecated alias of DataPool (warning NonGravForces:buildMex:deprecatedName;
-%                                  removed in 2.0.0); no default.
-%   GjToolboxSource 1x1 string -   Directory holding gj_native.h (odeSuite's csrc). Default: the
-%                                  NGF_GJTOOLBOX environment variable, else the csrc folder of the
-%                                  gjToolbox on the path.
+%                                  (The aliases "msis" and "msis21" were removed in 2.0.0.)
+%   MsisSource 1x1 string   -      Absolute path of the folder holding the NRLMSISE-00 C source (a git
+%                                  clone). Default "": <DataPool>/ModelSources/nrlmsise00.
+%   Msis21Source 1x1 string -      Absolute path of the folder holding the NRLMSIS 2.1 package, as the
+%                                  tarball or its files. Default "": <DataPool>/ModelSources/nrlmsis21.
+%   Hwm14Source 1x1 string  -      Absolute path of the folder holding the HWM14 files. Default "":
+%                                  <DataPool>/ModelSources/hwm14.
+%   Dtm2020Source 1x1 string -     Absolute path of the folder holding the DTM2020 files. Default "":
+%                                  <DataPool>/ModelSources/dtm2020.
+%   DataPool   1x1 string   -      Absolute path of the data pool whose ModelSources/ is searched for a
+%                                  model named by no option, and whose cache/NonGravForces/ receives an
+%                                  extracted archive. Default "": the pool is not searched (nothing is
+%                                  looked up, 2.0.0: neither DATAPOOL, the preference nor NGF_*), and an
+%                                  archive given through an option is extracted below tempdir.
+%   GjToolboxSource 1x1 string -   Absolute path of the folder holding gj_native.h (odeSuite's csrc).
+%                                  Default "": the csrc folder of the gjToolbox on the MATLAB path.
+%   (The deprecated alias 'Pool' and the variables NGF_NRLMSISE00, NGF_NRLMSIS21, NGF_HWM14,
+%   NGF_DTM2020 and NGF_GJTOOLBOX were removed in 2.0.0.)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -191,9 +188,8 @@ function report = buildMex(options)
 %   NonGravForces:buildMex:dataAmbiguous a model file is found in two or more copies with different bytes
 %                                        below the model's folder and its archives' extraction (e.g. a stale
 %                                        unpacked folder beside a newer archive); the message names them
-%   NonGravForces:buildMex:inputPool     both 'Pool' and 'DataPool' are given
+%   NonGravForces:buildMex:inputPathNotAbsolute  a source option or 'DataPool' is not an absolute path
 %   MATLAB:mex:*                         compiler errors propagate unwrapped
-%   WARNINGS: NonGravForces:buildMex:deprecatedName for the aliases "msis", "msis21" and 'Pool'.
 %
 % REFERENCES
 %   HANDOVER C3, LP-C WP-C6/C9/C11, O-14 (MinGW location), O-34 (NRLMSISE-00 not vendored);
@@ -202,37 +198,40 @@ function report = buildMex(options)
 % EXAMPLE
 %   r = NonGravForces.buildMex('Check', true); [r.target; r.upToDate]
 %
-% See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setupNonGravForces.
+% See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setup_NonGravForces.
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01.
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Check (1,1) logical = false
-    options.Target (1,1) string {mustBeMember(options.Target, ["all","nrlmsise00","nrlmsis21","hwm14","dtm2020","rhs","kernel","msis","msis21"])} = "all"
+    options.Target (1,1) string {mustBeMember(options.Target, ["all","nrlmsise00","nrlmsis21","hwm14","dtm2020","rhs","kernel"])} = "all"
     options.MsisSource (1,1) string = ""
     options.Msis21Source (1,1) string = ""
     options.Hwm14Source (1,1) string = ""
     options.Dtm2020Source (1,1) string = ""
     options.GjToolboxSource (1,1) string = ""
     options.DataPool (1,1) string = ""
-    options.Pool (1,1) string                 % deprecated alias of DataPool: no default, present only when passed
 end
 unit = "buildMex";
-options = localAliases(options, unit);
+for name = ["MsisSource" "Msis21Source" "Hwm14Source" "Dtm2020Source" "GjToolboxSource" "DataPool"]
+    if strlength(options.(name)) > 0
+        NonGravForces.absolutePath(options.(name), unit, name);
+    end
+end
 pkgRoot = fileparts(mfilename('fullpath'));                 % +NonGravForces
 root = fileparts(pkgRoot);
 mexDir = fullfile(root, 'mex');
-% The pool is consulted only for a model named by no option or variable; an unset pool is not an
-% error here (the model is then absent). An archive found is extracted into the pool's cache.
-pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Option', "DataPool");
+% The pool is consulted only for a model named by no option; without 'DataPool' the model is then
+% absent (nothing is looked up, 2.0.0). An archive found is extracted into the pool's cache.
+pool = options.DataPool;
 msis21Names = ["msis_constants" "msis_utils" "msis_init" "msis_gfn" "msis_tfn" "msis_dfn" "msis_calc"] + ".F90";
-msis = localModel(options.MsisSource, 'NGF_NRLMSISE00', pool, 'nrlmsise00', ...
+msis = localModel(options.MsisSource, pool, 'nrlmsise00', ...
     ["nrlmsise-00.c" "nrlmsise-00_data.c" "nrlmsise-00.h"], unit);
-msis21 = localModel(options.Msis21Source, 'NGF_NRLMSIS21', pool, 'nrlmsis21', ...
+msis21 = localModel(options.Msis21Source, pool, 'nrlmsis21', ...
     ["msis_calc.F90" msis21Names "msis21.parm" "nrlmsis2.1_license..txt"], unit);
-hwm14 = localModel(options.Hwm14Source, 'NGF_HWM14', pool, 'hwm14', ...
+hwm14 = localModel(options.Hwm14Source, pool, 'hwm14', ...
     ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"], unit);
-dtm2020 = localModel(options.Dtm2020Source, 'NGF_DTM2020', pool, 'dtm2020', ...
+dtm2020 = localModel(options.Dtm2020Source, pool, 'dtm2020', ...
     ["dtm2020_F107_Kp-subr_MCM.f90" "DTM_2020_F107_Kp.dat" "LICENSE"], unit);
 msisInc = string(fileparts(msis.file("nrlmsise-00.h")));
 gjDir = localGjDir(options.GjToolboxSource);
@@ -292,7 +291,7 @@ for t = 1:numel(targets)
             localRefuseRhs(unit);
         end
         report(t) = localSkipped(tg, strings(1, 0), "", "skipped: gjToolbox's csrc/gj_native.h was not found -> " + ...
-            "run gjToolboxSetup, or point 'GjToolboxSource' or NGF_GJTOOLBOX at odeSuite's csrc folder");
+            "run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's csrc folder");
         continue
     end
     allFiles = [tg.sources, tg.fortran, tg.data];
@@ -303,12 +302,12 @@ for t = 1:numel(targets)
     if ~isempty(absent)
         hints = arrayfun(@localSourceHint, absent);
         message = "skipped: the source of " + strjoin(absent, ", ") + " is absent -> place it in " + ...
-            "<pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.dataCatalog) or with " + ...
-            "NonGravForces.downloadData('Items', ""<id>""), or point " + ...
+            "<pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) or with " + ...
+            "NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>), and pass 'DataPool', or point " + ...
             strjoin(hints, "; ") + " at a copy; until then a call that needs the model refuses";
         if options.Target == "all" && ~options.Check
             % Skipped and REPORTED: the user chose the models (the sources placed), and the
-            % other targets still build. ciGate, which needs every target, turns the report red.
+            % other targets still build. runTest_NonGravForces, which needs every target, turns the report red.
             report(t) = localSkipped(tg, allFiles, tg.sourceDir, message);
             continue
         end
@@ -329,26 +328,6 @@ for t = 1:numel(targets)
         cc = localCompiler(unit);                            % selected once for the whole call
     end
     report(t) = localBuildTarget(unit, tg, rep, cc);
-end
-end
-
-function options = localAliases(options, unit)
-%LOCALALIASES The deprecated names, mapped onto the current ones with one warning each.
-if any(options.Target == ["msis" "msis21"])
-    new = "nrlmsise00";
-    if options.Target == "msis21", new = "nrlmsis21"; end
-    warning("NonGravForces:buildMex:deprecatedName", ...
-        "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", options.Target, new);
-    options.Target = new;
-end
-if isfield(options, 'Pool')
-    if strlength(options.DataPool) > 0 && strlength(options.Pool) > 0
-        NonGravForces.fail(unit, "inputPool", "both 'Pool' and 'DataPool' are given -> pass 'DataPool' alone");
-    end
-    warning("NonGravForces:buildMex:deprecatedName", ...
-        "'Pool' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'DataPool'");
-    if strlength(options.Pool) > 0, options.DataPool = options.Pool; end
-    options = rmfield(options, 'Pool');
 end
 end
 
@@ -374,10 +353,10 @@ function localRefuseRhs(unit)
 %   (gjToolbox absent, or present with no header beside it).
 if strlength(string(which('gjToolbox.DynamicsSource'))) == 0
     NonGravForces.fail(unit, "depMissing", ...
-        "the rhs target compiles against gjToolbox's csrc/gj_native.h and gjToolbox is not on the path -> run gjToolboxSetup, or point 'GjToolboxSource' or NGF_GJTOOLBOX at odeSuite's csrc folder");
+        "the rhs target compiles against gjToolbox's csrc/gj_native.h and gjToolbox is not on the path -> run setup_odeSuite, or point 'GjToolboxSource' at odeSuite's csrc folder");
 end
 NonGravForces.fail(unit, "depMissing", ...
-    "gjToolbox is on the path (%s) but no gj_native.h was found beside it -> point 'GjToolboxSource' or NGF_GJTOOLBOX at odeSuite's csrc folder", ...
+    "gjToolbox is on the path (%s) but no gj_native.h was found beside it -> point 'GjToolboxSource' at odeSuite's csrc folder", ...
     which('gjToolbox.DynamicsSource'));
 end
 
@@ -386,12 +365,12 @@ function localRefuseMissing(unit, tg, absent, missing)
 %   (Under 'Check' a missing source is REPORTED instead: "report its state" is what Check is for.)
 if ~isempty(absent)
     NonGravForces.fail(unit, "depMissing", ...
-        "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.dataCatalog), or run NonGravForces.downloadData('Items', ""<id>""); or point %s at an existing copy", ...
+        "the third-party source of target %s is not on disk (absent: %s; missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place %s in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
         tg.name, strjoin(absent, ", "), strjoin(missing, ", "), strjoin(absent, ", "), strjoin(arrayfun(@localSourceHint, absent), "; "));
 end
 if strlength(tg.sourceDir) > 0 && any(startsWith(missing, tg.sourceDir))
     NonGravForces.fail(unit, "depMissing", ...
-        "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setupNonGravForces prints (NonGravForces.dataCatalog), or run NonGravForces.downloadData('Items', ""<id>""); or point %s at an existing copy", ...
+        "the third-party source of target %s is not at %s (missing: %s) -> it is not redistributed with this toolbox (THIRD-PARTY-NOTICES.md). Place it in <pool>/ModelSources/<id> as setup_NonGravForces prints (NonGravForces.dataCatalog) and pass 'DataPool', or run NonGravForces.downloadData('Items', ""<id>"", 'DataPool', <pool>); or point %s at an existing copy", ...
         tg.name, tg.sourceDir, strjoin(missing, ", "), localSourceHint(tg.name));
 end
 NonGravForces.fail(unit, "dataMissing", "source file(s) missing: %s -> restore the mex/ folder from the repository", strjoin(missing, ", "));
@@ -423,8 +402,8 @@ rep.built = true;
 out = localState(rep, digestFile);
 end
 
-function m = localModel(override, variable, pool, id, names, unit)
-%LOCALMODEL A model's files, found by name below its folder AS DOWNLOADED: option, environment, then <pool>/ModelSources/<id>.
+function m = localModel(override, pool, id, names, unit)
+%LOCALMODEL A model's files, found by name below its folder AS DOWNLOADED: the option, else <pool>/ModelSources/<id>.
 % Resolution order is fixed and reported, so a machine with two copies cannot be surprised by
 % which one was compiled: buildMex puts the answer in report.sourceDir. Below the folder every file
 % is searched by name (the server's sub-folders may or may not have been kept), and every archive in
@@ -438,8 +417,6 @@ function m = localModel(override, variable, pool, id, names, unit)
 %   m.root  the model's folder;  m.dir  the folder of names(1) (else root);  m.file(name)  its path.
 if strlength(override) > 0
     root = string(override);
-elseif strlength(string(getenv(variable))) > 0
-    root = string(getenv(variable));
 elseif strlength(pool) > 0
     root = string(fullfile(pool, 'ModelSources', id));
 else
@@ -513,18 +490,15 @@ end
 end
 
 function d = localGjDir(override)
-%LOCALGJDIR odeSuite's csrc folder, which owns gj_native.h: option, environment, then the
-% gjToolbox on the path. "" when there is none.
+%LOCALGJDIR odeSuite's csrc folder, which owns gj_native.h: the option, else the gjToolbox on the
+% path. "" when there is none.
 %   The layout this walks: <odeSuite>/toolbox/+gjToolbox/DynamicsSource.m, so three fileparts
 %   reach <odeSuite> and csrc sits directly in it. A stray '..' here sent the search to the
-%   PARENT of odeSuite until 2026-09-16, and every run on this host had set NGF_GJTOOLBOX, so
-%   the branch CI actually depends on was never once exercised (LP-C). tNgfEnv/buildMexContract
-%   now clears the environment variable and resolves through this branch on purpose.
+%   PARENT of odeSuite until 2026-09-16, and every run on this host had set NGF_GJTOOLBOX (read
+%   until 2.0.0), so the branch CI actually depends on was never once exercised (LP-C).
 d = "";
 if strlength(override) > 0
     d = override;
-elseif strlength(string(getenv('NGF_GJTOOLBOX'))) > 0
-    d = string(getenv('NGF_GJTOOLBOX'));
 else
     w = string(which('gjToolbox.DynamicsSource'));
     if strlength(w) > 0
@@ -537,15 +511,15 @@ end
 end
 
 function h = localSourceHint(name)
-%LOCALSOURCEHINT The option and environment variable that relocate a target's (or model's) third-party source.
+%LOCALSOURCEHINT The option that relocates a target's (or model's) third-party source.
 if name == "nrlmsis21"
-    h = "NGF_NRLMSIS21 or 'Msis21Source'";
+    h = "'Msis21Source'";
 elseif name == "hwm14"
-    h = "NGF_HWM14 or 'Hwm14Source'";
+    h = "'Hwm14Source'";
 elseif name == "dtm2020"
-    h = "NGF_DTM2020 or 'Dtm2020Source'";
+    h = "'Dtm2020Source'";
 else
-    h = "NGF_NRLMSISE00 or 'MsisSource'";
+    h = "'MsisSource'";
 end
 end
 

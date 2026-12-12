@@ -80,9 +80,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                         referenceSystem epoch struct), as gjToolbox.Options carries it.
 %                                         Required (default NaT, refused); a context Epoch must equal it.
 %   AttitudeSource 1x1   string    -      "provider" (default: the Model's AttitudeProvider) or "nominal"
-%                                         (geom.AttitudeProvider.nominal from the state). Deprecated alias
-%                                         'Attitude' (warns; removed in 2.0.0): not Model's 'Attitude',
-%                                         which takes the provider object itself
+%                                         (geom.AttitudeProvider.nominal from the state). (Its alias
+%                                         'Attitude' was removed in 2.0.0; Model's 'Attitude' is another
+%                                         option, which takes the provider object itself.)
 %   AlongVelocity  1x1   logical   -      Nominal attitude: +X along the velocity (default true; note that
 %                                         geom.attitudeQuality's AlongVelocity defaults to false)
 %   Parameters     1xP   string    -      Estimated parameters: any of "cdScale", "crScale"; default none
@@ -219,7 +219,6 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               -> move the start away from the edge
 %   gjToolbox:plan:restartSpacing               (gjToolbox >= 0.10) a declared restart lies too close to
 %                                               the arc's end -> move the end away from the edge
-%   WARNINGS: NonGravForces:DynamicsSource:deprecatedName  the deprecated alias 'Attitude' was used
 %
 % REFERENCES
 %   gjToolbox.DynamicsSource (the frozen interface) and csrc/gj_native.h (ABI 1);
@@ -229,7 +228,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   % The committed 2020-01-01 GRACE-C excerpt (600 s), the standard preset without the observed
 %   % density scale (which would need Swarm and CLS files); its transient walls are integrated along
 %   % the excerpt's own GNV1B, so the margin is kept small enough to stay inside it.
-%   f = @(varargin) fullfile(fileparts(which('setupNonGravForces')), 'data', varargin{:});
+%   f = @(varargin) fullfile(fileparts(which('setup_NonGravForces')), 'data', varargin{:});
 %   eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 %   sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
@@ -247,7 +246,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 % See also NonGravForces.Model, gjToolbox.DynamicsSource, NonGravForces.buildMex.
 %
 % KEYWORDS integrator dynamics source native entry gauss-jackson orbit integration
-% Created 2026-09-16 by Claude Opus 5 (Anthropic).
+% Created 2026-09-16 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = protected)
         StateSize = 3
         ParameterRule = "none"
@@ -277,7 +276,6 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 model
                 nv.Epoch (1,1) datetime = NaT
                 nv.AttitudeSource (1,1) string {mustBeMember(nv.AttitudeSource, ["", "provider", "nominal"])} = ""
-                nv.Attitude (1,1) string {mustBeMember(nv.Attitude, ["", "provider", "nominal"])} = ""
                 nv.AlongVelocity (1,1) logical = true
                 nv.Parameters string = strings(1, 0)
                 nv.Native (1,1) logical = true
@@ -758,14 +756,8 @@ end
 end
 
 function att = localAttitudeSource(nv)
-%LOCALATTITUDESOURCE 'AttitudeSource', or its deprecated alias 'Attitude' (warned); "provider" when neither is given.
+%LOCALATTITUDESOURCE 'AttitudeSource'; "provider" when it is not given.
 att = nv.AttitudeSource;
-if nv.Attitude ~= ""
-    warning("NonGravForces:DynamicsSource:deprecatedName", "'Attitude' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'AttitudeSource'");
-    if att == ""
-        att = nv.Attitude;
-    end
-end
 if att == ""
     att = "provider";
 end

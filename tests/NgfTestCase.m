@@ -128,10 +128,28 @@ classdef NgfTestCase < matlab.unittest.TestCase
             o = NonGravForces.Options("standard", "drag.densityScale", "none", "thermal.model", "steadyState", varargin{:});
         end
         function args = setupOffline(varargin)
-            %SETUPOFFLINE The arguments that keep setupNonGravForces off the compiler and the user's saved
-            %   state (pathdef.m, the preference astrobayer/dataPool), followed by varargin. Setup reaches no
-            %   network since 1.0.0 (it downloads nothing), so there is no Downloader to inject any more.
+            %SETUPOFFLINE The arguments that keep setup_NonGravForces off the compiler and the user's saved
+            %   state (pathdef.m), followed by varargin. Setup reaches no network since 1.0.0 and reads no
+            %   preference since 2.0.0.
             args = [{'Verbose', false, 'Build', "never", 'Save', false}, varargin];
+        end
+        function p = modelPool()
+            %MODELPOOL The pool whose ModelSources/ runTest_NonGravForces built the MEX gateways from, "" if none.
+            %   The fast tier never sees DATAPOOL (2.0.0), but the gateways' currency and the models'
+            %   own oracles (NRLMSISE-00's DOCUMENTATION, NRLMSIS 2.1's test tables) live beside the
+            %   model SOURCES, which are code the licences keep out of this repository. The test entry
+            %   point hands that folder to the tests explicitly (runNgfTests 'ModelPool', on the client
+            %   and on every worker); nothing here reads an environment variable or a preference.
+            p = string(getappdata(groot, 'NonGravForcesModelPool'));
+            if isempty(p), p = ""; end
+        end
+        function setModelPool(p)
+            %SETMODELPOOL Hand the tests the pool of the model sources (runNgfTests calls it; "" clears it).
+            if strlength(string(p)) > 0
+                setappdata(groot, 'NonGravForcesModelPool', char(p));
+            elseif isappdata(groot, 'NonGravForcesModelPool')
+                rmappdata(groot, 'NonGravForcesModelPool');
+            end
         end
         function T = recordTable()
             s = NgfTestCase.recordStore('get');

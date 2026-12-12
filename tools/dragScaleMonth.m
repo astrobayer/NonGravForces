@@ -64,7 +64,8 @@ function R = dragScaleMonth(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool        1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellite   1x1   string  -      "C" (default) or "D"
 %   Days        1xD   double  -      Days of the month; default [] = every day with a Level-1B archive in the pool
@@ -85,7 +86,8 @@ function R = dragScaleMonth(options)
 %                              .noDataDays .seconds
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:dragScaleMonth:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:dragScaleMonth:dataMissing  no pool or no month folder, or space weather / EOP files
 %                                             that do not cover the month (81 days before it included)
 %   gracefoReading:*, referenceSystem:*       propagated, except gracefoReading:readL1b:noData,
@@ -94,7 +96,7 @@ function R = dragScaleMonth(options)
 % EXAMPLE
 %   R = dragScaleMonth('Pool', "E:\DATAPOOL", 'Days', 1:2, 'Step_s', 30);
 %
-% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.Month (1,1) string = "2020-01"
@@ -105,7 +107,10 @@ arguments
     options.FluxRecord (1,1) string = ""
 end
 unit = "dragScaleMonth";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("dragScaleMonth", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 if strlength(options.FluxRecord) == 0
     options.FluxRecord = fullfile(options.Pool, "Swarm", "densityDriverFit_record_msis00_2000-08_2026-08_champ+grace+gracefo+swarm.mat");
 end

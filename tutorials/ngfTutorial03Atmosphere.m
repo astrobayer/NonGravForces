@@ -20,7 +20,7 @@
 % * what |kernel.accommodation| computes, and why the computed models warn at GRACE-FO.
 %
 % *Requirements:* none - every file this tutorial reads is committed in |data/|. NRLMSISE-00
-% runs through the MEX that |setupNonGravForces| builds. Run time: well under a minute.
+% runs through the MEX that |setup_NonGravForces| builds. Run time: well under a minute.
 %
 % Requirements: none
 %
@@ -33,7 +33,7 @@
 % ellipsoid named explicitly (its default is GRS80). The drag needs the inertial (GCRS) state as
 % well. Both come from |io.readGNV1B| (Tutorial 2). |lla| is 3 x K: latitude and longitude in
 % rad, height in m.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -56,7 +56,7 @@ fprintf('height above a SPHERE of the equatorial radius instead: %.1f .. %.1f km
 % (8 x K, number densities in 1/m^3, in the order of |NonGravForces.const().speciesName|) and
 % |T| (2 x K, K: exospheric temperature and temperature at the satellite). The other backends,
 % NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from
-% sources you place in the data pool (|setupNonGravForces| prints where from); the loop below uses them when they are built and
+% sources you place in the data pool (|setup_NonGravForces| prints where from); the loop below uses them when they are built and
 % prints the refusal otherwise.
 [rho, sp, T, info] = NonGravForces.env.density("msis00", ep, lla, sw);
 fprintf('msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n', min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));

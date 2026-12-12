@@ -65,15 +65,12 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %                                                     Model, computes it once). Default [] (computed)
 %   RotationRateItrsToGcrs  3x3xK    double   1/s     Rdot, the second output of that call; given
 %                                                     with RotationItrsToGcrs only. Default []
-%   Rotation                1x2      cell     -       {R, Rdot}: deprecated alias of the two above
-%                                                     (since 1.1.0, removed in 2.0.0)
 %   SpaceWeather            1x1      struct   -       io.spaceWeather (celestrak family): the 3-hour
 %                                                     ap of each epoch's interval. "hwm14" only.
 %   Ap3h                    1x1|1xK  double   2 nT    The 3-hour ap of the interval containing each
 %                                                     epoch (spaceWeather's index ap3h; NOT the daily
 %                                                     Ap), given instead of SpaceWeather. "hwm14" only.
-%   Ap                      1x1|1xK  double   2 nT    deprecated alias of Ap3h (since 1.1.0, removed
-%                                                     in 2.0.0)
+%   (The aliases 'Rotation', {R, Rdot}, and 'Ap' were removed in 2.0.0.)
 %   Disturbed               1x1      logical  -       "hwm14": add DWM07 (default true, which needs an
 %                                                     ap source); false: quiet-time winds only
 %   Wind_m_s                3xK      double   m/s     Air velocity in GCRS to subtract in addition,
@@ -111,18 +108,14 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %   NonGravForces:wind:inputAp         "hwm14" disturbed without an ap source (or with a
 %                                      SpaceWeather not of the celestrak family), both sources,
 %                                      a negative or malformed Ap3h, an ap source with 'Disturbed'
-%                                      false, or an ap input to another model; Ap3h and Ap together
+%                                      false, or an ap input to another model
 %   NonGravForces:wind:depMissing      "hwm14" MEX not built (e.g. hwm14's source not placed in <pool>/ModelSources)
 %   NonGravForces:wind:inputRange      "hwm14" at a position below the ellipsoid (the model does not return there)
 %   NonGravForces:hwm14Gateway:*       the gateway's refusals, unwrapped
 %   NonGravForces:wind:numericNaN      NaN/Inf in r, v, the supplied wind or the supplied rotation
 %   NonGravForces:wind:inputRotation   R or Rdot not 3x3xK, one given without the other, R not
-%                                      orthonormal, the rotation given both by name and by 'Rotation',
-%                                      or 'Rotation' not {R, Rdot}
+%                                      orthonormal
 %   referenceSystem:*                  propagated unwrapped
-%   WARNINGS
-%   NonGravForces:wind:deprecatedName  'Rotation' or 'Ap' passed (renamed RotationItrsToGcrs +
-%                                      RotationRateItrsToGcrs, and Ap3h)
 %
 % REFERENCES
 %   Doornbos E. (2011) Thermospheric density and wind determination from satellite
@@ -131,7 +124,7 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 %   IERS Conventions (2010) Ch. 5 through referenceSystem.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(fullfile(root, 'data', 'samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [vrel, info] = NonGravForces.env.wind("corotation", ep, r, v, 'Eop', eop);
@@ -140,7 +133,7 @@ function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
 % See also NonGravForces.kernel.dragPanelForce, NonGravForces.env.density, referenceSystem.rotationItrsToGcrs.
 %
 % KEYWORDS wind co-rotation relative velocity thermosphere drag HWM14 DWM07
-% Created 2026-09-08 by Claude Opus 5 (Anthropic); hwm14 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); hwm14 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     model (1,1) string {mustBeMember(model, ["none","corotation","hwm14"])}
     epoch (1,1) struct
@@ -150,14 +143,11 @@ arguments
     options.Wind_m_s double = []
     options.SpaceWeather = []
     options.Ap3h double = []
-    options.Ap double = []
     options.Disturbed (1,1) logical = true
     options.RotationItrsToGcrs double = []
     options.RotationRateItrsToGcrs double = []
-    options.Rotation cell = {}
 end
 unit = "wind";
-options = localAliases(unit, options);
 if model ~= "hwm14" && (~isempty(options.SpaceWeather) || ~isempty(options.Ap3h))
     NonGravForces.fail(unit, "inputAp", "'SpaceWeather' and 'Ap3h' drive hwm14 only -> remove them for model %s", model);
 end
@@ -207,33 +197,6 @@ info.K = K;
 info.provenance = NonGravForces.provenance("env.wind", 'Options', struct('model', model, 'windGiven', ~isempty(w), 'disturbed', options.Disturbed));
 end
 
-function options = localAliases(unit, options)
-%LOCALALIASES Map the deprecated 'Rotation' and 'Ap' onto their new names, warning once per call.
-old = strings(1, 0); new = strings(1, 0);
-if ~isempty(options.Rotation)
-    if ~isempty(options.RotationItrsToGcrs) || ~isempty(options.RotationRateItrsToGcrs)
-        NonGravForces.fail(unit, "inputRotation", "the rotation is given twice, by name and by 'Rotation' -> pass RotationItrsToGcrs and RotationRateItrsToGcrs only");
-    end
-    if numel(options.Rotation) ~= 2
-        NonGravForces.fail(unit, "inputRotation", "'Rotation' must be {R, Rdot} -> pass 'RotationItrsToGcrs', R, 'RotationRateItrsToGcrs', Rdot instead");
-    end
-    options.RotationItrsToGcrs = options.Rotation{1};
-    options.RotationRateItrsToGcrs = options.Rotation{2};
-    old(end + 1) = "Rotation"; new(end + 1) = "RotationItrsToGcrs' and 'RotationRateItrsToGcrs";
-end
-if ~isempty(options.Ap)
-    if ~isempty(options.Ap3h)
-        NonGravForces.fail(unit, "inputAp", "give 'Ap3h' or its deprecated alias 'Ap', not both -> 'Ap3h' only");
-    end
-    options.Ap3h = options.Ap;
-    old(end + 1) = "Ap"; new(end + 1) = "Ap3h";
-end
-if ~isempty(old)
-    warning("NonGravForces:" + unit + ":deprecatedName", "'%s' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use '%s'", ...
-        strjoin(old, "', '"), strjoin(new, "', '"));
-end
-end
-
 function [R, Rdot] = localGivenRotation(unit, R, Rdot, K)
 %LOCALGIVENROTATION The caller's ITRS->GCRS rotation and rate: 3x3xK each, finite, R orthonormal.
 %   They cannot be checked against the epochs without computing them again, which is what giving them avoids.
@@ -255,7 +218,7 @@ function [wG, hwmInfo] = localHwm14(unit, epoch, rItrs, R, options, K)
 ap = localAp3h(unit, epoch, options, K);
 here = fullfile(fileparts(mfilename('fullpath')), 'private');
 if ~isfile(fullfile(here, "hwm14Gateway." + mexext))
-    NonGravForces.fail(unit, "depMissing", "the HWM14 MEX is not built -> place its source in <pool>/ModelSources/hwm14 as setupNonGravForces prints, and NonGravForces.buildMex once on this machine");
+    NonGravForces.fail(unit, "depMissing", "the HWM14 MEX is not built -> place its source in <pool>/ModelSources/hwm14 as setup_NonGravForces prints, and NonGravForces.buildMex once on this machine");
 end
 lla = referenceSystem.cartesianToGeodetic(rItrs', 'Ellipsoid', "WGS84")';   % [lat; lon; h], rad rad m
 if any(lla(3, :) < 0)

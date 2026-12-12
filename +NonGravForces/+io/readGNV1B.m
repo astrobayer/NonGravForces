@@ -30,7 +30,7 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more GNV1B files of ONE satellite,
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more GNV1B files of ONE satellite,
 %                                 chronological; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
@@ -51,7 +51,7 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0
 %                                                  rightmost) removing a record;
 %                                                  forwarded. Default [].
-%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -      Absolute folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
 %                                                  parse's own bits). Default "" (no cache).
@@ -87,6 +87,8 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   stay in the ITRS and are labelled so.
 %
 % ERRORS
+%   NonGravForces:readGNV1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readGNV1B:inputEop        Frame "GCRS" without a usable Eop (the message says
 %                                           what 'Eop' was: absent, a struct without the
 %                                           readEop fields, a path that is not a file)
@@ -107,16 +109,16 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %   JPL D-56935, GNV1B format; IERS Conventions (2010) Ch. 5 via referenceSystem.
 %
 % EXAMPLE
-%   [~, loc] = referenceSystem.dataPool();                    % loc.EOP = <pool>/EOP
+%   [~, loc] = referenceSystem.dataPool();                    % loc.EOP = <pool>/EOP (DATAPOOL set)
 %   eop = referenceSystem.readEop(fullfile(loc.EOP, 'finals2000A.all'));
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'GNV1B_2020-01-01_C_04.txt');
 %   [ep, r, v, aux] = NonGravForces.io.readGNV1B(f, 'Eop', eop);   % GCRS
 %
 % See also NonGravForces.io.readSCA1B, referenceSystem.rotationItrsToGcrs, referenceSystem.applyRotation.
 %
 % KEYWORDS GNV1B orbit ITRS GCRS rotation EOP
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.Eop = []
@@ -134,9 +136,13 @@ if options.Frame == "GCRS"
     if isstruct(e) && all(isfield(e, ["mjd","xp","yp","dut1","lod","dX","dY","meta"]))
         eopArg = {'Eop', e};
         eopSeries = string(e.meta.series);
-    elseif (isstring(e) || ischar(e)) && isscalar(string(e)) && isfile(string(e))
-        eopArg = {'EopFile', char(string(e))};
-        eopSeries = string(e);
+    elseif (isstring(e) || ischar(e)) && isscalar(string(e)) && strlength(string(e)) > 0
+        e = NonGravForces.filePath(string(e), unit, "Eop");   % rule 4: absolute, or a bare name on the path
+        if ~isfile(e)
+            NonGravForces.fail(unit, "inputEop", "'Eop' names %s, which is not a file -> pass an existing EOP file (finals2000A.all, or a C04 series from 1972 on)", e);
+        end
+        eopArg = {'EopFile', char(e)};
+        eopSeries = e;
     else
         NonGravForces.fail(unit, "inputEop", ...
             "Frame GCRS needs Earth orientation parameters and 'Eop' is %s -> pass 'Eop', referenceSystem.readEop(file) or the file path (finals2000A.all, or a C04 series from 1972 on), or request Frame ITRS", ...

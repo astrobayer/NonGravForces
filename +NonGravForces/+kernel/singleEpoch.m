@@ -91,7 +91,6 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   CdScale           1x1   double  -      Factor on the gas force (Options.drag.cdScale), default 1
 %   CrScale           1x1   double  -      Factor on the radiation force (Options.srp.crScale), default 1
 %   CentreOfMass_m    3x1   double  m      Torque reference point, body frame, default macro.centreOfMass
-%   CentreOfMass      3x1   double  m      Deprecated alias of CentreOfMass_m (warns deprecatedName, same result)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type    Units  Description
@@ -135,9 +134,7 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %                                           and Cd included), or a non-finite CentreOfMass_m or panel centroid
 %                                           (no torque can be formed)
 %   NonGravForces:singleEpoch:numericComplex  a complex input
-%   NonGravForces:singleEpoch:inputAlias    'CentreOfMass_m' and its deprecated name 'CentreOfMass' both given
 %   NonGravForces:kernelGateway:*           raised by the C gateway; reaching one means a contract above let something through
-%   WARNINGS: NonGravForces:singleEpoch:deprecatedName  the old option name 'CentreOfMass' was used
 %
 % REFERENCES
 %   Sentman L.H. (1961) LMSC-448514; Doornbos E. (2011) Thermospheric density
@@ -157,7 +154,7 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 % See also NonGravForces.kernel.dragPanelForce, NonGravForces.kernel.radiationPanelForce, NonGravForces.kernel.thermalRecoil, NonGravForces.kernel.assemble, NonGravForces.buildMex, NonGravForces.Model.
 %
 % KEYWORDS mex compiled single epoch kernel drag radiation thermal recoil integrator
-% Created 2026-09-08 by Claude Opus 5 (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     gas (1,1) struct
@@ -171,10 +168,8 @@ arguments
     options.CdScale (1,1) double = 1
     options.CrScale (1,1) double = 1
     options.CentreOfMass_m double = []
-    options.CentreOfMass double = []            % deprecated alias of CentreOfMass_m
 end
 unit = "singleEpoch";
-options = renamedOptions(unit, options, ["CentreOfMass"; "CentreOfMass_m"]);
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> build one with geom.graceFO or geom.boxWing");
 end

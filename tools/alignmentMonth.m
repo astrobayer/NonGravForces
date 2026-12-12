@@ -45,7 +45,8 @@ function T = alignmentMonth(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool        1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
 %   Days        1xD   double  -      Days of the month to use; default [] = every day with a Level-1B archive in the pool
@@ -62,13 +63,14 @@ function T = alignmentMonth(options)
 %                             obs after its mean; 1 for raw), edges (shadow entries + exits of the day)
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:alignmentMonth:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:alignmentMonth:dataMissing  no pool or month folder, the density-scale inputs, or precise's CERES/DE440
 %
 % EXAMPLE
 %   T = alignmentMonth('Pool', "E:\DATAPOOL", 'Days', 1:2, 'Satellites', "C");
 %
-% Created 2026-10-30 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-30 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.Month (1,1) string = "2020-01"
@@ -80,7 +82,10 @@ arguments
     options.Output (1,1) string = ""
 end
 unit = "alignmentMonth";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("alignmentMonth", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 root = fileparts(fileparts(mfilename('fullpath')));
 out = fullfile(root, 'tools', 'alignment_month.csv');
 if strlength(options.Output) > 0, out = options.Output; end
@@ -100,7 +105,7 @@ if o.drag.densityScale ~= "none"
     swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
     f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
     if ~all(isfile(swarm)) || ~isfile(f30)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
             options.Preset, o.drag.densityScale, strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
     end
     D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
@@ -121,7 +126,7 @@ extraArgs = {};
 if o.erp.backend == "ceres"
     cerFiles = string(fullfile(root, 'data', 'ceres', ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc"));
     if options.Month ~= "2020-01" || ~all(isfile(cerFiles))
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes erp.backend ceres and the committed CERES excerpt covers 2020-01 only -> use Month 2020-01 after setupNonGravForces", options.Preset);
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes erp.backend ceres and the committed CERES excerpt covers 2020-01 only -> use Month 2020-01 after setup_NonGravForces", options.Preset);
     end
     % The excerpt holds the monthly means of 2019-12 and 2020-01, centred on the 16th; earthRadiance interpolates
     % between them and refuses epochs after 2020-01-16 (run 41187772070), so later days are refused here first.
@@ -135,7 +140,7 @@ end
 if o.sun.source == "rs.de440"
     kernel = fullfile(options.Pool, 'SPICE', 'de440s.bsp');
     if ~isfile(kernel)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes sun.source rs.de440 and %s is missing -> place de440s.bsp in <pool>/SPICE (setupNonGravForces prints where from)", options.Preset, kernel);
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes sun.source rs.de440 and %s is missing -> place de440s.bsp in <pool>/SPICE (setup_NonGravForces prints where from)", options.Preset, kernel);
     end
     extraArgs = [extraArgs, {'Ephemeris', referenceSystem.readEphemeris(string(kernel))}];
 end

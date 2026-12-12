@@ -58,9 +58,8 @@ function [f, info] = selfShadow(macro, dir_body, options)
 %   macro      1x1   NonGravForces.geom.MacroModel  -      With vertices on every plate (hasVertices)
 %   dir_body   3xK   double                         -      Unit directions from the body, body frame;
 %                                                          a 3x0 list returns an N x 0 (or 1 x 0) f;
-%                                                          [] (0x0) with 'TableOnly' true. DEPRECATED:
-%                                                          [] with Method "lut" and no 'TableOnly'
-%                                                          returns the table and warns (removed in 2.0.0)
+%                                                          [] (0x0) with 'TableOnly' true (without it,
+%                                                          [] is refused since 2.0.0)
 %
 % NAME-VALUE ARGUMENTS
 %   Name            Size  Type    Units  Description
@@ -108,13 +107,11 @@ function [f, info] = selfShadow(macro, dir_body, options)
 % ERRORS
 %   NonGravForces:selfShadow:inputMacro       not a MacroModel, or without vertices on every plate
 %   NonGravForces:selfShadow:inputShape       dir_body not 3xK, not unit, or not finite; 'Plate' not a plate index;
-%                                             'TableOnly' with directions or without Method "lut"
+%                                             'TableOnly' with directions or without Method "lut";
+%                                             dir_body = [] without 'TableOnly'
 %   NonGravForces:selfShadow:inputResolution  LutResolution not an integer in [1, 256]
 %   NonGravForces:selfShadow:inputLut         'Lut' built for another geometry or resolution (or not a table)
-%
-% WARNINGS
-%   NonGravForces:selfShadow:deprecatedName   dir_body = [] asked for the table without 'TableOnly'
-%
+%%
 % REFERENCES
 %   Wöske et al. (2019) Adv. Space Res. 63:1096 (finite-element ray tracing vs plates);
 %   Ronchi C., Iacono R., Paolucci P.S. (1996) J. Comput. Phys. 124:93 (the equiangular
@@ -129,7 +126,7 @@ function [f, info] = selfShadow(macro, dir_body, options)
 % See also NonGravForces.geom.flowShadow, NonGravForces.geom.MacroModel, NonGravForces.env.radiationSources.
 %
 % KEYWORDS self-shadowing occlusion ray cast look-up table cube map
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic); 'TableOnly' 2026-12-05, the session cache of the table 2026-12-10, by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); occlusion-only semantics and cube map 2026-09-15 by Claude Opus 5 (Anthropic); 'TableOnly' 2026-12-05, the session cache of the table 2026-12-10, by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     dir_body double
@@ -184,7 +181,7 @@ end
 
 % ------------------------------------------------------------------------- inputs
 function tableOnly = localValidateDirections(dir_body, options, unit)
-% True when the call asks for the table alone: 'TableOnly', or (deprecated) dir_body = [] under Method "lut".
+% True when the call asks for the table alone: 'TableOnly' (dir_body = [] without it is refused since 2.0.0).
 % A 3x0 list is zero directions, never the table (R-4). Otherwise dir_body must be finite unit columns.
 tableOnly = isequal(size(dir_body), [0 0]);
 if options.TableOnly
@@ -200,10 +197,8 @@ if ~tableOnly
     if any(abs(vecnorm(dir_body) - 1) > 1e-6)
         NonGravForces.fail(unit, "inputShape", "dir_body columns must be unit vectors (norm off by %.2e) -> normalise", max(abs(vecnorm(dir_body) - 1)));
     end
-elseif options.Method == "raycast"
-    NonGravForces.fail(unit, "inputShape", "dir_body is empty -> pass directions, or Method lut with 'TableOnly' true to build the table only");
 else
-    warning("NonGravForces:selfShadow:deprecatedName", "'dir_body = []' (the table form) is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'TableOnly', true");
+    NonGravForces.fail(unit, "inputShape", "dir_body is empty -> pass directions, or Method lut with 'TableOnly' true to build the table only");
 end
 end
 

@@ -65,9 +65,7 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %                                               eclipseFactor (read by srp.eclipse solaarsCF only):
 %                                               R(:, 3, k) of referenceSystem.rotationItrsToGcrs.
 %                                               Default [] = eclipseFactor's GCRS z (41 m in rE).
-%   EclipticNormal      3xK      double  -      NOT USED; deprecated since 1.1.0 and removed in
-%                                               2.0.0 (warns when given). Still passed on, where
-%                                               it is checked to be a unit 3xK. Default [].
+%   (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
 %   Ceres               1x1      struct  -      io.importCERES result; erp.backend ceres only.
 %                                               Default [].
 %   Climatology         1x1      struct  -      .albedo and .longwave io.importGroopsGrid results;
@@ -123,8 +121,6 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   NonGravForces:earthRadiance:inputClimatology   ceresClimatology inputs missing, or given to another backend
 %   NonGravForces:eclipseFactor:*, NonGravForces:earthRadiance:*   from the callees
 %   referenceSystem:*                              propagated unwrapped
-%   WARNINGS
-%   NonGravForces:radiationSources:deprecatedName  EclipticNormal passed (not used; removed in 2.0.0)
 %
 % REFERENCES
 %   Knocke, Ries, Tapley (1988) AIAA-88-4292; Montenbruck & Gill (2000) 3.4;
@@ -138,7 +134,7 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 % See also NonGravForces.env.eclipseFactor, NonGravForces.env.earthRadiance, NonGravForces.Options.
 %
 % KEYWORDS radiation sources SRP albedo longwave source list body frame CERES
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); ceres 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); ceres 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     epoch (1,1) struct
     r double
@@ -148,7 +144,6 @@ arguments
     options.Sun = []
     options.Moon = []
     options.SpinAxis = []
-    options.EclipticNormal = []
     options.Ceres = []
     options.Climatology = []
     options.RotationItrsToGcrs = []
@@ -175,13 +170,6 @@ cLight = referenceSystem.iersConstants().speedOfLight;
 shadowArgs = {'Model', opts.srp.eclipse, 'Moon', rm};
 if ~isempty(options.SpinAxis)
     shadowArgs = [shadowArgs, {'SpinAxis', options.SpinAxis}];
-end
-if ~isempty(options.EclipticNormal)
-    % not used; still passed on to be checked as before. One warning, this unit's.
-    warning("NonGravForces:radiationSources:deprecatedName", "'EclipticNormal' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'SpinAxis' (srp.eclipse solaarsCF), or drop it");
-    shadowArgs = [shadowArgs, {'EclipticNormal', options.EclipticNormal}];
-    quiet = warning('off', 'NonGravForces:eclipseFactor:deprecatedName');
-    restore = onCleanup(@() warning(quiet));    % restores the state on return
 end
 [nu, ecl] = NonGravForces.env.eclipseFactor(r, rs, shadowArgs{:});
 d = rs - r; nd = vecnorm(d);
@@ -243,7 +231,7 @@ switch opts.sun.source
         if opts.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch); else, rm = []; end
     case "rs.de440"
         if ~(isstruct(options.Ephemeris) && ~isempty(options.Ephemeris))
-            NonGravForces.fail(unit, "depKernel", "sun.source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setupNonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
+            NonGravForces.fail(unit, "depKernel", "sun.source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setup_NonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
         end
         rs = referenceSystem.geocentricBodyState("sun", epoch, 'Ephemeris', options.Ephemeris);
         if opts.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Ephemeris', options.Ephemeris); else, rm = []; end

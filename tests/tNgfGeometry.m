@@ -1029,43 +1029,29 @@ classdef tNgfGeometry < NgfTestCase
     % 'Array' is 'SolarArray', and thermalState takes UTC epochs across a leap second through TAI.
     methods (Test, TestTags = {'contract'})
         function selfShadowTableOnlyContract(tc)
-            % dir_body = [] without 'TableOnly' still returns the table, warns deprecatedName, and is bitwise the table
-            % 'TableOnly' returns; 'TableOnly' with directions or under the ray cast is refused.
+            % dir_body = [] without 'TableOnly' is refused (2.0.0; it returned the table with a warning before);
+            % 'TableOnly' with directions or under the ray cast is refused too.
             lutNew = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 6);
-            lutOld = tc.verifyWarning(@() NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 6), ...
-                'NonGravForces:selfShadow:deprecatedName');
-            tc.verifyTrue(isequal(lutOld, lutNew), 'the deprecated form returns the same table bitwise');
+            tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'LutResolution', 2, 'Samples', 6), ...
+                'NonGravForces:selfShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [0; 0; 1], 'Method', "lut", 'TableOnly', true), 'NonGravForces:selfShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.selfShadow(tc.mm, [], 'TableOnly', true), 'NonGravForces:selfShadow:inputShape');
             f = NonGravForces.geom.selfShadow(tc.mm, zeros(3, 0), 'Method', "lut", 'Lut', lutNew);
             tc.verifySize(f, [8 0]);                                            % a 3x0 list stays zero directions
         end
         function flowShadowTableOnlyContract(tc)
-            % vrel_body = [] and T_K = [] without 'TableOnly' still return the table, warn deprecatedName, and equal
-            % the 'TableOnly' table bitwise; 'TableOnly' with inputs, or outside Method "table", is refused. A coarse
+            % vrel_body = [] and T_K = [] without 'TableOnly' are refused (2.0.0); 'TableOnly' with inputs, or
+            % outside Method "table", is refused too. A coarse
             % self-shadow table and quadrature (their own cache entry) keep it in the fast tier.
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 2, 'Samples', 4);
             q = [2 3];
             tbNew = NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q, 'TableOnly', true);
-            tbOld = tc.verifyWarning(@() NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q), ...
-                'NonGravForces:flowShadow:deprecatedName');
-            tc.verifyTrue(isequal(tbOld, tbNew), 'the deprecated form returns the same table bitwise');
+            tc.verifyTrue(isstruct(tbNew), 'TableOnly returns the table');
+            tc.verifyErrorId(@() NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "table", 'Lut', lut, 'Quadrature', q), ...
+                'NonGravForces:flowShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.flowShadow(tc.mm, [-7600; 0; 0], 950, 'Method', "table", 'Lut', lut, 'Quadrature', q, 'TableOnly', true), ...
                 'NonGravForces:flowShadow:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.flowShadow(tc.mm, [], [], 'Method', "lut", 'Lut', lut, 'TableOnly', true), 'NonGravForces:flowShadow:inputShape');
-        end
-        function boxWingSolarArrayAlias(tc)
-            % 'Array' (until 1.1.0) is a deprecated alias of 'SolarArray': it warns and builds the same model bitwise;
-            % both at once are refused.
-            o = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]), 'array', struct('vis', [0.65 0.05 0.30], 'ir', [0.81 0.03 0.16]));
-            arr = struct('area_m2', {2, 1}, 'normal', {[0; 0; -1], [0; 1; 0]}, 'centroid_m', {[0; 0; -1], [0; 2; 0]});
-            new = NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', arr, 'HeatCapacity_J_m2K', [3000 6000]);
-            old = tc.verifyWarning(@() NonGravForces.geom.boxWing([3 1.9 0.7], o, 'Array', arr, 'HeatCapacity_J_m2K', [3000 6000]), ...
-                'NonGravForces:boxWing:deprecatedName');
-            for p = string(properties(new))'
-                tc.verifyTrue(isequaln(old.(p), new.(p)), "property " + p + " equal bitwise");
-            end
-            tc.verifyErrorId(@() NonGravForces.geom.boxWing([3 1.9 0.7], o, 'SolarArray', arr, 'Array', arr), 'NonGravForces:boxWing:inputArray');
         end
     end
     methods (Test, TestTags = {'robustness'})

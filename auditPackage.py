@@ -265,7 +265,7 @@ for i, raw in enumerate(open(os.path.join(ROOT, "doc", "functionlist.csv"), enco
              f"-> remove the comma from the h1 text (the catalogue is read unquoted)")
 
 # 8. NRLMSISE-00 is no longer vendored (O-34), so there is nothing here to digest. Its integrity
-#    is covered by two other mechanisms: setupNonGravForces pins the upstream commit, and
+#    is covered by two other mechanisms: NonGravForces.dataCatalog pins the upstream commit, and
 #    buildMex digests whatever source it actually compiled, so a different release marks the
 #    binary stale. This check refuses only a PARTIAL tree, which is the one state that would
 #    compile into something nobody chose.
@@ -275,7 +275,7 @@ if os.path.isdir(mexdir):
     absent = [f for f in need if not os.path.isfile(os.path.join(mexdir, f))]
     if absent and len(absent) != len(need):
         note(f"mex/nrlmsise00 exists but is incomplete (missing {', '.join(absent)}) "
-             f"-> delete the folder and let setupNonGravForces clone it again")
+             f"-> delete the folder; the source lives in <pool>/ModelSources/nrlmsise00")
 
 # 9. NO TOOLBOX CALLS. Constraint C2 allows base MATLAB and the Parallel Computing Toolbox and
 #    nothing else, and that constraint has been broken twice by hand in one day: rms() reached
@@ -316,7 +316,7 @@ TOOLBOX_FUNCTIONS = {
 }
 scan_roots = [os.path.join(ROOT, "+NonGravForces"), os.path.join(ROOT, "tests"),
               os.path.join(ROOT, "tools"), os.path.join(ROOT, "demos")]
-scan_files = [os.path.join(ROOT, f) for f in ("setupNonGravForces.m", "ciGate.m", "runNgfTests.m")
+scan_files = [os.path.join(ROOT, f) for f in ("setup_NonGravForces.m", "runTest_NonGravForces.m")
               if os.path.isfile(os.path.join(ROOT, f))]
 for r in scan_roots:
     for dirpath, _, filenames in os.walk(r):
@@ -485,7 +485,7 @@ else:
     HISTORY = re.compile(r"superseded|stale|no longer|not current|wrong by|was wrong", re.I)
     CLAIM = re.compile(r"([\d.]+)\s*(?:ms|\\milli\\second\})\s*(?:per epoch|each|/epoch)", re.I)
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        # Vendored third-party trees are EXCLUDED. setupNonGravForces clones NRLMSISE-00 and
+        # Vendored third-party trees are EXCLUDED. setup_NonGravForces clones NRLMSISE-00 and
         # HWM14 into mex/, and a "3 ms per epoch" in someone else's comment would be a finding
         # with no honest fix available: editing upstream source, or marking it superseded.
         # This check governs what this repository asserts, not what it fetched.
@@ -581,7 +581,7 @@ if TUTS:
 #     part of the setup"). That unit, +NonGravForces/downloadData.m, is the ONE file allowed to call
 #     the network, and nothing else may: no other .m file of the repository -- package, setup, tests,
 #     tools, demos, tutorials -- may CALL websave, webread, webwrite, urlread, urlwrite,
-#     matlab.net.http or ftp(. That nothing CALLS downloadData (setup, ciGate, the runner) is
+#     matlab.net.http or ftp(. That nothing CALLS downloadData (setup, runTest_NonGravForces, the runner) is
 #     tNgfDownloadData/downloadDataContract's.
 #     Comment lines are not calls (a help text may name what is banned); a call inside a string, an
 #     eval, is beyond a static check and is the reviewer's.

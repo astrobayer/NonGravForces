@@ -1,5 +1,5 @@
 % IO  NonGravForces.io - L1 layer.
-% Version 1.1.0  05-Dec-2026
+% Version 2.0.0  11-Dec-2026
 %
 % GRACE-FO Level-1B readers (GPS epochs)
 %   readACC1B            - ACC1B/ACT1B/ACH1B reader over gracefoReading (3xK SRF accelerations + aux)
@@ -18,5 +18,3 @@
 %   importGroopsGrid     - GROOPS binary gridded data: grid (geocentric latitudes), solid angles and values
 %   igrfCoefficients     - IGRF-14 coefficient loader with the model's own interpolation and SV rule
 %
-% Deprecated (removed in 2.0.0)
-%   readSwarmDensity     - Forwarder to readHapiDensity

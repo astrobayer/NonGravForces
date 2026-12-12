@@ -1,9 +1,9 @@
 classdef tNgfFetchCatalog < NgfTestCase
-%TNGFFETCHCATALOG Tests of NonGravForces.dataCatalog (fetchCatalog until 1.1.0, now its deprecated forwarder).
+%TNGFFETCHCATALOG Tests of NonGravForces.dataCatalog (fetchCatalog until 1.1.0; that name was removed in 2.0.0).
 %   Since 1.0.0 no setup downloads (NonGravForces.downloadData, which the user
 %   calls, is tested in tNgfDownloadData): the catalogue says where
 %   each product comes from, which files, and the folder below the pool where the user puts it, and
-%   setupNonGravForces prints its report with [ok] or [missing] per product. Every pool these tests
+%   setup_NonGravForces prints its report with [ok] or [missing] per product. Every pool these tests
 %   use is a fresh temporary folder; nothing reads the user's pool or preferences.
 % Created 2026-11-06 by Claude Opus 5.5 (Anthropic); rewritten for the download-free catalogue (1.0.0)
 % 2026-11-30 by Claude Opus 5.5 (Anthropic); every product as downloaded 2026-12-01.
@@ -69,24 +69,6 @@ classdef tNgfFetchCatalog < NgfTestCase
             tc.verifyEqual(T3, T); tc.verifyEqual(r3, report);
         end
 
-        function fetchCatalogDeprecatedName(tc)
-            % THE OLD NAME FORWARDS, WITH ONE WARNING PER CALL (renamed 1.1.0, removed 2.0.0): the same table
-            % and report as dataCatalog, bitwise, plus the old column unpack (= afterDownload); 'Pool' is
-            % 'DataPool'; both together are refused.
-            pool = tc.freshPool();
-            localTouch(fullfile(pool, "IGRF", "igrf14coeffs.txt"));
-            [Tn, rn] = NonGravForces.dataCatalog('DataPool', pool);
-            [To, ro] = tc.verifyWarning(@() NonGravForces.fetchCatalog('Pool', pool), 'NonGravForces:fetchCatalog:deprecatedName');
-            tc.verifyEqual(removevars(To, "unpack"), Tn);
-            tc.verifyEqual(To.unpack, Tn.afterDownload);
-            tc.verifyEqual(ro, rn);
-            T0 = tc.verifyWarning(@() NonGravForces.fetchCatalog(), 'NonGravForces:fetchCatalog:deprecatedName');
-            tc.verifyEqual(removevars(T0, "unpack"), NonGravForces.dataCatalog());
-            w = warning('off', 'NonGravForces:fetchCatalog:deprecatedName');
-            restore = onCleanup(@() warning(w));
-            tc.verifyEqual(NonGravForces.fetchCatalog('DataPool', pool), To);
-            tc.verifyErrorId(@() NonGravForces.fetchCatalog('Pool', pool, 'DataPool', pool), 'NonGravForces:fetchCatalog:inputPool');
-        end
     end
 
     methods (Test, TestTags = {'reference'})
@@ -150,7 +132,7 @@ classdef tNgfFetchCatalog < NgfTestCase
                 "            then  save as it is"; ...
                 "            to    " + fullfile(pool, "SpaceWeather") + filesep]);
             % the last line names the one unit that downloads (2026-12-01), which setup never calls
-            tc.verifyEqual(lines(end - 1), "  Or let NonGravForces.downloadData fetch them (help NonGravForces.downloadData); setup never downloads.");
+            tc.verifyEqual(lines(end - 1), "  Or let NonGravForces.downloadData('DataPool', <absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.");
         end
     end
 
@@ -188,10 +170,11 @@ classdef tNgfFetchCatalog < NgfTestCase
             localTouch(fullfile(flat, ["dtm2020_F107_Kp-subr_MCM.f90" "DTM_2020_F107_Kp.dat" "LICENSE"]));
             T = NonGravForces.dataCatalog('DataPool', fileparts(fileparts(flat)));
             tc.verifyTrue(T.present(T.id == "dtm2020"), 'DTM2020 with its three files side by side');
-            % NO POOL: the same instructions with <pool>, the header says how to set DATAPOOL, nothing is [ok]
+            % NO POOL: the same instructions with <pool>, the header says how to name one, nothing is [ok]
             [T, report] = NonGravForces.dataCatalog();
             lines = string(splitlines(report));
-            tc.verifyEqual(lines(1), "Data (no pool set: setx DATAPOOL <folder>, or setupNonGravForces('DataPool', <folder>))");
+            tc.verifyEqual(lines(1), "Data (no folder inspected: give setup_NonGravForces('DataPool', <absolute folder>) to see what is there)");
+            tc.verifyErrorId(@() NonGravForces.dataCatalog('DataPool', "relative"), "NonGravForces:dataCatalog:inputPathNotAbsolute");
             tc.verifyEqual(nnz(startsWith(lines, "  [no pool] ")), height(T));
             tc.verifyFalse(any(contains(lines, "[ok]")));
             tc.verifyEqual(nnz(startsWith(lines, "            to    <pool>" + filesep)), height(T));

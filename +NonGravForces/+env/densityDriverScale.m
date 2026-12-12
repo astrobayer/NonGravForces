@@ -50,7 +50,6 @@ function S = densityDriverScale(sw, cls, options)
 %   ----          ----  ----    -----  -----------
 %   DensityModel  1x1   string  -      density backend the factor is for; only "msis00" (default),
 %                                      the model the coefficients were fitted against
-%   Model         1x1   string  -      deprecated alias of DensityModel (since 1.1.0, removed in 2.0.0)
 %   Offset        1x1   double  log f  added to log f: a satellite's own level (default 0, Swarm's;
 %                                      -0.041 for GRACE-FO 1, +0.036 CHAMP, +0.045 GRACE-A, from the
 %                                      same fit)
@@ -75,15 +74,13 @@ function S = densityDriverScale(sw, cls, options)
 %   2008/2019 minima to the cycle-23 maximum) the square extrapolates and is not validated.
 %
 % ERRORS
-%   NonGravForces:densityDriverScale:inputModel   DensityModel is not msis00, or it is given both as
-%                                                 DensityModel and as Model
+%   NonGravForces:densityDriverScale:inputModel   DensityModel is not msis00 (its old name 'Model' was
+%                                                 removed in 2.0.0)
 %   NonGravForces:densityDriverScale:inputFamily  sw is not the celestrak family, or cls not f30, or cls is the
 %                                                 flux not adjusted to 1 AU (.adjusted false)
 %   NonGravForces:densityDriverScale:dataDay      S.at at a UTC day whose 81 previous days of F30 or
 %                                                 whose Ap are not all in the files
 %   NonGravForces:densityDriverScale:inputRange   h not 1xK, one height per epoch
-%   WARNINGS
-%   NonGravForces:densityDriverScale:deprecatedName  'Model' passed (renamed DensityModel)
 %
 % REFERENCES
 %   tools/densityDriverFit.m (the fit, its validation and the coefficient record; the runs are
@@ -92,7 +89,7 @@ function S = densityDriverScale(sw, cls, options)
 %   1468 (NRLMSISE-00); March et al. (2019), Adv. Space Res. 63, 213-238 (TU Delft densities).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   sw  = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   cls = NonGravForces.io.spaceWeather(fullfile(root, 'data', 'spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 %   S = NonGravForces.env.densityDriverScale(sw, cls);
@@ -101,22 +98,14 @@ function S = densityDriverScale(sw, cls, options)
 % See also NonGravForces.env.densityScale, NonGravForces.env.density, NonGravForces.Model, NonGravForces.io.spaceWeather.
 %
 % KEYWORDS density scale driver regression F30 extrapolation correction drag thermosphere
-% Created 2026-10-28 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-28 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     sw (1,1) struct
     cls (1,1) struct
     options.DensityModel string {mustBeScalarOrEmpty} = string.empty
-    options.Model string {mustBeScalarOrEmpty} = string.empty
     options.Offset (1,1) double {mustBeFinite} = 0
 end
 unit = "densityDriverScale";
-if ~isempty(options.Model)
-    if ~isempty(options.DensityModel)
-        NonGravForces.fail(unit, "inputModel", "the density model is given twice, as DensityModel and as its deprecated alias Model -> pass DensityModel only");
-    end
-    warning("NonGravForces:" + unit + ":deprecatedName", "'Model' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'DensityModel'");
-    options.DensityModel = options.Model;
-end
 if isempty(options.DensityModel)
     options.DensityModel = "msis00";                   % the default
 end

@@ -21,7 +21,7 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more SCA1B files of ONE satellite,
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more SCA1B files of ONE satellite,
 %                                 chronological; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
@@ -34,7 +34,7 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %   QualityBitMask  1xQ   double            -      qualflg bits (0-based, bit 0
 %                                                  rightmost) removing a record;
 %                                                  forwarded. Default [].
-%   CacheDir        1x1   string            -      Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -      Absolute folder of gracefoReading's content-hashed
 %                                                  parse cache, forwarded to readL1b
 %                                                  (created if absent; a hit returns the
 %                                                  parse's own bits). Default "" (no cache).
@@ -68,6 +68,8 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %   referenceSystem.interpolateQuaternions restores continuity itself.
 %
 % ERRORS
+%   NonGravForces:readSCA1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readSCA1B:dataProduct      a file is not an SCA1B product
 %   NonGravForces:readSCA1B:dataSatellite    the files mix GRACE-C and GRACE-D
 %                                            (files under their L1B names are refused before that, by
@@ -84,7 +86,7 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 %   referenceSystem.attitudeConvention: scalar-first Hamilton, passive.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'SCA1B_2020-01-01_C_04.txt');
 %   [ep, q, aux] = NonGravForces.io.readSCA1B(f);
 %   R = referenceSystem.rotationFromQuaternion(q);   % 3x3xK BODY->GCRS
@@ -92,7 +94,7 @@ function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
 % See also NonGravForces.io.readGNV1B, NonGravForces.geom.AttitudeProvider, referenceSystem.invertQuaternion.
 %
 % KEYWORDS SCA1B attitude quaternion star camera conjugate
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []

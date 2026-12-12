@@ -1,77 +1,53 @@
 classdef tNgfDataPool < NgfTestCase
-%TNGFDATAPOOL Tests of NonGravForces.dataPool and of setupNonGravForces checking the pool (it downloads nothing).
-%   The convention (docs/DATA_POOL.md): the pool root is the explicit argument, else DATAPOOL, else the
-%   preference astrobayer/dataPool, else a refusal; the old name READING_DATA_POOL is no longer read
-%   (O-65). Since 1.0.0 no toolbox downloads (the plan of 2026-11-29): setup prints, per product, [ok] or
-%   where to download it and the folder below the pool where it goes, and never fails for missing data.
-%   Each test sets DATAPOOL and the old READING_DATA_POOL itself and restores both on teardown. The resolver's own
-%   tests name a PRIVATE preference ('Preference'); the setup tests pass 'Save' false and a temporary
-%   'DataPool', so the user's astrobayer/dataPool and pathdef.m are neither read nor written by them.
-% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the 2026-11-28 convention by Claude Opus 5.5 (Anthropic);
-% the download-free setup (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); READING_DATA_POOL no longer
-% read (O-65) 2026-11-30 by Claude Opus 5.5 (Anthropic); the Level-1B day archive as downloaded 2026-12-01.
+%TNGFDATAPOOL Tests of NonGravForces.dataPool and of setup_NonGravForces checking the pool (it downloads nothing).
+%   The convention (docs/DATA_POOL.md, 2.0.0): the helper NonGravForces.dataPool returns the argument, else
+%   DATAPOOL, else refuses; the root is an absolute path of an existing folder; no preference is read or
+%   written, and no toolbox function calls the helper. setup_NonGravForces inspects the folder given as
+%   'DataPool' only, prints per product [ok] or where to download it, and never fails for missing data.
+%   Each test sets DATAPOOL itself and restores it on teardown; the setup tests pass 'Save' false.
+% Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the download-free setup (1.0.0) 2026-11-30; the
+% unified setup, no preference, absolute pools (2.0.0) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 
     methods (Test, TestTags = {'contract'})
         function dataPoolContract(tc)
-            pref = tc.privatePreference();
-            tc.environment("E:\poolA", "E:\poolB");
-            p = NonGravForces.dataPool("", 'Preference', pref);
-            tc.verifyClass(p, 'string');
-            tc.verifySize(p, [1 1]);
-            tc.verifyEqual(p, "E:\poolA", 'DATAPOOL comes first after the argument');
-            tc.verifyEqual(NonGravForces.dataPool("F:\mine", 'Preference', pref), "F:\mine", 'the explicit argument comes first');
-            % the preference is step 3, after DATAPOOL
-            tc.verifyEqual(NonGravForces.dataPool("G:\remembered", 'Preference', pref, 'Remember', true), "G:\remembered");
-            tc.verifyEqual(NonGravForces.dataPool("", 'Preference', pref), "E:\poolA", 'DATAPOOL comes before the preference');
-            tc.environment("", "E:\poolB");
-            tc.verifyEqual(NonGravForces.dataPool("", 'Preference', pref), "G:\remembered", ...
-                'the preference comes after DATAPOOL');
-            [g, n] = tc.splitPreference(pref);
-            rmpref(g, n);
-            % the old name READING_DATA_POOL is not read any more (O-65): set alone, it names no pool
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            p = tc.verifyWarningFree(@() NonGravForces.dataPool("", 'Required', false, 'Preference', pref));
-            tc.verifyEqual(p, "", 'READING_DATA_POOL is ignored');
-            tc.environment("", "");
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Option', "Pool", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', "noSlash"), "NonGravForces:dataPool:inputPreference");
-            tc.verifyEqual(NonGravForces.dataPool("", 'Required', false, 'Preference', pref), "", 'Required false names no pool rather than refusing');
-            tc.verifyEqual(NonGravForces.dataPool("F:\mine", 'Required', false, 'Preference', pref), "F:\mine");
-            tc.verifyFalse(ispref(g, n), 'without Remember an explicit root is not written');
+            % THE HELPER (2.0.0): the argument, else DATAPOOL, else a refusal (or "" with Required false);
+            % the root must be an absolute path of an existing folder. No preference is read or written.
+            a = tc.freshPool(); b = tc.freshPool();
+            tc.environment(a);
+            tc.verifyEqual(NonGravForces.dataPool(), a, 'DATAPOOL when no argument is given');
+            tc.verifyEqual(NonGravForces.dataPool(b), b, 'the explicit argument comes first');
+            tc.environment("");
+            tc.verifyErrorId(@() NonGravForces.dataPool(), "NonGravForces:dataPool:dataPoolUnset");
+            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Option', "Pool"), "NonGravForces:dataPool:dataPoolUnset");
+            tc.verifyEqual(NonGravForces.dataPool("", 'Required', false), "", 'Required false names no pool rather than refusing');
+            tc.verifyErrorId(@() NonGravForces.dataPool("relative/pool"), "NonGravForces:dataPool:inputPathNotAbsolute");
+            tc.verifyErrorId(@() NonGravForces.dataPool(fullfile(a, "absent")), "NonGravForces:dataPool:dataNoSuchFolder");
+            tc.environment("relative");
+            tc.verifyErrorId(@() NonGravForces.dataPool(), "NonGravForces:dataPool:inputPathNotAbsolute");   % DATAPOOL is held to the same rule
+            % the options of the preference era are gone
+            tc.verifyError(@() NonGravForces.dataPool(a, 'Remember', true), ?MException);
+            tc.verifyError(@() NonGravForces.dataPool(a, 'Preference', "x/y"), ?MException);
         end
 
         function setupBuildSaveContract(tc)
             % 'Build' takes three values, "never" only checks (one record per buildMex target, nothing
-            % compiled); 'Save' false writes nothing that outlives the session -- neither pathdef.m (not
-            % called: info.saved false) nor the preference, although 'DataPool' is given.
-            tc.verifyError(@() setupNonGravForces('Build', "sometimes"), 'MATLAB:validators:mustBeMember');
-            % EVERY DOWNLOAD OPTION OF 0.x IS REFUSED BY NAME, before anything is done (1.0.0)
-            gone = ["FetchMsis" "Models" "FetchData" "FetchKernels" "FetchGroops" "FetchPool" "PoolDays" ...
-                "PoolMonths" "SwarmMonths" "DensityMonths" "Items" "Downloader"];
-            for g = gone
-                tc.verifyErrorId(@() setupNonGravForces(g, "never", 'Save', false, 'Build', "never"), ...
-                    "NonGravForces:setupNonGravForces:inputRemovedOption");
+            % compiled); 'Save' false writes nothing that outlives the session (info.saved false). The
+            % download options of 0.x are unknown names (refused by MATLAB since 2.0.0).
+            tc.verifyError(@() setup_NonGravForces('Build', "sometimes"), 'MATLAB:validators:mustBeMember');
+            for g = ["FetchMsis" "FetchData" "PoolDays" "Downloader"]
+                tc.verifyError(@() setup_NonGravForces(g, "never", 'Save', false, 'Build', "never"), ?MException);
             end
-            try
-                setupNonGravForces('FetchData', "never", 'PoolDays', strings(1, 0));
-                tc.verifyFail('two removed options were accepted');
-            catch err
-                tc.verifyTrue(contains(err.message, "FetchData, PoolDays") && contains(err.message, "1.0.0"), err.message);
-            end
+            tc.verifyErrorId(@() tc.setup('DataPool', "relative"), "NonGravForces:setup_NonGravForces:inputPathNotAbsolute");
+            tc.verifyErrorId(@() tc.setup('DataPool', fullfile(tc.freshPool(), "absent")), "NonGravForces:setup_NonGravForces:dataNoSuchFolder");
             pool = tc.freshPool();
-            before = tc.sharedPreference();
             info = tc.setup('DataPool', pool);
             tc.verifyFalse(info.saved);
-            tc.verifyEqual(tc.sharedPreference(), before, "'Save' false wrote the preference astrobayer/dataPool");
             tc.verifyEqual(info.dataPool, pool);
-            check = NonGravForces.buildMex('Check', true);
+            check = NonGravForces.buildMex('Check', true, 'DataPool', NgfTestCase.modelPool());
             tc.verifyEqual([info.build.target], [check.target]);
             tc.verifyTrue(all(ismember([info.build.action], ["current" "not built"])), strjoin([info.build.action], " | "));
-            % the output fields of 1.0.0, and none of the download era
             tc.verifyTrue(all(isfield(info, ["root" "version" "dataPool" "saved" "dependencies" "build" "mex" ...
                 "catalog" "missing" "report"])));
-            tc.verifyFalse(any(isfield(info, ["data" "sources" "plan" "download_MB" "msis" "models"])));
             % an empty pool holds nothing: every product is missing, and setup does not fail for it
             tc.verifyEqual(info.missing, info.catalog.id');
         end
@@ -118,70 +94,35 @@ classdef tNgfDataPool < NgfTestCase
         end
 
         function setupWithoutPoolContract(tc)
-            % WITHOUT A POOL setup does not fail: it prints the catalogue with <pool> and how to set
-            % DATAPOOL. Reachable only when the user's preference astrobayer/dataPool is unset (a test
-            % never writes it); the no-pool report itself is asserted on the catalogue, which renders it
-            % for setup (dataPoolMetamorphic shows that setup prints the catalogue's report as it is).
-            tc.environment("", "");
+            % WITHOUT 'DataPool' setup inspects nothing and does not fail, WHATEVER DATAPOOL SAYS (2.0.0:
+            % nothing is looked up): it prints the catalogue with <pool>.
+            tc.environment(tc.freshPool());
             [~, expected] = NonGravForces.dataCatalog();
-            tc.verifyTrue(startsWith(expected, "Data (no pool set: setx DATAPOOL <folder>"));
+            tc.verifyTrue(startsWith(expected, "Data (no folder inspected"), expected);
             tc.verifyFalse(contains(expected, "[ok]"));
-            if ~ispref('astrobayer', 'dataPool')
-                info = [];
-                out = evalc('info = tc.setup(''Verbose'', true);');
-                tc.verifyEqual(info.dataPool, "");
-                tc.verifyEqual(info.report, expected);
-                tc.verifyTrue(contains(out, expected), 'setup printed the no-pool catalogue');
-                tc.verifyEqual(info.missing, info.catalog.id');
-            end
+            info = [];
+            out = evalc('info = tc.setup(''Verbose'', true);');
+            tc.verifyEqual(info.dataPool, "", 'DATAPOOL was read by the setup');
+            tc.verifyEqual(info.report, expected);
+            tc.verifyTrue(contains(out, expected), 'setup printed the catalogue');
+            tc.verifyEqual(info.missing, info.catalog.id');
         end
     end
 
     methods (Test, TestTags = {'contract'})   % two full setups: ~13 s, too slow for the PR tier
         function setupVerboseContract(tc)
-            % 'Verbose' false PRINTS NOTHING, THE MEX BUILD INCLUDED (until 1.1.0 the build lines were printed
-            % whatever 'Verbose' said). A gj_native.h that refuses to compile (NGF_GJTOOLBOX) makes the rhs
-            % target stale with its sources present, so "auto" tries to build it, fails at once and reports
-            % it; with 'Verbose' true the same call prints the attempt and the failure.
-            gj = string(tempname);
-            mkdir(gj);
-            tc.addTeardown(@() rmdir(gj, 's'));
-            localWrite(fullfile(gj, "gj_native.h"), '#error a header that refuses to compile (tNgfDataPool/setupVerboseContract)');
-            old = getenv('NGF_GJTOOLBOX');
-            tc.addTeardown(@() setenv('NGF_GJTOOLBOX', old));
-            setenv('NGF_GJTOOLBOX', char(gj));
-            check = NonGravForces.buildMex('Check', true, 'Target', "rhs");
-            tc.assumeTrue(check.sourcesPresent && ~check.upToDate, 'the rhs sources (the model sources) are not on this host');
-            info = [];
-            quiet = evalc('info = setupNonGravForces(''Verbose'', false, ''Build'', "auto", ''Save'', false);');
-            tc.verifyEqual(quiet, '', 'setup printed with Verbose false');
-            tc.verifyEqual(info.build([info.build.target] == "rhs").action, "failed");
-            loud = evalc('info = setupNonGravForces(''Verbose'', true, ''Build'', "auto", ''Save'', false);');
-            tc.verifyTrue(contains(loud, "setupNonGravForces: building MEX target rhs") && ...
-                contains(loud, "setupNonGravForces: building rhs failed"), loud);
-        end
-
-    end
-
-    methods (Test, TestTags = {'contract'})
-        function buildMexDeprecatedName(tc)
-            % THE OLD NAMES STILL WORK, WITH ONE WARNING (renamed 1.1.0, removed 2.0.0): the targets "msis" and
-            % "msis21" are the model ids "nrlmsise00" and "nrlmsis21", and 'Pool' is 'DataPool'; the report is
-            % the same bitwise and names the target by its id. 'Pool' and 'DataPool' together are refused.
+            % 'Verbose' false PRINTS NOTHING, the build step included; 'Verbose' true prints the path, the
+            % MEX state and the catalogue. An empty pool holds no model source, so "auto" builds nothing
+            % new there (the kernel needs none and is current after runTest_NonGravForces).
             pool = tc.freshPool();
-            for p = ["msis" "nrlmsise00"; "msis21" "nrlmsis21"]'
-                old = tc.verifyWarning(@() NonGravForces.buildMex('Check', true, 'Target', p(1)), 'NonGravForces:buildMex:deprecatedName');
-                new = NonGravForces.buildMex('Check', true, 'Target', p(2));
-                tc.verifyEqual(old, new, p(1));
-                tc.verifyEqual(new.target, p(2));
-            end
-            old = tc.verifyWarning(@() NonGravForces.buildMex('Check', true, 'Pool', pool), 'NonGravForces:buildMex:deprecatedName');
-            tc.verifyEqual(old, NonGravForces.buildMex('Check', true, 'DataPool', pool));
-            tc.verifyEqual([old.target], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "rhs" "kernel"]);
-            w = warning('off', 'NonGravForces:buildMex:deprecatedName');
-            restore = onCleanup(@() warning(w));
-            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Pool', pool, 'DataPool', pool), 'NonGravForces:buildMex:inputPool');
+            info = [];
+            quiet = evalc('info = setup_NonGravForces(''Verbose'', false, ''Build'', "auto", ''Save'', false, ''DataPool'', pool);');
+            tc.verifyEqual(quiet, '', 'setup printed with Verbose false');
+            tc.verifyEqual(info.dataPool, pool);
+            loud = evalc('info = setup_NonGravForces(''Verbose'', true, ''Build'', "never", ''Save'', false, ''DataPool'', pool);');
+            tc.verifyTrue(contains(loud, "PATH ") && contains(loud, "MEX ") && contains(loud, "Data (pool"), loud);
         end
+
     end
 
     methods (Test, TestTags = {'robustness'})
@@ -190,9 +131,6 @@ classdef tNgfDataPool < NgfTestCase
             % 1.1.0 buildMex did not look for one, so the model read as absent. The four HWM14 files (dummy
             % bytes: 'Check' only digests them) as hwm14.tar in one pool and as hwm14.tgz in another give the
             % same files, the same digest, from the pool's cache.
-            old = getenv('NGF_HWM14');
-            tc.addTeardown(@() setenv('NGF_HWM14', old));
-            setenv('NGF_HWM14', '');
             names = ["hwm14.f90" "hwm123114.bin" "dwm07b104i.dat" "gd2qd.dat"];
             stage = string(tempname);
             mkdir(stage);
@@ -213,29 +151,18 @@ classdef tNgfDataPool < NgfTestCase
         end
 
         function dataPoolRobustness(tc)
-            pref = tc.privatePreference();
-            % blanks are no name; surrounding blanks are not part of a name; inner ones are
-            tc.environment("   ", "");
-            [g, n] = tc.splitPreference(pref);
-            setpref(g, n, '  E:\pref pool  ');
-            tc.verifyEqual(NonGravForces.dataPool("", 'Preference', pref), "E:\pref pool");
-            setpref(g, n, '   ');
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            setpref(g, n, 42);
-            tc.verifyErrorId(@() NonGravForces.dataPool("", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            rmpref(g, n);
-            tc.verifyEqual(NonGravForces.dataPool("  F:\my pool  ", 'Preference', pref), "F:\my pool");
-            tc.verifyEqual(NonGravForces.dataPool('F:\char', 'Preference', pref), "F:\char", 'a char argument is a name too');
-            tc.environment(" ", sprintf('\t'));
-            tc.verifyErrorId(@() NonGravForces.dataPool("  ", 'Preference', pref), "NonGravForces:dataPool:dataPoolUnset");
-            % a pool that does not exist yet is still the pool
-            missing = string(tempname);
-            tc.verifyEqual(NonGravForces.dataPool(missing, 'Preference', pref), missing);
-            tc.verifyFalse(isfolder(missing), 'resolving a name creates nothing');
-            % Remember with an empty argument writes nothing
-            tc.environment("E:\poolA", "");
-            NonGravForces.dataPool("", 'Preference', pref, 'Remember', true);
-            tc.verifyFalse(ispref(g, n));
+            % blanks are no name; surrounding blanks are not part of a name; a char argument is a name too
+            a = tc.freshPool();
+            tc.environment("   ");
+            tc.verifyErrorId(@() NonGravForces.dataPool(), "NonGravForces:dataPool:dataPoolUnset");
+            tc.verifyErrorId(@() NonGravForces.dataPool("  "), "NonGravForces:dataPool:dataPoolUnset");
+            tc.verifyEqual(NonGravForces.dataPool("  " + a + "  "), a);
+            tc.verifyEqual(NonGravForces.dataPool(char(a)), a, 'a char argument is a name too');
+            tc.environment("  " + a + "  ");
+            tc.verifyEqual(NonGravForces.dataPool(), a);
+            % a file is not a pool
+            f = fullfile(a, "file.txt"); localWrite(f, 'x');
+            tc.verifyErrorId(@() NonGravForces.dataPool(f), "NonGravForces:dataPool:dataNoSuchFolder");
         end
     end
 
@@ -251,7 +178,18 @@ classdef tNgfDataPool < NgfTestCase
             tc.verifyEqual(extractBefore(heads + " ", " ")', repmat("##", 1, 6));
             tc.verifyEqual(extractBetween(heads, "## ", ".")', string(1:6));
             tc.verifyEqual(heads(4), "## 4. One documenting toolbox per product");
-            tc.verifyEqual(heads(5), "## 5. What a setup does");
+            tc.verifyEqual(heads(5), "## 5. One setup and one test entry point");
+            % SECTIONS 1-5 ARE THE COMMON TEXT, word for word: SHA-256 of "## 1. One root" up to "## 6.",
+            % trailing blank lines dropped, by gracefoReading's rule (its testDataPoolConvention, 4.1.0)
+            i0 = find(startsWith(doc, "## 1. One root"), 1); i6 = find(startsWith(doc, "## 6."), 1);
+            common = doc(i0:i6 - 1);
+            while ~isempty(common) && strlength(strtrim(common(end))) == 0, common(end) = []; end
+            bytes = unicode2native(char(strjoin(common, newline) + newline), 'UTF-8');
+            md = java.security.MessageDigest.getInstance('SHA-256');
+            md.update(typecast(bytes(:), 'int8'));
+            tc.verifyEqual(string(sprintf('%02x', typecast(md.digest(), 'uint8'))), ...
+                "2bc851fc12ad51d49567ef9ed0f78d8d138f9d76c328036329894d09aa2713f7", ...
+                'docs/DATA_POOL.md sections 1-5 differ from the common text (2026-12-11, bare file names)');
             s6 = doc(find(startsWith(doc, "## 6."), 1):end);
             T = NonGravForces.dataCatalog();
             rows = s6(startsWith(s6, "| `"));
@@ -272,8 +210,8 @@ classdef tNgfDataPool < NgfTestCase
 
     methods (Test, TestTags = {'metamorphic'})
         function dataPoolMetamorphic(tc)
-            % (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and DATAPOOL naming the same folder
-            % give setup the same root, the same catalogue and the same report. (2) Placing one product's
+            % (1) HOW THE ROOT IS NAMED CHANGES NOTHING: 'DataPool' and NonGravForces.dataPool() of DATAPOOL
+            % naming the same folder give setup the same catalogue and report. (2) Placing one product's
             % files flips exactly that product to [ok]. (3) setup prints the catalogue's report as it is.
             % (4) The toolbox's data folder is left exactly as it was.
             root = string(fileparts(fileparts(mfilename('fullpath'))));
@@ -281,13 +219,13 @@ classdef tNgfDataPool < NgfTestCase
             pool = tc.freshPool();
             T0 = NonGravForces.dataCatalog('DataPool', pool);
             localWrite(fullfile(pool, "SpaceWeather", "SW-All.csv"), 'placeholder');
-            tc.environment("", "");
+            tc.environment("");
             a = tc.setup('DataPool', pool);
-            tc.environment(pool, "");
+            tc.environment(pool);
             b = [];
-            out = evalc('b = tc.setup(''Verbose'', true);');
+            out = evalc('b = tc.setup(''Verbose'', true, ''DataPool'', NonGravForces.dataPool());');
             tc.verifyEqual([a.dataPool b.dataPool], [pool pool]);
-            tc.verifyEqual(b.catalog, a.catalog, 'DATAPOOL and DataPool give the same catalogue');
+            tc.verifyEqual(b.catalog, a.catalog, 'the helper and the folder give the same catalogue');
             tc.verifyEqual(b.report, a.report);
             tc.verifyEqual(setdiff(T0.id(~T0.present), string(a.missing)')', "spaceweather");
             tc.verifyTrue(contains(a.report, "  [ok]      " + a.catalog.description(a.catalog.id == "spaceweather")));
@@ -300,43 +238,23 @@ classdef tNgfDataPool < NgfTestCase
 
     methods (Access = private)
         function info = setup(~, varargin)
-            % setupNonGravForces off the compiler and the user's saved state.
+            % setup_NonGravForces off the compiler and the user's saved state.
             args = NgfTestCase.setupOffline(varargin{:});
-            info = setupNonGravForces(args{:});
+            info = setup_NonGravForces(args{:});
         end
         function pool = freshPool(tc)
             pool = string(tempname);
             mkdir(pool);
             tc.addTeardown(@() rmdir(pool, 's'));
         end
-        function environment(tc, datapool, reading)
-            % Set DATAPOOL and the old READING_DATA_POOL (which must be ignored); the first call of a test
-            % registers their restoration.
+        function environment(tc, datapool)
+            % Set DATAPOOL ("" unsets it); the first call of a test registers its restoration.
             if isempty(tc.saved)
-                tc.saved = {getenv('DATAPOOL'), getenv('READING_DATA_POOL')};
+                tc.saved = {isenv('DATAPOOL'), getenv('DATAPOOL')};
                 saved = tc.saved;
-                tc.addTeardown(@() setenv('DATAPOOL', saved{1}));
-                tc.addTeardown(@() setenv('READING_DATA_POOL', saved{2}));
+                tc.addTeardown(@() localRestore(saved{:}));
             end
-            setenv('DATAPOOL', char(datapool));
-            setenv('READING_DATA_POOL', char(reading));
-        end
-        function pref = privatePreference(tc)
-            % A preference nobody else reads, removed on teardown.
-            pref = "NonGravForcesTest" + string(feature('getpid')) + "/dataPool";
-            [g, n] = tc.splitPreference(pref);
-            localRmpref(g, n);
-            tc.addTeardown(@() localRmpref(g, n));
-        end
-        function v = sharedPreference(~)
-            if ispref('astrobayer', 'dataPool'), v = getpref('astrobayer', 'dataPool'); else, v = []; end
-        end
-    end
-
-    methods (Static, Access = private)
-        function [g, n] = splitPreference(pref)
-            parts = split(pref, "/");
-            g = char(parts(1)); n = char(parts(2));
+            if strlength(datapool) > 0, setenv('DATAPOOL', char(datapool)); else, unsetenv('DATAPOOL'); end
         end
     end
 
@@ -357,6 +275,6 @@ if ~isfolder(fileparts(file)), mkdir(fileparts(file)); end
 fid = fopen(file, 'w'); fwrite(fid, text); fclose(fid);
 end
 
-function localRmpref(g, n)
-if ispref(g, n), rmpref(g, n); end
+function localRestore(had, value)
+if had, setenv('DATAPOOL', value); else, unsetenv('DATAPOOL'); end
 end

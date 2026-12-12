@@ -45,8 +45,7 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   RotationFromItrs  3x3|3x3xK  double  -      Maps Earth-fixed (ITRS) vectors to the frame B is
 %                                               returned in, e.g. R_body2gcrs' * R_itrs2gcrs for the
 %                                               body frame (default []: B stays Earth-fixed)
-%   Rotation          3x3|3x3xK  double  -      deprecated alias of RotationFromItrs (since 1.1.0,
-%                                               removed in 2.0.0)
+%   (The alias 'Rotation' was removed in 2.0.0.)
 %
 % OUTPUT ARGUMENTS
 %   Name   Size  Type    Units  Description
@@ -71,8 +70,6 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   NonGravForces:magneticField:inputRange         |r| < 3480 km (inside the core, where the field's
 %                                                  sources are), or MaxDegree outside 1..nMax
 %   NonGravForces:magneticField:numericNaN         NaN/Inf in rItrs, the coefficients or RotationFromItrs
-%   WARNINGS
-%   NonGravForces:magneticField:deprecatedName     'Rotation' passed (renamed RotationFromItrs)
 %
 % REFERENCES
 %   Alken P. et al. (2021) International Geomagnetic Reference Field: the thirteenth generation,
@@ -80,7 +77,7 @@ function [B, info] = magneticField(coeff, rItrs, options)
 %   (Schmidt semi-normalisation); Langel R.A. (1987) in Geomagnetism vol. 1, ch. 4 (the synthesis).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   c = NonGravForces.io.igrfCoefficients(fullfile(root, 'data', 'igrf', 'igrf14coeffs.txt'), 'Epoch', 2020.0);
 %   B = NonGravForces.env.magneticField(c, [6861.2e3; 0; 0]);     % over the equator at 490 km
 %   norm(B) * 1e9                                                 % nT
@@ -88,22 +85,14 @@ function [B, info] = magneticField(coeff, rItrs, options)
 % See also NonGravForces.io.igrfCoefficients, NonGravForces.io.readMAG1B, NonGravForces.kernel.bodyTorques.
 %
 % KEYWORDS IGRF geomagnetic field spherical harmonics Schmidt magnetic torque
-% Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     coeff (1,1) struct
     rItrs double
     options.MaxDegree double = []
     options.RotationFromItrs double = []
-    options.Rotation double = []
 end
 unit = "magneticField";
-if ~isempty(options.Rotation)
-    if ~isempty(options.RotationFromItrs)
-        NonGravForces.fail(unit, "inputShape", "the rotation is given twice, as RotationFromItrs and as its deprecated alias Rotation -> pass RotationFromItrs only");
-    end
-    warning("NonGravForces:magneticField:deprecatedName", "'Rotation' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'RotationFromItrs'");
-    options.RotationFromItrs = options.Rotation;
-end
 if ~all(isfield(coeff, ["g" "h" "nMax" "year"])) || isempty(coeff.g) || ~isequal(size(coeff.g), size(coeff.h)) || size(coeff.g, 1) < 2
     NonGravForces.fail(unit, "inputCoefficients", "coeff must be io.igrfCoefficients(file, 'Epoch', t): the coefficients AT an epoch -> the tables alone have no time");
 end

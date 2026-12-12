@@ -20,9 +20,9 @@
 %   compare the accelerations along the propagated arc with |Model.accel|.
 %
 % *Requirements:* none - every file read is committed in |data/|. gjToolbox must be installed
-% (|gjToolboxSetup|) with its native stepping kernel built (|buildtool mex| in odeSuite), and
-% NonGravForces' MEX target "rhs" must be built (|NonGravForces.buildMex|); the gate's |ciGate|
-% builds both. Run time: under a minute.
+% (|setup_odeSuite|) with its native stepping kernel built (|buildtool mex| in odeSuite), and
+% NonGravForces' MEX target "rhs" must be built (|NonGravForces.buildMex('DataPool', <pool>)|);
+% |runTest_NonGravForces| builds both. Run time: under a minute.
 %
 % Requirements: none
 %
@@ -31,14 +31,14 @@
 %% Step 1 - Check the integrator and the native evaluator
 % |app.DynamicsSource| subclasses |gjToolbox.DynamicsSource|, so the class does not even load
 % without gjToolbox. The native path needs the compiled evaluator |mex/ngfRhs.c|, the
-% |NonGravForces.buildMex| target "rhs"; |'Check', true| only reports whether it is built and
-% current, it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own
+% |NonGravForces.buildMex| target "rhs"; |'Check', true| only reports whether it is built (and,
+% given the pool of its model sources as |'DataPool'|, whether it is current); it compiles nothing. The "native" binding of the integrator also needs gjToolbox's own
 % compiled stepping kernel.
-assert(~isempty(which('gjToolbox.DynamicsSource')), 'gjToolbox is not on the path: run gjToolboxSetup from the odeSuite checkout');
+assert(~isempty(which('gjToolbox.DynamicsSource')), 'gjToolbox is not on the path: run setup_odeSuite from the odeSuite checkout');
 rep = NonGravForces.buildMex('Check', true, 'Target', "rhs");
-fprintf('rhs evaluator %s: up to date %d\n', rep.file, rep.upToDate);
+fprintf('rhs evaluator %s: built %d\n', rep.file, rep.present);
 fprintf('gjToolbox native stepping kernel available: %d\n', gjToolbox.nativeStepper("available"));
-assert(rep.upToDate, 'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs")');
+assert(rep.present, 'build the native evaluator first: NonGravForces.buildMex(''Target'', "rhs", ''DataPool'', <pool>)');
 
 %% Step 2 - The data and the run epoch
 % The reference day's ten minutes: the GNV1B orbit (rotated into the GCRS), the SCA1B attitude,
@@ -46,7 +46,7 @@ assert(rep.upToDate, 'build the native evaluator first: NonGravForces.buildMex('
 % takes that epoch as an unzoned datetime in TAI, and the source must be given the same one. Here
 % it is the first GNV1B epoch, so t = 0 is 2020-01-01 00:00:00 GPS and t = k - 1 is record k.
 % |orbAll| packs the whole excerpt as a struct (.epoch, .r, .v) - the form 'ThermalOrbit' takes.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

@@ -1,5 +1,5 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 1.1.0  05-Dec-2026
+% Version 2.0.0  11-Dec-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | evaluate |
@@ -17,10 +17,11 @@
 %   provenance         - Metadata record that travels with every result
 %   dataCatalog        - Every product the toolbox reads: where to download it, which
 %                        files, the folder below the pool; [ok]/[missing] per product
-%   fetchCatalog       - Deprecated since 1.1.0: forwards to dataCatalog
-%   dataPool           - The root of the shared data pool where the user places every
-%                        product: 'DataPool', else DATAPOOL, else the preference
-%                        astrobayer/dataPool
+%   dataPool           - Optional helper for the root of the shared data pool: the
+%                        argument, else DATAPOOL (nothing in the toolbox calls it)
+%   absolutePath       - Rule 4: a folder or a file to write is an absolute path
+%   filePath           - Rule 4: a file to read is an absolute path or a bare name on
+%                        the MATLAB path
 %   downloadData       - Download the products the toolbox reads into the pool (the one
 %                        unit that reaches the network; setup never calls it)
 %
@@ -35,8 +36,8 @@
 %             the integrator entry DynamicsSource
 %
 % Dependencies (called by qualified name, never copied or wrapped)
-%   referenceSystem >= 8.0   time, frames, ephemerides, attitude kinematics, the data pool
-%   gracefoReading  >= 3.0   GRACE-FO Level-1B reading (poolFiles: the day archives in the pool)
-%   gjToolbox >= 0.11        orbit integration (optional, for app.DynamicsSource)
-%   timeSeriesPreparation >= 1.5  the L1B CRN filter, mask/QC stages (optional; app.calibrate)
-%   lsqvce >= 8.0            the least-squares estimator (optional; app.fitCalibration)
+%   referenceSystem >= 9.0   time, frames, ephemerides, attitude kinematics, the data pool
+%   gracefoReading  >= 4.0   GRACE-FO Level-1B reading (poolFiles: the day archives in the pool)
+%   gjToolbox >= 0.14        orbit integration (optional, for app.DynamicsSource; odeSuite)
+%   timeSeriesPreparation >= 3.0  the L1B CRN filter, mask/QC stages (optional; app.calibrate)
+%   lsqvce >= 9.0            the least-squares estimator (optional; app.fitCalibration)

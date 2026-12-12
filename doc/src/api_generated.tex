@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 1.1.0.
+\noindent This reference is generated from the catalogue \texttt{doc/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 2.0.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -347,6 +347,104 @@ The two NonGravForces identifiers are raised with error(), not through fail
 itself; the MATLAB one by the arguments block.
 
 
+\subsection{\texttt{NonGravForces.absolutePath}}
+\label{api:NonGravForces.absolutePath}
+\noindent Return a folder or a file to write as given, or refuse it when it is not an absolute path.
+
+\begin{lstlisting}
+p = NonGravForces.absolutePath(p, unit, name)
+\end{lstlisting}
+
+\subsubsection*{INPUT ARGUMENTS}
+\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endfirsthead
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+p & 1x1 & string & - & The path as the caller gave it (char accepted) \\
+unit & 1x1 & string & - & The calling unit, for the identifier (rule P10), e.g. "buildMex" \\
+name & 1x1 & string & - & The argument or option name, quoted in the message, e.g. "DataPool" \\
+\end{longtable}
+
+\subsubsection*{OUTPUT ARGUMENTS}
+\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endfirsthead
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+p & 1x1 & string & - & The same path, unchanged \\
+\end{longtable}
+
+\subsubsection*{ERRORS}
+\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}\textless{}unit\textgreater{}:\allowbreak{}inputPathNotAbsolute}] p is empty, or relative (no drive, no leading separator); raised under the CALLER's unit
+\end{description}
+
+\subsection{\texttt{NonGravForces.filePath}}
+\label{api:NonGravForces.filePath}
+\noindent Resolve a file to read: an absolute path as given, a bare file name as the full path which() names.
+
+\begin{lstlisting}
+f = NonGravForces.filePath(f, unit, name)
+\end{lstlisting}
+
+\subsubsection*{INPUT ARGUMENTS}
+\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endfirsthead
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+f & 1xN & string & - & The file(s) as the caller gave them (char and cellstr accepted) \\
+unit & 1x1 & string & - & The calling unit, for the identifier (rule P10), e.g. "spaceWeather" \\
+name & 1x1 & string & - & The argument name, quoted in the message, e.g. "files" \\
+\end{longtable}
+
+\subsubsection*{OUTPUT ARGUMENTS}
+\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endfirsthead
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+f & 1xN & string & - & The same files, each bare name replaced by its full path \\
+\end{longtable}
+
+\subsubsection*{ERRORS}
+\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}\textless{}unit\textgreater{}:\allowbreak{}inputPathNotAbsolute}] an entry is empty, relative with a folder part, or a bare name that which() does not find as a file; raised under the CALLER's unit
+\end{description}
+
 \subsection{\texttt{NonGravForces.provenance}}
 \label{api:NonGravForces.provenance}
 \noindent Metadata record that travels with every NonGravForces result (rule R2).
@@ -439,15 +537,18 @@ report = NonGravForces.buildMex('Target', "kernel")       % one target, scalar r
 \bottomrule
 \endlastfoot
 Check & 1x1 & logical & - & true: report only (default false). \\
-Target & 1x1 & string & - & "all" (default), "nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", "rhs" or "kernel" (the model targets are the model ids of NonGravForces.dataCatalog). "all" returns one report per target, in that order. "msis" and "msis21" are deprecated aliases of "nrlmsise00" and "nrlmsis21" (warning NonGravForces:buildMex:deprecatedName; removed in 2.0.0). \\
-MsisSource & 1x1 & string & - & Directory holding the NRLMSISE-00 C source (a git clone). Default: the NGF\_NRLMSISE00 environment variable if set, else \textless{}pool\textgreater{}/ModelSources/nrlmsise00. \\
-Msis21Source & 1x1 & string & - & Directory holding the NRLMSIS 2.1 package, as the tarball or its files. Default: the NGF\_NRLMSIS21 environment variable if set, else \textless{}pool\textgreater{}/ModelSources/nrlmsis21. \\
-Hwm14Source & 1x1 & string & - & Directory holding the HWM14 files. Default: the NGF\_HWM14 environment variable if set, else \textless{}pool\textgreater{}/ModelSources/hwm14. \\
-Dtm2020Source & 1x1 & string & - & Directory holding the DTM2020 files. Default: the NGF\_DTM2020 environment variable if set, else \textless{}pool\textgreater{}/ModelSources/dtm2020. \\
-DataPool & 1x1 & string & - & Root of the data pool whose ModelSources/ is searched last, and whose cache/NonGravForces/ receives an extracted archive. Default "": NonGravForces.dataPool resolves it (DATAPOOL, the preference astrobayer/dataPool); none set means the pool is not searched. \\
-Pool & 1x1 & string & - & Deprecated alias of DataPool (warning NonGravForces:buildMex:deprecatedName; removed in 2.0.0); no default. \\
-GjToolboxSource & 1x1 & string & - & Directory holding gj\_native.h (odeSuite's csrc). Default: the NGF\_GJTOOLBOX environment variable, else the csrc folder of the gjToolbox on the path. \\
+Target & 1x1 & string & - & "all" (default), "nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", "rhs" or "kernel" (the model targets are the model ids of NonGravForces.dataCatalog). "all" returns one report per target, in that order. (The aliases "msis" and "msis21" were removed in 2.0.0.) \\
+MsisSource & 1x1 & string & - & Absolute path of the folder holding the NRLMSISE-00 C source (a git clone). Default "": \textless{}DataPool\textgreater{}/ModelSources/nrlmsise00. \\
+Msis21Source & 1x1 & string & - & Absolute path of the folder holding the NRLMSIS 2.1 package, as the tarball or its files. Default "": \textless{}DataPool\textgreater{}/ModelSources/nrlmsis21. \\
+Hwm14Source & 1x1 & string & - & Absolute path of the folder holding the HWM14 files. Default "": \textless{}DataPool\textgreater{}/ModelSources/hwm14. \\
+Dtm2020Source & 1x1 & string & - & Absolute path of the folder holding the DTM2020 files. Default "": \textless{}DataPool\textgreater{}/ModelSources/dtm2020. \\
+DataPool & 1x1 & string & - & Absolute path of the data pool whose ModelSources/ is searched for a model named by no option, and whose cache/NonGravForces/ receives an extracted archive. Default "": the pool is not searched (nothing is looked up, 2.0.0: neither DATAPOOL, the preference nor NGF\_*), and an archive given through an option is extracted below tempdir. \\
+GjToolboxSource & 1x1 & string & - & Absolute path of the folder holding gj\_native.h (odeSuite's csrc). Default "": the csrc folder of the gjToolbox on the MATLAB path. \\
 \end{longtable}
+
+\noindent (The deprecated alias 'Pool' and the variables NGF\_NRLMSISE00, NGF\_NRLMSIS21, NGF\_HWM14,
+
+\noindent NGF\_DTM2020 and NGF\_GJTOOLBOX were removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -475,11 +576,9 @@ report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataUnreadable}] a source file exists but cannot be opened for reading
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataArchive}] an archive in a model's folder cannot be opened, or its cache folder holds another version's extraction that is in use (the message names it)
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataAmbiguous}] a model file is found in two or more copies with different bytes below the model's folder and its archives' extraction (e.g. a stale unpacked folder beside a newer archive); the message names them
-\item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}inputPool}] both 'Pool' and 'DataPool' are given
+\item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}inputPathNotAbsolute}] a source option or 'DataPool' is not an absolute path
 \item[\texttt{MATLAB:\allowbreak{}mex:\allowbreak{}*}] compiler errors propagate unwrapped
 \end{description}
-WARNINGS: NonGravForces:buildMex:deprecatedName for the aliases "msis", "msis21" and 'Pool'.
-
 
 \subsection{\texttt{NonGravForces.dataCatalog}}
 \label{api:NonGravForces.dataCatalog}
@@ -509,7 +608,7 @@ T = NonGravForces.dataCatalog('DataPool', "E:\DATAPOOL")     % adds the column p
 \endfoot
 \bottomrule
 \endlastfoot
-DataPool & 1x1 & string & - & Root of the data pool. Default "": no column present. When given, T gains the logical column present (every probe found below it). The folder need not exist (then nothing is present). Unlike setupNonGravForces it does NOT resolve DATAPOOL itself: pass NonGravForces.dataPool("", 'Required', false) for the user's pool. \\
+DataPool & 1x1 & string & - & Absolute path of the data pool. Default "": no column present. When given, T gains the logical column present (every probe found below it). The folder need not exist (then nothing is present). Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for the folder DATAPOOL names. \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -527,77 +626,24 @@ DataPool & 1x1 & string & - & Root of the data pool. Default "": no column prese
 \bottomrule
 \endlastfoot
 T & Px15 & table & - & One row per product, columns (all string except first/last): id, group, description, folder (below the pool, "/"-separated, ending in "/"), from (URL, URL pattern, or "see \textless{}owner\textgreater{}, docs/DATA\_POOL.md section 6"), files (", "-separated names or patterns), afterDownload (what to do with the files after the download: "save as it is" everywhere but the NRLMSISE-00 clone), licence ("open" \textbar{} "academic" \textbar{} "unstated" \textbar{} "unreviewed"), licenceText, notice (the THIRD-PARTY-NOTICES.md heading, "" for unreviewed), owner (the toolbox that documents the product), pin (git commit or SHA-256 of the files, "" when none), probe (";"-separated paths below the pool), first, last (datetime: the span the provider publishes, NaT for an undated or ongoing end); plus present (logical) with 'DataPool'. \\
-report & 1xN & char & - & The data catalogue as setupNonGravForces prints it: a header naming the pool, or how to set DATAPOOL when 'DataPool' is ""; then per product "[ok]" with its folder, or "[missing]" (no pool: "[no pool]") followed by from / file / then / to lines; when anything is not [ok], a last line naming NonGravForces.downloadData. \\
-\end{longtable}
-
-\subsubsection*{ERRORS}
-None raised by the unit itself; an unknown name-value argument is refused by the arguments block.
-
-
-\subsection{\texttt{NonGravForces.fetchCatalog}}
-\label{api:NonGravForces.fetchCatalog}
-\noindent Deprecated since 1.1.0: forwards to NonGravForces.dataCatalog, which it was renamed to.
-
-\begin{lstlisting}
-T = NonGravForces.fetchCatalog                        % use NonGravForces.dataCatalog
-[T, report] = NonGravForces.fetchCatalog('Pool', p)   % use dataCatalog('DataPool', p)
-\end{lstlisting}
-
-\subsubsection*{INPUT ARGUMENTS}
-(none)
-
-
-\subsubsection*{NAME-VALUE ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-Pool & 1x1 & string & - & dataCatalog's 'DataPool' under its old name (default ""). \\
-DataPool & 1x1 & string & - & As dataCatalog's (default ""); give one of the two. \\
-\end{longtable}
-
-\subsubsection*{OUTPUT ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-T & Px16 & table & - & dataCatalog's table plus the column unpack (deprecated, = afterDownload). \\
-report & 1xN & char & - & dataCatalog's report. \\
+report & 1xN & char & - & The data catalogue as setup\_NonGravForces prints it: a header naming the pool, or how to name one when 'DataPool' is ""; then per product "[ok]" with its folder, or "[missing]" (no pool: "[no pool]") followed by from / file / then / to lines; when anything is not [ok], a last line naming NonGravForces.downloadData. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}fetchCatalog:\allowbreak{}inputPool}] both 'Pool' and 'DataPool' are given.
+\item[\texttt{NonGravForces:\allowbreak{}dataCatalog:\allowbreak{}inputPathNotAbsolute}] 'DataPool' is not an absolute path.
 \end{description}
-WARNINGS: NonGravForces:fetchCatalog:deprecatedName on every call.
+An unknown name-value argument is refused by the arguments block.
 
 
 \subsection{\texttt{NonGravForces.dataPool}}
 \label{api:NonGravForces.dataPool}
-\noindent The root of the shared data pool: the argument, else DATAPOOL, else the preference astrobayer/dataPool.
+\noindent Optional helper: the root of the shared data pool, the argument else DATAPOOL, checked.
 
 \begin{lstlisting}
-pool = NonGravForces.dataPool
-pool = NonGravForces.dataPool(options.DataPool, 'Option', "DataPool")
-pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', true)
+pool = NonGravForces.dataPool                      % the folder DATAPOOL names
+pool = NonGravForces.dataPool("E:\DATAPOOL")       % the folder given, checked
+pool = NonGravForces.dataPool("", 'Required', false)   % "" when DATAPOOL is not set
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
@@ -614,7 +660,7 @@ pool = NonGravForces.dataPool(options.DataPool, 'Required', false, 'Remember', t
 \endfoot
 \bottomrule
 \endlastfoot
-explicit & 1x1 & string & - & The caller's own pool option; "" (default) defers to the environment and the preference. \\
+explicit & 1x1 & string & - & A pool root; "" (default) defers to DATAPOOL. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -631,11 +677,11 @@ explicit & 1x1 & string & - & The caller's own pool option; "" (default) defers 
 \endfoot
 \bottomrule
 \endlastfoot
-Required & 1x1 & logical & - & true (default) refuses when no root is named; false returns "" instead (setupNonGravForces, which then prints how to set DATAPOOL). \\
-Option & 1x1 & string & - & The caller's option name, quoted in the refusal (default "DataPool"). \\
-Remember & 1x1 & logical & - & true writes a non-empty explicit root into the preference (step 3), so later sessions of every toolbox find it; default false (a reader never persists anything). \\
-Preference & 1x1 & string & - & "group/name" of the preference of step 3, default "astrobayer/dataPool"; the tests name a private one so that the user's own is neither read nor written. \\
+Required & 1x1 & logical & - & true (default) refuses when no root is named; false returns "" instead. \\
+Option & 1x1 & string & - & The caller's option name, quoted in a refusal (default "DataPool"). \\
 \end{longtable}
+
+\noindent (The options Remember and Preference were removed in 2.0.0 with the preference itself.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -656,8 +702,9 @@ pool & 1x1 & string & - & The root, surrounding blanks removed; "" only when Req
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}dataPoolUnset}] no explicit root, DATAPOOL or preference, and Required true.
-\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}inputPreference}] Preference is not "group/name".
+\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}dataPoolUnset}] no explicit root and no DATAPOOL, and Required true
+\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}inputPathNotAbsolute}] the root found is not an absolute path
+\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}dataNoSuchFolder}] the root found is not an existing folder
 \end{description}
 
 \subsection{\texttt{NonGravForces.downloadData}}
@@ -665,10 +712,9 @@ pool & 1x1 & string & - & The root, surrounding blanks removed; "" only when Req
 \noindent Download the products NonGravForces reads into the data pool: model sources, reference data, observations.
 
 \begin{lstlisting}
-info = NonGravForces.downloadData
 info = NonGravForces.downloadData('DataPool', "E:\DATAPOOL")
-info = NonGravForces.downloadData('Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
-info = NonGravForces.downloadData('Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
+info = NonGravForces.downloadData('DataPool', p, 'Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
+info = NonGravForces.downloadData('DataPool', p, 'Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
     'FetchGroops', "never", 'FetchPool', "never")
 \end{lstlisting}
 
@@ -690,10 +736,9 @@ info = NonGravForces.downloadData('Models', "nrlmsise00", 'FetchData', "never", 
 \endfoot
 \bottomrule
 \endlastfoot
-DataPool & 1x1 & string & - & Root of the data pool. Default "": NonGravForces.dataPool resolves it (DATAPOOL, then the preference astrobayer/dataPool); none named refuses. Never written into the preference. \\
+DataPool & 1x1 & string & - & REQUIRED: absolute path of the data pool, an existing folder. Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for the folder DATAPOOL names. Refused before any transfer. \\
 Verbose & 1x1 & logical & - & Print the size, each transfer and the summary (default true). \\
 FetchModels & 1x1 & string & - & The four model sources: "ifMissing" (default) fetches what is absent from \textless{}pool\textgreater{}/ModelSources/\textless{}id\textgreater{}, "never" leaves them, "force" fetches again. \\
-FetchMsis & 1x1 & string & - & Deprecated alias of FetchModels (warning NonGravForces:downloadData:deprecatedName; removed in 2.0.0). \\
 Models & 1xN & string & - & The model sources considered, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (dataCatalog's ids; its licence column states each one's terms); default all four. One left out is never fetched, whatever FetchModels says, and its record says so. \\
 FetchData & 1x1 & string & - & The same three settings for the reference data: SW-All, IGRF-14, the Level-1B day 2020-01-01 (GNV1B, SCA1B, MAG1B of GRACE-C), CERES EBAF, finals2000A. \\
 FetchKernels & 1x1 & string & - & The same three settings for de440s.bsp (referenceSystem's). \\
@@ -734,8 +779,9 @@ info & 1x1 & struct & - & .dataPool (string), .download\_MB (double: the upper b
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputItemsNever}] Items selects an id whose setting is "never".
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputModelsItems}] Items selects a model source that Models leaves out.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputDownloader}] Downloader is neither [] nor a scalar function handle.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputFetchModels}] Both FetchModels and its old name FetchMsis are given.
-\item[\texttt{NonGravForces:\allowbreak{}dataPool:\allowbreak{}dataPoolUnset}] No pool is named (raised before any transfer).
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputDataPool}] 'DataPool' is not given (raised before any transfer).
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputPathNotAbsolute}] 'DataPool' is not an absolute path.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataNoSuchFolder}] 'DataPool' is not an existing folder; it is not created.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataDownload}] A transfer failed twice, or a dependency's download function is not on the path.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataFile}] A file to hash, an archive to check or a member to write cannot be opened.
 \end{description}
@@ -745,7 +791,6 @@ Raised inside one transfer and CAUGHT into its record, never out of the call:
 \subsubsection*{WARNINGS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}incompleteFetch}] At least one record failed or is incomplete; read info.sources and info.items and run again.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}deprecatedName}] FetchMsis was given (use FetchModels).
 \end{description}
 
 \section{L1 \texttt{io} --- Level-1B products, the mass model, space weather and external grids}
@@ -773,7 +818,7 @@ Raised inside one transfer and CAUGHT into its record, never out of the call:
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more ACC1B/ACT1B/ACH1B files of ONE satellite, chronological; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more ACC1B/ACT1B/ACH1B files of ONE satellite, chronological; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -792,7 +837,7 @@ files & 1xF & string & - & One or more ACC1B/ACT1B/ACH1B files of ONE satellite,
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to gracefoReading.readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default [] (whole files). \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) whose records are removed; forwarded. Default [] (nothing removed). \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -816,6 +861,7 @@ aux & 1x1 & struct & - & .angular\_rad\_s2 (3xK, ang\_accl\_*), .residual\_m\_s2
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataProduct}] a file is not an ACC1B/ACT1B/ACH1B product
 \item[\texttt{NonGravForces:\allowbreak{}readACC1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -848,7 +894,7 @@ aux & 1x1 & struct & - & .angular\_rad\_s2 (3xK, ang\_accl\_*), .residual\_m\_s2
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more SCA1B files of ONE satellite, chronological; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more SCA1B files of ONE satellite, chronological; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -867,7 +913,7 @@ files & 1xF & string & - & One or more SCA1B files of ONE satellite, chronologic
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default []. \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -891,6 +937,7 @@ aux & 1x1 & struct & - & .frame "BODY-\textgreater{}GCRS", .convention (referenc
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataProduct}] a file is not an SCA1B product
 \item[\texttt{NonGravForces:\allowbreak{}readSCA1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -925,7 +972,7 @@ aux & 1x1 & struct & - & .frame "BODY-\textgreater{}GCRS", .convention (referenc
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more GNV1B files of ONE satellite, chronological; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more GNV1B files of ONE satellite, chronological; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -946,7 +993,7 @@ Eop & 1x1 & struct\textbar{}\allowbreak{}string & - & EOP series from referenceS
 Frame & 1x1 & string & - & "GCRS" (default) or "ITRS". \\
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default []. \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -971,6 +1018,7 @@ aux & 1x1 & struct & - & .frame ("GCRS"\textbar{}"ITRS", the frame of r and v), 
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}inputEop}] Frame "GCRS" without a usable Eop (the message says what 'Eop' was: absent, a struct without the readEop fields, a path that is not a file)
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataProduct}] a file is not a GNV1B product
 \item[\texttt{NonGravForces:\allowbreak{}readGNV1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
@@ -1005,7 +1053,7 @@ aux & 1x1 & struct & - & .frame ("GCRS"\textbar{}"ITRS", the frame of r and v), 
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more THR1B files of ONE satellite; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more THR1B files of ONE satellite; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -1024,7 +1072,7 @@ files & 1xF & string & - & One or more THR1B files of ONE satellite; .gz accepte
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default [] (nothing removed). \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1047,6 +1095,7 @@ aux & 1x1 & struct & - & .epoch (GPS epoch struct of ALL K records), .thruster (
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataProduct}] a file is not a THR1B product
 \item[\texttt{NonGravForces:\allowbreak{}readTHR1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -1081,7 +1130,7 @@ aux & 1x1 & struct & - & .epoch (GPS epoch struct of ALL K records), .thruster (
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more MAS1B files of ONE satellite; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more MAS1B files of ONE satellite; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -1100,7 +1149,7 @@ files & 1xF & string & - & One or more MAS1B files of ONE satellite; .gz accepte
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default [] (nothing removed). \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1124,6 +1173,7 @@ aux & 1x1 & struct & - & .prodFlagBits, .qualflgBits (Kx8 logical, column j = qu
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataProduct}] a file is not a MAS1B product
 \item[\texttt{NonGravForces:\allowbreak{}readMAS1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -1159,7 +1209,7 @@ aux & 1x1 & struct & - & .prodFlagBits, .qualflgBits (Kx8 logical, column j = qu
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more MAG1B files of ONE satellite; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more MAG1B files of ONE satellite; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -1178,7 +1228,7 @@ files & 1xF & string & - & One or more MAG1B files of ONE satellite; .gz accepte
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default [] (nothing removed). \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1197,11 +1247,12 @@ CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse ca
 \endlastfoot
 epoch & 1x1 & struct & - & referenceSystem epoch struct, K entries, "GPS". \\
 field & 1x1 & struct & - & .B\_srf\_T (3xK, TESLA -- the file is microtesla and this converts, because the toolbox is SI throughout) .torquerNet\_A (3xK, AMPERE, the A + B sum per axis) .torquerBranch\_A (6xK, ampere, rows 1A 2A 3A 1B 2B 3B, as read) .magnitude\_T (1xK, \textbar{}B\textbar{}) \\
-aux & 1x1 & struct & - & .epoch (the epoch struct again), .calibration (.magField 3xK, .torquer 1xK, unapplied; NaN when the columns are absent), .qualflgBits (Kx8 logical, column j = qualflg bit j-1, as every L1B reader returns it), .qualityBits (DEPRECATED since 1.1.0, removed in 2.0.0: the transpose of .qualflgBits, 8xK, row 1 = bit 0; use .qualflgBits), .torquerBranchNames (1x6 string), .product, .satellite ("C"\textbar{}"D"), .files, .numRecords, .sampling\_s, .obsNames, .units, .provenance. \\
+aux & 1x1 & struct & - & .epoch (the epoch struct again), .calibration (.magField 3xK, .torquer 1xK, unapplied; NaN when the columns are absent), .qualflgBits (Kx8 logical, column j = qualflg bit j-1, as every L1B reader returns it; its transpose .qualityBits was removed in 2.0.0), .torquerBranchNames (1x6 string), .product, .satellite ("C"\textbar{}"D"), .files, .numRecords, .sampling\_s, .obsNames, .units, .provenance. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataProduct}] a file is not a MAG1B product
 \item[\texttt{NonGravForces:\allowbreak{}readMAG1B:\allowbreak{}dataSatellite}] the files mix satellites (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -1258,8 +1309,9 @@ Mode & 1x1 & string & - & "constant" (default) or "mas1b". \\
 GasEpoch & 1x1 & struct & - & referenceSystem epoch struct of the MAS1B samples, i.e. readMAS1B's epoch (mas1b only; strictly increasing). The time at which the mass is evaluated is .at's argument, not this. \\
 GasMass\_\allowbreak{}kg & 1xN & double & kg & Tank total at those epochs (mas1b only; finite; readMAS1B's tank.total\_kg). \\
 Anchor\_\allowbreak{}kg & 1x1 & double & kg & Mass at the anchor (constant: the value; mas1b: the mass at the first sample). Default: the handbook constant. One value: a vector is refused (inputAnchor). \\
-Epoch & 1x1 & struct & - & DEPRECATED name of GasEpoch (since 1.1.0, removed in 2.0.0); warns NonGravForces:massModel:deprecatedName. \\
 \end{longtable}
+
+\noindent (The old name 'Epoch' of GasEpoch was removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -1280,14 +1332,12 @@ mass & 1x1 & struct & - & .kind ("constant"\textbar{}"mas1b"), .satellite, .valu
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputMas1b}] Mode "mas1b" without GasEpoch/GasMass\_kg, mismatched lengths, non-finite gas mass, non-increasing epochs, or both GasEpoch and its deprecated name Epoch
+\item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputMas1b}] Mode "mas1b" without GasEpoch/GasMass\_kg, mismatched lengths, non-finite gas mass, or non-increasing epochs
 \item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputAnchor}] Anchor\_kg not one value, not finite or \textless{}= 500 kg
 \item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}inputEpoch}] (from .at) query epoch further than two median sample intervals (at most 2 h) beyond the series, or not an epoch struct
 \item[\texttt{NonGravForces:\allowbreak{}massModel:\allowbreak{}numericRange}] (from .at) a resulting mass \textless{}= 500 kg
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped (scale conversion)
 \end{description}
-WARNINGS: NonGravForces:massModel:deprecatedName   'Epoch' given (use 'GasEpoch')
-
 
 \subsection{\texttt{NonGravForces.io.spaceWeather}}
 \label{api:io.spaceWeather}
@@ -1354,6 +1404,7 @@ sw & 1x1 & struct & - & .format ("celestrak"\textbar{}"jb2008"\textbar{}"dst"\te
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputPathNotAbsolute}] a file is neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputFiles}] wrong number of files for the family
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}inputFormat}] a file cannot be opened, its content matches no known family, or not the requested one
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}dataColumn}] a required column is missing
@@ -1430,6 +1481,7 @@ aux & 1x1 & struct & - & .files (1x3, in the order rsut rlut rsdt), .trackingId 
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}importCERES:\allowbreak{}inputPathNotAbsolute}] a file is neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}importCERES:\allowbreak{}inputFiles}] not three files, or not one each of rsut, rlut, rsdt
 \item[\texttt{NonGravForces:\allowbreak{}importCERES:\allowbreak{}dataMissing}] a file does not exist, or a loaded value is a fill value, NaN or negative
 \item[\texttt{NonGravForces:\allowbreak{}importCERES:\allowbreak{}dataFormat}] not an obs4MIPs CERES EBAF file (a global attribute missing), units not W m-2, dimensions not lon/lat/time, time units not "days since", non-uniform grid, or the files disagree
@@ -1500,6 +1552,7 @@ aux & 1x1 & struct & - & .file, .bytes, .ellipsoid (.a, .b), .pointCount, .gridC
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}inputPathNotAbsolute}] file is neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}inputFile}] the file does not exist or cannot be opened
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}dataFormat}] not a GROOPS binary (empty, or no 'B' marker), a header cut short (a count larger than the bytes left), the solid angles do not match the axes, the payload does not fill the file, the node, column and grid counts disagree, or the time nodes are not strictly increasing
 \item[\texttt{NonGravForces:\allowbreak{}importGroopsGrid:\allowbreak{}unsupportedType}] a GROOPS type this reader does not serve
@@ -1570,6 +1623,7 @@ aux & 1x1 & struct & - & .file, .generation, .numCoefficients, .validFrom, .vali
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}igrfCoefficients:\allowbreak{}inputPathNotAbsolute}] file is neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}igrfCoefficients:\allowbreak{}dataMissing}] the file does not exist
 \item[\texttt{NonGravForces:\allowbreak{}igrfCoefficients:\allowbreak{}dataFormat}] no "g/h n m ..." header line, its epoch columns do not parse as years, or a row whose field count disagrees with that header
 \item[\texttt{NonGravForces:\allowbreak{}igrfCoefficients:\allowbreak{}dataColumn}] a row is neither g nor h, or n and m are not a valid Schmidt pair (m \textless{}= n, n \textgreater{}= 1)
@@ -1642,6 +1696,7 @@ aux & 1x1 & struct & - & .rhoOrbitMean (1xK kg/m\textasciicircum{}3, the product
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}inputPathNotAbsolute}] a file is neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}inputRange}] TimeRange is not [mjd0 mjd1] with mjd0 \textless{}= mjd1
 \item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}dataFormat}] no HAPI JSON header, an undecodable one, or a status other than 1200 (OK)
 \item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}dataColumn}] the first parameter is not Timestamp, a required parameter is missing from the header, or a data line does not have the header's columns (a line cut short by an interrupted download included)
@@ -1651,77 +1706,6 @@ aux & 1x1 & struct & - & .rhoOrbitMean (1xK kg/m\textasciicircum{}3, the product
 \item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}dataDuplicate}] one epoch twice with different values
 \item[\texttt{MATLAB:\allowbreak{}validators:\allowbreak{}mustBeFile}] a file does not exist
 \end{description}
-
-\subsection{\texttt{NonGravForces.io.readSwarmDensity}}
-\label{api:io.readSwarmDensity}
-\noindent DEPRECATED since 1.1.0, removed in 2.0.0: use NonGravForces.io.readHapiDensity.
-
-\begin{lstlisting}
-[epoch, lla, rho, aux] = NonGravForces.io.readSwarmDensity(file)
-[epoch, lla, rho, aux] = NonGravForces.io.readSwarmDensity(files, 'TimeRange', [mjd0 mjd1])
-\end{lstlisting}
-
-\subsubsection*{INPUT ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-files & 1xF & string & - & As NonGravForces.io.readHapiDensity \\
-\end{longtable}
-
-\subsubsection*{NAME-VALUE ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-TimeRange & 1x2 & double & MJD(UTC) & As NonGravForces.io.readHapiDensity. Default []. \\
-\end{longtable}
-
-\subsubsection*{OUTPUT ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-epoch & 1x1 & struct & - & As NonGravForces.io.readHapiDensity (UTC epochs) \\
-lla & 3xK & double & rad,rad,m & As NonGravForces.io.readHapiDensity \\
-rho & 1xK & double & kg/\allowbreak{}m\textasciicircum{}3 & As NonGravForces.io.readHapiDensity \\
-aux & 1x1 & struct & - & As NonGravForces.io.readHapiDensity \\
-\end{longtable}
-
-\subsubsection*{ERRORS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}readSwarmDensity:\allowbreak{}\textless{}mnemonic\textgreater{}}] every NonGravForces:readHapiDensity:\textless{}mnemonic\textgreater{}, same message, under the old identifier
-\item[\texttt{MATLAB:\allowbreak{}validators:\allowbreak{}mustBeFile}] a file does not exist
-\end{description}
-WARNINGS: NonGravForces:readSwarmDensity:deprecatedName   on every call
-
 
 \subsection{\texttt{NonGravForces.io.readIMU1B}}
 \label{api:io.readIMU1B}
@@ -1746,7 +1730,7 @@ WARNINGS: NonGravForces:readSwarmDensity:deprecatedName   on every call
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & One or more IMU1B files of ONE satellite, chronological; .gz accepted. \\
+files & 1xF & string & - & Absolute paths (or bare names on the MATLAB path) of one or more IMU1B files of ONE satellite, chronological; .gz accepted. \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -1765,7 +1749,7 @@ files & 1xF & string & - & One or more IMU1B files of ONE satellite, chronologic
 \endlastfoot
 TimeRange & 1x2 & double\textbar{}\allowbreak{}datetime & - & Inclusive window forwarded to readL1b: decimal MJD ON THE GPS SCALE, or an unzoned datetime read on the GPS scale. Default []. \\
 QualityBitMask & 1xQ & double & - & qualflg bits (0-based, bit 0 rightmost) removing a record; forwarded. Default []. \\
-CacheDir & 1x1 & string & - & Folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
+CacheDir & 1x1 & string & - & Absolute folder of gracefoReading's content-hashed parse cache, forwarded to readL1b (created if absent; a hit returns the parse's own bits). Default "" (no cache). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -1789,6 +1773,7 @@ aux & 1x1 & struct & - & .gyroId (1xK), .gyros (sorted ids present), .timeRef (1
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}inputPathNotAbsolute}] a file neither absolute nor a bare name on the MATLAB path, or CacheDir not absolute (2.0.0, rule 4 of docs/DATA\_POOL.md)
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataProduct}] a file is not an IMU1B product
 \item[\texttt{NonGravForces:\allowbreak{}readIMU1B:\allowbreak{}dataSatellite}] the files mix GRACE-C and GRACE-D (files under their L1B names are refused before that, by
 \item[\texttt{gracefoReading:\allowbreak{}readL1bMulti:\allowbreak{}inconsistentSatellite/\allowbreak{}-Product)}] ---
@@ -1847,7 +1832,7 @@ sw & 1x1 & struct & - & NonGravForces.io.spaceWeather result of the celestrak fa
 \endfoot
 \bottomrule
 \endlastfoot
-Drivers & 1x1 & struct & - & msis00, msis21: .f107 (1xK, previous-day observed F10.7 [sfu]), .f107a (1xK, 81-day centred mean [sfu]), .ap (1xK daily Ap, or 7xK NRLMSISE ap history, spaceWeather's apHistory). dtm2020: .f107 (previous day [sfu]), .f107Last81 (81-day mean ending at the day [sfu]), .kpDelayed3h (Kp of the 3-h interval 3 h back), .kpMean24h (mean Kp of the last 24 h); the names of spaceWeather's query. Each field 1xK or scalar. Overrides sw. dtm2020 aliases (deprecated since 1.1.0, removed in 2.0.0): .f107bar, .kp3, .kp24. \\
+Drivers & 1x1 & struct & - & msis00, msis21: .f107 (1xK, previous-day observed F10.7 [sfu]), .f107a (1xK, 81-day centred mean [sfu]), .ap (1xK daily Ap, or 7xK NRLMSISE ap history, spaceWeather's apHistory). dtm2020: .f107 (previous day [sfu]), .f107Last81 (81-day mean ending at the day [sfu]), .kpDelayed3h (Kp of the 3-h interval 3 h back), .kpMean24h (mean Kp of the last 24 h); the names of spaceWeather's query. Each field 1xK or scalar. Overrides sw. (The dtm2020 aliases .f107bar, .kp3 and .kp24 were removed in 2.0.0.) \\
 AnomalousOxygen & 1x1 & logical & - & true (default): the mass density includes anomalous oxygen (msis00: gtd7d; msis21: the model's default); false: it does not (gtd7). \\
 Exponential & 1x1 & struct & - & .rho0\_kg\_m3, .h0\_m, .H\_m; required for "exponential", ignored otherwise. \\
 LocalSolarTime\_\allowbreak{}h & 1xK\textbar{}\allowbreak{}1x1 & double & h & msis00 and dtm2020. Override of the local solar time handed to the model (a scalar serves every epoch). Default [] = sec/3600 + lon/15 [h], the consistent choice the reference recommends. The published test cases set an inconsistent 16 h and are reproduced only with this override. \\
@@ -1870,13 +1855,13 @@ LocalSolarTime\_\allowbreak{}h & 1xK\textbar{}\allowbreak{}1x1 & double & h & ms
 rho & 1xK & double & kg/\allowbreak{}m\textasciicircum{}3 & Total mass density. \\
 species & 8xK & double & 1/\allowbreak{}m\textasciicircum{}3 & Number densities He O N2 O2 Ar H N O\_anomalous (const.speciesName order); NaN for "exponential". \\
 T & 2xK & double & K & [exospheric temperature; temperature at h]; NaN for "exponential". \\
-info & 1x1 & struct & - & .backend, .drivers (struct actually used: f107 f107a ap for the msis backends, f107 f107Last81 kpDelayed3h kpMean24h for dtm2020 (plus f107bar kp3 kp24, the same values under the deprecated names), and .source "spaceWeather" \textbar{} "caller" \textbar{} "none"), .anomalousOxygen (false for exponential and dtm2020), .msisInput (struct doy sec alt\_km lat\_deg lon\_deg, 1xK each, and lst\_h for msis00; both msis backends), .dtmInput (doy alt\_km lst\_h lat\_rad lon\_rad; dtm2020), .exponential (the parameters; exponential), .provenance. \\
+info & 1x1 & struct & - & .backend, .drivers (struct actually used: f107 f107a ap for the msis backends, f107 f107Last81 kpDelayed3h kpMean24h for dtm2020), and .source "spaceWeather" \textbar{} "caller" \textbar{} "none"), .anomalousOxygen (false for exponential and dtm2020), .msisInput (struct doy sec alt\_km lat\_deg lon\_deg, 1xK each, and lst\_h for msis00; both msis backends), .dtmInput (doy alt\_km lst\_h lat\_rad lon\_rad; dtm2020), .exponential (the parameters; exponential), .provenance. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputShape}] epoch not an epoch struct (.day .sec .scale); lla not 3xK or K differs from epoch
-\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputDrivers}] no sw and no Drivers; sw not of the celestrak family; Drivers or LocalSolarTime\_h malformed; a dtm2020 driver given under both its name and its deprecated alias
+\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputDrivers}] no sw and no Drivers; sw not of the celestrak family; Drivers or LocalSolarTime\_h malformed
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}inputExponential}] "exponential" without a complete Exponential struct
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}numericNaN}] NaN in lla or in the drivers, or a non-finite density, species density or temperature from a model backend (a NaN density would silently zero the drag)
 \item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}depMissing}] the backend's MEX is not built (e.g. its model source not placed in \textless{}pool\textgreater{}/ModelSources)
@@ -1886,10 +1871,7 @@ info & 1x1 & struct & - & .backend, .drivers (struct actually used: f107 f107a a
 \item[\texttt{NonGravForces:\allowbreak{}msis21Gateway:\allowbreak{}*}] path, parameter file and screening errors of the gateway, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}*}] from sw.query, unwrapped
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
-\item[\texttt{NonGravForces:\allowbreak{}density:\allowbreak{}deprecatedName}] a dtm2020 driver passed as f107bar, kp3 or kp24
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.densityScale}}
 \label{api:env.densityScale}
@@ -1915,7 +1897,7 @@ f = S.at(epoch, h_m)          % 1xK factor; h_m GEODETIC height above WGS-84 [m]
 \endfoot
 \bottomrule
 \endlastfoot
-files & 1xF & string & - & Swarm DNSxPOD HAPI CSV files (io.readHapiDensity), any months, of B and of A and/or C. Files of one satellite are read together; an epoch in two files counts once. \\
+files & 1xF & string & - & Swarm DNSxPOD HAPI CSV files (io.readHapiDensity), absolute paths or bare names on the MATLAB path (rule 4), any months, of B and of A and/or C. Files of one satellite are read together; an epoch in two files counts once. \\
 sw & 1x1 & struct & - & io.spaceWeather result (celestrak family), the drivers of the model density. \\
 \end{longtable}
 
@@ -1934,7 +1916,6 @@ sw & 1x1 & struct & - & io.spaceWeather result (celestrak family), the drivers o
 \bottomrule
 \endlastfoot
 DensityModel & 1x1 & string & - & env.density backend the factor is FOR: "msis00" (default), "msis21" or "dtm2020". A Model refuses a scale formed for another density model than its drag.density. \\
-Model & 1x1 & string & - & deprecated alias of DensityModel (since 1.1.0, removed in 2.0.0) \\
 Stride & 1x1 & double & - & Every Stride-th valid 30 s record enters the sums (default 10, i.e. 5 min; the product's own resolution is \textasciitilde{}20 min). \\
 MinRecords & 1x1 & double & - & Fewer used records in a day make that day's factor NaN, which S.at refuses (default 100, about a third of a day at Stride 10). \\
 Fallback & 1x1 & struct & - & an env.densityDriverScale result for the same DensityModel (default none). Given, S is of kind "combined" (Options drag.densityScale "combined"): Swarm's factor on every day that has one, the fallback's predicted factor on every other day -- never mixed within a day. S.source(epoch) says which per epoch. \\
@@ -1954,22 +1935,20 @@ Fallback & 1x1 & struct & - & an env.densityDriverScale result for the same Dens
 \endfoot
 \bottomrule
 \endlastfoot
-S & 1x1 & struct & - & .kind "swarm" ("combined" with 'Fallback'), .fallback (the 'Fallback' struct, or []), .day (1xD UTC MJD of each day), .satellite (1xP "A"\textbar{}"B"\textbar{}"C"), .factor (PxD), .height\_m (PxD mean geodetic height of the used records), .nUsed (PxD), .factorLow (1xD, the A/C factor) and .factorHigh (1xD, B's), .hLow\_m .hHigh\_m (1xD, their geodetic heights), .low .high (deprecated names of factorLow and factorHigh, same values, removed in 2.0.0), .model (the DensityModel), .stride, .files, .provenance, and .at (function handle: epoch struct (any scale), 1xK GEODETIC heights above WGS-84 [m] -\textgreater{} 1xK factors), .source (function handle: epoch -\textgreater{} 1xK "swarm" \textbar{} "driver" \textbar{} "none", the factor .at takes) \\
+S & 1x1 & struct & - & .kind "swarm" ("combined" with 'Fallback'), .fallback (the 'Fallback' struct, or []), .day (1xD UTC MJD of each day), .satellite (1xP "A"\textbar{}"B"\textbar{}"C"), .factor (PxD), .height\_m (PxD mean geodetic height of the used records), .nUsed (PxD), .factorLow (1xD, the A/C factor) and .factorHigh (1xD, B's), .hLow\_m .hHigh\_m (1xD, their geodetic heights) (the old names .low .high were removed in 2.0.0), .model (the DensityModel), .stride, .files, .provenance, and .at (function handle: epoch struct (any scale), 1xK GEODETIC heights above WGS-84 [m] -\textgreater{} 1xK factors), .source (function handle: epoch -\textgreater{} 1xK "swarm" \textbar{} "driver" \textbar{} "none", the factor .at takes) \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputPathNotAbsolute}] a file is neither absolute nor a bare name on the MATLAB path
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputSatellites}] no B, or neither A nor C, among the files; or a file that is not Swarm A/B/C (a TOLEOS density of CHAMP, GRACE or GRACE-FO)
-\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputModel}] DensityModel is not a density backend with drivers, or it is given both as DensityModel and as Model
+\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputModel}] DensityModel is not a density backend with drivers (its old name 'Model' was removed in 2.0.0)
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}dataDay}] S.at at an epoch whose day has no factor (no file covers it, or fewer than MinRecords records) and no 'Fallback' was given
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputFallback}] 'Fallback' is not an env.densityDriverScale result, or was formed for another density model
 \item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}*}] propagated from the fallback on a day without Swarm
 \item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}inputRange}] S.at at a height further outside the bracket than its width, h not 1xK, or h not finite
 \item[\texttt{NonGravForces:\allowbreak{}readHapiDensity:\allowbreak{}*, NonGravForces:\allowbreak{}density:\allowbreak{}*}] propagated unwrapped
-\item[\texttt{NonGravForces:\allowbreak{}densityScale:\allowbreak{}deprecatedName}] 'Model' passed (renamed DensityModel)
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.densityDriverScale}}
 \label{api:env.densityDriverScale}
@@ -2014,7 +1993,6 @@ cls & 1x1 & struct & - & io.spaceWeather result, f30 family, of CLS's ADJUSTED f
 \bottomrule
 \endlastfoot
 DensityModel & 1x1 & string & - & density backend the factor is for; only "msis00" (default), the model the coefficients were fitted against \\
-Model & 1x1 & string & - & deprecated alias of DensityModel (since 1.1.0, removed in 2.0.0) \\
 Offset & 1x1 & double & log f & added to log f: a satellite's own level (default 0, Swarm's; -0.041 for GRACE-FO 1, +0.036 CHAMP, +0.045 GRACE-A, from the same fit) \\
 \end{longtable}
 
@@ -2037,14 +2015,11 @@ S & 1x1 & struct & - & .kind "driver", .model "msis00", .proxy "F30", .coef (str
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}inputModel}] DensityModel is not msis00, or it is given both as DensityModel and as Model
+\item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}inputModel}] DensityModel is not msis00 (its old name 'Model' was removed in 2.0.0)
 \item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}inputFamily}] sw is not the celestrak family, or cls not f30, or cls is the flux not adjusted to 1 AU (.adjusted false)
 \item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}dataDay}] S.at at a UTC day whose 81 previous days of F30 or whose Ap are not all in the files
 \item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}inputRange}] h not 1xK, one height per epoch
-\item[\texttt{NonGravForces:\allowbreak{}densityDriverScale:\allowbreak{}deprecatedName}] 'Model' passed (renamed DensityModel)
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.wind}}
 \label{api:env.wind}
@@ -2097,13 +2072,13 @@ v\_\allowbreak{}gcrs & 3xK & double & m/\allowbreak{}s & Satellite velocity, GCR
 Eop & 1x1 & struct & - & referenceSystem.readEop result, or a file path; required by "corotation" and "hwm14" unless the rotation is given (no default: the rotation is not guessed) \\
 RotationItrsToGcrs & 3x3xK & double & - & R, ITRS-\textgreater{}GCRS at these epochs, the first output of referenceSystem.rotationItrsToGcrs(epoch, 'Eop', eop); given together with its rate, the rotation is not computed again and 'Eop' is not read (a caller that needs R itself, such as Model, computes it once). Default [] (computed) \\
 RotationRateItrsToGcrs & 3x3xK & double & 1/\allowbreak{}s & Rdot, the second output of that call; given with RotationItrsToGcrs only. Default [] \\
-Rotation & 1x2 & cell & - & \{R, Rdot\}: deprecated alias of the two above (since 1.1.0, removed in 2.0.0) \\
 SpaceWeather & 1x1 & struct & - & io.spaceWeather (celestrak family): the 3-hour ap of each epoch's interval. "hwm14" only. \\
 Ap3h & 1x1\textbar{}\allowbreak{}1xK & double & 2 nT & The 3-hour ap of the interval containing each epoch (spaceWeather's index ap3h; NOT the daily Ap), given instead of SpaceWeather. "hwm14" only. \\
-Ap & 1x1\textbar{}\allowbreak{}1xK & double & 2 nT & deprecated alias of Ap3h (since 1.1.0, removed in 2.0.0) \\
 Disturbed & 1x1 & logical & - & "hwm14": add DWM07 (default true, which needs an ap source); false: quiet-time winds only \\
 Wind\_\allowbreak{}m\_\allowbreak{}s & 3xK & double & m/\allowbreak{}s & Air velocity in GCRS to subtract in addition, default [] (none) \\
 \end{longtable}
+
+\noindent (The aliases 'Rotation', \{R, Rdot\}, and 'Ap' were removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -2127,17 +2102,14 @@ info & 1x1 & struct & - & .model, .corotation\_m\_s (3xK, the term removed), .hw
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputShape}] r, v or Wind\_m\_s not 3xK with K matching the epoch
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputEop}] "corotation" or "hwm14" without 'Eop' and without the rotation
-\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputAp}] "hwm14" disturbed without an ap source (or with a SpaceWeather not of the celestrak family), both sources, a negative or malformed Ap3h, an ap source with 'Disturbed' false, or an ap input to another model; Ap3h and Ap together
+\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputAp}] "hwm14" disturbed without an ap source (or with a SpaceWeather not of the celestrak family), both sources, a negative or malformed Ap3h, an ap source with 'Disturbed' false, or an ap input to another model
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}depMissing}] "hwm14" MEX not built (e.g. hwm14's source not placed in \textless{}pool\textgreater{}/ModelSources)
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRange}] "hwm14" at a position below the ellipsoid (the model does not return there)
 \item[\texttt{NonGravForces:\allowbreak{}hwm14Gateway:\allowbreak{}*}] the gateway's refusals, unwrapped
 \item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}numericNaN}] NaN/Inf in r, v, the supplied wind or the supplied rotation
-\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRotation}] R or Rdot not 3x3xK, one given without the other, R not orthonormal, the rotation given both by name and by 'Rotation', or 'Rotation' not \{R, Rdot\}
+\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}inputRotation}] R or Rdot not 3x3xK, one given without the other, R not orthonormal
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
-\item[\texttt{NonGravForces:\allowbreak{}wind:\allowbreak{}deprecatedName}] 'Rotation' or 'Ap' passed (renamed RotationItrsToGcrs + RotationRateItrsToGcrs, and Ap3h)
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.eclipseFactor}}
 \label{api:env.eclipseFactor}
@@ -2186,8 +2158,9 @@ r\_\allowbreak{}sun & 3xK\textbar{}\allowbreak{}3x1 & double & m & Earth -\textg
 Model & 1x1 & string & - & "conical" (default) \textbar{} "cylindrical" \textbar{} "solaarsCF" \\
 Moon & 3xK\textbar{}\allowbreak{}3x1 & double & m & Earth -\textgreater{} Moon vector; adds the lunar factor. Default [] (no lunar shadow). \\
 SpinAxis & 3xK\textbar{}\allowbreak{}3x1 & double & - & Unit vector of the Earth's spin axis in the frame of r; solaarsCF only. For a GCRS r it is p = R(:, 3, k) of R = referenceSystem. rotationItrsToGcrs (the ITRS z axis in the GCRS). Default [0;0;1], the GCRS z axis (0.11 deg from the CIP in 2020; its effect on rE in ACCURACY). \\
-EclipticNormal & 3xK\textbar{}\allowbreak{}3x1 & double & - & NOT USED; deprecated since 1.1.0 and removed in 2.0.0 (warns when given). Still checked to be a finite real unit 3xK / 3x1. Default []. \\
 \end{longtable}
+
+\noindent (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -2209,16 +2182,12 @@ info & 1x1 & struct & - & .model, .earth (1xK Earth factor), .moon (1xK or []), 
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputShape}] r not 3xK; r\_sun, Moon, SpinAxis (solaarsCF) or EclipticNormal not 3xK / 3x1
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputNotReal}] a complex r, r\_sun, Moon, SpinAxis or EclipticNormal
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}numericNaN}] NaN/Inf in r, r\_sun, Moon, SpinAxis (solaarsCF) or EclipticNormal
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputEclipticNormal}] EclipticNormal given and not unit
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputShape}] r not 3xK; r\_sun, Moon or SpinAxis (solaarsCF) not 3xK / 3x1
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputNotReal}] a complex r, r\_sun, Moon or SpinAxis
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}numericNaN}] NaN/Inf in r, r\_sun, Moon or SpinAxis (solaarsCF)
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputSpinAxis}] SpinAxis not unit (solaarsCF)
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}deprecatedName}] EclipticNormal passed (not used; removed in 2.0.0)
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.earthRadiance}}
 \label{api:env.earthRadiance}
@@ -2346,8 +2315,9 @@ rItrs & 3xK & double & m & Positions, Earth-fixed (ITRS), geocentric, \textbar{}
 \endlastfoot
 MaxDegree & 1x1 & double & - & Truncation degree, 1..coeff.nMax; default coeff.nMax \\
 RotationFromItrs & 3x3\textbar{}\allowbreak{}3x3xK & double & - & Maps Earth-fixed (ITRS) vectors to the frame B is returned in, e.g. R\_body2gcrs' * R\_itrs2gcrs for the body frame (default []: B stays Earth-fixed) \\
-Rotation & 3x3\textbar{}\allowbreak{}3x3xK & double & - & deprecated alias of RotationFromItrs (since 1.1.0, removed in 2.0.0) \\
 \end{longtable}
+
+\noindent (The alias 'Rotation' was removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -2373,10 +2343,7 @@ info & 1x1 & struct & - & .itrs\_T (3xK Earth-fixed), .northEastDown\_T (3xK, ge
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputShape}] rItrs not 3xK, or RotationFromItrs not 3x3 or 3x3xK; RotationFromItrs and Rotation together
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}inputRange}] \textbar{}r\textbar{} \textless{} 3480 km (inside the core, where the field's sources are), or MaxDegree outside 1..nMax
 \item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}numericNaN}] NaN/Inf in rItrs, the coefficients or RotationFromItrs
-\item[\texttt{NonGravForces:\allowbreak{}magneticField:\allowbreak{}deprecatedName}] 'Rotation' passed (renamed RotationFromItrs)
 \end{description}
-WARNINGS
-
 
 \subsection{\texttt{NonGravForces.env.radiationSources}}
 \label{api:env.radiationSources}
@@ -2426,11 +2393,12 @@ Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result; required fo
 Sun & 3xK & double & m & Caller-supplied Earth -\textgreater{} Sun vector (GCRS) that REPLACES the ephemeris (info.sunSource "caller"): for tests and external ephemerides. Default []. \\
 Moon & 3xK & double & m & Caller-supplied Earth -\textgreater{} Moon vector, used with 'Sun' when srp.lunarEclipse is true. Default []. \\
 SpinAxis & 3xK\textbar{}\allowbreak{}3x1 & double & - & The Earth's spin axis in the GCRS, passed on to eclipseFactor (read by srp.eclipse solaarsCF only): R(:, 3, k) of referenceSystem.rotationItrsToGcrs. Default [] = eclipseFactor's GCRS z (41 m in rE). \\
-EclipticNormal & 3xK & double & - & NOT USED; deprecated since 1.1.0 and removed in 2.0.0 (warns when given). Still passed on, where it is checked to be a unit 3xK. Default []. \\
 Ceres & 1x1 & struct & - & io.importCERES result; erp.backend ceres only. Default []. \\
 Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results; erp.backend ceresClimatology only. Default []. \\
 RotationItrsToGcrs & 3x3xK & double & - & ITRS-\textgreater{}GCRS rotation; required by erp.backend ceres and ceresClimatology; for knocke it puts the zonal latitude on the Earth's pole (Model passes it; without it the latitude is measured from GCRS z, 0.109 deg off, see earthRadiance's ACCURACY); refused by pointSource and none. Default []. \\
 \end{longtable}
+
+\noindent (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -2462,10 +2430,7 @@ info & 1x1 & struct & - & .sunSource (Options value or "caller"), .sunDistance\_
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputClimatology}] ceresClimatology inputs missing, or given to another backend
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}*, NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}*}] from the callees
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}deprecatedName}] EclipticNormal passed (not used; removed in 2.0.0)
 \end{description}
-WARNINGS
-
 
 \section{L3 \texttt{geom} --- panel geometry, attitude and occlusion}
 
@@ -2567,8 +2532,7 @@ optIR       3xN double [emis; spec; diff] infrared
 V           1xN cell   m, vertices (3xV each, body frame) or empty cells
 hasVertices logical    every panel carries vertices
 heatCapacity_J_m2K 1xN double J/(m^2 K), NaN where unknown
-heatCapacity       1xN double DEPRECATED name of heatCapacity_J_m2K (same value; reading it
-                   warns NonGravForces:MacroModel:deprecatedName; removed in 2.0.0)
+(The old property name heatCapacity was removed in 2.0.0.)
 internalShare 1xN double internal dissipation shares, NaN where not given
 mass_kg     1x1 double kg, spacecraft mass, NaN if not given
 inertia     3x3 double kg m^2, about the CoM, body frame (NaN if not given)
@@ -2599,11 +2563,6 @@ s = silhouetteDefect(obj)  m^2, sum_k A_k n_k, the area-weighted sum of the outw
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputEnergy}] a+s+d \textasciitilde{}= 1 in a band
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputNormal}] non-unit normal
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}inputVertices}] vertices not 3xV, not planar, area off by \textgreater{} 5 \%, wound clockwise, self-intersecting, or centroid\_m \textgreater{} 5 cm from the polygon centroid
-\end{description}
-
-\subsubsection*{WARNINGS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}deprecatedName}] the deprecated property heatCapacity was read
 \end{description}
 
 \subsection{\texttt{NonGravForces.geom.graceFO}}
@@ -2782,11 +2741,12 @@ optics & 1x1 & struct & - & .bus and (if 'SolarArray' is given) .array, each wit
 \bottomrule
 \endlastfoot
 SolarArray & 1xP & struct & - & per array plate: .area\_m2 (m\textasciicircum{}2), .normal (3x1 unit, body frame), .centroid\_m (3x1, m, body frame), optional .name; default none \\
-Array & 1xP & struct & - & DEPRECATED alias of SolarArray, its name until 1.1.0 (warns; removed in 2.0.0) \\
 Name & 1x1 & string & - & Model name (default "boxWing") \\
 Mass\_\allowbreak{}kg & 1x1 & double & kg & Spacecraft mass; default NaN (unknown: a Model then needs 'Mass') \\
 HeatCapacity\_\allowbreak{}J\_\allowbreak{}m2K & 1x2 & double & J/\allowbreak{}(m\textasciicircum{}2 K) & [bus array] heat capacity per area for thermalState transient; default [NaN NaN] \\
 \end{longtable}
+
+\noindent (The alias 'Array', SolarArray's name until 1.1.0, was removed in 2.0.0.)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -2809,13 +2769,8 @@ mm & 1x1 & NonGravForces.\allowbreak{}geom.\allowbreak{}MacroModel &  & 6 + P pl
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputDims}] dims not three finite lengths in [1e-3, 1e3] m
 \item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputOptics}] optics lacks .bus.vis/.bus.ir (or .array.vis/.array.ir when arrays are given), or a vis/ir triple does not have three elements
-\item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputArray}] an array entry lacks area\_m2/normal/centroid\_m, its area is not a positive scalar, or its normal is not 3-element unit (1e-5); both 'SolarArray' and the deprecated 'Array' given
+\item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}inputArray}] an array entry lacks area\_m2/normal/centroid\_m, its area is not a positive scalar, or its normal is not 3-element unit (1e-5)
 \item[\texttt{NonGravForces:\allowbreak{}MacroModel:\allowbreak{}*}] from the constructor: inputEnergy when a vis/ir triple does not sum to 1, inputPanels for a non-positive or infinite HeatCapacity\_J\_m2K, inputMass for an invalid Mass\_kg
-\end{description}
-
-\subsubsection*{WARNINGS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}boxWing:\allowbreak{}deprecatedName}] the option 'Array' was given (use 'SolarArray')
 \end{description}
 
 \subsection{\texttt{NonGravForces.geom.selfShadow}}
@@ -2844,7 +2799,7 @@ f = NonGravForces.geom.selfShadow(macro, dir_body, 'Method', "lut", 'Lut', lut) 
 \bottomrule
 \endlastfoot
 macro & 1x1 & NonGravForces.\allowbreak{}geom.\allowbreak{}MacroModel & - & With vertices on every plate (hasVertices) \\
-dir\_\allowbreak{}body & 3xK & double & - & Unit directions from the body, body frame; a 3x0 list returns an N x 0 (or 1 x 0) f; [] (0x0) with 'TableOnly' true. DEPRECATED: [] with Method "lut" and no 'TableOnly' returns the table and warns (removed in 2.0.0) \\
+dir\_\allowbreak{}body & 3xK & double & - & Unit directions from the body, body frame; a 3x0 list returns an N x 0 (or 1 x 0) f; [] (0x0) with 'TableOnly' true (without it, [] is refused since 2.0.0) \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -2890,15 +2845,12 @@ info & 1x1 & struct & - & .method, .samples, .lut (struct .f N x 6(n+1)\textasci
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}inputMacro}] not a MacroModel, or without vertices on every plate
-\item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}inputShape}] dir\_body not 3xK, not unit, or not finite; 'Plate' not a plate index; 'TableOnly' with directions or without Method "lut"
+\item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}inputShape}] dir\_body not 3xK, not unit, or not finite; 'Plate' not a plate index; 'TableOnly' with directions or without Method "lut"; dir\_body = [] without 'TableOnly'
 \item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}inputResolution}] LutResolution not an integer in [1, 256]
 \item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}inputLut}] 'Lut' built for another geometry or resolution (or not a table)
 \end{description}
+\%
 
-\subsubsection*{WARNINGS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}deprecatedName}] dir\_body = [] asked for the table without 'TableOnly'
-\end{description}
 
 \subsection{\texttt{NonGravForces.geom.flowShadow}}
 \label{api:geom.flowShadow}
@@ -2951,7 +2903,7 @@ Samples & 1x1 & double & - & ray-cast samples per plate edge (default 40) \\
 Lut & 1x1 & struct & - & a geom.selfShadow table for this macro model (required for "lut" and "table") \\
 Quadrature & 1x2 & double & - & [nodes per chi segment, nodes per arc], default [12 16] \\
 Integrals & 1x1 & logical & - & also return the unobstructed coefficient integrals in info (default false) \\
-TableOnly & 1x1 & logical & - & Method "table" only: build (or fetch) the table and return it as S, with vrel\_body = [] and T\_K = []; default false. DEPRECATED: vrel\_body = [] and T\_K = [] without 'TableOnly' return the table and warn (removed in 2.0.0) \\
+TableOnly & 1x1 & logical & - & Method "table" only: build (or fetch) the table and return it as S, with vrel\_body = [] and T\_K = []; default false. (Without it, vrel\_body = [] and T\_K = [] are refused since 2.0.0; until then they returned the table.) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -2975,17 +2927,14 @@ info & 1x1 & struct & - & .method, .quadrature, .directionsPerEpoch, .integrals 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}inputMacro}] not a MacroModel, or without vertices on every plate
-\item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}inputShape}] vrel\_body not 3xK or not finite, T\_K not 1xK or [], Quadrature not positive integers; 'TableOnly' with inputs or without Method "table"
+\item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}inputShape}] vrel\_body not 3xK or not finite, T\_K not 1xK or [], Quadrature not positive integers; 'TableOnly' with inputs or without Method "table"; vrel\_body = [] and T\_K = [] without 'TableOnly'
 \item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}inputRange}] \textbar{}vrel\textbar{} = 0 or T\_K \textless{}= 0
 \item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}inputLut}] Method "lut" or "table" without a 'Lut'
 \item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}unsupportedIntegrals}] 'Integrals' under Method "table" (they are not tabulated)
 \item[\texttt{NonGravForces:\allowbreak{}selfShadow:\allowbreak{}*}] propagated from the occlusion look-up
 \end{description}
+\%
 
-\subsubsection*{WARNINGS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}flowShadow:\allowbreak{}deprecatedName}] vrel\_body = [] and T\_K = [] asked for the table without 'TableOnly'
-\end{description}
 
 \subsection{\texttt{NonGravForces.geom.thermalState}}
 \label{api:geom.thermalState}
@@ -3146,6 +3095,7 @@ ap = fromItsg(files, 'Method', m)   static, a provider over TU Graz's attitude f
 \item[\texttt{NonGravForces:\allowbreak{}AttitudeProvider:\allowbreak{}inputEpoch}] at(): not an epoch struct
 \item[\texttt{NonGravForces:\allowbreak{}AttitudeProvider:\allowbreak{}inputShape}] nominal(): r or v not 3xK, or degenerate (r x v = 0)
 \item[\texttt{NonGravForces:\allowbreak{}AttitudeProvider:\allowbreak{}dataItsg}] fromItsg(): a file is not a 4-column quaternion product, or two files hold one epoch with different attitudes
+\item[\texttt{NonGravForces:\allowbreak{}AttitudeProvider:\allowbreak{}inputPathNotAbsolute}] fromItsg(): a file neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4)
 \item[\texttt{gracefoReading:\allowbreak{}*}] fromItsg(): propagated unwrapped
 \item[\texttt{referenceSystem:\allowbreak{}interpolateQuaternions:\allowbreak{}*}] propagated unwrapped (queryOutOfRange in particular)
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped
@@ -3433,7 +3383,6 @@ T\_\allowbreak{}K & 1xK & double & K & Gas kinetic temperature at the satellite 
 Alpha & 1x1\textbar{}\allowbreak{}1xK & double & - & Coefficient in [0, 1]; required by "fixed", refused by the others \\
 SurfaceMass\_\allowbreak{}amu & 1x1 & double & amu & Surface lattice particle mass, \textgreater{} 0; required by "walker2014", refused by "sesam" (which fixes 65), ignored by "fixed" and "pilinski20xx" \\
 RelativeSpeed\_\allowbreak{}m\_\allowbreak{}s & 1x1\textbar{}\allowbreak{}1xK & double & m/\allowbreak{}s & Satellite speed relative to the gas, \textgreater{} 0; required by "sesam", refused by the others. \\
-RelativeSpeed\_\allowbreak{}ms & 1x1\textbar{}\allowbreak{}1xK & double & m/\allowbreak{}s & Deprecated alias of RelativeSpeed\_m\_s (warns deprecatedName, same result) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -3457,7 +3406,6 @@ info & 1x1 & struct & - & .K (the number of epochs; not Pilinski's constant K, w
 \subsubsection*{WARNINGS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}outsideFit}] a computed model was evaluated outside the range it was fitted in. Raised ONCE PER CALL, naming how many of the K epochs and which range; silence it with warning('off', 'NonGravForces:accommodation:outsideFit') when the extrapolation is intended. It warns rather than refuses, because extrapolating a fitted model knowingly is legitimate and refusing would forbid it (HANDOVER O-42). IT WILL FIRE ON GRACE-FO. At 520 km in solar minimum P\_O is \textasciitilde{}1.4e-8 Pa, three orders below walker2014's fitted domain, and the adsorption models return 0.11-0.17 where the fitted literature reports 0.82-0.93 (measured 2026-09-17). That is the extrapolation this warning exists to name, and it is why all three presets take a fixed alpha instead.
-\item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}deprecatedName}] the old option name 'RelativeSpeed\_ms' was used.
 \end{description}
 
 \subsubsection*{ERRORS}
@@ -3466,7 +3414,6 @@ info & 1x1 & struct & - & .K (the number of epochs; not Pilinski's constant K, w
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}inputAlpha}] fixed without 'Alpha', Alpha outside [0, 1] or not 1x1/1xK, or Alpha given to another model
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}inputSurfaceMass}] walker2014 without a positive 'SurfaceMass\_amu', or a mass given to sesam
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}inputSpeed}] sesam without a positive 'RelativeSpeed\_m\_s', or a speed given to another model
-\item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}inputAlias}] 'RelativeSpeed\_m\_s' and its deprecated name 'RelativeSpeed\_ms' both given
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}numericNaN}] NaN/Inf in Alpha, species or T\_K (species and T\_K are screened for EVERY model, fixed included)
 \item[\texttt{NonGravForces:\allowbreak{}accommodation:\allowbreak{}inputRange}] a negative density or a non-positive temperature (every model but fixed)
 \end{description}
@@ -3721,7 +3668,6 @@ macro & 1x1 & MacroModel &  & Panel model whose centroids C (3xN) are the lever 
 \bottomrule
 \endlastfoot
 CentreOfMass\_\allowbreak{}m & 3x1 & double & m & Reference point of the torque, body frame, default macro.centreOfMass \\
-CentreOfMass & 3x1 & double & m & Deprecated alias of CentreOfMass\_m (warns deprecatedName, same result) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -3749,10 +3695,7 @@ info & 1x1 & struct & - & .lever\_m (3xN, c\_k - r\_cm), .N, .K, .provenance \\
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}inputShape}] Fk not 3xNxK with N = macro.n, or CentreOfMass\_m not 3x1
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}numericNaN}] NaN/Inf in Fk or CentreOfMass\_m, or non-finite panel centroids
 \item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}numericComplex}] Fk or CentreOfMass\_m is complex
-\item[\texttt{NonGravForces:\allowbreak{}assemble:\allowbreak{}inputAlias}] 'CentreOfMass\_m' and its deprecated name 'CentreOfMass' both given
 \end{description}
-WARNINGS: NonGravForces:assemble:deprecatedName  the old option name 'CentreOfMass' was used
-
 
 \subsection{\texttt{NonGravForces.kernel.bodyTorques}}
 \label{api:kernel.bodyTorques}
@@ -3798,7 +3741,6 @@ rBody\_\allowbreak{}m & 3xK & double & m & Geocentric position rotated into the 
 GravityGradient & 1x1 & logical & - & default false \\
 Magnetic & 1x1 & logical & - & default false \\
 Bbody\_\allowbreak{}T & 3xK & double & T & Magnetic field in the body frame (IGRF via env.magneticField or MAG1B), required when Magnetic is true \\
-B\_\allowbreak{}body & 3xK & double & T & Deprecated alias of Bbody\_T (warns deprecatedName, same result) \\
 Dipole\_\allowbreak{}Am2 & 3x1\textbar{}\allowbreak{}3xK & double & A m\textasciicircum{}2 & Residual plus commanded dipole in the body frame, required when Magnetic is true \\
 GM & 1x1 & double & m\textasciicircum{}3/\allowbreak{}s\textasciicircum{}2 & default referenceSystem.iersConstants().gmEarth \\
 \end{longtable}
@@ -3826,12 +3768,9 @@ info & 1x1 & struct & - & .gravityGradient (3xK), .magnetic (3xK), .enabled (str
 \item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}inputMacro}] macro is not a MacroModel, or its inertia is not finite (gravity gradient requested)
 \item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}inputShape}] rBody\_m not 3xK; Bbody\_T not 3xK; Dipole\_Am2 not 3x1 or 3xK
 \item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}inputMagnetic}] Magnetic requested without Bbody\_T or Dipole\_Am2
-\item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}inputAlias}] 'Bbody\_T' and its deprecated name 'B\_body' both given
 \item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}inputRange}] \textbar{}r\textbar{} = 0 or GM \textless{}= 0
 \item[\texttt{NonGravForces:\allowbreak{}bodyTorques:\allowbreak{}numericNaN}] NaN/Inf in an input
 \end{description}
-WARNINGS: NonGravForces:bodyTorques:deprecatedName  the old option name 'B\_body' was used
-
 
 \subsection{\texttt{NonGravForces.kernel.partials}}
 \label{api:kernel.partials}
@@ -3891,13 +3830,7 @@ Shadow & NxK & double\textbar{}\allowbreak{}struct & - & geom.flowShadow struct 
 Sources & 1x1 & struct & - & source list (radiation), as env.radiationSources \\
 RadiationShadow & NxKxM & double & - & self-shadow fractions per plate, epoch and source (radiation), default all 1 \\
 Tpanel\_\allowbreak{}K & NxK & double & K & panel temperatures (thermal) \\
-Rho & 1xK & double & kg/\allowbreak{}m\textasciicircum{}3 & deprecated alias of Rho\_kg\_m3 \\
-Vrel\_\allowbreak{}body & 3xK & double & m/\allowbreak{}s & deprecated alias of VrelBody\_m\_s \\
-RadShadow & NxKxM & double & - & deprecated alias of RadiationShadow \\
-Temperature\_\allowbreak{}K & NxK & double & K & deprecated alias of Tpanel\_K \\
 \end{longtable}
-
-\noindent (each old name warns NonGravForces:partials:deprecatedName once per call and gives the same result)
 
 \subsubsection*{OUTPUT ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -3917,18 +3850,12 @@ dF & 3xNxK & double & N per unit of the parameter & derivative of the per-panel 
 info & 1x1 & struct & - & .what, .wrt, .K, .N, .provenance, and .unit, the unit of dF as a string: "N" (alpha, dimensionless), "N per unit scale" (densityScale, pressureScale), "N/(m/s)" (speed), "N/K" (temperature) \\
 \end{longtable}
 
-\subsubsection*{WARNINGS}
-\begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}deprecatedName}] 'Rho', 'Vrel\_body', 'RadShadow' or 'Temperature\_K' was used
-\end{description}
-
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}inputMacro}] macro is not a MacroModel
 \item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}unsupportedWrt}] the parameter is not defined for this force (alpha of a two-state surface included)
 \item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}inputMissing}] a name-value this combination needs was not given
 \item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}inputShape}] an input has the wrong shape
-\item[\texttt{NonGravForces:\allowbreak{}partials:\allowbreak{}inputAlias}] an option given under both its new and its deprecated name
 \item[\texttt{NonGravForces:\allowbreak{}gsiCoefficients:\allowbreak{}*}] propagated from the coefficient model
 \item[\texttt{NonGravForces:\allowbreak{}dragPanelForce:\allowbreak{}*, :\allowbreak{}radiationPanelForce:\allowbreak{}*, :\allowbreak{}thermalRecoil:\allowbreak{}*, :\allowbreak{}accommodation:\allowbreak{}*}] propagated: the force each derivative is formed from is evaluated (and its inputs validated) by that unit
 \end{description}
@@ -3985,7 +3912,6 @@ SpecularFraction & 1x1 & double & - & In [0,1]; required by maxwell \\
 CdScale & 1x1 & double & - & Factor on the gas force (Options.drag.cdScale), default 1 \\
 CrScale & 1x1 & double & - & Factor on the radiation force (Options.srp.crScale), default 1 \\
 CentreOfMass\_\allowbreak{}m & 3x1 & double & m & Torque reference point, body frame, default macro.centreOfMass \\
-CentreOfMass & 3x1 & double & m & Deprecated alias of CentreOfMass\_m (warns deprecatedName, same result) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -4017,11 +3943,8 @@ info & 1x1 & struct & - & .Fk 3xNx3 per-panel forces, pages in the same order .g
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputRange}] \textbar{}v\textbar{} outside [1e-3, 299792458] m/s, rho \textless{} 0, a species density \textless{} 0, T \textless{}= 0 (sentman/maxwell), alpha outside [0,1], Tw\_K \textless{}= 0, P \textless{} 0, Tpanel\_K \textless{} 0, a shadow outside [0,1]
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}numericNaN}] NaN or Inf in an input the model reads (Alpha, Tw\_K, SpecularFraction and Cd included), or a non-finite CentreOfMass\_m or panel centroid (no torque can be formed)
 \item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}numericComplex}] a complex input
-\item[\texttt{NonGravForces:\allowbreak{}singleEpoch:\allowbreak{}inputAlias}] 'CentreOfMass\_m' and its deprecated name 'CentreOfMass' both given
 \item[\texttt{NonGravForces:\allowbreak{}kernelGateway:\allowbreak{}*}] raised by the C gateway; reaching one means a contract above let something through
 \end{description}
-WARNINGS: NonGravForces:singleEpoch:deprecatedName  the old option name 'CentreOfMass' was used
-
 
 \section{L5 \texttt{Model} --- the single point of access}
 
@@ -4159,13 +4082,13 @@ provenance (the record of the construction, NonGravForces.provenance).
 \endlastfoot
 a & 3xK & double & m/\allowbreak{}s\textasciicircum{}2 & acceleration, in 'Frame' (body by default) \\
 tau & 3xK & double & N m & torque about the centre of mass, in 'Frame' \\
-info & 1x1 & struct & - & .frame (string), .K (number of epochs), .drag .radiation .thermal 3xK, in 'Frame': the ACCELERATION per effect [m/s\textasciicircum{}2] (accel, evaluate) or, from torque, the TORQUE per effect [N m] (deprecated there: read info.torque), .torque (torque, evaluate) .drag .radiation .thermal 3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m] the gravity-gradient and magnetic torques, .rho 1xK [kg/m\textasciicircum{}3] total mass density (scaled), .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit), .mass\_kg 1xK [kg], .vrel\_body 3xK [m/s] the gas-relative velocity in the BODY frame, .nSources [-] the number M of radiation sources (Sun and Earth tiles; .sources is the same, deprecated), .temperature\_K NxK [K] panel temperatures, .flowShadow (geom.flowShadow's struct, [] without self-shadowing), .accommodation (kernel.accommodation's struct, [] for constantCd), .lla 3xK [rad; rad; m] geodetic latitude, longitude, height above WGS-84, .densityFactor 1xK [-] the daily density scale applied (ones with drag.densityScale "none"; .densityScale is the same, deprecated), .backends (the models evaluated), .provenance \\
+info & 1x1 & struct & - & .frame (string), .K (number of epochs), .drag .radiation .thermal 3xK, in 'Frame': the ACCELERATION per effect [m/s\textasciicircum{}2] (accel, evaluate; torque's per-effect torques under these names were removed in 2.0.0: read info.torque), .torque (torque, evaluate) .drag .radiation .thermal 3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m] the gravity-gradient and magnetic torques, .rho 1xK [kg/m\textasciicircum{}3] total mass density (scaled), .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit), .mass\_kg 1xK [kg], .vrel\_body 3xK [m/s] the gas-relative velocity in the BODY frame, .nSources [-] the number M of radiation sources (Sun and Earth tiles; the old name .sources was removed in 2.0.0), .temperature\_K NxK [K] panel temperatures, .flowShadow (geom.flowShadow's struct, [] without self-shadowing), .accommodation (kernel.accommodation's struct, [] for constantCd), .lla 3xK [rad; rad; m] geodetic latitude, longitude, height above WGS-84, .densityFactor 1xK [-] the daily density scale applied (ones with drag.densityScale "none"; its old name .densityScale was removed in 2.0.0), .backends (the models evaluated), .provenance \\
 OUTPUT & (series & /\allowbreak{} & budget /\allowbreak{} partials) &  \\
 T & timetable &  & one row & per epoch: ax ay az [m/s\textasciicircum{}2] and/or tx ty tz [N m] \\
 B & table &  & rows drag, & radiation, thermal, total; rms\_x..rms\_z, max\_x..max\_z, rms\_norm [m/s\textasciicircum{}2] \\
 J & 3xPxK & double & d a /\allowbreak{} d & parameter, one column per entry of names \\
 names & 1xP & string & "rx" "ry" & "rz" "vx" "vy" "vz" and the scalar parameters \\
-info & 1x1 & struct & .\allowbreak{}method & .frame .stateStep .scalarParameters (the scalar parameters differentiated, in 'WithRespectTo' order; .analytic is the same sorted, deprecated) .K .provenance \\
+info & 1x1 & struct & .\allowbreak{}method & .frame .stateStep .scalarParameters (the scalar parameters differentiated, in 'WithRespectTo' order; the old .analytic was removed in 2.0.0) .K .provenance \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -4277,7 +4200,7 @@ kernel & 1x1 & string & - & "crn" (default): timeSeriesPreparation.crnKernel("AC
 \endfoot
 \bottomrule
 \endlastfoot
-RotationBodyToSensor & 3x3 & double & - & Body -\textgreater{} accelerometer frame; default eye(3). Deprecated alias 'Rotation' (warns; removed in 2.0.0) \\
+RotationBodyToSensor & 3x3 & double & - & Body -\textgreater{} accelerometer frame; default eye(3). (Its alias 'Rotation' was removed in 2.0.0.) \\
 SampleRate & 1x1 & double & Hz & Rate of dyn; must equal a CRN kernel's fs; default 10 \\
 OutputRate & 1x1 & double & Hz & Rate of y: every (SampleRate/OutputRate)-th filtered sample from the first, an integer ratio; default [] = 'SampleRate' (no sampling). 1 reproduces ACT1B's rate \\
 NoiseAsd & 3x1 & double & m/\allowbreak{}s\textasciicircum{}2/\allowbreak{}rtHz & White floor per axis; default [1e-10; 1e-9; 1e-10], the GRACE-FO order with the cross-track axis ten times worse (Kornfeld et al. 2019) \\
@@ -4328,8 +4251,6 @@ W          = Electrostatic.skew(v) static: the 3x3 matrix with W w = v x w
 \item[\texttt{NonGravForces:\allowbreak{}Electrostatic:\allowbreak{}inputDyn}] dyn is not a 1x1 struct with a, omega and omegaDot; with a CRN kernel: dyn.epoch missing, of the wrong length or type, or not on the kernel's grid
 \item[\texttt{NonGravForces:\allowbreak{}Electrostatic:\allowbreak{}numericNaN}] an input contains NaN or Inf
 \end{description}
-WARNINGS: NonGravForces:Electrostatic:deprecatedName  the deprecated alias 'Rotation' was used
-
 
 \subsection{\texttt{NonGravForces.sensor.AtomInterferometer}}
 \label{api:sensor.AtomInterferometer}
@@ -4375,7 +4296,7 @@ beam & 3x1 & double & - & Raman beam direction in the body frame; normalised on 
 \endfoot
 \bottomrule
 \endlastfoot
-Coriolis & 1x1 & logical & - & Include the Coriolis phase; default false. When true, dyn must carry .omega and .atomVelocity. Deprecated alias 'Rotation' (warns; removed in 2.0.0) \\
+Coriolis & 1x1 & logical & - & Include the Coriolis phase; default false. When true, dyn must carry .omega and .atomVelocity. (Its alias 'Rotation' was removed in 2.0.0.) \\
 SampleRate & 1x1 & double & Hz & Sample rate of dyn, \textgreater{} 0; default 1. Sets the grid the triangular weighting and the cycle are counted on \\
 PhaseBias & 1x1 & double & rad & Additive phase offset; default 0 \\
 GainError & 1x1 & double & - & Relative error of k\_eff T\textasciicircum{}2; default 0 \\
@@ -4423,8 +4344,6 @@ n          = numParameters(obj)    2
 \item[\texttt{NonGravForces:\allowbreak{}AtomInterferometer:\allowbreak{}inputDyn}] dyn lacks a, or lacks omega/atomVelocity when 'Coriolis' is on, or it carries the retired field velocity
 \item[\texttt{NonGravForces:\allowbreak{}AtomInterferometer:\allowbreak{}numericNaN}] an input contains NaN or Inf
 \end{description}
-WARNINGS: NonGravForces:AtomInterferometer:deprecatedName  the deprecated alias 'Rotation' was used
-
 
 \subsection{\texttt{NonGravForces.sensor.DragFree}}
 \label{api:sensor.DragFree}
@@ -4574,11 +4493,9 @@ Attitude & 1x1 & object & - & geom.AttitudeProvider, evaluated at the orbit epoc
 Config & 1x1 & object & - & timeSeriesPreparation.Config; default Config(acc) (of the first arc in a campaign); run.filterReference is set true either way \\
 QualFlags & 1x1 & struct & - & Passed to run's mask stage; default none \\
 Thrusters & 1x1 & Arc & - & THR1B Arc, passed to run's mask stage; for an Arc array one Arc per arc, or a cell with one entry per arc ([] for none); default none \\
-FitDetectedJumps & 1x1 & logical & - & Fit run's "jump" events as bias steps; default false (they are reported in diagnostics.jumps either way). Refused beside 'Fit', \{'Jumps', t\}. Old name 'Jumps': deprecated alias since 1.1.0, removed in 2.0.0 \\
-AttributionVifMax & 1x1 & double & - & The attribution's VIF gate (step 4); default 10. Old name 'VifMax': deprecated alias since 1.1.0, removed in 2.0.0. The fit's own gate is 'Fit', \{'VifMax', v\} \\
+FitDetectedJumps & 1x1 & logical & - & Fit run's "jump" events as bias steps; default false (they are reported in diagnostics.jumps either way). Refused beside 'Fit', \{'Jumps', t\}. (Its old name 'Jumps' was removed in 2.0.0.) \\
+AttributionVifMax & 1x1 & double & - & The attribution's VIF gate (step 4); default 10. (Its old name 'VifMax' was removed in 2.0.0.) The fit's own gate is 'Fit', \{'VifMax', v\} \\
 Fit & 1xN & cell & - & Name-value pairs for app.fitCalibration (BiasBasis, Scale, ScaleBasis for a time-varying scale, Noise, NBoot, Jumps, VifMax, ...); default \{\} \\
-Jumps & 1x1 & logical & - & Deprecated alias of 'FitDetectedJumps' (warns deprecatedName; removed in 2.0.0) \\
-VifMax & 1x1 & double & - & Deprecated alias of 'AttributionVifMax' (warns deprecatedName; removed in 2.0.0) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -4631,8 +4548,6 @@ A campaign has no .diagnostics: run's per-day diagnostics are in .results{k}.
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}*}] the Model evaluation
 \item[\texttt{timeSeriesPreparation:\allowbreak{}*, lsqvce:\allowbreak{}*, referenceSystem:\allowbreak{}*}] propagated unwrapped
 \end{description}
-WARNINGS: NonGravForces:calibrate:deprecatedName  an old option name ('Jumps', 'VifMax') was used
-
 
 \subsection{\texttt{NonGravForces.app.DynamicsSource}}
 \label{api:app.DynamicsSource}
@@ -4678,7 +4593,7 @@ model & 1x1 & NonGravForces.\allowbreak{}Model & - & Configured and complete (at
 \bottomrule
 \endlastfoot
 Epoch & 1x1 & datetime & TAI & The run epoch: a datetime on the TAI scale, unzoned (NOT a referenceSystem epoch struct), as gjToolbox.Options carries it. Required (default NaT, refused); a context Epoch must equal it. \\
-AttitudeSource & 1x1 & string & - & "provider" (default: the Model's AttitudeProvider) or "nominal" (geom.AttitudeProvider.nominal from the state). Deprecated alias 'Attitude' (warns; removed in 2.0.0): not Model's 'Attitude', which takes the provider object itself \\
+AttitudeSource & 1x1 & string & - & "provider" (default: the Model's AttitudeProvider) or "nominal" (geom.AttitudeProvider.nominal from the state). (Its alias 'Attitude' was removed in 2.0.0; Model's 'Attitude' is another option, which takes the provider object itself.) \\
 AlongVelocity & 1x1 & logical & - & Nominal attitude: +X along the velocity (default true; note that geom.attitudeQuality's AlongVelocity defaults to false) \\
 Parameters & 1xP & string & - & Estimated parameters: any of "cdScale", "crScale"; default none \\
 Native & 1x1 & logical & - & Publish the compiled entry (default true) \\
@@ -4740,8 +4655,6 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 \item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartInStartup}] (gjToolbox \textgreater{}= 0.11) the arc starts within the startup's reach of a declared restart (a 3-hour UTC driver-bin edge) -\textgreater{} move the start away from the edge
 \item[\texttt{gjToolbox:\allowbreak{}plan:\allowbreak{}restartSpacing}] (gjToolbox \textgreater{}= 0.10) a declared restart lies too close to the arc's end -\textgreater{} move the end away from the edge
 \end{description}
-WARNINGS: NonGravForces:DynamicsSource:deprecatedName  the deprecated alias 'Attitude' was used
-
 
 \subsection{\texttt{NonGravForces.app.forceBudget}}
 \label{api:app.forceBudget}
@@ -5049,7 +4962,7 @@ T = summaryTable(obj)       one row per scale entry (S_xx, S_yx, S_zx, S_xy, ...
                             coefficient (dS_xx_dT, ...); sigma NaN where not estimated. The
                             scale rows were named by index (S_11, s_11_1, dS_11_dT) before
                             1.1.0; they now use the axis letters fitCalibration's info.names uses
-save(obj, file)             versioned MAT file (schemaVersion "4"; "1" to "3" files load)
+save(obj, file)             versioned MAT file at an absolute path (schemaVersion "4"; "1" to "3" files load)
 cal = Calibration.load(file)
 B = Calibration.basis(bias, t)   KxP basis matrix at int64 epochs t; bias is a bias or a
                             scaleCurve struct (.basis .t0 .knots, optional .jumps)
@@ -5074,6 +4987,7 @@ cal & 1x1 & NonGravForces.app.Calibration \\
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
+\item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputPathNotAbsolute}] save: the file is not an absolute path; load: neither absolute nor a bare name on the MATLAB path (2.0.0, rule 4)
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputFit}] the fit struct lacks a field, or one has the wrong size
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputBasis}] unknown basis, knots or jumps not increasing, too few knots, or epochs that are not int64 ns
 \item[\texttt{NonGravForces:\allowbreak{}Calibration:\allowbreak{}inputArc}] apply: not a 3-column arc in m/s2
@@ -5295,13 +5209,12 @@ ref & 1x1 & timeSeriesPreparation.\allowbreak{}Arc & m/\allowbreak{}s\textasciic
 \endfoot
 \bottomrule
 \endlastfoot
-OrbitPeriod\_\allowbreak{}s & 1x1 & double & s & Window length, the orbital period; default 5640 (\textasciitilde{}490 km) (syntheticPair's name). Old name 'Period\_s': deprecated alias since 1.1.0, removed in 2.0.0 \\
+OrbitPeriod\_\allowbreak{}s & 1x1 & double & s & Window length, the orbital period; default 5640 (\textasciitilde{}490 km) (syntheticPair's name). (Its old name 'Period\_s' was removed in 2.0.0.) \\
 MinWindowFraction & 1x1 & double & - & Usable share of a window's rows below which it is gated; default 0.8 \\
 NBoot & 1x1 & double & - & Bootstrap replicates per window, 0 for formal sigmas; default 50 \\
 Seed & 1x1 & double & - & Bootstrap seed; window w uses Seed + w (so window 1 does not use fitCalibration's Seed itself); default 0 \\
 Fit & 1xN & cell & - & Further app.fitCalibration name-value pairs (Kernel, FixCrossTrack, Noise, Robust, ...); 'BiasBasis', 'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's \\
 Effects & 1xE & struct & m/\allowbreak{}s\textasciicircum{}2 & .name (string) .arc (timeSeriesPreparation.Arc, 3 axes, any epochs); default none \\
-Period\_\allowbreak{}s & 1x1 & double & s & Deprecated alias of 'OrbitPeriod\_s' (warns deprecatedName; removed in 2.0.0) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -5318,7 +5231,7 @@ Period\_\allowbreak{}s & 1x1 & double & s & Deprecated alias of 'OrbitPeriod\_s'
 \endfoot
 \bottomrule
 \endlastfoot
-T & RxN & table & - & One row per window: window, t0, t1, tMid (int64 ns past 2000-01-01 12:00:00 GPS, as Arc.t), usableFraction (share of the window's expected rows that are usable), scale, sigmaScale (Rx3, NaN where held or gated), bias, sigmaBias (Rx3, m/s\textasciicircum{}2), gate (Rx3 string: "pass", "warn" -- fitted with a VIF above VifMax on one model column -- or the reason it is NaN), and amp\_\textless{}name\textgreater{} (Rx3, m/s\textasciicircum{}2) per effect, and usable (deprecated since 1.1.0, removed in 2.0.0: the old name of usableFraction, the same values). UserData: .period\_s .nBoot .sigma ("bootstrap" or "formal") \\
+T & RxN & table & - & One row per window: window, t0, t1, tMid (int64 ns past 2000-01-01 12:00:00 GPS, as Arc.t), usableFraction (share of the window's expected rows that are usable), scale, sigmaScale (Rx3, NaN where held or gated), bias, sigmaBias (Rx3, m/s\textasciicircum{}2), gate (Rx3 string: "pass", "warn" -- fitted with a VIF above VifMax on one model column -- or the reason it is NaN), and amp\_\textless{}name\textgreater{} (Rx3, m/s\textasciicircum{}2) per effect. (The column usable, the old name of usableFraction, was removed in 2.0.0.) UserData: .period\_s .nBoot .sigma ("bootstrap" or "formal") \\
 info & 1x1 & struct & - & .calibrations (1xR cell of app.Calibration, [] where gated) .messages (Rx1 string, the gate's message where gated) \\
 \end{longtable}
 
@@ -5331,8 +5244,6 @@ info & 1x1 & struct & - & .calibrations (1xR cell of app.Calibration, [] where g
 \item[\texttt{NonGravForces:\allowbreak{}fitCalibration:\allowbreak{}*}] an estimator error that is not a gate
 \item[\texttt{timeSeriesPreparation:\allowbreak{}*, lsqvce:\allowbreak{}*}] as app.fitCalibration
 \end{description}
-WARNINGS: NonGravForces:perRevolution:deprecatedName  the old option name 'Period\_s' was used
-
 
 \subsection{\texttt{NonGravForces.app.attributeRevolutions}}
 \label{api:app.attributeRevolutions}
@@ -5379,11 +5290,10 @@ SpaceWeather & 1x1 & NonGravForces.\allowbreak{}io.\allowbreak{}spaceWeather & -
 Drivers & RxN & table & - & Further drivers, one numeric column each; default none \\
 Families & 1x1 & struct & - & Field = driver name, value = family; overrides and extends the defaults above \\
 Significance & 1x1 & double & - & \textbar{}coef/sigma\textbar{} above which a driver counts; default 3 \\
-VifMax & 1x1 & double & - & regressDrivers' VIF gate; default 10. Old name 'MaxVif': deprecated alias since 1.1.0, removed in 2.0.0 \\
+VifMax & 1x1 & double & - & regressDrivers' VIF gate; default 10. (Its old name 'MaxVif' was removed in 2.0.0.) \\
 NBoot & 1x1 & double & - & regressDrivers' replicates; default 1000 \\
 Seed & 1x1 & double & - & regressDrivers' seed; default 0 \\
 BlockLength & 1x1 & double & - & regressDrivers' block length in revolutions; default [] = automatic (needs \textgreater{}= 20 rows) \\
-MaxVif & 1x1 & double & - & Deprecated alias of 'VifMax' (warns deprecatedName; removed in 2.0.0) \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -5400,7 +5310,7 @@ MaxVif & 1x1 & double & - & Deprecated alias of 'VifMax' (warns deprecatedName; 
 \endfoot
 \bottomrule
 \endlastfoot
-A & Jx7 & table & - & One row per estimated per-revolution scale: parameter ("S\_xx", ...), verdict, reason, significantDrivers (string, the names of the significant drivers joined by ", "), r2, nRows, and significant (deprecated since 1.1.0, removed in 2.0.0: the old name of significantDrivers, the same values) \\
+A & Jx6 & table & - & One row per estimated per-revolution scale: parameter ("S\_xx", ...), verdict, reason, significantDrivers (string, the names of the significant drivers joined by ", "), r2 and nRows. (The column significant, the old name of significantDrivers, was removed in 2.0.0.) \\
 info & 1x1 & struct & - & .drivers (R-row table of every driver offered) .families (struct) .dropped (string) .regression (1xJ cell of regressDrivers results, [] where it refused) \\
 \end{longtable}
 
@@ -5414,8 +5324,6 @@ info & 1x1 & struct & - & .drivers (R-row table of every driver offered) .famili
 \item[\texttt{timeSeriesPreparation:\allowbreak{}blockLength:\allowbreak{}tooShort}] fewer than 20 revolutions and no 'BlockLength'
 \item[\texttt{referenceSystem:\allowbreak{}*, NonGravForces:\allowbreak{}spaceWeather:\allowbreak{}*}] from the geometry and the index lookup
 \end{description}
-WARNINGS: NonGravForces:attributeRevolutions:deprecatedName  the old option name 'MaxVif' was used
-
 
 \subsection{\texttt{NonGravForces.app.plotCalibration}}
 \label{api:app.plotCalibration}

@@ -21,7 +21,7 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more MAS1B files of ONE satellite; .gz accepted.
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more MAS1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Units  Description
@@ -31,7 +31,7 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %                                              on the GPS scale. Default [].
 %   QualityBitMask  1xQ   double            -  qualflg bits (0-based, bit 0 rightmost) removing
 %                                              a record; forwarded. Default [] (nothing removed).
-%   CacheDir        1x1   string            -  Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -  Absolute folder of gracefoReading's content-hashed
 %                                              parse cache, forwarded to readL1b (created if
 %                                              absent; a hit returns the parse's own bits).
 %                                              Default "" (no cache).
@@ -62,6 +62,8 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   massModel's job, and it documents its own rule.
 %
 % ERRORS
+%   NonGravForces:readMAS1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readMAS1B:dataProduct     a file is not a MAS1B product
 %   NonGravForces:readMAS1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
@@ -81,14 +83,14 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   JPL D-56935, MAS1B format; HANDOVER C.1 (v1 defect: MAS1B as mass).
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'MAS1B_2020-01-01_C_04.txt');
 %   [ep, tank] = NonGravForces.io.readMAS1B(f); tank.total_kg(1)   % ~30.5
 %
 % See also NonGravForces.io.massModel, NonGravForces.const.
 %
 % KEYWORDS MAS1B tank mass cold gas propellant
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []

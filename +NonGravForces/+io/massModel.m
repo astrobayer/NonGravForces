@@ -49,8 +49,7 @@ function mass = massModel(satellite, options)
 %                                     mas1b: the mass at the first sample).
 %                                     Default: the handbook constant. One value:
 %                                     a vector is refused (inputAnchor).
-%   Epoch        1x1   struct  -      DEPRECATED name of GasEpoch (since 1.1.0, removed
-%                                     in 2.0.0); warns NonGravForces:massModel:deprecatedName.
+%   (The old name 'Epoch' of GasEpoch was removed in 2.0.0.)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -75,15 +74,13 @@ function mass = massModel(satellite, options)
 % ERRORS
 %   NonGravForces:massModel:inputMas1b    Mode "mas1b" without GasEpoch/GasMass_kg,
 %                                         mismatched lengths, non-finite gas
-%                                         mass, non-increasing epochs, or both
-%                                         GasEpoch and its deprecated name Epoch
+%                                         mass, or non-increasing epochs
 %   NonGravForces:massModel:inputAnchor   Anchor_kg not one value, not finite or <= 500 kg
 %   NonGravForces:massModel:inputEpoch    (from .at) query epoch further than two
 %                                         median sample intervals (at most 2 h)
 %                                         beyond the series, or not an epoch struct
 %   NonGravForces:massModel:numericRange  (from .at) a resulting mass <= 500 kg
 %   referenceSystem:*                     propagated unwrapped (scale conversion)
-%   WARNINGS: NonGravForces:massModel:deprecatedName   'Epoch' given (use 'GasEpoch')
 %
 % REFERENCES
 %   JPL D-56935 (masses); HANDOVER C.1, C.3.
@@ -91,7 +88,7 @@ function mass = massModel(satellite, options)
 % EXAMPLE
 %   m = NonGravForces.io.massModel("C");
 %   m.at(referenceSystem.mjdToEpoch(58849.5, "GPS"))   % 601.214
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   [epMas, tank] = NonGravForces.io.readMAS1B(fullfile(root, 'data', 'samples', 'MAS1B_2020-01-01_C_04.txt'));
 %   v = NonGravForces.io.massModel("C", 'Mode', "mas1b", 'GasEpoch', epMas, 'GasMass_kg', tank.total_kg);
 %   v.at(referenceSystem.mjdToEpoch(58849.5, "GPS"))   % 601.214 minus the gas used since the first sample
@@ -99,25 +96,16 @@ function mass = massModel(satellite, options)
 % See also NonGravForces.io.readMAS1B, NonGravForces.const, NonGravForces.Model.
 %
 % KEYWORDS mass model handbook MAS1B propellant
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     satellite (1,1) string {mustBeMember(satellite, ["C","D"])}
     options.Mode (1,1) string {mustBeMember(options.Mode, ["constant","mas1b"])} = "constant"
     options.GasEpoch = []
     options.GasMass_kg (1,:) double = []
     options.Anchor_kg double = []
-    options.Epoch = []                              % deprecated name of GasEpoch
 end
 unit = "massModel";
 minSpacecraft_kg = 500;     % a GRACE-FO satellite weighs ~601 kg, its cold gas ~30 kg: the bound separates them
-if ~isempty(options.Epoch)
-    warning("NonGravForces:massModel:deprecatedName", "'Epoch' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'GasEpoch'");
-    if ~isempty(options.GasEpoch)
-        NonGravForces.fail(unit, "inputMas1b", "both 'GasEpoch' and its deprecated name 'Epoch' were given -> pass 'GasEpoch' only");
-    end
-    options.GasEpoch = options.Epoch;
-end
-options = rmfield(options, 'Epoch');
 c = NonGravForces.const;
 if isempty(options.Anchor_kg)
     anchor = c.graceFO.("mass" + satellite);

@@ -155,7 +155,7 @@ legend("ray cast, 40 samples", "cube-map table", 'Location', 'southwest'), title
 % from a grid over the stream direction and s_O that is built once per session (a few seconds)
 % and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial
 % 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));

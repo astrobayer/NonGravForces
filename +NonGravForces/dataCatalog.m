@@ -14,11 +14,11 @@ function [T, report] = dataCatalog(options)
 %   after the download (every file stays as it was downloaded, docs/DATA_POOL.md section 2; only the
 %   git clone of NRLMSISE-00, which has no download file, keeps an instruction), the licence class
 %   this repository has RECORDED for it, the toolbox that documents it (owner), and the pins a copy
-%   can be checked against. setupNonGravForces prints this table with [ok] or [missing] per row;
+%   can be checked against. setup_NonGravForces prints this table with [ok] or [missing] per row;
 %   docs/DATA_POOL.md section 6 shows the same table and tNgfDataPool/dataPoolDocReference compares
 %   the two, row by row.
-%   Changed 1.1.0: named fetchCatalog until then (it never fetched); NonGravForces.fetchCatalog
-%   forwards here with a warning, and its column unpack is this table's afterDownload.
+%   Changed 1.1.0: named fetchCatalog until then (it never fetched; the old name was removed in 2.0.0),
+%   and its column unpack is this table's afterDownload.
 %
 %   THE MODEL SOURCES ARE CODE, NOT DATA, BUT THEIR LICENCES FORBID REDISTRIBUTION: NRLMSISE-00,
 %   NRLMSIS 2.1, HWM14 and DTM2020 live in the pool too, in ModelSources/<id>/, and
@@ -39,11 +39,11 @@ function [T, report] = dataCatalog(options)
 % NAME-VALUE ARGUMENTS
 %   Name      Size  Type    Units  Description
 %   ----      ----  ----    -----  -----------
-%   DataPool  1x1   string  -      Root of the data pool. Default "": no column present. When given,
-%                                  T gains the logical column present (every probe found below it).
-%                                  The folder need not exist (then nothing is present). Unlike
-%                                  setupNonGravForces it does NOT resolve DATAPOOL itself: pass
-%                                  NonGravForces.dataPool("", 'Required', false) for the user's pool.
+%   DataPool  1x1   string  -      Absolute path of the data pool. Default "": no column present.
+%                                  When given, T gains the logical column present (every probe found
+%                                  below it). The folder need not exist (then nothing is present).
+%                                  Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for the
+%                                  folder DATAPOOL names.
 %
 % OUTPUT ARGUMENTS
 %   Name    Size   Type   Units  Description
@@ -61,8 +61,8 @@ function [T, report] = dataCatalog(options)
 %                                (";"-separated paths below the pool), first, last (datetime: the
 %                                span the provider publishes, NaT for an undated or ongoing end);
 %                                plus present (logical) with 'DataPool'.
-%   report  1xN    char   -      The data catalogue as setupNonGravForces prints it: a header naming
-%                                the pool, or how to set DATAPOOL when 'DataPool' is ""; then per
+%   report  1xN    char   -      The data catalogue as setup_NonGravForces prints it: a header naming
+%                                the pool, or how to name one when 'DataPool' is ""; then per
 %                                product "[ok]" with its folder, or "[missing]" (no pool:
 %                                "[no pool]") followed by from / file / then / to lines; when anything
 %                                is not [ok], a last line naming NonGravForces.downloadData.
@@ -73,7 +73,8 @@ function [T, report] = dataCatalog(options)
 %   month from its HAPI header, TU Graz's from their server listing (2026-11-06).
 %
 % ERRORS
-%   None raised by the unit itself; an unknown name-value argument is refused by the arguments block.
+%   NonGravForces:dataCatalog:inputPathNotAbsolute   'DataPool' is not an absolute path.
+%   An unknown name-value argument is refused by the arguments block.
 %
 % REFERENCES
 %   docs/DATA_POOL.md (the data-pool convention, sections 4-6); THIRD-PARTY-NOTICES.md.
@@ -83,15 +84,16 @@ function [T, report] = dataCatalog(options)
 %   T(:, ["id" "folder" "from"])
 %   T = NonGravForces.dataCatalog('DataPool', NonGravForces.dataPool("", 'Required', false));
 %
-% See also setupNonGravForces, NonGravForces.downloadData, NonGravForces.dataPool, NonGravForces.buildMex.
+% See also setup_NonGravForces, NonGravForces.downloadData, NonGravForces.dataPool, NonGravForces.buildMex.
 %
 % KEYWORDS catalogue data pool download instructions licence model sources
-% Created 2026-11-06 by Claude Opus 5.5 (Anthropic) as fetchCatalog; renamed dataCatalog 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-11-06 by Claude Opus 5.5 (Anthropic) as fetchCatalog; renamed dataCatalog 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.DataPool (1,1) string = ""
 end
 T = localRows();
 if strlength(options.DataPool) > 0
+    NonGravForces.absolutePath(options.DataPool, "dataCatalog", "DataPool");
     T.present = arrayfun(@(k) localPresent(options.DataPool, T.probe(k)), (1:height(T))');
 end
 if nargout > 1
@@ -106,7 +108,7 @@ if strlength(pool) > 0
     txt = sprintf('Data (pool %s)\n', pool);
     base = pool;
 else
-    txt = sprintf('Data (no pool set: setx DATAPOOL <folder>, or setupNonGravForces(''DataPool'', <folder>))\n');
+    txt = sprintf('Data (no folder inspected: give setup_NonGravForces(''DataPool'', <absolute folder>) to see what is there)\n');
     base = "<pool>";
 end
 txt = string(txt);
@@ -124,7 +126,7 @@ for k = 1:height(T)
         sprintf('            to    %s\n', folder);
 end
 if strlength(pool) == 0 || ~all(T.present)
-    txt = txt + sprintf('  Or let NonGravForces.downloadData fetch them (help NonGravForces.downloadData); setup never downloads.\n');
+    txt = txt + sprintf('  Or let NonGravForces.downloadData(''DataPool'', <absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.\n');
 end
 txt = char(txt);
 end

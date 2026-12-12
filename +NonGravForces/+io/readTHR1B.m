@@ -27,7 +27,7 @@ function [events, aux] = readTHR1B(files, options)
 % INPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   files    1xF   string  -      One or more THR1B files of ONE satellite; .gz accepted.
+%   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more THR1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type              Units  Description
@@ -37,7 +37,7 @@ function [events, aux] = readTHR1B(files, options)
 %                                              on the GPS scale. Default [].
 %   QualityBitMask  1xQ   double            -  qualflg bits (0-based, bit 0 rightmost) removing
 %                                              a record; forwarded. Default [] (nothing removed).
-%   CacheDir        1x1   string            -  Folder of gracefoReading's content-hashed
+%   CacheDir        1x1   string            -  Absolute folder of gracefoReading's content-hashed
 %                                              parse cache, forwarded to readL1b (created if
 %                                              absent; a hit returns the parse's own bits).
 %                                              Default "" (no cache).
@@ -71,6 +71,8 @@ function [events, aux] = readTHR1B(files, options)
 %   sample-exact work.
 %
 % ERRORS
+%   NonGravForces:readTHR1B:inputPathNotAbsolute  a file neither absolute nor a bare name on the MATLAB path,
+%                                  or CacheDir not absolute (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:readTHR1B:dataProduct     a file is not a THR1B product
 %   NonGravForces:readTHR1B:dataSatellite   the files mix satellites
 %                                           (files under their L1B names are refused before that, by
@@ -87,14 +89,14 @@ function [events, aux] = readTHR1B(files, options)
 %   JPL D-56935, THR1B format.
 %
 % EXAMPLE
-%   root = fileparts(which('setupNonGravForces'));
+%   root = fileparts(which('setup_NonGravForces'));
 %   f = fullfile(root, 'data', 'samples', 'THR1B_2020-01-01_C_04.txt');
 %   [T, aux] = NonGravForces.io.readTHR1B(f); height(T), aux.thruster
 %
 % See also timeSeriesPreparation.qc.eventTable, timeSeriesPreparation.qc.detectImpulses, NonGravForces.io.readMAS1B.
 %
 % KEYWORDS THR1B thruster impulse event table prior
-% Created 2026-09-06 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
     options.TimeRange = []
@@ -104,7 +106,7 @@ end
 unit = "readTHR1B";
 % The event table belongs to timeSeriesPreparation; checked before any file is read.
 if isempty(which('timeSeriesPreparation.qc.eventTable'))
-    NonGravForces.fail(unit, "depMissing", "the THR1B events are a timeSeriesPreparation.qc.eventTable and timeSeriesPreparation is not on the path -> run setupTimeSeriesPreparation");
+    NonGravForces.fail(unit, "depMissing", "the THR1B events are a timeSeriesPreparation.qc.eventTable and timeSeriesPreparation is not on the path -> run setup_timeSeriesPreparation");
 end
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "THR1B", options, "file");
 names = string(raw.obsNames(:)');

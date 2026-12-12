@@ -66,6 +66,8 @@ function [cer, aux] = importCERES(files, options)
 %   through the instantaneous insolation.
 %
 % ERRORS
+%   NonGravForces:importCERES:inputPathNotAbsolute  a file is neither absolute nor a bare name on the MATLAB path
+%                                  (2.0.0, rule 4 of docs/DATA_POOL.md)
 %   NonGravForces:importCERES:inputFiles    not three files, or not one each of rsut, rlut, rsdt
 %   NonGravForces:importCERES:dataMissing   a file does not exist, or a loaded value is a fill value,
 %                                           NaN or negative
@@ -81,14 +83,14 @@ function [cer, aux] = importCERES(files, options)
 %   doi:10.5067/TERRA-AQUA-NOAA20/CERES/EBAF_L3B004.2.1.
 %
 % EXAMPLE
-%   d = fullfile(fileparts(which('setupNonGravForces')), 'data', 'ceres');
+%   d = fullfile(fileparts(which('setup_NonGravForces')), 'data', 'ceres');
 %   cer = NonGravForces.io.importCERES(string(fullfile(d, {dir(fullfile(d, '*.nc')).name})));
 %   size(cer.rsut), cer.time
 %
 % See also NonGravForces.env.earthRadiance, NonGravForces.env.radiationSources, NonGravForces.downloadData.
 %
 % KEYWORDS CERES EBAF albedo outgoing longwave radiation netCDF obs4MIPs Earth radiation pressure
-% Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files string
     options.Period datetime = datetime.empty
@@ -99,6 +101,7 @@ files = files(:)';
 if numel(files) ~= 3
     NonGravForces.fail(unit, "inputFiles", "got %d file(s) -> pass the three obs4MIPs files rsut, rlut and rsdt of one product", numel(files));
 end
+files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
 missing = files(~isfile(files));
 if ~isempty(missing)
     NonGravForces.fail(unit, "dataMissing", "not found: %s -> download them with NonGravForces.downloadData('Items', ""ceres"") or fetch the obs4MIPs CERES-EBAF files from ESGF", strjoin(missing, ", "));

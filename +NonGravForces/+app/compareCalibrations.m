@@ -125,7 +125,7 @@ function [T, info] = compareCalibrations(obs, ref, specs, options)
 % See also NonGravForces.app.fitCalibration, timeSeriesPreparation.crossval, NonGravForces.app.calibrate.
 %
 % KEYWORDS calibration model comparison cross-validation blocked hv-block AIC BIC accelerometer
-% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     obs (1,1)
     ref (1,1)
@@ -137,7 +137,7 @@ arguments
 end
 unit = "compareCalibrations";
 if isempty(which('timeSeriesPreparation.crossval'))
-    NonGravForces.fail(unit, "depMissing", "the folds come from timeSeriesPreparation.crossval -> run setupTimeSeriesPreparation");
+    NonGravForces.fail(unit, "depMissing", "the folds come from timeSeriesPreparation.crossval -> run setup_timeSeriesPreparation");
 end
 names = localCheckSpecs(specs, options.Names, unit);
 C = numel(specs);

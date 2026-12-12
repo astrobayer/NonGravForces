@@ -26,7 +26,7 @@ function mm = boxWing(dims, optics, options)
 %   ----        ----  ----    -----  -----------
 %   SolarArray  1xP   struct  -      per array plate: .area_m2 (m^2), .normal (3x1 unit, body frame),
 %                                    .centroid_m (3x1, m, body frame), optional .name; default none
-%   Array       1xP   struct  -      DEPRECATED alias of SolarArray, its name until 1.1.0 (warns; removed in 2.0.0)
+%   (The alias 'Array', SolarArray's name until 1.1.0, was removed in 2.0.0.)
 %   Name        1x1   string  -      Model name (default "boxWing")
 %   Mass_kg     1x1   double  kg     Spacecraft mass; default NaN (unknown: a Model then needs 'Mass')
 %   HeatCapacity_J_m2K 1x2 double J/(m^2 K)  [bus array] heat capacity per area
@@ -47,14 +47,10 @@ function mm = boxWing(dims, optics, options)
 %   NonGravForces:boxWing:inputOptics   optics lacks .bus.vis/.bus.ir (or .array.vis/.array.ir when arrays
 %                                       are given), or a vis/ir triple does not have three elements
 %   NonGravForces:boxWing:inputArray    an array entry lacks area_m2/normal/centroid_m, its area is not a
-%                                       positive scalar, or its normal is not 3-element unit (1e-5);
-%                                       both 'SolarArray' and the deprecated 'Array' given
+%                                       positive scalar, or its normal is not 3-element unit (1e-5)
 %   NonGravForces:MacroModel:*          from the constructor: inputEnergy when a vis/ir triple does not
 %                                       sum to 1, inputPanels for a non-positive or infinite
 %                                       HeatCapacity_J_m2K, inputMass for an invalid Mass_kg
-%
-% WARNINGS
-%   NonGravForces:boxWing:deprecatedName  the option 'Array' was given (use 'SolarArray')
 %
 % REFERENCES
 %   None beyond the caller's numbers: the geometry is a box and every coefficient is an input.
@@ -66,25 +62,17 @@ function mm = boxWing(dims, optics, options)
 % See also NonGravForces.geom.MacroModel, NonGravForces.geom.graceFO.
 %
 % KEYWORDS box-wing macro model factory
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 'SolarArray' 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 'SolarArray' 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     dims (1,3) double
     optics (1,1) struct
     options.SolarArray struct = struct([])
-    options.Array struct = struct([])
     options.Name (1,1) string = "boxWing"
     options.Mass_kg (1,1) double = NaN
     options.HeatCapacity_J_m2K (1,2) double = [NaN NaN]
 end
 unit = "boxWing";
 arrays = options.SolarArray;
-if ~isempty(options.Array)
-    warning("NonGravForces:boxWing:deprecatedName", "'Array' is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'SolarArray'");
-    if ~isempty(arrays)
-        NonGravForces.fail(unit, "inputArray", "both 'SolarArray' and its deprecated alias 'Array' are given -> pass 'SolarArray' only");
-    end
-    arrays = options.Array;
-end
 if any(~isfinite(dims)) || any(dims < 1e-3) || any(dims > 1e3)
     % physical edge lengths only: until 2026-12-04 any positive value passed, a 1e-300 m edge included,
     % whose face areas (1e-300 m^2 and below) are no spacecraft's and underflow in products

@@ -36,7 +36,8 @@ function R = dayDiagnosis(options)
 % NAME-VALUE ARGUMENTS
 %   Name     Size  Type    Units  Description
 %   ----     ----  ----    -----  -----------
-%   Pool     1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool     1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   Cases    1xC   string  -      "<sat> <yyyy-mm-dd>"; default ["D 2020-01-22" "D 2020-01-23" "C 2020-01-22"]
 %   Step_s   1x1   double  s      Model grid on the ACT1B epochs; default 10
 %   Preset   1x1   string  -      default "standard"
@@ -45,11 +46,12 @@ function R = dayDiagnosis(options)
 %   R   1xC struct  .case .hours (table, one row per hour) .day (1x1 struct, the day line) .timeRefs
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:dayDiagnosis:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:dayDiagnosis:dataMissing   no pool, or a case's ACT1B/GNV1B/SCA1B missing
 %   gracefoReading:*, referenceSystem:*      propagated
 %
-% Created 2026-11-01 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-11-01 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.Cases (1,:) string = ["D 2020-01-22" "D 2020-01-23" "C 2020-01-22"]
@@ -57,7 +59,10 @@ arguments
     options.Preset (1,1) string = "standard"
 end
 unit = "dayDiagnosis";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("dayDiagnosis", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 root = fileparts(fileparts(mfilename('fullpath')));
 if strlength(options.Pool) == 0 || ~isfolder(options.Pool)
     NonGravForces.fail(unit, "dataMissing", "no DATAPOOL at '%s' -> set DATAPOOL or pass 'Pool'", options.Pool);

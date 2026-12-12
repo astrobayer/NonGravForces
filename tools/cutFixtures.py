@@ -4,7 +4,7 @@
     python3 tools/cutFixtures.py --pool <DATAPOOL root> [--out <repository root>]
 
 The user downloads the products into the pool (NonGravForces.dataCatalog says where from; until 0.22
-setupNonGravForces fetched them). This script only READS what is in the pool and writes the excerpts the tests are allowed to see:
+setup_NonGravForces fetched them). This script only READS what is in the pool and writes the excerpts the tests are allowed to see:
 
   data/spaceweather/dst<yymm>.for.request      Kyoto final Dst, whole months, unchanged
   data/spaceweather/radio_flux_*_observation_2007-09_2008-03_2019-09_2020-03.txt
@@ -274,7 +274,7 @@ def main():
     print("\n".join(report))
     if missing:
         print("NOT CUT:\n  " + "\n  ".join(missing))
-        print("-> download the products into the pool first, as setupNonGravForces prints")
+        print("-> download the products into the pool first, as setup_NonGravForces prints")
         return 1
     return 0
 

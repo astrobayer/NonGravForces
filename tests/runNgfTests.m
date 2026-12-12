@@ -1,8 +1,13 @@
 function result = runNgfTests(options)
 %RUNNGFTESTS The one runner: discover, run, report, and write the run log.
 %
-%   result = runNgfTests                                  % the fast tier, what every pull request runs
-%   result = runNgfTests('Tier', "all", 'Name', "tNgfIo*")
+%   result = runNgfTests('ModelPool', p)                  % the fast tier, what every pull request runs
+%   result = runNgfTests('Tier', "all", 'Name', "tNgfIo*", 'ModelPool', p)
+%
+%   THE ENGINE OF runTest_NonGravForces (2.0.0), which is the one test entry point: it sets the path
+%   up, builds the MEX gateways, hides or hands over DATAPOOL, calls this function and judges. Run
+%   it directly only on a session runTest_NonGravForces (or setup_NonGravForces plus addpath(tests))
+%   prepared.
 %
 %   GREEN means: every discovered class loaded, nothing failed, nothing
 %   incomplete, the category audit found no public unit short of a category
@@ -49,26 +54,34 @@ function result = runNgfTests(options)
 %                             false runs serially
 %   Name         1x1 string   class-name pattern (default "tNgf*")
 %   Strict       1x1 logical  error when not GREEN (default false)
+%   ModelPool    1x1 string   the pool whose ModelSources/ the gateways were built from (default "");
+%                             handed to the tests (NgfTestCase.modelPool) on the client and on every
+%                             worker, so the fast tier reads the models' own oracles without DATAPOOL
 %   LogFile      1x1 string   where the run log goes (default "": last_run.txt on CI,
 %                             last_run_local.txt elsewhere; see above)
 %
 % OUTPUT ARGUMENTS
 %   result       1x1 struct   .tier .passed .failed .incomplete .duration_s .green
 %                             .records (table) .audit (table) .logFile .parallel
+%                             .incompleteOther (string: incomplete tests NOT tagged realdata; only a
+%                             realdata test may skip by assumption, in any tier)
 %
 % KEYWORDS test runner gate report
-% Created 2026-08-27 by Claude Fable 5 (Anthropic); tiers 2026-11-30 by Claude Opus 5.5 (Anthropic).
+% Created 2026-08-27 by Claude Fable 5 (Anthropic); tiers 2026-11-30 by Claude Opus 5.5 (Anthropic); the engine of
+% runTest_NonGravForces, ModelPool and DATAPOOL on the workers 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Tier (1,1) string {mustBeMember(options.Tier, ["fast","speed","realdata","all"])} = "fast"
     options.Name (1,1) string = "tNgf*"
     options.Strict (1,1) logical = false
     options.LogFile (1,1) string = ""
     options.Parallel logical {mustBeScalarOrEmpty} = logical.empty
+    options.ModelPool (1,1) string = ""
 end
 import matlab.unittest.TestSuite
 import matlab.unittest.selectors.HasTag
 here = fileparts(mfilename('fullpath'));
 NgfTestCase.recordStore('reset');
+NgfTestCase.setModelPool(options.ModelPool);
 suite = TestSuite.fromFolder(here, 'Name', options.Name + "/*");
 if isempty(suite)
     % Never silently widen to the whole folder: a mistyped pattern would then report a green
@@ -94,7 +107,7 @@ runner = matlab.unittest.TestRunner.withTextOutput('OutputDetail', 2);
 t0 = tic;
 if parallelRun
     timed = arrayfun(@(t) any(t.Tags == "speed"), suite);
-    res = runClasses(suite(~timed));
+    res = runClasses(suite(~timed), options.ModelPool);
     if any(timed)
         fprintf('runNgfTests: %d speed test(s) serially after the parallel run\n', nnz(timed));
         res = [res, runner.run(suite(timed))];
@@ -111,9 +124,14 @@ result.audit = auditTestCategories('Verbose', false);
 % auditTestCategories already credits the exempted categories into `complete`, so the only
 % honest filter is `~complete`. Until 2026-09-07 the extra `& ~exempt` term hid three units.
 shortfall = result.audit(~result.audit.complete, :);
-% A realdata test SKIPS by assumption when its pool file is absent (the plan, D5): in that tier an
-% incomplete test is a report, not a red gate. In every other tier it stays red.
-result.green = result.failed == 0 && (result.incomplete == 0 || options.Tier == "realdata") && isempty(shortfall);
+% A realdata test SKIPS by assumption when its pool file is absent (the plan, D5; 2.0.0: in every
+% tier, since the deep tier runs without a pool too): that incomplete test is a report, not a red
+% gate. Any other incomplete test stays red.
+realNames = string({suite.Name});
+realNames = realNames(arrayfun(@(t) any(t.Tags == "realdata"), suite));
+incompleteNames = string({res([res.Incomplete]).Name});
+result.incompleteOther = incompleteNames(~ismember(incompleteNames, realNames));
+result.green = result.failed == 0 && isempty(result.incompleteOther) && isempty(shortfall);
 % report
 if strlength(options.LogFile) > 0
     result.logFile = char(options.LogFile);
@@ -145,7 +163,7 @@ if options.Strict && ~result.green
 end
 end
 
-function res = runClasses(suite)
+function res = runClasses(suite, modelPool)
 %RUNCLASSES The parallel run in chunks of one class each, the longest first; their output, results
 % and recorded bounds come back to this session. A chunk's estimate is the sum of its tests'
 % durations in the last run on this machine (tempdir, NonGravForcesTestDurations.mat, written after
@@ -191,6 +209,10 @@ if isempty(pool)
 end
 threads = parfevalOnAll(pool, @maxNumCompThreads, 0, 2);
 wait(threads);
+% The workers see what this session sees (2.0.0): DATAPOOL as runTest_NonGravForces left it (unset in
+% the fast tier) and the model pool. A pool opened before keeps its own environment otherwise.
+handover = parfevalOnAll(pool, @workerState, 0, string(getenv("DATAPOOL")), modelPool);
+wait(handover);
 fprintf('runNgfTests: %d test(s) in %d classes, %d chunks, on %d workers of 2 threads, the longest first\n', ...
     numel(suite), numel(unique(cls)), next, pool.NumWorkers);
 futures = parallel.FevalFuture.empty;
@@ -212,6 +234,16 @@ for k = 1:numel(futures)
     end
 end
 res = [parts{:}];
+end
+
+function workerState(dataPool, modelPool)
+%WORKERSTATE DATAPOOL ("" unsets it) and the model pool on a worker, as the client has them.
+if strlength(dataPool) > 0
+    setenv("DATAPOOL", dataPool);
+else
+    unsetenv("DATAPOOL");
+end
+NgfTestCase.setModelPool(modelPool);
 end
 
 function n = workerCount()

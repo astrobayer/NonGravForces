@@ -35,7 +35,8 @@ function T = heatCapacityFit(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool        1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
 %   Days        1xD   double  -      Days of the month; default 1:3:31 (every third day)
@@ -50,13 +51,14 @@ function T = heatCapacityFit(options)
 %                             rms_x/y/z [m/s^2], scale_x/y/z (median per-day scale), lag_x/y/z (median |lag| s)
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:heatCapacityFit:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:heatCapacityFit:dataMissing  no pool or month folder, or the density-scale inputs
 %
 % EXAMPLE
 %   T = heatCapacityFit('Pool', "E:\DATAPOOL", 'Days', 1, 'Satellites', "C", 'Factors', [0.5 1 2]);
 %
-% Created 2026-10-30 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-30 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.Month (1,1) string = "2020-01"
@@ -67,7 +69,10 @@ arguments
     options.Output (1,1) string = ""
 end
 unit = "heatCapacityFit";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("heatCapacityFit", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 root = fileparts(fileparts(mfilename('fullpath')));
 out = fullfile(root, 'tools', 'heat_capacity_fit.csv');
 if strlength(options.Output) > 0, out = options.Output; end
@@ -86,7 +91,7 @@ oTr = NonGravForces.Options("standard", "thermal.model", "transient");
 swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
 f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~all(isfile(swarm)) || ~isfile(f30)
-    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
+    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
         strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
 end
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));

@@ -88,8 +88,8 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 %   Quadrature  1x2   double   -      [nodes per chi segment, nodes per arc], default [12 16]
 %   Integrals   1x1   logical  -      also return the unobstructed coefficient integrals in info (default false)
 %   TableOnly   1x1   logical  -      Method "table" only: build (or fetch) the table and return it as S, with
-%                                     vrel_body = [] and T_K = []; default false. DEPRECATED: vrel_body = [] and
-%                                     T_K = [] without 'TableOnly' return the table and warn (removed in 2.0.0)
+%                                     vrel_body = [] and T_K = []; default false. (Without it, vrel_body = [] and T_K
+%                                     = [] are refused since 2.0.0; until then they returned the table.)
 %
 % OUTPUT ARGUMENTS
 %   Name     Size  Type    Units  Description
@@ -133,15 +133,13 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 % ERRORS
 %   NonGravForces:flowShadow:inputMacro   not a MacroModel, or without vertices on every plate
 %   NonGravForces:flowShadow:inputShape   vrel_body not 3xK or not finite, T_K not 1xK or [], Quadrature not positive
-%                                         integers; 'TableOnly' with inputs or without Method "table"
+%                                         integers; 'TableOnly' with inputs or without Method "table";
+%                                         vrel_body = [] and T_K = [] without 'TableOnly'
 %   NonGravForces:flowShadow:inputRange   |vrel| = 0 or T_K <= 0
 %   NonGravForces:flowShadow:inputLut     Method "lut" or "table" without a 'Lut'
 %   NonGravForces:flowShadow:unsupportedIntegrals  'Integrals' under Method "table" (they are not tabulated)
 %   NonGravForces:selfShadow:*            propagated from the occlusion look-up
-%
-% WARNINGS
-%   NonGravForces:flowShadow:deprecatedName   vrel_body = [] and T_K = [] asked for the table without 'TableOnly'
-%
+%%
 % REFERENCES
 %   Sentman L.H. (1961) LMSC-448514 (the incident momentum integrals); Bird G.A.
 %   (1994) Molecular Gas Dynamics and the Direct Simulation of Gas Flows, sect. 4.2
@@ -157,7 +155,7 @@ function [S, info] = flowShadow(macro, vrel_body, T_K, options)
 % See also NonGravForces.geom.selfShadow, NonGravForces.kernel.dragPanelForce, NonGravForces.kernel.gsiCoefficients.
 %
 % KEYWORDS self-shadowing free molecular flow Maxwellian occlusion drag
-% Created 2026-09-15 by Claude Opus 5 (Anthropic); Method "table" 2026-10-17 by Claude Opus 5.5 (Anthropic); 'TableOnly' 2026-12-05 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-15 by Claude Opus 5 (Anthropic); Method "table" 2026-10-17 by Claude Opus 5.5 (Anthropic); 'TableOnly' 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     vrel_body double
@@ -388,10 +386,10 @@ bothEmpty = isequal(size(vrel_body), [0 0]) && isequal(size(T_K), [0 0]);
 if options.TableOnly && ~bothEmpty
     NonGravForces.fail(unit, "inputShape", "'TableOnly' returns the table alone -> pass vrel_body = [] and T_K = []");
 end
+if bothEmpty && ~options.TableOnly
+    NonGravForces.fail(unit, "inputShape", "vrel_body and T_K are empty -> pass the flow, or 'TableOnly', true to build the table alone (the [] form without it was removed in 2.0.0)");
+end
 if bothEmpty
-    if ~options.TableOnly
-        warning("NonGravForces:flowShadow:deprecatedName", "'vrel_body = [], T_K = []' (the table form) is deprecated since 1.1.0 and will be removed in 2.0.0 -> use 'TableOnly', true");
-    end
     S = localFlowTable(macro, options.Lut, options.Quadrature, [1 -1]);    % the table itself, both cones
     if wantInfo, info = localTableInfo(options, rmfield(S, intersect({'plus', 'minus'}, fieldnames(S))), 0); end
     return

@@ -30,7 +30,6 @@ function [tau, info] = bodyTorques(macro, rBody_m, options)
 %   Magnetic         1x1       logical  -       default false
 %   Bbody_T          3xK       double   T       Magnetic field in the body frame (IGRF via env.magneticField
 %                                              or MAG1B), required when Magnetic is true
-%   B_body           3xK       double   T       Deprecated alias of Bbody_T (warns deprecatedName, same result)
 %   Dipole_Am2       3x1|3xK   double   A m^2   Residual plus commanded dipole in the body frame, required
 %                                              when Magnetic is true
 %   GM               1x1       double   m^3/s^2 default referenceSystem.iersConstants().gmEarth
@@ -52,10 +51,8 @@ function [tau, info] = bodyTorques(macro, rBody_m, options)
 %   NonGravForces:bodyTorques:inputMacro     macro is not a MacroModel, or its inertia is not finite (gravity gradient requested)
 %   NonGravForces:bodyTorques:inputShape     rBody_m not 3xK; Bbody_T not 3xK; Dipole_Am2 not 3x1 or 3xK
 %   NonGravForces:bodyTorques:inputMagnetic  Magnetic requested without Bbody_T or Dipole_Am2
-%   NonGravForces:bodyTorques:inputAlias     'Bbody_T' and its deprecated name 'B_body' both given
 %   NonGravForces:bodyTorques:inputRange     |r| = 0 or GM <= 0
 %   NonGravForces:bodyTorques:numericNaN     NaN/Inf in an input
-%   WARNINGS: NonGravForces:bodyTorques:deprecatedName  the old option name 'B_body' was used
 %
 % REFERENCES
 %   Wertz J.R. (ed., 1978) Spacecraft Attitude Determination and Control,
@@ -71,7 +68,7 @@ function [tau, info] = bodyTorques(macro, rBody_m, options)
 % See also NonGravForces.kernel.assemble, NonGravForces.geom.graceFO, referenceSystem.iersConstants.
 %
 % KEYWORDS torque gravity gradient magnetic dipole body
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     rBody_m double
@@ -80,10 +77,8 @@ arguments
     options.Bbody_T double = []
     options.Dipole_Am2 double = []
     options.GM double = []
-    options.B_body double = []                  % deprecated alias of Bbody_T
 end
 unit = "bodyTorques";
-options = renamedOptions(unit, options, ["B_body"; "Bbody_T"]);
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> build one with geom.graceFO or geom.boxWing");
 end

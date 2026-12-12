@@ -64,11 +64,6 @@ function [dF, info] = partials(what, wrt, macro, options)
 %   Sources           1x1     struct  -       source list (radiation), as env.radiationSources
 %   RadiationShadow   NxKxM   double  -       self-shadow fractions per plate, epoch and source (radiation), default all 1
 %   Tpanel_K          NxK     double  K       panel temperatures (thermal)
-%   Rho               1xK     double  kg/m^3  deprecated alias of Rho_kg_m3
-%   Vrel_body         3xK     double  m/s     deprecated alias of VrelBody_m_s
-%   RadShadow         NxKxM   double  -       deprecated alias of RadiationShadow
-%   Temperature_K     NxK     double  K       deprecated alias of Tpanel_K
-%   (each old name warns NonGravForces:partials:deprecatedName once per call and gives the same result)
 %
 % OUTPUT ARGUMENTS
 %   Name    Size    Type    Units          Description
@@ -94,14 +89,12 @@ function [dF, info] = partials(what, wrt, macro, options)
 %   the speed.
 %
 % WARNINGS
-%   NonGravForces:partials:deprecatedName  'Rho', 'Vrel_body', 'RadShadow' or 'Temperature_K' was used
 %
 % ERRORS
 %   NonGravForces:partials:inputMacro     macro is not a MacroModel
 %   NonGravForces:partials:unsupportedWrt the parameter is not defined for this force (alpha of a two-state surface included)
 %   NonGravForces:partials:inputMissing   a name-value this combination needs was not given
 %   NonGravForces:partials:inputShape     an input has the wrong shape
-%   NonGravForces:partials:inputAlias     an option given under both its new and its deprecated name
 %   NonGravForces:gsiCoefficients:*       propagated from the coefficient model
 %   NonGravForces:dragPanelForce:*, :radiationPanelForce:*, :thermalRecoil:*, :accommodation:*
 %                                         propagated: the force each derivative is formed from is
@@ -123,7 +116,7 @@ function [dF, info] = partials(what, wrt, macro, options)
 % See also NonGravForces.kernel.gsiCoefficients, NonGravForces.kernel.dragPanelForce, NonGravForces.Model.
 %
 % KEYWORDS partials derivatives sensitivity accommodation density estimation
-% Created 2026-09-08 by Claude Opus 5 (Anthropic).
+% Created 2026-09-08 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     what (1,1) string {mustBeMember(what, ["drag","radiation","thermal"])}
     wrt (1,1) string
@@ -141,14 +134,8 @@ arguments
     options.Sources = []
     options.RadiationShadow double = []
     options.Tpanel_K double = []
-    options.Rho double = []                 % deprecated alias of Rho_kg_m3
-    options.Vrel_body double = []           % deprecated alias of VrelBody_m_s
-    options.RadShadow double = []           % deprecated alias of RadiationShadow
-    options.Temperature_K double = []       % deprecated alias of Tpanel_K
 end
 unit = "partials";
-options = renamedOptions(unit, options, ["Rho", "Vrel_body", "RadShadow", "Temperature_K"; ...
-                                         "Rho_kg_m3", "VrelBody_m_s", "RadiationShadow", "Tpanel_K"]);
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> the same model the force was computed with");
 end

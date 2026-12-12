@@ -54,7 +54,8 @@ function R = regressionBaseline(options)
 % NAME-VALUE ARGUMENTS
 %   Name        Size  Type    Units  Description
 %   ----        ----  ----    -----  -----------
-%   Pool        1x1   string  -      DATAPOOL root; default "": NonGravForces.dataPool (DATAPOOL, then the preference)
+%   Pool        1x1   string  -      REQUIRED: absolute path of the data pool (2.0.0: nothing is looked up;
+%                                    pass NonGravForces.dataPool() for the folder DATAPOOL names)
 %   Month       1x1   string  -      "yyyy-mm"; default "2020-01"
 %   Satellites  1xS   string  -      Default ["C" "D"]
 %                                    ("compare" with fewer compares those alone and leaves the
@@ -85,7 +86,8 @@ function R = regressionBaseline(options)
 %                              "compare") .pass (logical) .seconds
 %
 % ERRORS
-%   NonGravForces:dataPool:dataPoolUnset  no 'Pool', DATAPOOL or preference astrobayer/dataPool set
+%   NonGravForces:regressionBaseline:inputPool  no 'Pool' given; NonGravForces:dataPool:* a Pool that is not
+%      an absolute path of an existing folder
 %   NonGravForces:regressionBaseline:dataMissing  no pool, no month folder, no reference to compare, or a
 %                                                 used day without THR1B while 'Thrusters' is true
 %   NonGravForces:regressionBaseline:inputRange   an unknown Mode
@@ -95,7 +97,7 @@ function R = regressionBaseline(options)
 % EXAMPLE
 %   R = regressionBaseline('Pool', "E:\DATAPOOL", 'Days', 15:16, 'Satellites', "C", 'NBoot', 0, 'Mode', "trial");
 %
-% Created 2026-10-16 by Claude (Anthropic) for Matthias Weigelt.
+% Created 2026-10-16 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Pool (1,1) string = ""
     options.Month (1,1) string = "2020-01"
@@ -110,7 +112,10 @@ arguments
     options.Thrusters (1,1) logical = true
 end
 unit = "regressionBaseline";
-options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % refuses when none is named
+if strlength(strtrim(options.Pool)) == 0
+    NonGravForces.fail("regressionBaseline", "inputPool", "no data pool is given -> pass 'Pool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+end
+options.Pool = NonGravForces.dataPool(options.Pool, 'Option', "Pool");   % absolute and existing, or refused (nothing is looked up)
 if ~ismember(options.Product, ["ACT1B" "ACH1B"]) || (options.Product == "ACH1B" && (any(options.Satellites ~= "D") || options.Mode ~= "trial"))
     NonGravForces.fail(unit, "inputRange", "'Product' is ""ACT1B"", or ""ACH1B"" for GRACE-D in ""trial"" mode (the hybrid transplant exists for D only, and only ACT1B is frozen) -> got %s for %s in %s", ...
         options.Product, strjoin(options.Satellites, ","), options.Mode);
@@ -141,7 +146,7 @@ if o.drag.densityScale ~= "none"
     swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
     f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
     if ~all(isfile(swarm)) || ~isfile(f30)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setupNonGravForces prints (NonGravForces.dataCatalog)", ...
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
             options.Preset, o.drag.densityScale, strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
     end
     D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
