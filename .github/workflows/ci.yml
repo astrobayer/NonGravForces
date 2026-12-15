@@ -41,9 +41,9 @@
 #     (THIRD_PARTY_NOTICES.md), so a GitHub-hosted machine has none of them
 #     and the entry point stops with depMissing. A developer's pull request
 #     therefore gets its verdict when the owner takes the commits onto a
-#     branch of this repository. Whether a hosted job should fetch the
-#     sources with NonGravForces.downloadData on every run is the owner's
-#     decision and is open (ci-admin CI_GUIDE, part E, 2026-12-15).
+#     branch of this repository. The owner decided so on 2026-12-15 ("no
+#     hosted job then"), against a hosted job that would fetch the sources
+#     with NonGravForces.downloadData on every run (ci-admin CI_GUIDE D-33).
 # Developed by Matthias Weigelt with the help of Anthropic Claude Fable 5.2.
 name: NonGravForces CI
 
