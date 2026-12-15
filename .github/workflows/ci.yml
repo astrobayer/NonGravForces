@@ -30,6 +30,21 @@
 # MATLAB by itself, which is why the job runs on the self-hosted runner, and
 # GITHUB_TOKEN no longer reaches the siblings, which is why the two sibling
 # checkouts carry an organisation secret.
+# WHO RUNS WHERE (CI_GUIDE D-26, D-29; 2026-12-15).
+#   - the owner's pull request (a branch of this repository): `local` on A8;
+#   - a fork pull request, of a member of the organisation or of anybody
+#     else: `local` is skipped by the shared workflow's admission, and THERE
+#     IS NO HOSTED JOB HERE, unlike the other toolboxes. The reason is step 4
+#     of runTest_NonGravForces: even the fast tier builds the four model
+#     gateways from <pool>/ModelSources, and those sources (NRLMSISE-00,
+#     NRLMSIS 2.1, HWM14, DTM2020) may not be redistributed
+#     (THIRD_PARTY_NOTICES.md), so a GitHub-hosted machine has none of them
+#     and the entry point stops with depMissing. A developer's pull request
+#     therefore gets its verdict when the owner takes the commits onto a
+#     branch of this repository. The owner decided so on 2026-12-15 ("no
+#     hosted job then"), against a hosted job that would fetch the sources
+#     with NonGravForces.downloadData on every run (ci-admin CI_GUIDE D-33).
+# Developed by Matthias Weigelt with the help of Anthropic Claude Fable 5.2.
 name: NonGravForces CI
 
 on:
