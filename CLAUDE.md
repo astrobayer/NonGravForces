@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) by Claude Opus 5.5. Toolbox version 3.0.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) and 2026-12-16 (release 3.0.1, HWM14 non-commercial) by Claude Opus 5.5. Toolbox version 3.0.1.
 
 ---
 
@@ -200,7 +200,11 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
 
 ---
 
-## 5. Current status (2026-12-16, release 3.0.0)
+## 5. Current status (2026-12-16, release 3.0.1)
+
+- **2026-12-16, release 3.0.1 (PATCH, a licence correction; owner: "release it as 3.0.1"):** HWM14 (`hwm14`) is `academic`
+  (non-commercial): its code is Software S1 of Drob et al. (2015), an article under CC BY-NC-ND; `downloadData` refuses it unless
+  `AcceptLicences` names it or "academic" (PR #5). Also the `dataCatalog` help on `download_MB` (PR #4). HANDOVER Part I 2026-12-16.
 
 - **2026-12-16, release 3.0.0 (MAJOR; owner: "Go ahead, implement it as 3.0.0"):** `NonGravForces.downloadData(products,
   DataPool=, Days=, Months=, Overwrite=, AcceptLicences=, DryRun=, ...)`: products are `dataCatalog` ids or the sets
