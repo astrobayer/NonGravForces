@@ -149,7 +149,10 @@ thermosphere, Earth and Space Science 2, 301-319, doi:10.1002/2014EA000089. NonG
 `hwm14.f90` unchanged through its own shim (below), which this file does not read as a modification.
 A commercial user should ask NRL (the README's point of contact) before relying on HWM14; the
 standard preset does not use it, and `drag.wind` "corotation" needs nothing from it. The native
-integration path (`buildMex` target `rhs`) links it, so it falls under these terms too.
+integration path (`buildMex` target `rhs`) links it WHEN ITS SOURCE IS ON DISK, and then falls under
+these terms too; since 3.1.0 a pool without HWM14 (or without NRLMSIS 2.1) gives an evaluator built
+without it, which refuses `drag.wind` "hwm14" (`drag.density` "msis21") by name and serves every
+other Model, the standard preset among them: integrating needs no academic licence.
 
 You obtain seven files and place them in `<pool>/ModelSources/hwm14` (the URLs
 and the SHA-256 pins are `NonGravForces.dataCatalog`'s, row `hwm14`; until 0.22

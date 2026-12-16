@@ -6,6 +6,16 @@ measurements, run ids); this file says what changed for a user. Versions follow 
 
 ## 3.0.1 (2026-12-16, PATCH)
 
+- The native evaluator (`buildMex` target `rhs`) no longer needs the academic-only model sources: it links
+  NRLMSIS 2.1 and HWM14 only when their sources are on disk and is otherwise built without them
+  (`NGF_RHS_NO_MSIS21`, `NGF_RHS_NO_HWM14`), reported in the new report field `.withoutModels` and in
+  `.message`. Until now the whole target was skipped when either was absent. Such a build refuses
+  `drag.density` "msis21" and `drag.wind` "hwm14" when a context is created
+  (`NonGravForces:rhsGateway:depModelLeftOut`) and evaluates every other Model, the standard preset among
+  them, bitwise as the full build. The gateway answers `rhsGateway('models')`. New `buildMex` option
+  `'OutputFolder'` (one named target into a folder of the caller's; `buildMex:inputOutputFolder` with
+  "all"). `app.DynamicsSource` gains the hidden `nativeSetup()` for tests of such a variant.
+
 - HWM14 (`hwm14`) reclassified from `unstated` to `academic` (non-commercial). Its code is published as
   Software S1 of Drob et al. (2015), Earth and Space Science 2, 301, an article under CC BY-NC-ND
   (non-commercial, no modification, cite it); the package itself states no licence. `downloadData` now

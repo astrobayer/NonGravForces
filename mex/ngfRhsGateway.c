@@ -11,6 +11,9 @@
  *   rhsGateway('destroy', handle)
  *   abi  = rhsGateway('abi')                           GJ_NATIVE_ABI_VERSION this was built against
  *   n    = rhsGateway('live')                          contexts alive in this process
+ *   m    = rhsGateway('models')                        3.1.0: struct, .nrlmsis21 and .hwm14 (logical): the optional
+ *                                                       models this build links; 'create' refuses a setup asking for
+ *                                                       one it lacks with NonGravForces:rhsGateway:depModelLeftOut
  *   [Gr, Gv, Gp] = rhsGateway('gradient', handle, t, r, v)   P17 S4: 3 x 3, 3 x 3, 3 x p (ngfRhsGradient)
  *   g    = rhsGateway('gradientEntry', handle)         uint64 address of the context's gj_native_gradient
  *   abi  = rhsGateway('gradientAbi')                   GJ_NATIVE_GRADIENT_ABI_VERSION this was built against
@@ -113,10 +116,19 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
 {
     char cmd[32];
     if (nrhs < 1 || !mxIsChar(prhs[0]) || mxGetString(prhs[0], cmd, sizeof cmd) != 0) {
-        mexErrMsgIdAndTxt(GW_ID "inputCommand", "the first argument must be a command -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live");
+        mexErrMsgIdAndTxt(GW_ID "inputCommand", "the first argument must be a command -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live, models");
     }
     if (strcmp(cmd, "abi") == 0) {
         plhs[0] = mxCreateDoubleScalar((double)GJ_NATIVE_ABI_VERSION);
+        return;
+    }
+    if (strcmp(cmd, "models") == 0) {
+        /* 3.1.0: the optional models this build links (NRLMSISE-00 is always linked) */
+        const char *names[2] = {"nrlmsis21", "hwm14"};
+        const int m = ngfRhsModels();
+        plhs[0] = mxCreateStructMatrix(1, 1, 2, names);
+        mxSetField(plhs[0], 0, "nrlmsis21", mxCreateLogicalScalar((m & NGF_RHS_HAS_MSIS21) != 0));
+        mxSetField(plhs[0], 0, "hwm14", mxCreateLogicalScalar((m & NGF_RHS_HAS_HWM14) != 0));
         return;
     }
     if (strcmp(cmd, "live") == 0) {
@@ -225,6 +237,18 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
             mexErrMsgIdAndTxt(GW_ID "inputSetup", "%d contexts are alive -> release sources before preparing more", NGF_LIVE_MAX);
         }
         status = ngfRhsCreate(&S, &c);
+        if (status == NGF_LEFT_OUT) {
+            /* 3.1.0: a build without NRLMSIS 2.1 or HWM14 (their sources absent when it was built) */
+            const int noMsis21 = (S.density == NGF_DENS_MSIS21 && !(ngfRhsModels() & NGF_RHS_HAS_MSIS21));
+            mexErrMsgIdAndTxt(GW_ID "depModelLeftOut",
+                "the native evaluator was built without %s (its source was absent when NonGravForces.buildMex ran), "
+                "and the Model asks for %s -> place it (NonGravForces.downloadData(\"%s\", DataPool=<pool>, "
+                "AcceptLicences=\"%s\"): an academic, non-commercial licence) and run NonGravForces.buildMex('DataPool', <pool>); "
+                "or use %s, or construct with 'Native', false",
+                noMsis21 ? "NRLMSIS 2.1" : "HWM14", noMsis21 ? "drag.density msis21" : "drag.wind hwm14",
+                noMsis21 ? "nrlmsis21" : "hwm14", noMsis21 ? "nrlmsis21" : "hwm14",
+                noMsis21 ? "drag.density msis00 (the standard preset's)" : "drag.wind corotation (the standard preset's)");
+        }
         if (status != NGF_OK) {
             mexErrMsgIdAndTxt(GW_ID "inputSetup", "the native context could not be created (status %d: %s) -> check the setup", status, ngfStatusText(status));
         }
@@ -343,5 +367,5 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
         }
         return;
     }
-    mexErrMsgIdAndTxt(GW_ID "inputCommand", "unknown command %s -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live", cmd);
+    mexErrMsgIdAndTxt(GW_ID "inputCommand", "unknown command %s -> create, accel, diagnose, gradient, gradientEntry, gradientAbi, base, destroy, abi, live, models", cmd);
 }

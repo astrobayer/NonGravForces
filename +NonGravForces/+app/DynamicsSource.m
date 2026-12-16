@@ -40,6 +40,14 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   "squad" (prepare() refuses both), and erp.backend "ceresClimatology" and
 %   drag.density "dtm2020", which have no native evaluator and are refused at
 %   construction. Each is refused by name rather than degraded to something else.
+%   drag.density "msis21" and drag.wind "hwm14" are served by a FULL build of the
+%   evaluator only: both models are academic-only, and NonGravForces.buildMex
+%   builds the evaluator without the one whose source the user has not placed
+%   (3.1.0). Such a build refuses them at prepare(), when the context is created
+%   (NonGravForces:rhsGateway:depModelLeftOut, naming the model and how to add it);
+%   every other Model -- the standard preset (msis00, co-rotation) among them --
+%   it evaluates bit for bit as the full build does, so an integration needs no
+%   academic licence.
 %   thermal.model "transient" is served by a TABLE: the walls' temperatures depend
 %   on their history, and the integrator calls accel non-monotonically and
 %   repeatedly at one t, so prepare() integrates them ONCE, with Model.accel along
@@ -206,6 +214,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               io.spaceWeather's own error
 %   NonGravForces:rhsGateway:inputSetup         prepare() with 64 native contexts alive -> release()
 %                                               sources you no longer use
+%   NonGravForces:rhsGateway:depModelLeftOut    prepare() of a Model with drag.density msis21 or drag.wind
+%                                               hwm14 on an evaluator built without that model's source
+%                                               (3.1.0; NonGravForces.buildMex's report .withoutModels)
 %   NonGravForces:rhsGateway:dataRange          native evaluation outside its domain: t outside the tables,
 %                                               a UTC day without a density scale, a height too far
 %                                               outside Swarm's bracket, hwm14 below the ellipsoid
@@ -456,7 +467,28 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         end
     end
 
+    methods (Hidden)
+        function s = nativeSetup(obj)
+            %NATIVESETUP The setup struct a prepared native source hands rhsGateway('create') (3.1.0).
+            %   For a test that builds a variant of the evaluator into a folder of its own
+            %   (NonGravForces.buildMex 'OutputFolder') and creates a context of it from the same
+            %   tables: the gateway in use is held open by every MATLAB that loaded it.
+            if ~obj.native || ~obj.tables.prepared
+                NonGravForces.fail("DynamicsSource", "inputNative", "nativeSetup needs a prepared source on the native path -> construct with 'Native', true and call prepare");
+            end
+            s = obj.packNative(obj.tables);
+        end
+    end
     methods (Access = private)
+        function s = packNative(obj, tbl)
+            %PACKNATIVE The setup struct of rhsGateway('create'): constants, options and tables.
+            M = obj.model;
+            envDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), '+env', 'private');
+            s = localPackConstants(M);
+            s = localPackOptions(s, M);
+            s = localPackTables(s, tbl, obj, envDir);
+        end
+
         function G = stateJacobian(obj, t, r, v, wrt)
             % Central differences of this source's own acceleration with respect to r or v (wrt "r" or
             % "v"), which is what makes the gradient honest whichever path accel() takes.
@@ -699,10 +731,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             if M.options.geom.selfShadow == "raycast"
                 NonGravForces.fail(unit, "inputNative", "the native evaluator serves geom.selfShadow none and lut, not raycast (a ray cast per direction is not an integrator's inner loop) -> use lut, or construct with 'Native', false");
             end
-            envDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), '+env', 'private');
-            s = localPackConstants(M);
-            s = localPackOptions(s, M);
-            s = localPackTables(s, tbl, obj, envDir);
+            s = obj.packNative(tbl);
             [handle, entryPtr] = rhsGateway('create', s);
             tbl.handle = handle;
             tbl.entry = struct('AbiVersion', rhsGateway('abi'), 'EntryPtr', entryPtr, 'StateSize', 3, 'MaxColumns', tbl.maxColumns);

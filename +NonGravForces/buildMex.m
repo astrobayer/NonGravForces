@@ -61,8 +61,14 @@ function report = buildMex(options)
 %             double precision (-fdefault-real-8), as CNES's benchmark program asks.
 %     rhs     the WHOLE non-gravitational chain for one state in C (mex/ngfRhs.c),
 %             built into +app/private/rhsGateway, where NonGravForces.app.DynamicsSource
-%             can reach it and nothing else can. It links the kernel, NRLMSISE-00,
-%             NRLMSIS 2.1 and HWM14, and it compiles against gjToolbox's frozen
+%             can reach it and nothing else can. It links the kernel and NRLMSISE-00,
+%             and NRLMSIS 2.1 and HWM14 WHEN THEIR SOURCES ARE ON DISK (3.1.0): both are
+%             academic-only (NonGravForces.dataCatalog), so a build without one compiles
+%             it away (NGF_RHS_NO_MSIS21, NGF_RHS_NO_HWM14), REPORTS it (.withoutModels,
+%             .message), and the evaluator refuses drag.density msis21 / drag.wind hwm14
+%             by name (NonGravForces:rhsGateway:depModelLeftOut); every other setup, the
+%             standard preset among them, evaluates exactly as in the full build. It
+%             compiles against gjToolbox's frozen
 %             contract gj_native.h, which is NOT copied here: 'GjToolboxSource' or
 %             the C folder of the gjToolbox on the MATLAB path is read (rule R1).
 %             Without gjToolbox this target is REPORTED as unbuildable and the other
@@ -77,8 +83,9 @@ function report = buildMex(options)
 %   a user places only the atmosphere and wind models whose licences they accept (each one's
 %   licence is NonGravForces.dataCatalog's), so "all" builds every target whose sources are on disk and
 %   REPORTS each one it skipped (.message names the absent model and where to place it; .built
-%   false). The rhs target links nrlmsise00, nrlmsis21 and hwm14 and is skipped when any of the
-%   three is absent. Asking for such a target by name still refuses with depMissing. A skipped
+%   false). The rhs target needs nrlmsise00 and is skipped without it; nrlmsis21 and hwm14 it links
+%   when present and is built without otherwise (3.1.0; until 3.0.1 it was skipped when any of the
+%   three was absent). Asking for a skipped target by name still refuses with depMissing. A skipped
 %   gateway is not built, so a call that needs it refuses with its own named error
 %   (NonGravForces:density:depMissing, NonGravForces:wind:depMissing,
 %   NonGravForces:DynamicsSource:depMissing).
@@ -131,6 +138,10 @@ function report = buildMex(options)
 %                                  archive given through an option is extracted below tempdir.
 %   GjToolboxSource 1x1 string -   Absolute path of the folder holding gj_native.h (odeSuite's mex).
 %                                  Default "": the C folder of the gjToolbox on the MATLAB path.
+%   OutputFolder 1x1 string -      Absolute path of a folder to build ONE named Target into instead of its
+%                                  package private folder (3.1.0), with its data and digest; e.g. to try a
+%                                  variant beside the gateway in use, which a running MATLAB (a parallel
+%                                  pool's workers included) keeps open. Default "": the package's folder.
 %   (The deprecated alias 'Pool' and the variables NGF_NRLMSISE00, NGF_NRLMSIS21, NGF_HWM14,
 %   NGF_DTM2020 and NGF_GJTOOLBOX were removed in 2.0.0.)
 %
@@ -154,7 +165,11 @@ function report = buildMex(options)
 %                                 error otherwise),
 %                                 .message (string, "" when there is nothing to say;
 %                                 otherwise why the target was skipped or cannot be
-%                                 built: the absent model source and where to place it),
+%                                 built: the absent model source and where to place it;
+%                                 or, for rhs, which models it is built without),
+%                                 .withoutModels (1xN string: the optional models the target
+%                                 is, or would be, built without; rhs only, "nrlmsis21" and/or
+%                                 "hwm14"; empty for a full build and every other target),
 %                                 .sourceDir (string, the folder holding the model's
 %                                 first file -- for nrlmsis21 from the pool, the cache
 %                                 folder of the extracted tarball -- or, when it is
@@ -188,7 +203,8 @@ function report = buildMex(options)
 %   NonGravForces:buildMex:dataAmbiguous a model file is found in two or more copies with different bytes
 %                                        below the model's folder and its archives' extraction (e.g. a stale
 %                                        unpacked folder beside a newer archive); the message names them
-%   NonGravForces:buildMex:inputPathNotAbsolute  a source option or 'DataPool' is not an absolute path
+%   NonGravForces:buildMex:inputPathNotAbsolute  a source option, 'DataPool' or 'OutputFolder' is not an absolute path
+%   NonGravForces:buildMex:inputOutputFolder     'OutputFolder' with Target "all"
 %   MATLAB:mex:*                         compiler errors propagate unwrapped
 %
 % REFERENCES
@@ -201,7 +217,7 @@ function report = buildMex(options)
 % See also NonGravForces.env.density, NonGravForces.kernel.singleEpoch, setup_NonGravForces.
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
-% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic); 3.1.0 (rhs without the academic models, OutputFolder) 2026-12-16 by Claude Opus 5.5 (Anthropic).
 arguments
     options.Check (1,1) logical = false
     options.Target (1,1) string {mustBeMember(options.Target, ["all","nrlmsise00","nrlmsis21","hwm14","dtm2020","rhs","kernel"])} = "all"
@@ -211,9 +227,10 @@ arguments
     options.Dtm2020Source (1,1) string = ""
     options.GjToolboxSource (1,1) string = ""
     options.DataPool (1,1) string = ""
+    options.OutputFolder (1,1) string = ""
 end
 unit = "buildMex";
-for name = ["MsisSource" "Msis21Source" "Hwm14Source" "Dtm2020Source" "GjToolboxSource" "DataPool"]
+for name = ["MsisSource" "Msis21Source" "Hwm14Source" "Dtm2020Source" "GjToolboxSource" "DataPool" "OutputFolder"]
     if strlength(options.(name)) > 0
         NonGravForces.absolutePath(options.(name), unit, name);
     end
@@ -243,6 +260,26 @@ dtm2020Fortran = [dtm2020.file("dtm2020_F107_Kp-subr_MCM.f90"), string(fullfile(
 % One row per target: everything that differs between them lives here and
 % nothing below branches on the name (rule R1 applied to the build recipe).
 % fortran: compiled first, in order, with fflags, and linked into the gateway; data: copied beside the binary.
+% 3.1.0: rhs links NRLMSISE-00 always and NRLMSIS 2.1 and HWM14 only when their sources are on disk (both
+% academic-only, so a user may not hold them); a model left out is compiled away by NGF_RHS_NO_<model> (defines)
+% and refused by name at 'create' (rhsGateway:depModelLeftOut), never replaced. The source list differs by
+% variant, so the digest does too: a core build is stale the moment the sources appear, and is rebuilt full.
+msis21Here = all(isfile(values(msis21.file)));
+hwm14Here = all(isfile(values(hwm14.file)));
+rhsFortran = strings(1, 0); rhsDefines = strings(1, 0); rhsWithout = strings(1, 0); rhsHwmLoad = strings(1, 0);
+if msis21Here
+    rhsFortran = [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90'))];
+else
+    rhsDefines(end+1) = "-DNGF_RHS_NO_MSIS21"; rhsWithout(end+1) = "nrlmsis21";
+end
+if hwm14Here
+    rhsFortran = [rhsFortran, hwm14Fortran];
+    rhsHwmLoad = string(fullfile(mexDir, 'ngfHwm14Load.c'));      % calls the HWM14 shim: linked only with it
+else
+    rhsDefines(end+1) = "-DNGF_RHS_NO_HWM14"; rhsWithout(end+1) = "hwm14";
+end
+rhsFflags = "";
+if ~isempty(rhsFortran), rhsFflags = "-DDBLE"; end
 % fflags: -DDBLE selects NRLMSIS 2.1's double-precision kind (rp); DTM2020 has no kind parameter, and
 % CNES's benchmark program asks for a double-precision compile, which is -fdefault-real-8.
 % Both take part in the digest, the parameter file included: other coefficients are another model.
@@ -253,11 +290,13 @@ targets = struct( ...
                 fullfile(pkgRoot, '+env', 'private'), fullfile(pkgRoot, '+app', 'private'), fullfile(pkgRoot, '+kernel', 'private')}, ...
     'include', {msisInc, string(mexDir), string(mexDir), string(mexDir), [string(mexDir), msisInc, gjDir], string(mexDir)}, ...
     'sourceDir', {msis.dir, msis21.dir, hwm14.dir, dtm2020.dir, gjDir, ""}, ...
-    'models',  {"nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", ["nrlmsise00" "nrlmsis21" "hwm14"], strings(1, 0)}, ...
-    'modelDirs', {msis.root, msis21.root, hwm14.root, dtm2020.root, [msis.root msis21.root hwm14.root], strings(1, 0)}, ...
+    'models',  {"nrlmsise00", "nrlmsis21", "hwm14", "dtm2020", "nrlmsise00", strings(1, 0)}, ...
+    'modelDirs', {msis.root, msis21.root, hwm14.root, dtm2020.root, msis.root, strings(1, 0)}, ...
+    'without', {strings(1, 0), strings(1, 0), strings(1, 0), strings(1, 0), rhsWithout, strings(1, 0)}, ...
+    'defines', {strings(1, 0), strings(1, 0), strings(1, 0), strings(1, 0), rhsDefines, strings(1, 0)}, ...
     'fortran', {strings(1, 0), [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90'))], hwm14Fortran, dtm2020Fortran, ...
-                [msis21Fortran, string(fullfile(mexDir, 'ngfMsis21Shim.F90')), hwm14Fortran], strings(1, 0)}, ...
-    'fflags',  {"", "-DDBLE", "-DDBLE", "-fdefault-real-8", "-DDBLE", ""}, ...
+                rhsFortran, strings(1, 0)}, ...
+    'fflags',  {"", "-DDBLE", "-DDBLE", "-fdefault-real-8", rhsFflags, ""}, ...
     'data',    {strings(1, 0), [msis21.file("msis21.parm") msis21.file("nrlmsis2.1_license..txt")], ...
                 [hwm14.file("hwm123114.bin") hwm14.file("dwm07b104i.dat") hwm14.file("gd2qd.dat")], ...
                 [dtm2020.file("DTM_2020_F107_Kp.dat") dtm2020.file("LICENSE")], strings(1, 0), strings(1, 0)}, ...
@@ -268,20 +307,27 @@ targets = struct( ...
                 string(fullfile(mexDir, 'ngfMsis21Gateway.c')), ...
                 string({fullfile(mexDir, 'ngfHwm14Gateway.c'), fullfile(mexDir, 'ngfHwm14Load.c')}), ...
                 string(fullfile(mexDir, 'ngfDtm2020Gateway.c')), ...
-                string({fullfile(mexDir, 'ngfRhsGateway.c'), fullfile(mexDir, 'ngfRhs.c'), fullfile(mexDir, 'ngfKernel.c'), ...
-                        fullfile(mexDir, 'ngfHwm14Load.c'), char(msis.file("nrlmsise-00.c")), ...
+                [string({fullfile(mexDir, 'ngfRhsGateway.c'), fullfile(mexDir, 'ngfRhs.c'), fullfile(mexDir, 'ngfKernel.c')}), ...
+                 rhsHwmLoad, string({char(msis.file("nrlmsise-00.c")), ...
                         char(msis.file("nrlmsise-00_data.c")), fullfile(mexDir, 'ngfRhs.h'), ...
-                        fullfile(mexDir, 'ngfKernel.h'), char(fullfile(gjDir, 'gj_native.h'))}), ...
+                        fullfile(mexDir, 'ngfKernel.h'), char(fullfile(gjDir, 'gj_native.h'))})], ...
                 string({fullfile(mexDir, 'ngfKernelGateway.c'), ...
                         fullfile(mexDir, 'ngfKernel.c'), ...
                         fullfile(mexDir, 'ngfKernel.h')})});
 if options.Target ~= "all"
     targets = targets([targets.name] == options.Target);
 end
+if strlength(options.OutputFolder) > 0
+    if options.Target == "all"
+        NonGravForces.fail(unit, "inputOutputFolder", "'OutputFolder' takes one named target, not ""all"" (each target's data and digest would mix in one folder) -> pass 'Target' as well");
+    end
+    targets.outDir = char(options.OutputFolder);
+end
 cc = [];
 report = repmat(struct('target', "", 'file', "", 'sources', {strings(1, 0)}, 'sourceDigest', "", ...
                        'built', false, 'compiler', "", 'sourcesPresent', false, 'sourceDir', "", ...
-                       'present', false, 'binaryDigest', "", 'upToDate', false, 'message', ""), 1, numel(targets));
+                       'present', false, 'binaryDigest', "", 'upToDate', false, 'message', "", ...
+                       'withoutModels', strings(1, 0)), 1, numel(targets));
 for t = 1:numel(targets)
     tg = targets(t);
     if tg.name == "rhs" && strlength(gjDir) == 0
@@ -315,8 +361,17 @@ for t = 1:numel(targets)
     if ~isempty(missing) && ~options.Check
         localRefuseMissing(unit, tg, absent, missing);
     end
+    if isempty(absent) && ~isempty(tg.without)
+        % 3.1.0: a reduced rhs build, REPORTED (the user chose which licences to accept; nothing is degraded:
+        % the evaluator refuses the left-out models by name)
+        message = "built without " + strjoin(tg.without, ", ") + " (source absent): the native evaluator refuses " + ...
+            strjoin(arrayfun(@localOptionOf, tg.without), " and ") + " -> place " + strjoin(tg.without, ", ") + ...
+            " in <pool>/ModelSources/<id> (NonGravForces.downloadData(""<id>"", DataPool=<pool>, AcceptLicences=""<id>""): " + ...
+            "academic licences) and run NonGravForces.buildMex('DataPool', <pool>) again to link them";
+    end
     rep = struct('target', tg.name, 'file', localBinaryFile(tg), 'sources', {allFiles}, 'sourceDigest', "", ...
-        'built', false, 'compiler', "", 'sourcesPresent', isempty(missing), 'sourceDir', tg.sourceDir, 'message', message);
+        'built', false, 'compiler', "", 'sourcesPresent', isempty(missing), 'sourceDir', tg.sourceDir, 'message', message, ...
+        'withoutModels', tg.without);
     if rep.sourcesPresent
         rep.sourceDigest = localDigest(allFiles, unit);
     end                                  % else "": nothing to digest, and "" can match no recorded digest
@@ -344,7 +399,8 @@ end
 function out = localSkipped(tg, sources, sourceDir, message)
 %LOCALSKIPPED The report of a target that is not built in this call and why (message).
 rep = struct('target', tg.name, 'file', localBinaryFile(tg), 'sources', {sources}, 'sourceDigest', "", ...
-    'built', false, 'compiler', "", 'sourcesPresent', false, 'sourceDir', sourceDir, 'message', message);
+    'built', false, 'compiler', "", 'sourcesPresent', false, 'sourceDir', sourceDir, 'message', message, ...
+    'withoutModels', tg.without);
 out = localState(rep, localDigestFile(tg));
 end
 
@@ -389,7 +445,7 @@ if ~isempty(tg.fortran)
     extra = localFortran(unit, cc, tg.name, tg.fortran, tg.fflags, objDir);
 end
 inc = cellfun(@(d) ['-I' char(d)], cellstr(tg.include), 'UniformOutput', false);
-args = [{'-silent', '-O', '-DNDEBUG'}, inc, {'-outdir', char(tg.outDir), '-output', tg.output}, csrc, extra];
+args = [{'-silent', '-O', '-DNDEBUG'}, cellstr(tg.defines), inc, {'-outdir', char(tg.outDir), '-output', tg.output}, csrc, extra];
 mex(args{:});
 for k = 1:numel(tg.data)
     % beside the binary under the name its gateway and notices use (CNES's LICENSE as LICENSE_MCM_DTM.txt)
@@ -520,6 +576,15 @@ if strlength(d) > 0 && ~isfile(fullfile(d, 'gj_native.h'))
 end
 end
 
+function o = localOptionOf(model)
+%LOCALOPTIONOF The Model option that asks the rhs target for an optional model (3.1.0).
+if model == "nrlmsis21"
+    o = "drag.density msis21";
+else
+    o = "drag.wind hwm14";
+end
+end
+
 function h = localSourceHint(name)
 %LOCALSOURCEHINT The option that relocates a target's (or model's) third-party source.
 if name == "nrlmsis21"
@@ -617,7 +682,7 @@ out = struct('target', rep.target, 'file', rep.file, 'sources', {rep.sources}, .
              'sourcesPresent', rep.sourcesPresent, 'sourceDir', rep.sourceDir, ...
              'present', present, 'binaryDigest', binaryDigest, ...
              'upToDate', present && rep.sourcesPresent && binaryDigest == rep.sourceDigest, ...
-             'message', rep.message);
+             'message', rep.message, 'withoutModels', rep.withoutModels);
 end
 
 function h = localDigest(files, unit)

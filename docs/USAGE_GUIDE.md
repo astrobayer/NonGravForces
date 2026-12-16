@@ -263,6 +263,12 @@ This is a sketch: `taiDatetime` (the run epoch, a TAI datetime), `orbRef` (a ref
 .v` covering the run), `t0`, `t1`, `r0`, `v0` are yours. The standard preset's transient walls need
 `'ThermalOrbit'`. Tutorial 12 has the complete, runnable call.
 
+The native evaluator needs only NRLMSISE-00 among the model sources (3.1.0). NRLMSIS 2.1 and HWM14 are
+academic-only; `NonGravForces.buildMex` links each only when its source is in `<pool>/ModelSources`, reports
+a build without one (`.withoutModels`), and such a build refuses `drag.density` "msis21" or `drag.wind`
+"hwm14" at `prepare()` (`NonGravForces:rhsGateway:depModelLeftOut`). Every other Model -- the standard
+preset among them -- integrates bit for bit as with the full build.
+
 ## 7. Making it fast
 
 The cost of a Model call is mostly **fixed setup per call**, not per epoch. Measured on the CI runner, standard

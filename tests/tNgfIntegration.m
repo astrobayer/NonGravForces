@@ -615,6 +615,58 @@ classdef tNgfIntegration < NgfTestCase
         end
     end
 
+    % ===================================================================== metamorphic: the core build (3.1.0)
+    methods (Test, TestTags = {'metamorphic'})
+        function DynamicsSourceCoreBuildMetamorphic(tc)
+            % 3.1.0: the evaluator built WITHOUT NRLMSIS 2.1 and HWM14 (both academic-only; a user may not hold
+            % them) evaluates the standard preset (msis00, co-rotation, transient walls, the combined scale)
+            % BITWISE as the full build does, at a table node and between nodes, from the SAME setup; and it
+            % refuses the two left-out models by name when a context is created. It is built into a folder of its
+            % own ('OutputFolder'): the gateway in use is held open by every MATLAB that loaded it, a parallel
+            % pool's workers included, so it cannot be swapped in place.
+            pool = NgfTestCase.modelPool();
+            out = string(tempname); none = string(tempname);
+            mkdir(out); mkdir(none);
+            tc.addTeardown(@() rmdir(out, 's'));
+            tc.addTeardown(@() rmdir(none, 's'));
+            core = NonGravForces.buildMex('Target', "rhs", 'DataPool', pool, 'Msis21Source', none, 'Hwm14Source', none, 'OutputFolder', out);
+            full = NonGravForces.buildMex('Check', true, 'Target', "rhs", 'DataPool', pool);
+            tc.verifyTrue(core.built && core.upToDate);
+            tc.verifyEqual(core.withoutModels, ["nrlmsis21" "hwm14"]);
+            tc.verifyEmpty(full.withoutModels, 'the pool holds both sources: the build in use is the full one');
+            % the core build links neither model's Fortran nor the HWM14 loader (which calls the HWM14 shim)
+            tc.verifyFalse(any(endsWith(lower(core.sources), [".f90" "ngfhwm14load.c"])), strjoin(core.sources, ", "));
+            tc.verifyEqual(sort(core.sources), sort(full.sources(~endsWith(lower(full.sources), [".f90" "ngfhwm14load.c"]))));
+            tc.verifyNotEqual(core.sourceDigest, full.sourceDigest, 'the variant is part of the digest: a core build is stale once the sources appear');
+            tc.verifyTrue(startsWith(core.message, "built without nrlmsis21, hwm14"), core.message);
+            tc.verifyTrue(startsWith(core.file, out), 'built into OutputFolder, not the package');
+            % the core gateway, called from its own folder (first on the path for this test only)
+            addpath(char(out), '-begin');
+            tc.addTeardown(@() rmpath(char(out)));
+            tc.addTeardown(@() clear('rhsGateway'));     % unload it before its folder is removed
+            gw = str2func('rhsGateway');
+            tc.verifyEqual(gw('models'), struct('nrlmsis21', false, 'hwm14', false));
+            src = tc.sourceFor("standard");
+            h = gw('create', src.nativeSetup());
+            tc.addTeardown(@() gw('destroy', h));
+            k = [151 181 241];
+            for t = [180 197.25]                          % a node of the 60 s table grid, and between nodes
+                tc.verifyEqual(gw('accel', h, t, tc.r(:, k), tc.v(:, k)), src.accel(t, tc.r(:, k), tc.v(:, k)), ...
+                    sprintf('core vs full build at t = %g s, bitwise', t));
+            end
+            % the left-out models are refused at create, by name; the full build serves both
+            o21 = tc.optionsFor("standard").set("drag.density", "msis21").set("drag.densityScale", "none");
+            s21 = tc.preparedFor(tc.modelFor(o21));
+            tc.verifyErrorId(@() gw('create', s21.nativeSetup()), 'NonGravForces:rhsGateway:depModelLeftOut');
+            sHwm = tc.sourceFor("hwm14");
+            tc.verifyErrorId(@() gw('create', sHwm.nativeSetup()), 'NonGravForces:rhsGateway:depModelLeftOut');
+            s21.release(); sHwm.release();
+            % nativeSetup needs a prepared native source
+            released = src.release();
+            tc.verifyErrorId(@() released.nativeSetup(), 'NonGravForces:DynamicsSource:inputNative');
+        end
+    end
+
     % ===================================================================== metamorphic
     methods (Test, TestTags = {'metamorphic'})
         function DynamicsSourceMetamorphicFlowTable(tc)
