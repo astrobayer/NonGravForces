@@ -41,7 +41,8 @@ function info = downloadData(products, options)
 %   product its licence class (open, academic, unstated, unreviewed: THIRD_PARTY_NOTICES.md), its terms
 %   and the credit a publication based on it owes (dataCatalog's columns licence, licenceText,
 %   attribution); info.licences returns the same. THE ACADEMIC-ONLY PRODUCTS (nrlmsis21: NRL's Open
-%   Source Academic Research License; dtm2020: CNES's academic, non-commercial licence) ARE REFUSED
+%   Source Academic Research License; hwm14: CC BY-NC-ND, the licence of the article it is published
+%   with; dtm2020: CNES's academic, non-commercial licence) ARE REFUSED
 %   unless AcceptLicences names them (by id, or "academic" for all of them): the terms forbid commercial
 %   use, and nobody should hold the files without having been shown that. A DryRun is never refused: it
 %   shows what would need accepting. "unstated" (no licence and no grant) and "unreviewed" (the

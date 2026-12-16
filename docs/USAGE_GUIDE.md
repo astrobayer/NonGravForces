@@ -47,8 +47,8 @@ from the sibling toolboxes:
    nothing calls it for you. You name what to fetch, by the ids `NonGravForces.dataCatalog` lists or by a set
    (`"models"`, `"standard"`, `"precise"`, `"all"`), and the period by `Days` and `Months`. Before anything moves
    it prints the plan (items, what is present, megabytes) and the licence of every selected product with the
-   credit a publication owes; `DryRun=true` stops there. NRLMSIS 2.1 and DTM2020 are licensed for academic,
-   non-commercial use only and are fetched only when `AcceptLicences` names them:
+   credit a publication owes; `DryRun=true` stops there. NRLMSIS 2.1, HWM14 and DTM2020 are licensed for
+   academic or non-commercial use only and are fetched only when `AcceptLicences` names them:
    ```matlab
    pool = getenv("DATAPOOL");
    NonGravForces.downloadData("standard", DataPool=pool, Months="2020-01", DryRun=true)   % plan and licences only

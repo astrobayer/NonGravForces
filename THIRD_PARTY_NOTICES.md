@@ -15,7 +15,8 @@ The licence of every product is recorded once, in `NonGravForces.dataCatalog` (c
 - `NonGravForces.downloadData` prints, before any transfer, the class, the terms and the credit a
   publication owes for each selected product (also with `DryRun=true`), and returns them in
   `info.licences`;
-- the two **academic-only** products, NRLMSIS 2.1 (`nrlmsis21`) and DTM2020 (`dtm2020`), are refused by
+- the three **academic-only** (non-commercial) products, NRLMSIS 2.1 (`nrlmsis21`), HWM14 (`hwm14`) and
+  DTM2020 (`dtm2020`), are refused by
   `NonGravForces.downloadData` (`NonGravForces:downloadData:inputLicence`) unless you name them in
   `AcceptLicences` (or pass `"academic"`), so nobody holds them without having been shown the terms.
   `unstated` and `unreviewed` are printed as what they are: no licence, and terms this repository has
@@ -120,13 +121,35 @@ What this repository does about it:
 Research Laboratory). Reference: Emmert et al. (2021), NRLMSIS 2.0, *Earth and
 Space Science* 8, e2020EA001321.
 
-## HWM14 — fetched, not redistributed (settled 2026-09-15)
+## HWM14 — fetched, not redistributed (reclassified 2026-12-16)
 
 The Horizontal Wind Model 14 (Drob et al. 2015, Earth and Space Science 2, 301;
 DWM07: Emmert et al. 2008, JGR 113, doi:10.1029/2008JA013541) by the Naval Research Laboratory is
-not in this repository. Its package (`README.txt`, `hwm14.f90`) carries no licence
-or redistribution statement, which this file reads the same way as NRLMSISE-00's:
-no grant, and none implied by its absence.
+not in this repository.
+
+**Licence class `academic` (non-commercial) since 2026-12-16; `unstated` before.** The package
+(`README.txt`, `hwm14.f90`, `checkhwm14.f90`) carries no licence, copyright or redistribution
+statement, and neither do NRL's download folder nor CCMC's model page
+(`ccmc.gsfc.nasa.gov/models/HWM14~2014/`, which links to NRL's folder; CCMC's general publication
+policy asks only for acknowledgement of results from its own run services). But the code is published
+as the supporting information of the article: page 1 of Drob et al. (2015),
+doi:10.1002/2014EA000089, lists "Software S1" among its supporting information and states:
+
+> This is an open access article under the terms of the Creative Commons
+> Attribution-NonCommercial-NoDerivs License, which permits use and distribution in any medium,
+> provided the original work is properly cited, the use is non-commercial and no modifications or
+> adaptations are made.
+
+The article does not say in what we read whether that licence covers its supporting information as
+well as its text; this file takes the cautious reading that it does. So: **non-commercial use only,
+no modified versions, cite Drob et al. (2015)**. `NonGravForces.downloadData` refuses `hwm14` unless
+`AcceptLicences` names it (or `"academic"`). Its credit, as `dataCatalog`'s `attribution` column
+records it: Drob, D. P., et al. (2015), An update to the Horizontal Wind Model (HWM): The quiet time
+thermosphere, Earth and Space Science 2, 301-319, doi:10.1002/2014EA000089. NonGravForces compiles
+`hwm14.f90` unchanged through its own shim (below), which this file does not read as a modification.
+A commercial user should ask NRL (the README's point of contact) before relying on HWM14; the
+standard preset does not use it, and `drag.wind` "corotation" needs nothing from it. The native
+integration path (`buildMex` target `rhs`) links it, so it falls under these terms too.
 
 You obtain seven files and place them in `<pool>/ModelSources/hwm14` (the URLs
 and the SHA-256 pins are `NonGravForces.dataCatalog`'s, row `hwm14`; until 0.22
@@ -135,7 +158,8 @@ SHA-256 was the pinned one): `hwm14.f90`, `hwm123114.bin`,
 `checkhwm14.f90`, `Check/gfortran.txt` (kept in its `Check/` folder, as downloaded) and `README.txt`
 from NRL's supplement (`map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/`);
 and `dwm07b104i.dat` and `gd2qd.dat`, which NRL's server answers with HTTP 403,
-from the `rilma/pyHWM14` repository (MIT-licensed wrapper) at commit
+from the `rilma/pyHWM14` repository (MIT-licensed wrapper; the two files are NRL's data, which the
+wrapper's licence does not relicense) at commit
 `115fd958f4d196d6eb89bf6d997b5930355ada98`. Those two are vouched for by NRL's
 own check driver, built from exactly these seven files, reproducing NRL's
 `Check/gfortran.txt` line for line (2026-09-15). No file is modified; the model is
@@ -255,7 +279,7 @@ toolbox.
 
 `NonGravForces.dataCatalog` gives every product NonGravForces reads a licence class
 and names the heading of this file that records it: `open` (reuse allowed with attribution),
-`academic` (research, academic and non-profit use only), `unstated` (no licence and no grant in
+`academic` (research, academic, non-profit or non-commercial use only), `unstated` (no licence and no grant in
 the package; nothing may be inferred from that) or `unreviewed` (the provider's terms apply and
 this repository has not reviewed them; no heading here). The class says what this file records,
 and nothing more; it is not legal advice.
