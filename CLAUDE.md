@@ -207,7 +207,7 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
   models/standard/precise/all, nothing by default; one period for every dated product; the plan and every selected
   product's licence printed before any transfer and returned; nrlmsis21 and dtm2020 (academic) refused unless
   accepted; Level-1B through `gracefoReading.downloadL1b`. `dataCatalog` columns attribution, selection, download_MB
-  and a licence line per product in setup's report. ☑ local fast tier 572/572, GATE TRUE, as predicted; CI and the release measurements pending. HANDOVER Part I 2026-12-16.
+  and a licence line per product in setup's report. ☑ local fast tier 572/572, GATE TRUE, as predicted; ☑ CI on PR #2. Release measurements on the CI runner, AFTER the tag (not in v3.0.0, as at 1.0.0): **baseline PASSED at 3.0.0** (run 49849959329, every sigma as at 1.1.0); benchmark (run 49849978096) standard 23.6 / 3.52 / 0.703 ms at K = 1 / 10 / 100, fast 8.45 / 1.37 / 0.124, compiled kernel 0.915 ms, native 0.979 ms. Audit clean, 0 warnings. HANDOVER Part I 2026-12-16.
 
 ## 5. Superseded status (2026-12-11, release 2.0.0)
 
