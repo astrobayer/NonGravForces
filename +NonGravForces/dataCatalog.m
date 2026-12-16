@@ -66,7 +66,9 @@ function [T, report] = dataCatalog(options)
 %                                recorded), selection ("none" | "day" | "month": how
 %                                NonGravForces.downloadData selects it, by its Days or Months),
 %                                download_MB (double: one download item, a model source as a whole,
-%                                otherwise one file); plus present (logical) with 'DataPool'.
+%                                otherwise one file; NOT the product's total -- groops-syn1deg's 1251
+%                                MB is one of its two files, and downloadData's plan multiplies by the
+%                                items); plus present (logical) with 'DataPool'.
 %   report  1xN    char   -      The data catalogue as setup_NonGravForces prints it: a header naming
 %                                the pool, or how to name one when 'DataPool' is ""; then per
 %                                product "[ok]" with its folder, or "[missing]" (no pool:
