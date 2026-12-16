@@ -12,7 +12,10 @@ classdef tNgfFetchCatalog < NgfTestCase
         function dataCatalogContract(tc)
             [T, report] = NonGravForces.dataCatalog();
             tc.verifyEqual(string(T.Properties.VariableNames), ["id" "group" "description" "folder" "from" ...
-                "files" "afterDownload" "licence" "licenceText" "notice" "owner" "pin" "probe" "first" "last"]);
+                "files" "afterDownload" "licence" "licenceText" "notice" "owner" "pin" "probe" "first" "last" ...
+                "attribution" "selection" "download_MB"]);
+            tc.verifyTrue(all(ismember(T.selection, ["none" "day" "month"])));
+            tc.verifyTrue(all(T.download_MB > 0));
             tc.verifyClass(report, 'char');
             tc.verifyEqual(numel(unique(T.id)), height(T), 'ids must be unique');
             tc.verifyClass(T.first, 'datetime'); tc.verifyClass(T.last, 'datetime');
@@ -126,13 +129,16 @@ classdef tNgfFetchCatalog < NgfTestCase
             k = find(T.id == "spaceweather");
             i = find(lines == "  [missing] " + T.description(k));
             tc.assertNumElements(i, 1);
-            tc.verifyEqual(lines(i + (1:4)), [ ...
+            tc.verifyEqual(lines(i + (1:5)), [ ...
                 "            from  https://celestrak.org/SpaceData/SW-All.csv"; ...
                 "            file  SW-All.csv"; ...
                 "            then  save as it is"; ...
-                "            to    " + fullfile(pool, "SpaceWeather") + filesep]);
+                "            to    " + fullfile(pool, "SpaceWeather") + filesep; ...
+                "            licence  unreviewed: " + T.licenceText(k)]);
+            % every product, present or missing, carries its licence line (3.0.0: the user is told the terms)
+            tc.verifyEqual(nnz(startsWith(lines, "            licence  ")), height(T));
             % the last line names the one unit that downloads (2026-12-01), which setup never calls
-            tc.verifyEqual(lines(end - 1), "  Or let NonGravForces.downloadData('DataPool', <absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.");
+            tc.verifyEqual(lines(end - 1), "  Or let NonGravForces.downloadData(<ids>, DataPool=<absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.");
         end
     end
 

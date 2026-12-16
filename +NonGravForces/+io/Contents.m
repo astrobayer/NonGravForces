@@ -1,5 +1,5 @@
 % IO  NonGravForces.io - L1 layer.
-% Version 2.0.1  12-Dec-2026
+% Version 3.0.0  16-Dec-2026
 %
 % GRACE-FO Level-1B readers (GPS epochs)
 %   readACC1B            - ACC1B/ACT1B/ACH1B reader over gracefoReading (3xK SRF accelerations + aux)

@@ -4,6 +4,31 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 3.0.0 (2026-12-16, MAJOR)
+
+`NonGravForces.downloadData` redesigned (owner: "It is confusing to use ... Ensure that a user is informed
+about licenses in use"). Calls of 2.x fail: the old options are unknown names.
+
+- **What to fetch is the first argument**, in `NonGravForces.dataCatalog`'s ids (`l1b`, `itsg`, `swarm`, ...)
+  or a set: `"models"` (the four model sources), `"standard"` and `"precise"` (what each preset reads),
+  `"all"`. Nothing is selected by default; 2.x fetched everything (7.6 GB) when called with the pool alone.
+- **`Days` and `Months`** replace `PoolDays`, `PoolMonths`, `SwarmMonths` and `DensityMonths`: one period
+  for every dated product ("yyyy-mm-dd", "yyyy-mm", "a..b", "all"); each product keeps the dates inside
+  its own span and the plan counts the rest. A dated product without a period, or named by id with no date
+  in its span, is refused before anything is fetched.
+- **`Overwrite`** replaces `FetchModels`, `FetchData`, `FetchKernels`, `FetchGroops` and `FetchPool`;
+  `Items` and `Models` are gone.
+- **Licences.** Before any transfer it prints the plan (items, present, megabytes) and, per product, the
+  licence class, the terms and the credit a publication owes; `info.licences` returns them. The
+  academic-only NRLMSIS 2.1 and DTM2020 are refused (`NonGravForces:downloadData:inputLicence`) unless
+  `AcceptLicences` names them (or `"academic"`). `DryRun=true` shows the plan and fetches nothing.
+- **Level-1B through its owner**: `gracefoReading.downloadL1b` (set noLRI); `Transport` is passed on to it.
+- `NonGravForces.dataCatalog` gains the columns `attribution`, `selection` ("none", "day", "month") and
+  `download_MB`; setup's data report prints a licence line under every product.
+- New error identifiers: `inputProducts`, `inputSpanMissing`, `inputAcceptLicences`, `inputLicence`,
+  `inputTransport`. The hints of `io.importCERES`, `io.importGroopsGrid` and `buildMex` name the new call
+  (those of importCERES and importGroopsGrid lacked the required `DataPool` and could not have worked).
+
 ## 2.0.1 (2026-12-12, PATCH)
 
 The file layout every astrobayer toolbox shares (ci-admin `docs/REPO_LAYOUT.md`). No function, option

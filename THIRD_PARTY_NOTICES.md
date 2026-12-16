@@ -6,6 +6,21 @@ user obtains from its provider (by hand, or with `NonGravForces.downloadData`, w
 the user calls; setup downloads nothing since 1.0.0), and
 this file records what that source is and what is known about the terms it carries.
 
+## How you are told (since 3.0.0)
+
+The licence of every product is recorded once, in `NonGravForces.dataCatalog` (columns `licence`,
+`licenceText`, `attribution`), and shown wherever you meet the product:
+
+- `setup_NonGravForces` prints a `licence` line under every product of its data report;
+- `NonGravForces.downloadData` prints, before any transfer, the class, the terms and the credit a
+  publication owes for each selected product (also with `DryRun=true`), and returns them in
+  `info.licences`;
+- the two **academic-only** products, NRLMSIS 2.1 (`nrlmsis21`) and DTM2020 (`dtm2020`), are refused by
+  `NonGravForces.downloadData` (`NonGravForces:downloadData:inputLicence`) unless you name them in
+  `AcceptLicences` (or pass `"academic"`), so nobody holds them without having been shown the terms.
+  `unstated` and `unreviewed` are printed as what they are: no licence, and terms this repository has
+  not read. None of this is legal advice.
+
 ## NRLMSISE-00 — fetched, not redistributed (settled 2026-09-09)
 
 This repository does **not** contain the NRLMSISE-00 C source, and the reason is
@@ -207,7 +222,8 @@ needs (GNV1B, SCA1B, MAG1B) and discards the rest. Since 2026-09-15 every fetche
 file must also pass a check of its first lines before it replaces anything.
 
 Since 1.0.0 the setup touches the network nowhere (`'FetchData'` was refused until 2.0.0 and
-is an unknown option since); `NonGravForces.downloadData('DataPool', <pool>)` takes those options.
+is an unknown option since); since 3.0.0 the Level-1B days are fetched by their owner,
+`gracefoReading.downloadL1b`, through `NonGravForces.downloadData("l1b", DataPool=<pool>, Days=..., Months=...)`.
 
 ### ESA Swarm thermosphere densities (2026-10-27)
 

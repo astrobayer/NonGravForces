@@ -1,7 +1,7 @@
 # Bring the runner's data pool to the layout of docs/DATA_POOL.md (the data pool as downloaded,
 # 2026-12-01; HANDOVER O-72). NonGravForces.downloadData writes every file exactly as the server
 # serves it, so this is the same as downloading by hand:
-#   ModelSources/nrlmsis21   nrlmsis2.1.tar.gz (FetchModels "force": the unpacked copy is not read)
+#   ModelSources/nrlmsis21   nrlmsis2.1.tar.gz (Overwrite: the unpacked copy is not read)
 #   ModelSources/hwm14       with Check/gfortran.txt
 #   ModelSources/dtm2020     src/libswamif/, data/ and CNES's LICENSE
 #   GRACEFO/L1B/RL04/2020/   the Level-1B day archives of 2020-01 (tools, tutorial 14, drag-month)
@@ -48,19 +48,17 @@ jobs:
         assert(strlength(pool) > 0, 'poolSync:noPool', 'DATAPOOL is not set on this runner');
         cd NonGravForces
         addpath(pwd);
-        want = ["nrlmsis21" "hwm14" "dtm2020" "pool-l1b"];
-        info = NonGravForces.downloadData('DataPool', pool, 'Items', want, ...
-            'FetchModels', "force", 'PoolMonths', "2020-01");
-        % sources and items carry different fields: keep id, name and action of each
-        s = info.sources(:); d = info.items(:);
-        id = [string({s.id}), string({d.id})];
-        name = [string({s.name}), string({d.name})];
-        act = [string({s.action}), string({d.action})];
-        keep = ismember(id, want);                        % only what was asked for
-        name = name(keep); act = act(keep);
+        want = ["nrlmsis21" "hwm14" "dtm2020" "l1b"];
+        % the model sources again as served (Overwrite), the Level-1B month kept when present;
+        % nrlmsis21 and dtm2020 are academic-only: the owner accepts their terms for the runner (3.0.0)
+        info = NonGravForces.downloadData(["nrlmsis21" "hwm14" "dtm2020"], DataPool=pool, ...
+            Overwrite=true, AcceptLicences="academic");
+        info(2) = NonGravForces.downloadData("l1b", DataPool=pool, Months="2020-01");
+        r = [info.records];
+        name = [r.name]; act = [r.action];
         assert(~isempty(act), 'poolSync:nothing', 'downloadData returned no record of %s', ...
             strjoin(want, ", "));
-        bad = ~(startsWith(act, "present") | startsWith(act, "fetched"));
+        bad = ~ismember(act, ["present" "fetched"]);
         for k = find(bad)
             fprintf(2, 'NOT DONE: %s  %s\n', name(k), act(k));
         end

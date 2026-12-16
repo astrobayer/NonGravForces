@@ -167,9 +167,13 @@ It calls `setup_<reponame>('Save', false)`, restores the path it found, and with
 ## 6. This toolbox's products
 
 `setup_NonGravForces` downloads nothing. The one NonGravForces unit that downloads is
-`NonGravForces.downloadData('DataPool', <folder>)`: you call it yourself, it fetches the products below
-into these folders of the folder you give (EOP and `de440s.bsp` through `referenceSystem.downloadData`,
-their owner's), and nothing in the toolbox calls it. `setup_NonGravForces('DataPool', <folder>)` prints
+`NonGravForces.downloadData(<ids>, DataPool=<folder>)`: you call it yourself with the ids of the table
+below (or a set: `"models"`, `"standard"`, `"precise"`, `"all"`) and, for the dated products, `Days` and
+`Months`; it fetches into these folders of the folder you give (EOP and `de440s.bsp` through
+`referenceSystem.downloadData`, the Level-1B days through `gracefoReading.downloadL1b`, their owners'), and
+nothing in the toolbox calls it. Before any transfer it prints the plan and the licence of every selected
+product; the `academic` ones are fetched only when `AcceptLicences` names them. The report of setup shows
+each product's licence too. `setup_NonGravForces('DataPool', <folder>)` prints
 the table below with `[ok]` or `[missing]` per product (without `'DataPool'`: every product, with
 `<pool>`), and for each missing one where to download it, which files, and the folder below the pool
 where they go, as they are, for example:
@@ -276,3 +280,15 @@ entry point requires them.
 | the tools' 'Pool' defaulted to the resolved pool | 'Pool' required |
 | a relative file name was read from the current folder | refused, unless a bare name on the MATLAB path |
 | the deprecated names of 1.1.0 warned | removed (CHANGELOG 2.0.0 lists them) |
+
+### 6.2 What changed in 3.0.0
+
+| Before 3.0.0 | Since 3.0.0 |
+|---|---|
+| a call with the pool alone, `downloadData('DataPool', p)`, fetched every product (7.6 GB) | nothing is selected by default: `downloadData(<ids or set>, DataPool=p)` |
+| the options `'Items'` (ids, with `pool-l1b`, `pool-itsg`, ...) and `'Models'` | the first argument, in `dataCatalog`'s ids (`l1b`, `itsg`, ...) or the sets `models`, `standard`, `precise`, `all` |
+| the options `'PoolDays'`, `'PoolMonths'`, `'SwarmMonths'`, `'DensityMonths'` | `Days` and `Months`, one period for every dated product |
+| the options `'FetchModels'`, `'FetchData'`, `'FetchKernels'`, `'FetchGroops'`, `'FetchPool'` | `Overwrite` (a present file is kept unless it is true) |
+| licences in THIRD_PARTY_NOTICES.md only | printed in the plan and in setup's report; `info.licences`; academic ones need `AcceptLicences` |
+| Level-1B fetched by downloadData itself | through `gracefoReading.downloadL1b` (set noLRI), its owner |
+| — | `DryRun`; `info.plan` with the megabytes to fetch; `dataCatalog` columns `attribution`, `selection`, `download_MB` |

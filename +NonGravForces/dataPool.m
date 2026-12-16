@@ -10,7 +10,7 @@ function pool = dataPool(explicit, options)
 %   'DataPool' (an absolute folder) - NonGravForces.downloadData, NonGravForces.buildMex,
 %   NonGravForces.dataCatalog, setup_NonGravForces - and the tools take 'Pool'. Who keeps one pool
 %   per machine in the environment variable DATAPOOL passes NonGravForces.dataPool() there:
-%       NonGravForces.downloadData('DataPool', NonGravForces.dataPool(), 'Items', "nrlmsise00")
+%       NonGravForces.downloadData("nrlmsise00", DataPool=NonGravForces.dataPool())
 %
 %   THE ROOT IS RESOLVED IN ONE ORDER:
 %     1. explicit, when it is not empty;

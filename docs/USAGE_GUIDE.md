@@ -44,12 +44,17 @@ from the sibling toolboxes:
 2. **Set the data pool.** Set the environment variable `DATAPOOL` to the folder that holds the data. Data never
    goes into the toolbox (`docs/DATA_POOL.md`).
 3. **Fetch what you need, once.** `NonGravForces.downloadData` is the only function that uses the network, and
-   nothing calls it for you. With no arguments it fetches everything (about 7.6 GB, and it prints the size
-   first). Usually you want less:
+   nothing calls it for you. You name what to fetch, by the ids `NonGravForces.dataCatalog` lists or by a set
+   (`"models"`, `"standard"`, `"precise"`, `"all"`), and the period by `Days` and `Months`. Before anything moves
+   it prints the plan (items, what is present, megabytes) and the licence of every selected product with the
+   credit a publication owes; `DryRun=true` stops there. NRLMSIS 2.1 and DTM2020 are licensed for academic,
+   non-commercial use only and are fetched only when `AcceptLicences` names them:
    ```matlab
-   NonGravForces.downloadData('Items', "nrlmsise00")                          % the standard preset's density model
-   NonGravForces.downloadData('Items', "swarm", 'SwarmMonths', "2020-01")     % the observed density scale
-   NonGravForces.downloadData('PoolMonths', "2020-01")                        % a month of GRACE-C/D Level-1B
+   pool = getenv("DATAPOOL");
+   NonGravForces.downloadData("standard", DataPool=pool, Months="2020-01", DryRun=true)   % plan and licences only
+   NonGravForces.downloadData("standard", DataPool=pool, Months="2020-01")   % density model, EOP, space weather, Swarm
+   NonGravForces.downloadData("l1b", DataPool=pool, Months="2020-01")        % a month of GRACE-C/D Level-1B
+   NonGravForces.downloadData("nrlmsis21", DataPool=pool, AcceptLicences="nrlmsis21")     % after reading its terms
    ```
    Running `NonGravForces.dataCatalog('DataPool', getenv("DATAPOOL"))` lists every product and whether it is
    present.

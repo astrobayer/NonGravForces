@@ -27,8 +27,8 @@ function [cer, aux] = importCERES(files, options)
 %   UTC datetimes, the files' own time axis; io.importGroopsGrid's 'TimeRange'
 %   is a pair of MJD numbers on the GPS scale, the GROOPS files' axis.
 %
-%   The files: NonGravForces.downloadData('Items', "ceres") puts them into
-%   <DATAPOOL>/CERES/EBAF (NonGravForces.dataCatalog row ceres names the URL);
+%   The files: NonGravForces.downloadData("ceres", DataPool=<pool>) puts them into
+%   <pool>/CERES/EBAF (NonGravForces.dataCatalog row ceres names the URL);
 %   or fetch them anonymously from ESGF (obs4MIPs, source_id CERES-EBAF-4-2-1)
 %   and check each against the SHA-256 ESGF publishes. SYN1deg-3Hour is not
 %   read (HANDOVER O-3).
@@ -104,7 +104,7 @@ end
 files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
 missing = files(~isfile(files));
 if ~isempty(missing)
-    NonGravForces.fail(unit, "dataMissing", "not found: %s -> download them with NonGravForces.downloadData('Items', ""ceres"") or fetch the obs4MIPs CERES-EBAF files from ESGF", strjoin(missing, ", "));
+    NonGravForces.fail(unit, "dataMissing", "not found: %s -> download them with NonGravForces.downloadData(""ceres"", DataPool=<pool>) or fetch the obs4MIPs CERES-EBAF files from ESGF", strjoin(missing, ", "));
 end
 vid = strings(1, 3);
 for k = 1:3

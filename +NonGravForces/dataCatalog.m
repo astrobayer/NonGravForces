@@ -48,7 +48,8 @@ function [T, report] = dataCatalog(options)
 % OUTPUT ARGUMENTS
 %   Name    Size   Type   Units  Description
 %   ----    ----   ----   -----  -----------
-%   T       Px15   table  -      One row per product, columns (all string except first/last):
+%   T       Px18   table  -      One row per product, columns (all string except first, last and
+%                                download_MB):
 %                                id, group, description, folder (below the pool, "/"-separated,
 %                                ending in "/"), from (URL, URL pattern, or "see <owner>,
 %                                docs/DATA_POOL.md section 6"), files (", "-separated names or
@@ -59,16 +60,23 @@ function [T, report] = dataCatalog(options)
 %                                unreviewed), owner (the toolbox that documents the product), pin
 %                                (git commit or SHA-256 of the files, "" when none), probe
 %                                (";"-separated paths below the pool), first, last (datetime: the
-%                                span the provider publishes, NaT for an undated or ongoing end);
-%                                plus present (logical) with 'DataPool'.
+%                                span the provider publishes, NaT for an undated or ongoing end),
+%                                attribution (the credit a publication based on the product owes, as
+%                                THIRD_PARTY_NOTICES.md or the data README records it; "" when none is
+%                                recorded), selection ("none" | "day" | "month": how
+%                                NonGravForces.downloadData selects it, by its Days or Months),
+%                                download_MB (double: one download item, a model source as a whole,
+%                                otherwise one file); plus present (logical) with 'DataPool'.
 %   report  1xN    char   -      The data catalogue as setup_NonGravForces prints it: a header naming
 %                                the pool, or how to name one when 'DataPool' is ""; then per
 %                                product "[ok]" with its folder, or "[missing]" (no pool:
-%                                "[no pool]") followed by from / file / then / to lines; when anything
-%                                is not [ok], a last line naming NonGravForces.downloadData.
+%                                "[no pool]") followed by from / file / then / to lines; for every
+%                                product a licence line (class and terms); when anything is not
+%                                [ok], a last line naming NonGravForces.downloadData.
 %
 % ACCURACY
-%   Not applicable: a catalogue. The spans (first, last) are measured: the TOLEOS spans from the
+%   Not applicable: a catalogue. download_MB is good to a factor of two (estimates marked in the
+%   code). The spans (first, last) are measured: the TOLEOS spans from the
 %   HAPI headers of the committed excerpts (fetch-data run 40632322798, 2026-10-28), Swarm's first
 %   month from its HAPI header, TU Graz's from their server listing (2026-11-06).
 %
@@ -115,7 +123,7 @@ txt = string(txt);
 for k = 1:height(T)
     folder = fullfile(base, replace(T.folder(k), "/", filesep));
     if strlength(pool) > 0 && T.present(k)
-        txt = txt + sprintf('  %-9s %s   %s\n', '[ok]', T.description(k), folder);
+        txt = txt + sprintf('  %-9s %s   %s\n', '[ok]', T.description(k), folder) + localLicenceLine(T(k, :));
         continue
     end
     if strlength(pool) > 0, mark = "[missing]"; else, mark = "[no pool]"; end
@@ -123,12 +131,17 @@ for k = 1:height(T)
         sprintf('            from  %s\n', T.from(k)) + ...
         sprintf('            file  %s\n', T.files(k)) + ...
         sprintf('            then  %s\n', T.afterDownload(k)) + ...
-        sprintf('            to    %s\n', folder);
+        sprintf('            to    %s\n', folder) + localLicenceLine(T(k, :));
 end
 if strlength(pool) == 0 || ~all(T.present)
-    txt = txt + sprintf('  Or let NonGravForces.downloadData(''DataPool'', <absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.\n');
+    txt = txt + sprintf('  Or let NonGravForces.downloadData(<ids>, DataPool=<absolute folder>) fetch them (help NonGravForces.downloadData); setup never downloads.\n');
 end
 txt = char(txt);
+end
+
+function s = localLicenceLine(row)
+%LOCALLICENCELINE The licence class and terms of one product, as every report row carries them (3.0.0).
+s = string(sprintf('            licence  %s: %s\n', row.licence, row.licenceText));
 end
 
 function T = localRows()
@@ -266,6 +279,40 @@ T = cell2table(r, 'VariableNames', names);
 for v = names(1:end-2)
     T.(v) = string(T.(v));
 end
+% THE DOWNLOAD COLUMNS (3.0.0): the credit a publication owes (the words THIRD_PARTY_NOTICES.md or the
+% data README records; "" where nothing is recorded), how NonGravForces.downloadData selects the product
+% ("none": undated; "day" or "month": by Days and Months), and the size of one download item in MB (a
+% model source as a whole, otherwise one file; measured 2026-11-06 except where marked an estimate).
+% id                 attribution                                                                     selection  download_MB
+a = { ...
+"nrlmsise00",        "",                                                                             "none",    0.3;
+"nrlmsis21",         "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
+                     "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt.", ...
+                                                                                                     "none",    0.3;
+"hwm14",             "",                                                                             "none",    0.3;
+"dtm2020",           "Name CNES's DTM in any publication of results based on it: Bruinsma and Boniface (2021), The operational and " + ...
+                     "research DTM-2020 thermosphere models, J. Space Weather Space Clim. 11, 47.", "none",    1;      % estimate
+"eop",               "",                                                                             "none",    3.8;
+"de440",             "",                                                                             "none",    32.7;
+"spaceweather",      "",                                                                             "none",    2.9;
+"dst",               "",                                                                             "month",   0.03;   % estimate
+"f30",               "",                                                                             "none",    1;      % estimate
+"igrf",              "",                                                                             "none",    0.04;
+"ceres",             "NASA Langley Research Center, CERES EBAF-TOA Edition 4.2.1, doi:10.5067/TERRA-AQUA-NOAA20/CERES/EBAF_L3B004.2.1 " + ...
+                     "(CC BY 4.0); Loeb et al. (2018), J. Climate 31, 895-918.",                     "none",    21.7;
+"groops-syn1deg",    "",                                                                             "none",    1250.9;
+"groops-grid",       "",                                                                             "none",    1.1;
+"itsg",              "",                                                                             "day",     0.48;
+"swarm",             "Data provided by the European Space Agency (ESA), Swarm mission.",              "month",   13.3;
+"toleos-champ",      "ESA TOLEOS version 02 thermosphere densities, TU Delft (CC BY 4.0): credit ESA (TOLEOS) and TU Delft.", "month", 39.9;
+"toleos-grace",      "ESA TOLEOS version 02 thermosphere densities, TU Delft (CC BY 4.0): credit ESA (TOLEOS) and TU Delft.", "month", 39.9;
+"toleos-gracefo",    "ESA TOLEOS version 02 thermosphere densities, TU Delft (CC BY 4.0): credit ESA (TOLEOS) and TU Delft.", "month", 39.9;
+"l1b",               "",                                                                             "day",     150};
+[found, at] = ismember(T.id, string(a(:, 1)));
+assert(all(found) && size(a, 1) == height(T), 'every catalogue row has one download row');
+T.attribution = string(a(at, 2));
+T.selection = string(a(at, 3));
+T.download_MB = cell2mat(a(at, 4));
 end
 
 function tf = localPresent(pool, probe)
