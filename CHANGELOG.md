@@ -29,6 +29,10 @@ about licenses in use"). Calls of 2.x fail: the old options are unknown names.
   `inputTransport`. The hints of `io.importCERES`, `io.importGroopsGrid` and `buildMex` name the new call
   (those of importCERES and importGroopsGrid lacked the required `DataPool` and could not have worked).
 
+Release measurements on the CI runner, made after the tag and therefore not in v3.0.0: the regression
+baseline PASSED at 3.0.0 (every sigma as at 1.1.0); benchmark standard 23.6 / 3.52 / 0.703 ms per epoch at
+K = 1 / 10 / 100, fast 8.45 / 1.37 / 0.124 (`tools/benchmark_reference.csv`).
+
 ## 2.0.1 (2026-12-12, PATCH)
 
 The file layout every astrobayer toolbox shares (ci-admin `docs/REPO_LAYOUT.md`). No function, option

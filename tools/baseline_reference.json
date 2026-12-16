@@ -1,8 +1,8 @@
 {
   "meta": {
-    "toolbox": "1.1.0",
+    "toolbox": "3.0.0",
     "generated": "2026-11-04 01:11 UTC",
-    "verified": "2026-12-05 19:32 UTC",
+    "verified": "2026-12-16 17:58 UTC",
     "matlab": "26.1.0.3346908 (R2026a) Update 5",
     "month": "2020-01",
     "preset": "standard",
