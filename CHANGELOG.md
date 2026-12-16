@@ -16,6 +16,11 @@ measurements, run ids); this file says what changed for a user. Versions follow 
   `'OutputFolder'` (one named target into a folder of the caller's; `buildMex:inputOutputFolder` with
   "all"). `app.DynamicsSource` gains the hidden `nativeSetup()` for tests of such a variant.
 
+Release measurements on the CI runner, committed to the release branch before the merge and therefore in
+v3.1.0: the regression baseline PASSED at 3.1.0 (every sigma as at 3.0.0); benchmark standard 18.8 / 4.18 /
+0.708 ms per epoch at K = 1 / 10 / 100, fast 8.68 / 1.38 / 0.122, native 0.981 ms
+(`tools/benchmark_reference.csv`).
+
 ## 3.0.1 (2026-12-16, PATCH)
 
 - HWM14 (`hwm14`) reclassified from `unstated` to `academic` (non-commercial). Its code is published as

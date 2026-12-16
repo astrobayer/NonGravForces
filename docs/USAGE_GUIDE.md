@@ -272,13 +272,13 @@ preset among them -- integrates bit for bit as with the full build.
 ## 7. Making it fast
 
 The cost of a Model call is mostly **fixed setup per call**, not per epoch. Measured on the CI runner, standard
-preset (`tools/benchmark_reference.csv`, toolbox 3.0.1):
+preset (`tools/benchmark_reference.csv`, toolbox 3.1.0):
 
 | Epochs per call (K) | Model.accel, standard | Model.accel, fast |
 |---|---|---|
-| 1 | 20.6 ms per epoch | 8.54 ms per epoch |
-| 10 | 3.56 ms per epoch | 1.37 ms per epoch |
-| 100 | 0.69 ms per epoch | 0.12 ms per epoch |
+| 1 | 18.8 ms per epoch | 8.68 ms per epoch |
+| 10 | 4.18 ms per epoch | 1.38 ms per epoch |
+| 100 | 0.71 ms per epoch | 0.12 ms per epoch |
 
 Rules that follow:
 
@@ -299,7 +299,7 @@ Rules that follow:
    [ep, r, v] = NonGravForces.io.readGNV1B(files, 'Eop', eop, 'CacheDir', fullfile(getenv("DATAPOOL"), "cache"));
    ```
 7. **For integration use the native path** of `app.DynamicsSource`: one right-hand-side evaluation costs
-   about 0.97 ms per epoch, against tens of milliseconds for a one-epoch Model call.
+   about 0.98 ms per epoch, against tens of milliseconds for a one-epoch Model call.
 8. **Keep the default flow-shadow table** (`geom.flowShadow = "table"` in standard). It is about 100x cheaper
    per epoch than the exact integration, and changes drag by at most about 7e-13 m/s².
 9. **`fast` for plumbing.** Debug a pipeline on the fast preset, then switch to standard for numbers that

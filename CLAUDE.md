@@ -207,7 +207,10 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
   `NGF_RHS_NO_HWM14` (report `.withoutModels`), and `create` refuses the left-out model (`rhsGateway:depModelLeftOut`).
   The standard preset integrates natively with no academic licence, bitwise as the full build
   (`tNgfIntegration/DynamicsSourceCoreBuildMetamorphic`, built into a temp folder through `buildMex 'OutputFolder'`).
-  ☑ local fast tier 573/573, GATE TRUE, as predicted. HANDOVER Part I 2026-12-16.
+  ☑ local fast tier 573/573, GATE TRUE, as predicted; ☑ CI on PR #7 (run 49899923511). Release measurements on the CI
+  runner, committed BEFORE the merge (in v3.1.0): **baseline PASSED at 3.1.0** (run 49899909035, every sigma as at 3.0.0);
+  benchmark (run 49899914839) standard 18.8 / 4.18 / 0.708 ms at K = 1 / 10 / 100, fast 8.68 / 1.38 / 0.122, compiled kernel
+  0.885 ms, native 0.981 ms. HANDOVER Part I 2026-12-16.
 
 ## 5. Superseded status (2026-12-16, release 3.0.1)
 
