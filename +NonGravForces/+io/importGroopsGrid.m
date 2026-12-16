@@ -42,9 +42,9 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   'Period' (UTC datetimes): each follows its files' own time axis. For the
 %   monthly climatologies the 18 s between GPS and UTC is immaterial.
 %
-%   THE FILES are not in the repository: NonGravForces.downloadData('Items',
-%   "groops-grid") fetches the two 2.5 degree grids (1.1 MB) and
-%   'Items', "groops-syn1deg" the two SYN1deg climatologies (1.25 GB each) into
+%   THE FILES are not in the repository: NonGravForces.downloadData(
+%   "groops-grid", DataPool=<pool>) fetches the two 2.5 degree grids (1.1 MB) and
+%   "groops-syn1deg" the two SYN1deg climatologies (1.25 GB each) into
 %   <DATAPOOL>/EarthRadiationPressure.
 %
 % INPUT ARGUMENTS
@@ -124,7 +124,7 @@ function [grid, aux] = importGroopsGrid(file, options)
 %   the CERES products behind them are NASA LaRC's. HANDOVER.md Part G LP-E, WP-E1.
 %
 % EXAMPLE
-%   % Needs the 2.5 degree grids in the pool: NonGravForces.downloadData('Items', "groops-grid") (1.1 MB).
+%   % Needs the 2.5 degree grids in the pool: NonGravForces.downloadData("groops-grid", DataPool=p) (1.1 MB).
 %   f = fullfile(NonGravForces.dataPool(), 'EarthRadiationPressure', 'earth_ceres_reflectivity_grid2.5.dat');
 %   g = NonGravForces.io.importGroopsGrid(f);   % a griddedData: one column per calendar month
 %   size(g.values), g.latitude                  % [72 144 12], "geocentric"
@@ -140,7 +140,7 @@ end
 unit = "importGroopsGrid";
 file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path
 if ~isfile(file)
-    NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure with NonGravForces.downloadData('Items', ""groops-grid"") (the 2.5 degree grids) or 'Items', ""groops-syn1deg"" (the SYN1deg climatologies)", file);
+    NonGravForces.fail(unit, "inputFile", "%s does not exist -> download it into <pool>/EarthRadiationPressure with NonGravForces.downloadData(""groops-grid"", DataPool=<pool>) (the 2.5 degree grids) or NonGravForces.downloadData(""groops-syn1deg"", DataPool=<pool>) (the SYN1deg climatologies)", file);
 end
 tr = options.TimeRange;
 if ~isempty(tr) && ~(isequal(size(tr), [1 2]) && all(isfinite(tr)) && tr(2) >= tr(1))

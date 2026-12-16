@@ -1,207 +1,201 @@
-function info = downloadData(options)
-%DOWNLOADDATA Download the products NonGravForces reads into the data pool: model sources, reference data, observations.
+function info = downloadData(products, options)
+%DOWNLOADDATA Download the products NonGravForces reads into the data pool, after stating their size and licences.
 %
-%   info = NonGravForces.downloadData('DataPool', "E:\DATAPOOL")
-%   info = NonGravForces.downloadData('DataPool', p, 'Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
-%   info = NonGravForces.downloadData('DataPool', p, 'Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
-%       'FetchGroops', "never", 'FetchPool', "never")
+%   info = NonGravForces.downloadData(products, DataPool=folder)
+%   info = NonGravForces.downloadData(products, DataPool=folder, Days=d, Months=m)
+%   info = NonGravForces.downloadData(products, DataPool=folder, DryRun=true)
+%   info = NonGravForces.downloadData(products, DataPool=folder, AcceptLicences=ids)
 %
-%   THE ONE FUNCTION OF NonGravForces THAT USES THE NETWORK, and it is called by NOTHING in the
-%   toolbox: not setup_NonGravForces (which prints what is missing, NonGravForces.dataCatalog), not
-%   runTest_NonGravForces, not a test (every test injects a Downloader). The user decides when bytes move, as with
-%   referenceSystem.downloadData, whose shape this function follows. It does not build: after model
-%   sources arrive, run NonGravForces.buildMex('DataPool', <pool>) (or setup_NonGravForces('DataPool',
-%   <pool>), which builds). Changed 2026-12-01: these options were the setup's until 0.22 (FetchModels was
-%   FetchMsis, an alias removed in 2.0.0).
+%   THE ONE FUNCTION OF NonGravForces THAT USES THE NETWORK, and it is called by NOTHING in the toolbox:
+%   not setup_NonGravForces (which prints what is missing, NonGravForces.dataCatalog), not
+%   runTest_NonGravForces, not a test (every test injects a Downloader). The user decides when bytes
+%   move. It does not build: after model sources arrive, run NonGravForces.buildMex('DataPool', folder)
+%   (or setup_NonGravForces('DataPool', folder), which builds). Its shape is referenceSystem.downloadData's:
+%   what to fetch first, the pool by name.
 %
-%   WITH 'DataPool' ALONE it downloads every product at the default extent: the four model sources, the
-%   reference data (SW-All, IGRF-14, the GRACE-FO Level-1B day 2020-01-01 of GRACE-C, CERES EBAF, the
-%   GROOPS grids, finals2000A and de440s.bsp through referenceSystem), the observations of the
-%   reference days 2008-01-01 and 2020-01-01..03 (Dst, F30, TU Graz's products, Swarm and TOLEOS
-%   densities), and the month 2020-01 (GRACE-C/D Level-1B, every day). That is about 7.6 GB on a
-%   first run; THE SIZE IS PRINTED BEFORE THE FIRST TRANSFER (an upper bound: files already in the
-%   pool are not fetched again).
+%   WHAT TO FETCH is the first argument, in the ids setup prints (NonGravForces.dataCatalog's column
+%   id), or a named set, or both (united, in the catalogue's order):
+%     "models"    the four model sources: nrlmsise00 nrlmsis21 hwm14 dtm2020
+%     "standard"  what the standard preset reads: nrlmsise00 eop spaceweather f30 swarm
+%     "precise"   what the precise preset reads: nrlmsis21 eop spaceweather ceres de440
+%     "all"       every product of the catalogue (with the GROOPS SYN1deg grids, 2.5 GB)
+%   Nothing is selected by default: a call without products is refused and lists the choices.
 %
-%   EVERYTHING GOES TO THE POOL (docs/DATA_POOL.md; owner 2026-11-08 and 2026-11-30): the data into
-%   the product folders of NonGravForces.dataCatalog, the model sources into <pool>/ModelSources/<id>,
-%   where NonGravForces.buildMex('DataPool', <pool>) finds them. WITHOUT 'DataPool' THE CALL REFUSES
-%   before any transfer (2.0.0: no lookup of DATAPOOL or a preference); nothing is ever written into
-%   the toolbox.
+%   WHEN, for the dated products (the catalogue's column selection: "day" for itsg and l1b, "month" for
+%   dst, swarm and the three TOLEOS datasets), is Days and Months. THE SELECTED PERIOD IS THEIR UNION:
+%   a product selected by day takes every day of Days and every day of the months of Months, a product
+%   selected by month every month of Months and every month a day of Days falls in. No product brings
+%   another along. Each product keeps only the dates inside its own published span (dataCatalog's first
+%   and last; an ongoing product ends with the last complete month; TU Graz's ITSG products have no day
+%   from 2017-06-30 to 2018-05-31) and the plan counts the rest in its column outside. A dated product
+%   selected and neither Days nor Months given is refused before anything is fetched; so is a product
+%   named BY ITS ID that keeps no date (one reached through a set is reported, not refused).
+%   Undated products ignore Days and Months, except that space weather (spaceweather) and Earth
+%   orientation (eop) present in the pool are fetched again when they end before the last selected day.
+%     element of Days                              element of Months
+%     "yyyy-mm-dd"                                 "yyyy-mm"
+%     "yyyy-mm-dd..yyyy-mm-dd"                     "yyyy-mm..yyyy-mm"        (inclusive)
+%     "all"                                        "all"                     (each product's whole span)
 %
-%   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). finals2000A.all and de440s.bsp are
-%   referenceSystem's products: they are fetched by referenceSystem.downloadData into <pool>/EOP and
-%   <pool>/SPICE, never by a second download here, and the kernel is then checked against the pin
-%   this toolbox tested with. GRACE-FO Level-1B is gracefoReading's product; the day archives are
-%   fetched here, from GFZ's ISDC, into the product's own folder <pool>/GRACEFO/L1B/RL04/<yyyy>/, as
-%   the server serves them (gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz; gracefoReading.poolFiles
-%   opens them). DATA_POOL.md section 4 also names gracefoReading.downloadL1b, which writes the same
-%   archives into the same folder; this unit does not call it.
+%   LICENCES. Before anything moves, the plan is printed, with a licence block naming for every selected
+%   product its licence class (open, academic, unstated, unreviewed: THIRD_PARTY_NOTICES.md), its terms
+%   and the credit a publication based on it owes (dataCatalog's columns licence, licenceText,
+%   attribution); info.licences returns the same. THE ACADEMIC-ONLY PRODUCTS (nrlmsis21: NRL's Open
+%   Source Academic Research License; dtm2020: CNES's academic, non-commercial licence) ARE REFUSED
+%   unless AcceptLicences names them (by id, or "academic" for all of them): the terms forbid commercial
+%   use, and nobody should hold the files without having been shown that. A DryRun is never refused: it
+%   shows what would need accepting. "unstated" (no licence and no grant) and "unreviewed" (the
+%   provider's terms apply, unread here) are printed as such: silence is not a permission.
 %
-%   EVERY FILE IS WRITTEN EXACTLY AS A DOWNLOAD BY HAND GIVES IT (docs/DATA_POOL.md section 2, revision
-%   of 2026-12-01): under its upstream name, in the folder of NonGravForces.dataCatalog, with the
-%   server's sub-folders where the catalogue lists them (HWM14's Check/gfortran.txt; DTM2020's
-%   src/libswamif/, data/ and LICENSE); nothing is unpacked or renamed. NRL's nrlmsis2.1.tar.gz stays a
-%   tarball; NonGravForces.buildMex extracts it into the pool's cache.
+%   EVERYTHING GOES TO THE POOL (docs/DATA_POOL.md): into the product folders of NonGravForces.dataCatalog,
+%   the model sources into <pool>/ModelSources/<id>, where NonGravForces.buildMex finds them; every file
+%   exactly as a download by hand gives it, under its upstream name, nothing unpacked or renamed (NRL's
+%   nrlmsis2.1.tar.gz stays a tarball; buildMex extracts it into the pool's cache). WITHOUT 'DataPool'
+%   THE CALL REFUSES before any transfer; nothing is ever written into the toolbox.
+%
+%   ONE OWNER PER PRODUCT (DATA_POOL.md section 4). finals2000A.all and de440s.bsp are referenceSystem's:
+%   fetched by referenceSystem.downloadData, and the kernel is then checked against the pin this toolbox
+%   tested with. The GRACE-FO Level-1B days are gracefoReading's: fetched by gracefoReading.downloadL1b
+%   (set "noLRI", one archive per day, as the server serves it). Everything else is this toolbox's.
 %
 %   PRESENCE IS DECIDED BY THE EXACT FILE, AND A DOWNLOAD BY ITS CONTENT. Every transfer lands in a
 %   temporary file and replaces nothing until it passes its check: a SHA-256 pin (model sources, CERES,
-%   de440s), the product's first lines (SW-All, IGRF, Dst, F30, ITSG, Swarm, TOLEOS, Level-1B
-%   archives), or the GROOPS magic. A status code is not a file: an HTML error page saved under the
-%   right name is the failure these checks catch. The present de440s.bsp is hashed on every call,
-%   not only when downloaded. A Level-1B archive is kept only when the members this toolbox reads
-%   start with an L1B 'header:'; they are read in a temporary folder by this function's own tar
-%   reader (MATLAB's untar takes no member list) and deleted, the archive itself is what is kept.
+%   de440s), the product's first lines (SW-All, IGRF, Dst, F30, ITSG, Swarm, TOLEOS) or the GROOPS magic;
+%   gracefoReading checks the Level-1B archives (Content-Length, gzip signature). A present de440s.bsp is
+%   hashed on every call and a present GROOPS file checked for its magic: a file failing is reported and
+%   not replaced unless Overwrite is true. A status code is not a file.
 %
-%   EVERY ENTRY IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING (as referenceSystem's
-%   D98): a function that raised on the third of ten files would lose the record of the two that
-%   arrived. Only a selection the function cannot mean is refused, before any transfer.
+%   EVERY ITEM IS ATTEMPTED AND EVERY FAILURE RECORDED, THEN ONE WARNING: a call that raised on the third
+%   of ten files would lose the record of the two that arrived. Only a selection the function cannot
+%   mean is refused, before any transfer.
 %
-%   THIS UNIT PRINTS (the second, with dependencyReport, that may; auditPackage check 4): the size
-%   before anything moves, one line per transfer and the summary. 'Verbose' false silences it.
+%   THIS UNIT PRINTS (the second, with dependencyReport, that may; auditPackage check 4): the plan and the
+%   licences before anything moves, one line per transfer, the outcome. 'Verbose' false silences it.
 %
-%   SELECTION SYNTAX (PoolDays, PoolMonths, SwarmMonths, DensityMonths). Each element is one of
-%     "yyyy-mm-dd" or "yyyy-mm"                    a single day or month
-%     "yyyy-mm-dd..yyyy-mm-dd", "yyyy-mm..yyyy-mm" an inclusive range
-%     "all"                                        every day or month the provider publishes
-%   Elements are united, sorted and de-duplicated. "all" for PoolDays is the union of TU Graz's
-%   operational spans (GRACE 2002-04-04..2017-06-29, GRACE-FO from 2018-06-01), about 8800 days.
-%   An ongoing product ends, for "all", on the last day of the month before 'Today'.
-%   THE TOLEOS GAP (DensityMonths): no mission flew 2017-11..2018-04. "all" is the union of the
-%   missions' spans (304 months); a range across the gap keeps its flown months and skips the gap's
-%   (info.plan lists exactly what is fetched); an element that selects no flown month, or reaches past
-%   the last TOLEOS month, is refused.
+%   Changed 3.0.0 (2026-12-16, owner: "It is confusing to use"): products is a positional argument in
+%   dataCatalog's ids; Days and Months replace PoolDays, PoolMonths, SwarmMonths and DensityMonths;
+%   Overwrite replaces FetchModels, FetchData, FetchKernels, FetchGroops and FetchPool; Items and Models
+%   are gone; the default of downloading 7.6 GB is gone; DryRun, AcceptLicences and Transport are new;
+%   Level-1B is fetched by its owner. The old names are refused by the arguments block.
 %
 % INPUT ARGUMENTS
-%   Name      Size  Type     Units  Description
-%   ----      ----  ----     -----  -----------
-%   (none)
+%   Name      Size  Type    Units  Description
+%   ----      ----  ----    -----  -----------
+%   products  1xN   string  -      Ids of NonGravForces.dataCatalog and/or the sets "models",
+%                                  "standard", "precise", "all". Required (an empty list is refused).
 %
 % NAME-VALUE ARGUMENTS
-%   Name          Size  Type     Units  Description
-%   ----          ----  ----     -----  -----------
-%   DataPool      1x1   string   -      REQUIRED: absolute path of the data pool, an existing folder.
-%                                       Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for
-%                                       the folder DATAPOOL names. Refused before any transfer.
-%   Verbose       1x1   logical  -      Print the size, each transfer and the summary (default true).
-%   FetchModels   1x1   string   -      The four model sources: "ifMissing" (default) fetches what is
-%                                       absent from <pool>/ModelSources/<id>, "never" leaves them, "force"
-%                                       fetches again.
-%   Models        1xN   string   -      The model sources considered, any of "nrlmsise00" "nrlmsis21"
-%                                       "hwm14" "dtm2020" (dataCatalog's ids; its licence column states
-%                                       each one's terms); default all four. One left out is never
-%                                       fetched, whatever FetchModels says, and its record says so.
-%   FetchData     1x1   string   -      The same three settings for the reference data: SW-All, IGRF-14,
-%                                       the Level-1B day 2020-01-01 (GNV1B, SCA1B, MAG1B of GRACE-C),
-%                                       CERES EBAF, finals2000A.
-%   FetchKernels  1x1   string   -      The same three settings for de440s.bsp (referenceSystem's).
-%   FetchGroops   1x1   string   -      The same three settings for the GROOPS Earth-radiation grids
-%                                       (the two SYN1deg climatologies are 1.25 GB each).
-%   FetchPool     1x1   string   -      The same three settings for the observations of PoolDays and the
-%                                       months of PoolMonths, SwarmMonths and DensityMonths.
-%   PoolDays      1xN   string   -      Reference days: Dst (each day's month and the one before), F30,
-%                                       TU Graz's attitude, nonConservativeForces and reducedDynamicOrbit
-%                                       of both satellites, and the Swarm and TOLEOS months they fall in.
-%                                       Default "2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03";
-%                                       strings(1, 0) fetches no reference-day observation, F30 included.
-%   PoolMonths    1xM   string   -      Whole months from 2018-06: GRACE-C/D Level-1B ACT1B, GNV1B, SCA1B,
-%                                       THR1B, IMU1B of every day (about 150 MB per day archive), the
-%                                       Swarm month, and SW-All and finals2000A refetched when they end
-%                                       before the last month. Default "2020-01".
-%   SwarmMonths   1xS   string   -      Swarm A/B/C DNSxPOD months from 2014-01, about 40 MB each.
-%                                       Default "2020-01".
-%   DensityMonths 1xD   string   -      TOLEOS months (CHAMP, GRACE-A, GRACE-FO 1, whichever flew).
-%                                       Default "2008-01" "2020-01".
-%   Items         1xI   string   -      Ids to consider; default empty = all. A download id
-%                                       (info.catalog.id), or an id of NonGravForces.dataCatalog, which
-%                                       selects every download id serving that product (info.catalog.product:
-%                                       "l1b" is l1b-reference and pool-l1b, "toleos-champ" is toleos). An id
-%                                       left out is not fetched and says so when absent; a listed id whose
-%                                       setting is "never" is refused.
-%   Downloader    1x1   function_handle -  Called as Downloader(url, target, timeout_s); it writes target
-%                                       or raises. Default [] (an https/ftp transfer, 60 s timeout, one
-%                                       retry). It is passed on to referenceSystem.downloadData for EOP
-%                                       and the kernel, whose signature it is. The tests inject one that
-%                                       never reaches the network. Every reply is still checked here.
-%   Today         1x1   datetime -      The date "all" and "in the future" are judged against; default
-%                                       today (UTC). The tests pass a fixed date.
+%   Name            Size  Type             Units  Description
+%   ----            ----  ----             -----  -----------
+%   DataPool        1x1   string           -      REQUIRED: absolute path of the data pool, an existing
+%                                                 folder. Nothing is looked up: pass
+%                                                 NonGravForces.dataPool() for the folder DATAPOOL names.
+%   Days            1xD   string           -      Days for the dated products (syntax above). Default none.
+%   Months          1xM   string           -      Months for the dated products (syntax above). Default none.
+%   Overwrite       1x1   logical          -      Fetch every selected item again, also when present
+%                                                 (default false: a present file is kept).
+%   AcceptLicences  1xA   string           -      The academic-only products whose terms you accept: their
+%                                                 ids, or "academic" for all. Default none.
+%   DryRun          1x1   logical          -      Print and return the plan and the licences; fetch
+%                                                 nothing, refuse nothing for want of acceptance (default
+%                                                 false). Each item reads "present" or "planned".
+%   Verbose         1x1   logical          -      Print the plan, the licences, each transfer and the
+%                                                 outcome (default true).
+%   Downloader      1x1   function_handle  -      Called as Downloader(url, target, timeout_s); it writes
+%                                                 target or raises. Default [] (an https/ftp transfer, 60 s
+%                                                 timeout, one retry). Passed on to referenceSystem.downloadData
+%                                                 for EOP and the kernel, whose signature it is. The tests
+%                                                 inject one that never reaches the network.
+%   Transport       1x1   struct           -      Passed on to gracefoReading.downloadL1b for the Level-1B
+%                                                 days (fields listing, head, get; its signature). Default
+%                                                 [] (gracefoReading's own). The tests inject one.
+%   Today           1x1   datetime         -      The date "all" and "in the future" are judged against;
+%                                                 default today (UTC). The tests pass a fixed date.
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
 %   ----  ----  ----    -----  -----------
-%   info  1x1   struct  -      .dataPool (string), .download_MB (double: the upper bound printed first),
-%                              .catalog (table, one row per download id: id, product (the
-%                              NonGravForces.dataCatalog id), group, setting, parameter, download_MB
-%                              (per item), selected, count (items this selection implies)),
-%                              .plan (.PoolDays, .PoolMonths, .SwarmMonths, .DensityMonths: the
-%                              expanded selection, 1xK string; .Items; .toleos; .today),
-%                              .models, .modelsLeftOut (1xK string),
-%                              .sources (struct array, one per model source: name, id, action, dir,
-%                              source, message), .items (struct array, one per data file or day:
-%                              name, id, action, file, source). action is "present", "fetched",
-%                              "missing (...)", "incomplete: ..." or "failed: ..."; a failed one names
-%                              its cause and the url to fetch by hand.
+%   info  1x1   struct  -      .dataPool (string); .products (1xP string, the selected ids); .days,
+%                              .months (1xK string, the period as given, expanded: "yyyy-MM-dd",
+%                              "yyyy-MM"); .dryRun (logical);
+%                              .plan (table, one row per selected product: id, group, selection,
+%                              items (count), present, toFetch, download_MB (to fetch, double),
+%                              outside (dates outside the product's span), licence, accepted (logical:
+%                              may be fetched), owner);
+%                              .download_MB (double, the sum of plan.download_MB);
+%                              .licences (table, one row per selected product: id, licence,
+%                              licenceText, attribution, notice, accepted);
+%                              .records (struct array, one per item: id, name, action, file, source).
+%                              action is "present", "planned" (DryRun), "fetched", "incomplete: ..." or
+%                              "failed: ..."; a failed one names its cause and the url to fetch by hand.
 %
 % ACCURACY
-%   Not applicable: a transfer. The size printed first is the per-item download size times the item
-%   count (download_MB measured 2026-11-06 except where marked an estimate, good to a factor of two).
+%   Not applicable: a transfer. download_MB is the catalogue's size per item times the items to fetch
+%   (good to a factor of two where dataCatalog marks an estimate).
 %
 % ERRORS
-%   NonGravForces:downloadData:inputSyntax        A selection element is not a day, a month, a range or "all".
-%   NonGravForces:downloadData:inputRange         A range ends before it starts.
-%   NonGravForces:downloadData:inputSpan          A date outside the product's published span or after
-%                                                 'Today'; a DensityMonths element no TOLEOS mission flew in.
-%   NonGravForces:downloadData:inputItems         An Items id that is neither a download id nor a dataCatalog id.
-%   NonGravForces:downloadData:inputItemsNever    Items selects an id whose setting is "never".
-%   NonGravForces:downloadData:inputModelsItems   Items selects a model source that Models leaves out.
-%   NonGravForces:downloadData:inputDownloader    Downloader is neither [] nor a scalar function handle.
-%   NonGravForces:downloadData:inputDataPool      'DataPool' is not given (raised before any transfer).
+%   NonGravForces:downloadData:inputProducts         No product given, or a name that is neither a
+%                                                    dataCatalog id nor a set.
+%   NonGravForces:downloadData:inputSyntax           A Days or Months element is not a day, a month, a
+%                                                    range or "all", or not a calendar date.
+%   NonGravForces:downloadData:inputRange            A range ends before it starts.
+%   NonGravForces:downloadData:inputSpan             A date after 'Today'; a product named by its id that
+%                                                    keeps no selected date in its span; "all" for a
+%                                                    product without a recorded first date (dst).
+%   NonGravForces:downloadData:inputSpanMissing      A dated product is selected and neither Days nor
+%                                                    Months is given.
+%   NonGravForces:downloadData:inputAcceptLicences   AcceptLicences names neither "academic" nor a
+%                                                    dataCatalog id.
+%   NonGravForces:downloadData:inputLicence          An academic-only product is selected and not
+%                                                    accepted (not raised by a DryRun).
+%   NonGravForces:downloadData:inputDownloader       Downloader is neither [] nor a scalar function handle.
+%   NonGravForces:downloadData:inputTransport        Transport is neither [] nor a struct with function
+%                                                    handles listing, head, get.
+%   NonGravForces:downloadData:inputDataPool         'DataPool' is not given (raised before any transfer).
 %   NonGravForces:downloadData:inputPathNotAbsolute  'DataPool' is not an absolute path.
-%   NonGravForces:downloadData:dataNoSuchFolder   'DataPool' is not an existing folder; it is not created.
+%   NonGravForces:downloadData:dataNoSuchFolder      'DataPool' is not an existing folder; it is not created.
 %   Raised inside one transfer and CAUGHT into its record, never out of the call:
-%   NonGravForces:downloadData:dataDownload       A transfer failed twice, or a dependency's download
-%                                                 function is not on the path.
-%   NonGravForces:downloadData:dataFile           A file to hash, an archive to check or a member to write
-%                                                 cannot be opened.
+%   NonGravForces:downloadData:dataDownload          A transfer failed twice, or an owner's download
+%                                                    function is not on the path.
+%   NonGravForces:downloadData:dataFile              A file to hash cannot be opened.
 %
 % WARNINGS
-%   NonGravForces:downloadData:incompleteFetch    At least one record failed or is incomplete; read
-%                                                 info.sources and info.items and run again.
+%   NonGravForces:downloadData:incompleteFetch       At least one record failed or is incomplete; read
+%                                                    info.records and run again.
 %
 % REFERENCES
 %   docs/DATA_POOL.md (sections 4 and 6); THIRD_PARTY_NOTICES.md; referenceSystem.downloadData;
-%   HANDOVER Part I (2026-12-01).
+%   gracefoReading.downloadL1b; HANDOVER Part I (2026-12-16).
 %
 % EXAMPLE
-%   % what would come, nothing fetched: every setting "never"
-%   p = NonGravForces.dataPool();                    % the folder DATAPOOL names
-%   info = NonGravForces.downloadData('DataPool', p, 'FetchModels', "never", 'FetchData', "never", 'FetchKernels', "never", ...
-%       'FetchGroops', "never", 'FetchPool', "never", 'Verbose', false);
-%   info.catalog(info.catalog.count > 0, ["id" "count" "download_MB"])
-%   % one source over a span
-%   info = NonGravForces.downloadData('DataPool', p, 'Items', "itsg", 'PoolDays', "2020-01-01..2020-01-31");
+%   p = NonGravForces.dataPool();                                   % the folder DATAPOOL names
+%   % the plan and the licences of what the standard preset reads, for January 2020; nothing fetched
+%   info = NonGravForces.downloadData("standard", DataPool=p, Months="2020-01", DryRun=true);
+%   info.plan(:, ["id" "items" "toFetch" "download_MB" "licence"])
 %   % the standard preset's density model, then build it
-%   NonGravForces.downloadData('DataPool', p, 'Items', "nrlmsise00"); NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', p);
+%   NonGravForces.downloadData("nrlmsise00", DataPool=p);  NonGravForces.buildMex('Target', "nrlmsise00", 'DataPool', p);
+%   % NRLMSIS 2.1, after reading its terms
+%   NonGravForces.downloadData("nrlmsis21", DataPool=p, AcceptLicences="nrlmsis21");
+%   % a month of GRACE-FO Level-1B and TU Graz's products for its first week
+%   NonGravForces.downloadData("l1b", DataPool=p, Months="2020-01");
+%   NonGravForces.downloadData("itsg", DataPool=p, Days="2020-01-01..2020-01-07");
 %
 % See also setup_NonGravForces, NonGravForces.dataCatalog, NonGravForces.dataPool, NonGravForces.buildMex,
-% referenceSystem.downloadData.
+% referenceSystem.downloadData, gracefoReading.downloadL1b.
 %
-% KEYWORDS download fetch data pool model sources network
-% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); every file written as downloaded (the Level-1B archives kept, nothing unpacked or renamed) 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% KEYWORDS download fetch data pool model sources licence network
+% Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); 2.0.0 (unified setup) 2026-12-11; 3.0.0 (products by catalogue id, Days/Months, licences shown and academic ones accepted, Level-1B by its owner) 2026-12-16 by Claude Opus 5.5 (Anthropic).
 arguments
+    products (1,:) string = strings(1, 0)
     options.DataPool (1,1) string = ""
+    options.Days (1,:) string = strings(1, 0)
+    options.Months (1,:) string = strings(1, 0)
+    options.Overwrite (1,1) logical = false
+    options.AcceptLicences (1,:) string = strings(1, 0)
+    options.DryRun (1,1) logical = false
     options.Verbose (1,1) logical = true
-    options.FetchModels (1,1) string {mustBeMember(options.FetchModels, ["ifMissing","never","force"])} = "ifMissing"
-    options.Models (1,:) string {mustBeMember(options.Models, ["nrlmsise00","nrlmsis21","hwm14","dtm2020"])} = ["nrlmsise00","nrlmsis21","hwm14","dtm2020"]
-    options.FetchData (1,1) string {mustBeMember(options.FetchData, ["ifMissing","never","force"])} = "ifMissing"
-    options.FetchKernels (1,1) string {mustBeMember(options.FetchKernels, ["ifMissing","never","force"])} = "ifMissing"
-    options.FetchGroops (1,1) string {mustBeMember(options.FetchGroops, ["ifMissing","never","force"])} = "ifMissing"
-    options.FetchPool (1,1) string {mustBeMember(options.FetchPool, ["ifMissing","never","force"])} = "ifMissing"
-    options.PoolDays (1,:) string = ["2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"]
-    options.PoolMonths (1,:) string = "2020-01"
-    options.SwarmMonths (1,:) string = "2020-01"
-    options.DensityMonths (1,:) string = ["2008-01" "2020-01"]
-    options.Items (1,:) string = strings(1, 0)
     options.Downloader = []
+    options.Transport = []
     options.Today (1,1) datetime = NaT
 end
 % THE PINS AND URLS LIVE HERE AND IN NonGravForces.dataCatalog's TEXT, which
@@ -217,7 +211,7 @@ P.MSIS21_SHA256 = "41e47b29f795d36a5cc252b2858aa2a384c4a7323ace3d48d3ea2f2b37a1a
 % files reproduced NRL's Check/gfortran.txt line for line.
 hwmNrl = "https://map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/";
 hwmPy = "https://raw.githubusercontent.com/rilma/pyHWM14/115fd958f4d196d6eb89bf6d997b5930355ada98/data/";
-P.HWM14_FILES = struct( ...
+P.hwm14 = struct( ...
     'name', {"hwm14.f90", "hwm123114.bin", "checkhwm14.f90", "Check/gfortran.txt", "README.txt", "dwm07b104i.dat", "gd2qd.dat"}, ...
     'url',  {hwmNrl + "hwm14.f90", hwmNrl + "hwm123114.bin", hwmNrl + "checkhwm14.f90", hwmNrl + "Check/gfortran.txt", ...
              hwmNrl + "README.txt", hwmPy + "dwm07b104i.dat", hwmPy + "gd2qd.dat"}, ...
@@ -228,7 +222,7 @@ P.HWM14_FILES = struct( ...
 % DTM2020 (operational: F10.7 and Kp), CNES, as SWAMI's MCM repository ships it at a pinned commit; each file
 % at its path in the repository (name = the path below the base URL).
 dtm = "https://raw.githubusercontent.com/swami-h2020-eu/mcm/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/";
-P.DTM2020_FILES = struct( ...
+P.dtm2020 = struct( ...
     'name', {"src/libswamif/dtm2020_F107_Kp-subr_MCM.f90", "data/DTM_2020_F107_Kp.dat", "LICENSE"}, ...
     'url',  {dtm + "src/libswamif/dtm2020_F107_Kp-subr_MCM.f90", dtm + "data/DTM_2020_F107_Kp.dat", dtm + "LICENSE"}, ...
     'sha256', {"1b109af61c85b90177d028e89fa0a6ba1c7208fb6e0f50fb1a793062a1e2f208", "c08f7ca61a3521a736a857850bd6cacd169f9302c356dc8523608b1a1d941588", ...
@@ -236,11 +230,6 @@ P.DTM2020_FILES = struct( ...
 P.SW_URL = "https://celestrak.org/SpaceData/SW-All.csv";
 % IGRF-14, IAGA V-MOD; byte-identical to the SHA-256 data/igrf/README.md records (2026-09-09).
 P.IGRF_URL = "https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt";
-% GRACE-FO Level-1B at GFZ's ISDC (anonymous): one archive per day.
-P.L1B_BASE = "https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04";
-P.L1B_DAY = "2020-01-01";
-P.L1B_MEMBERS = ["GNV1B_2020-01-01_C_04.txt", "SCA1B_2020-01-01_C_04.txt", "MAG1B_2020-01-01_C_04.txt"];
-P.L1B_MONTH_PRODUCTS = ["ACT1B" "GNV1B" "SCA1B" "THR1B" "IMU1B"];
 % CERES EBAF 4.2.1 on ESGF (obs4MIPs, dataset version v20260220); the SHA-256 are ESGF's own.
 P.CERES_BASE = "https://esgf-node.ornl.gov/thredds/fileServer/user_pub_work/obs4MIPs/NASA-LaRC/CERES-EBAF-4-2-1/mon";
 P.CERES_FILES = ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_200003-202509.nc";
@@ -253,7 +242,7 @@ P.DE440_FILE = "de440s.bsp";
 P.DE440_SHA256 = "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2";
 % GROOPS data pool at TU Graz: no pin (1.25 GB, revised without notice); the magic is checked.
 P.GROOPS_BASE = "https://ftp.tugraz.at/pub/ITSG/groops/data";
-P.GROOPS_FILES = struct( ...
+P.GROOPS = struct( ...
     'name', {"CERES_SYN1deg_albedo_climatology.dat", "CERES_SYN1deg_longwaveFlux_climatology.dat", ...
              "earth_ceres_reflectivity_grid2.5.dat", "earth_ceres_emissivity_grid2.5.dat"}, ...
     'folder', {"earthRadiationPressure", "earthRadiationPressure", "albedo", "albedo"}, ...
@@ -264,70 +253,711 @@ P.F30_BASE = "ftp://ftpsedr.cls.fr/pub/previsol/solarflux/observation";
 P.F30_FILES = ["radio_flux_adjusted_observation.txt" "radio_flux_absolute_observation.txt"];
 P.ITSG_BASE = "https://ftp.tugraz.at/pub/ITSG/satelliteOrbitProducts/operational";
 P.ITSG_PRODUCTS = ["attitude" "nonConservativeForces" "reducedDynamicOrbit"];
+% TU Graz's operational spans (server listing, 2026-11-06): GRACE until 2017-06-29, GRACE-FO from
+% 2018-06-01; dataCatalog's first (2002-04-04) is the start of the first.
+P.ITSG_GRACE_LAST = datetime(2017, 6, 29);
+P.ITSG_GRACEFO_FIRST = datetime(2018, 6, 1);
 P.HAPI = "https://vires.services/hapi/data";
 P.SWARM_SATS = ["A" "B" "C"];
 P.TIMEOUT_S = 60;
+% THE NAMED SETS: what each preset reads (Options' presets; standard's density scale "combined" is
+% Swarm's factor with the F30 driver fit as fallback, precise reads CERES and the DE440 Sun).
+S = struct('models', ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"], ...
+    'standard', ["nrlmsise00" "eop" "spaceweather" "f30" "swarm"], ...
+    'precise', ["nrlmsis21" "eop" "spaceweather" "ceres" "de440"]);
+
+% ---- THE SELECTION, EXPANDED AND CHECKED BEFORE ANY NETWORK ACTION OR ANY LOOK AT THE POOL
+C = NonGravForces.dataCatalog();
 [dl, ownerDl] = localResolveDownloader(options.Downloader);
-% THE SELECTION IS EXPANDED AND CHECKED BEFORE ANY NETWORK ACTION.
-options.Items = localItemIds(options.Items, localRows());
-[catalog, plan] = localPlan(options);
-modes = localModes(catalog, options);
-modeOf = @(id) modes(id);
-% THE POOL: given, absolute and existing, or refused before any transfer (2.0.0: nothing is looked up).
-pool = localPool(options.DataPool);
-v = options.Verbose;
-say = @(varargin) localSay(v, varargin{:});
-fetching = arrayfun(@(k) modes(catalog.id(k)) ~= "never", (1:height(catalog))');
-info.dataPool = pool;
-info.download_MB = sum(catalog.count(fetching) .* catalog.download_MB(fetching));
-say('NonGravForces.downloadData: this selection downloads up to %.0f MB (%.2f GB) of %d source(s) into %s; files already present are not fetched again\n', ...
-    info.download_MB, info.download_MB / 1024, nnz(fetching & catalog.count > 0), pool);
-% MODEL SOURCES, into <pool>/ModelSources/<id> (dataCatalog's folder; buildMex searches it).
-[info.sources, info.models, info.modelsLeftOut] = localFetchModelSources(pool, P, catalog, options, modeOf, dl, say);
-% DATA, into the pool's product folders.
-items = localFetchData(pool, P, modeOf, dl, say);
-items = [items, localOwnerEop(pool, modeOf("eop"), NaT, ownerDl, v, "eop")];
-items = [items, localFetchCeres(pool, P, modeOf("ceres"), dl, say)];
-items = [items, localFetchKernel(pool, P, modeOf("de440"), ownerDl, v)];
-items = [items, localFetchGroops(pool, P, modeOf, dl, say)];
-% ONE RECORD PER SOURCE: a file two selections name is fetched and listed once, under the first.
-items = [items, localFetchPool(pool, plan, P, modeOf, dl, say)];
-items = [items, localFetchPoolMonths(pool, plan, P, modeOf, dl, ownerDl, v, say, items)];
-if ~isempty(plan.SwarmMonths)
-    items = [items, localFetchTargets(localNoItems(), localUnlisted( ...
-        localSwarmTargets(pool, datetime(plan.SwarmMonths, 'InputFormat', 'yyyy-MM'), P), items), modeOf, dl, P.TIMEOUT_S, say)];
+localCheckTransport(options.Transport);
+[ids, named] = localSelect(products, C, S);
+accept = localAccepted(options.AcceptLicences, C);
+today = options.Today;
+if isnat(today), today = datetime('now', 'TimeZone', 'UTC'); end
+today.TimeZone = '';
+today = dateshift(today, 'start', 'day');
+period = localPeriod(options.Days, options.Months, today);
+sel = C(ismember(C.id, ids), :);
+dated = sel.selection ~= "none";
+if any(dated) && ~period.given
+    NonGravForces.fail("downloadData", "inputSpanMissing", ...
+        "%s %s selected by date and no Days or Months is given -> pass Days=""yyyy-mm-dd..yyyy-mm-dd"" or Months=""yyyy-mm"" (or ""all"")", ...
+        strjoin(sel.id(dated), ", "), localIsAre(nnz(dated)));
 end
-if ~isempty(plan.DensityMonths)
-    items = [items, localFetchTargets(localNoItems(), localUnlisted( ...
-        localToleosTargets(pool, datetime(plan.DensityMonths, 'InputFormat', 'yyyy-MM'), P, plan.toleos), items), modeOf, dl, P.TIMEOUT_S, say)];
-end
-if ~isempty(options.Items)
-    for k = 1:numel(items)
-        if ~any(items(k).id == options.Items) && startsWith(items(k).action, "missing (")
-            items(k).action = "missing (not selected by Items)";
-        end
+dates = cell(height(sel), 1);
+outside = zeros(height(sel), 1);
+for k = 1:height(sel)
+    [dates{k}, outside(k)] = localDates(sel(k, :), period, today, P);
+    if dated(k) && isempty(dates{k}) && named(sel.id(k))
+        NonGravForces.fail("downloadData", "inputSpan", ...
+            "%s keeps no selected date: its span is %s -> choose Days or Months inside it", sel.id(k), localSpanText(sel(k, :), today, P));
     end
 end
-info.items = items;
-info.catalog = catalog;
-info.plan = plan;
-if v
-    localPrintSummary(info);
+pool = localPool(options.DataPool);
+
+% ---- THE ITEMS, from the pool alone: what is there, what a call would fetch
+lastDay = NaT;
+for k = find(dated)'
+    if ~isempty(dates{k})
+        if sel.selection(k) == "day", d = max(dates{k}); else, d = dateshift(max(dates{k}), 'end', 'month'); end
+        lastDay = max([lastDay, d]);
+    end
 end
-acts = [[info.sources.action], [info.items.action]];
-bad = startsWith(acts, ["failed" "incomplete"]);
-if any(bad)
+targets = localNoTargets();
+for k = 1:height(sel)
+    targets = [targets, localTargets(sel(k, :), dates{k}, pool, P)]; %#ok<AGROW>
+end
+for t = 1:numel(targets)
+    targets(t).state = localState(targets(t), lastDay, P);
+end
+plan = localPlanTable(sel, targets, outside, accept, options.Overwrite);
+licences = table(sel.id, sel.licence, sel.licenceText, sel.attribution, sel.notice, plan.accepted, ...
+    'VariableNames', ["id" "licence" "licenceText" "attribution" "notice" "accepted"]);
+info.dataPool = pool;
+info.products = sel.id';
+info.days = period.daysText;
+info.months = period.monthsText;
+info.dryRun = options.DryRun;
+info.plan = plan;
+info.download_MB = sum(plan.download_MB);
+info.licences = licences;
+v = options.Verbose;
+say = @(varargin) localSay(v, varargin{:});
+if v
+    localPrintPlan(info);
+end
+% ---- THE LICENCE GATE: an academic-only product not accepted is refused before anything moves
+refused = ~plan.accepted;
+if any(refused) && ~options.DryRun
+    terms = strjoin(sel.id(refused) + " (" + sel.licenceText(refused) + ")", "; ");
+    NonGravForces.fail("downloadData", "inputLicence", ...
+        "%s %s licensed for academic, non-commercial use only: %s -> read the terms (THIRD_PARTY_NOTICES.md) and, " + ...
+        "if they fit your use, pass AcceptLicences=[""%s""] (or ""academic""); otherwise leave %s out", ...
+        strjoin(sel.id(refused), ", "), localIsAre(nnz(refused)), terms, strjoin(sel.id(refused), """ """), ...
+        localThem(nnz(refused)));
+end
+% ---- THE TRANSFERS (none in a DryRun)
+records = localNoRecords();
+if options.DryRun
+    for t = targets
+        if options.Overwrite || any(t.state == ["missing" "stale"])
+            action = "planned";
+        elseif t.state == "present"
+            action = "present";
+        else
+            action = "failed: " + extractAfter(t.state, "bad: ");
+        end
+        records(end+1) = localRecord(t, action); %#ok<AGROW>
+    end
+else
+    records = localExecute(targets, pool, P, options, dl, ownerDl, say);
+end
+info.records = records;
+if v
+    localPrintOutcome(info);
+end
+bad = startsWith([records.action], ["failed" "incomplete"]);
+if any(bad) && ~options.DryRun
     warning("NonGravForces:downloadData:incompleteFetch", "%d of %d record(s) failed or are incomplete -> read " + ...
-        "info.sources and info.items (each names its cause and its url) and run NonGravForces.downloadData again", nnz(bad), numel(acts));
+        "info.records (each names its cause and its url) and run NonGravForces.downloadData again", nnz(bad), numel(records));
 end
 end
 
-% ============================================================================ the parts of the main call
+% ================================================================================ the selection
+function [ids, named] = localSelect(products, C, S)
+%LOCALSELECT The selected catalogue ids in the catalogue's order, and which were named by their id.
+products = strtrim(products);
+sets = string(fieldnames(S))';
+choices = "the sets " + strjoin("""" + [sets "all"] + """", ", ") + " or the ids " + strjoin(C.id', ", ");
+if isempty(products)
+    NonGravForces.fail("downloadData", "inputProducts", ...
+        "no product is named -> pass what to fetch as the first argument: %s (NonGravForces.dataCatalog lists them)", choices);
+end
+unknown = products(~ismember(products, [C.id' sets "all"]));
+if ~isempty(unknown)
+    NonGravForces.fail("downloadData", "inputProducts", "unknown product(s) %s -> choose from %s", strjoin(unknown, ", "), choices);
+end
+want = strings(1, 0);
+for p = products
+    if p == "all"
+        want = [want, C.id']; %#ok<AGROW>
+    elseif any(p == sets)
+        want = [want, S.(p)]; %#ok<AGROW>
+    else
+        want = [want, p]; %#ok<AGROW>
+    end
+end
+ids = C.id(ismember(C.id, want))';
+named = dictionary(ids, ismember(ids, products));
+end
+
+function accept = localAccepted(list, C)
+%LOCALACCEPTED The ids whose academic licence the caller accepts ("academic" stands for every one).
+bad = list(~ismember(list, [C.id' "academic"]));
+if ~isempty(bad)
+    NonGravForces.fail("downloadData", "inputAcceptLicences", ...
+        "AcceptLicences names %s -> name the academic-only products by id (%s) or pass ""academic""", ...
+        strjoin(bad, ", "), strjoin(C.id(C.licence == "academic")', ", "));
+end
+if any(list == "academic"), accept = C.id(C.licence == "academic")'; else, accept = list; end
+end
+
+function period = localPeriod(days, months, today)
+%LOCALPERIOD Days and Months parsed and expanded: explicit dates (sorted, unique) and the "all" flags.
+[d, allD, dText] = localExpand(days, "day", "Days", today);
+[m, allM, mText] = localExpand(months, "month", "Months", today);
+period = struct('days', d, 'months', m, 'all', allD || allM, 'given', ~isempty(days) || ~isempty(months), ...
+    'daysText', dText, 'monthsText', mText);
+end
+
+function [d, isAll, txt] = localExpand(list, kind, name, today)
+%LOCALEXPAND Days or months from singles and "a..b" ranges (sorted, unique) and whether "all" is among them.
+d = NaT(1, 0);
+isAll = false;
+if kind == "day"
+    pat = digitsPattern(4) + "-" + digitsPattern(2) + "-" + digitsPattern(2);
+    fmt = 'yyyy-MM-dd';
+    last = today;
+else
+    pat = digitsPattern(4) + "-" + digitsPattern(2);
+    fmt = 'yyyy-MM';
+    last = dateshift(today, 'start', 'month');
+end
+for e = strtrim(list)
+    if e == "all"
+        isAll = true;
+        continue
+    end
+    parts = split(e, "..");
+    if ~(numel(parts) <= 2 && all(matches(parts, pat)))
+        NonGravForces.fail("downloadData", "inputSyntax", ...
+            "%s element ""%s"" is not ""%s"", ""%s..%s"" or ""all"" -> e.g. ""%s""", name, e, fmt, fmt, fmt, string(today, fmt));
+    end
+    % A date that does not round-trip is not a calendar date ("2021-02-29" would roll over to March).
+    try
+        a = datetime(parts(1), 'InputFormat', fmt);
+        b = datetime(parts(end), 'InputFormat', fmt);
+        ok = ~any(isnat([a b])) && string(a, fmt) == parts(1) && string(b, fmt) == parts(end);
+    catch
+        ok = false;
+    end
+    if ~ok
+        NonGravForces.fail("downloadData", "inputSyntax", "%s element ""%s"" is not a calendar date -> correct it", name, e);
+    end
+    if b < a
+        NonGravForces.fail("downloadData", "inputRange", "%s range ""%s"" ends before it starts -> swap its ends", name, e);
+    end
+    if b > last
+        NonGravForces.fail("downloadData", "inputSpan", "%s element ""%s"" reaches past today (%s) -> end it by %s", ...
+            name, e, string(today, 'yyyy-MM-dd'), string(last, fmt));
+    end
+    d = [d, localStep(a, b, kind)]; %#ok<AGROW>
+end
+d = unique(d);
+txt = string(d, fmt);
+if isAll, txt = [txt, "all"]; end
+end
+
+function d = localStep(a, b, kind)
+if kind == "day", d = a:caldays(1):b; else, d = a:calmonths(1):b; end
+end
+
+function [d, nOut] = localDates(row, period, today, P)
+%LOCALDATES One product's dates: the union of the period's days and months in its own unit, kept inside its
+%   span; nOut counts the selected dates the span does not hold. Undated products: none.
+d = NaT(1, 0); nOut = 0;
+if row.selection == "none", return, end
+[first, last] = localSpan(row, today, P);
+if row.selection == "day"
+    cand = period.days;
+    for m = period.months
+        cand = [cand, m:caldays(1):dateshift(m, 'end', 'month')]; %#ok<AGROW>
+    end
+    if period.all
+        if isnat(first), localNoFirst(row); end
+        cand = [cand, first:caldays(1):last];
+    end
+    cand = unique(cand);
+    keep = cand >= first & cand <= last;
+    if row.id == "itsg"
+        keep = keep & (cand <= P.ITSG_GRACE_LAST | cand >= P.ITSG_GRACEFO_FIRST);
+    end
+else
+    cand = [period.months, dateshift(period.days, 'start', 'month')];
+    if period.all
+        if isnat(first), localNoFirst(row); end
+        cand = [cand, dateshift(first, 'start', 'month'):calmonths(1):dateshift(last, 'start', 'month')];
+    end
+    cand = unique(cand);
+    lo = first; if isnat(lo), lo = datetime(-Inf, 1, 1); end
+    keep = cand + calmonths(1) > lo & cand <= last;          % the month overlaps the span
+end
+d = cand(keep);
+nOut = nnz(~keep);
+end
+
+function localNoFirst(row)
+NonGravForces.fail("downloadData", "inputSpan", ...
+    "%s has no recorded first date, so ""all"" names no span -> give its months explicitly", row.id);
+end
+
+function [first, last] = localSpan(row, today, P)
+%LOCALSPAN The product's span: dataCatalog's first and last, an ongoing product ending with the last
+%   complete month (the day before this month's first).
+first = row.first;
+if ~isnat(first), first = dateshift(first, 'start', 'day'); end
+last = row.last;
+if isnat(last)
+    last = dateshift(today, 'start', 'month') - caldays(1);
+else
+    last = dateshift(last, 'start', 'day');
+end
+if row.id == "itsg" && isnat(first), first = P.ITSG_GRACEFO_FIRST; end
+end
+
+function s = localSpanText(row, today, P)
+[first, last] = localSpan(row, today, P);
+if row.selection == "month", fmt = 'yyyy-MM'; else, fmt = 'yyyy-MM-dd'; end
+if isnat(first), a = "(no recorded start)"; else, a = string(first, fmt); end
+s = a + ".." + string(last, fmt);
+if row.id == "itsg"
+    s = s + " without " + string(P.ITSG_GRACE_LAST + caldays(1), fmt) + ".." + string(P.ITSG_GRACEFO_FIRST - caldays(1), fmt);
+end
+end
+
+% ==================================================================================== the items
+function t = localNoTargets()
+t = struct('id', {}, 'name', {}, 'url', {}, 'dst', {}, 'kind', {}, 'check', {}, 'day', {}, 'state', {});
+end
+
+function t = localTarget(id, name, url, dst, kind, check)
+t = struct('id', id, 'name', name, 'url', url, 'dst', string(dst), 'kind', kind, 'check', check, 'day', NaT, 'state', "");
+end
+
+function t = localTargets(row, dates, pool, P)
+%LOCALTARGETS The items of one product: one per file (a model source as a whole), each with the check its
+%   reply must pass. kind: "git", "archive", "files", "rs" (referenceSystem's), "l1b" (gracefoReading's),
+%   "get" (a file judged by its check: "head:<regex>", "gzhead:<regex>", "sha:<hex>", "groops").
+t = localNoTargets();
+id = row.id;
+ms = fullfile(pool, "ModelSources");
+switch id
+    case "nrlmsise00"
+        t = localTarget(id, "nrlmsise00", P.MSIS_URL + " @ " + P.MSIS_COMMIT, fullfile(ms, "nrlmsise00"), "git", "");
+    case "nrlmsis21"
+        t = localTarget(id, "nrlmsis21", P.MSIS21_URL, fullfile(ms, "nrlmsis21", "nrlmsis2.1.tar.gz"), "archive", "sha:" + P.MSIS21_SHA256);
+    case {"hwm14", "dtm2020"}
+        t = localTarget(id, id, strjoin([P.(id).url], " "), fullfile(ms, id), "files", "");
+    case "eop"
+        t = localTarget(id, "eop", "referenceSystem.downloadData(""EOP"", Series=""finals2000A"")", ...
+            fullfile(pool, "EOP", "finals2000A.all"), "rs", "");
+    case "de440"
+        t = localTarget(id, "de440", "referenceSystem.downloadData(""SPICE"", de440s.bsp)", ...
+            fullfile(pool, "SPICE", P.DE440_FILE), "rs", "sha:" + P.DE440_SHA256);
+    case "spaceweather"
+        t = localTarget(id, "spaceweather", P.SW_URL, fullfile(pool, "SpaceWeather", "SW-All.csv"), "get", "head:^DATE,BSRN,ND,KP1");
+    case "igrf"
+        t = localTarget(id, "igrf", P.IGRF_URL, fullfile(pool, "IGRF", "igrf14coeffs.txt"), "get", "head:IGRF");
+    case "f30"
+        for f = P.F30_FILES
+            t(end+1) = localTarget(id, "f30 " + extractBefore(f, "_observation"), P.F30_BASE + "/" + f, ...
+                fullfile(pool, "SpaceWeather", "F30", f), "get", "head:^# File created by CLS"); %#ok<AGROW>
+        end
+    case "ceres"
+        for k = 1:numel(P.CERES_FILES)
+            variable = extractBefore(P.CERES_FILES(k), "_");
+            t(end+1) = localTarget(id, "ceres " + variable, P.CERES_BASE + "/" + variable + "/gn/v20260220/" + P.CERES_FILES(k), ...
+                fullfile(pool, "CERES", "EBAF", P.CERES_FILES(k)), "get", "sha:" + P.CERES_SHA256(k)); %#ok<AGROW>
+        end
+    case {"groops-syn1deg", "groops-grid"}
+        for f = P.GROOPS([P.GROOPS.id] == id)
+            t(end+1) = localTarget(id, "groops " + extractBefore(f.name + ".", "."), P.GROOPS_BASE + "/" + f.folder + "/" + f.name, ...
+                fullfile(pool, "EarthRadiationPressure", f.name), "get", "groops"); %#ok<AGROW>
+        end
+    case "dst"
+        for m = dates
+            ym = string(m, 'yyyyMM'); yymm = extractAfter(ym, 2);
+            t(end+1) = localTarget(id, "dst " + ym, P.DST_BASE + "/" + ym + "/dst" + yymm + ".for.request", ...
+                fullfile(pool, "SpaceWeather", "Dst", "dst" + yymm + ".for.request"), "get", "head:^DST" + yymm); %#ok<AGROW>
+        end
+    case "itsg"
+        % TU Graz names GRACE-A/B "GRACE-1/-2" and GRACE-C/D "GRACEFO-1/-2"
+        for d = dates
+            yyyy = string(year(d)); ymd = string(d, 'yyyy-MM-dd');
+            if d <= P.ITSG_GRACE_LAST, sats = ["GRACE-1" "GRACE-2"]; else, sats = ["GRACEFO-1" "GRACEFO-2"]; end
+            for s = sats
+                for p = P.ITSG_PRODUCTS
+                    file = s + "_" + p + "_" + ymd + ".txt.gz";
+                    t(end+1) = localTarget(id, "itsg " + s + " " + p + " " + ymd, P.ITSG_BASE + "/" + s + "/" + p + "/" + yyyy + "/" + file, ...
+                        fullfile(pool, "ITSG", "operational", s, p, yyyy, file), "get", "gzhead:^groops instrument"); %#ok<AGROW>
+                end
+            end
+        end
+    case "swarm"
+        for m = dates
+            ym = string(m, 'yyyy-MM');
+            span = "&start=" + string(m, 'yyyy-MM-dd') + "T00:00:00Z&stop=" + string(m + calmonths(1), 'yyyy-MM-dd') + "T00:00:00Z";
+            for s = P.SWARM_SATS
+                ds = "SW_OPER_DNS" + s + "POD_2_";
+                t(end+1) = localTarget(id, "swarm " + s + " " + ym, P.HAPI + "?dataset=" + ds + span + "&format=csv&include=header", ...
+                    fullfile(pool, "Swarm", "DNSxPOD", string(year(m)), ds + ym + ".csv"), "get", "head:^#\s*\{"); %#ok<AGROW>
+            end
+        end
+    case {"toleos-champ", "toleos-grace", "toleos-gracefo"}
+        % one HAPI CSV per month, clipped to the dataset's span (VirES answers 400 to a request reaching
+        % outside startDate..stopDate); the dataset and the span are dataCatalog's
+        ds = extractBetween(row.folder, "TOLEOS/", "/");
+        for m = dates
+            t0 = max(m, row.first);
+            t1 = m + calmonths(1);
+            if ~isnat(row.last), t1 = min(t1, row.last); end
+            span = "&start=" + string(t0, 'yyyy-MM-dd''T''HH:mm:ss') + "Z&stop=" + string(t1, 'yyyy-MM-dd''T''HH:mm:ss') + "Z";
+            ym = string(m, 'yyyy-MM');
+            t(end+1) = localTarget(id, "toleos " + ds + " " + ym, P.HAPI + "?dataset=" + ds + span + "&format=csv&include=header", ...
+                fullfile(pool, "TOLEOS", ds, string(year(m)), ds + ym + ".csv"), "get", "head:^#\s*\{"); %#ok<AGROW>
+        end
+    case "l1b"
+        for d = dates
+            ymd = string(d, 'yyyy-MM-dd');
+            t(end+1) = localTarget(id, "l1b " + ymd, "gracefoReading.downloadL1b(DateRange=""" + ymd + """, Sets=""noLRI"")", ...
+                fullfile(pool, "GRACEFO", "L1B", "RL04", string(year(d)), "gracefo_1B_" + ymd + "_RL04.ascii.noLRI.tgz"), "l1b", ""); %#ok<AGROW>
+            t(end).day = d;
+        end
+end
+end
+
+function s = localState(t, lastDay, P)
+%LOCALSTATE "present", "missing", "stale" (space weather or EOP ending before the last selected day) or
+%   "bad: <why>" (a present file failing its content check: de440s.bsp's pin, the GROOPS magic).
+switch t.kind
+    case "git"
+        here = isfile(fullfile(t.dst, "nrlmsise-00.c"));
+    case "files"
+        here = all(arrayfun(@(f) isfile(fullfile(t.dst, f.name)), P.(t.id)));
+    otherwise
+        here = isfile(t.dst);
+end
+if ~here
+    s = "missing";
+    return
+end
+s = "present";
+if t.id == "de440"
+    got = localSha256(t.dst);
+    if got ~= P.DE440_SHA256
+        s = "bad: the file on disk has SHA-256 " + got + ", not the pinned " + P.DE440_SHA256 + ...
+            " -> it is not the kernel this toolbox was tested with; delete it, or rerun with Overwrite=true";
+    end
+elseif t.check == "groops" && ~localGroopsMagic(t.dst)
+    s = "bad: the file is not a GROOPS binary -> delete it, or rerun with Overwrite=true";
+elseif ~isnat(lastDay) && any(t.id == ["spaceweather" "eop"])
+    if t.id == "eop", kind = "eop"; else, kind = "sw"; end
+    if ~(localLastDate(t.dst, kind) >= lastDay)
+        s = "stale";
+    end
+end
+end
+
+function plan = localPlanTable(sel, targets, outside, accept, overwrite)
+%LOCALPLANTABLE One row per selected product: items, present, to fetch, size to fetch, licence.
+n = height(sel);
+[items, present, toFetch] = deal(zeros(n, 1));
+for k = 1:n
+    st = string([targets([targets.id] == sel.id(k)).state]);   % string([]) when the product has no item
+    items(k) = numel(st);
+    present(k) = nnz(st == "present");
+    if overwrite, toFetch(k) = items(k); else, toFetch(k) = nnz(st == "missing" | st == "stale"); end
+end
+accepted = sel.licence ~= "academic" | ismember(sel.id, accept);
+plan = table(sel.id, sel.group, sel.selection, items, present, toFetch, toFetch .* sel.download_MB, outside, ...
+    sel.licence, accepted, sel.owner, 'VariableNames', ...
+    ["id" "group" "selection" "items" "present" "toFetch" "download_MB" "outside" "licence" "accepted" "owner"]);
+end
+
+% ================================================================================ the transfers
+function records = localExecute(targets, pool, P, options, dl, ownerDl, say)
+%LOCALEXECUTE Every item: kept when present (and not Overwrite), otherwise fetched by its kind; the
+%   Level-1B days in one call of their owner per run of consecutive days.
+records = localNoRecords();
+l1b = targets([targets.kind] == "l1b");
+for t = targets([targets.kind] ~= "l1b")
+    if startsWith(t.state, "bad") && ~options.Overwrite
+        records(end+1) = localRecord(t, "failed: " + extractAfter(t.state, "bad: ")); %#ok<AGROW>
+        continue
+    end
+    if t.state == "present" && ~options.Overwrite
+        records(end+1) = localRecord(t, "present"); %#ok<AGROW>
+        continue
+    end
+    switch t.kind
+        case "git",     r = localFetchMsis(t, P, say);
+        case "archive", r = localTransfer(t, '.tar.gz', dl, P.TIMEOUT_S, say);
+        case "files",   r = localFetchFiles(t, P.(t.id), dl, P.TIMEOUT_S, say);
+        case "rs",      r = localOwner(t, pool, options.Overwrite || t.state == "stale", ownerDl, options.Verbose, P);
+        otherwise
+            if endsWith(t.dst, ".gz"), ext = '.txt.gz'; elseif endsWith(t.dst, ".nc"), ext = '.nc'; else, ext = '.txt'; end
+            r = localTransfer(t, ext, dl, P.TIMEOUT_S, say);
+    end
+    records(end+1) = r; %#ok<AGROW>
+end
+records = [records, localFetchL1b(l1b, pool, options)];
+end
+
+function r = localRecord(t, action)
+r = struct('id', t.id, 'name', t.name, 'action', action, 'file', t.dst, 'source', t.url);
+if ~any(action == ["present" "fetched"]), r.file = ""; end
+end
+
+function r = localNoRecords()
+r = struct('id', {}, 'name', {}, 'action', {}, 'file', {}, 'source', {});
+end
+
+function r = localTransfer(t, ext, dl, timeout, say)
+%LOCALTRANSFER One file: into a temporary name, judged by its check, moved to its place only when it passes.
+tmp = [tempname ext];
+cleanup = onCleanup(@() localQuietDelete(tmp));
+say('NonGravForces.downloadData: fetching %s from %s\n', t.name, t.url);
+try
+    dl(t.url, tmp, timeout);
+    [ok, why] = localAccept(tmp, t.check);
+    if ok
+        folder = fileparts(t.dst);
+        if ~isfolder(folder), mkdir(folder); end
+        movefile(tmp, t.dst, 'f');
+        r = localRecord(t, "fetched");
+    else
+        r = localRecord(t, "failed: " + why + " -> the reply was discarded; fetch it by hand from " + t.url);
+    end
+catch err
+    r = localRecord(t, "failed: " + string(err.message) + " -> fetch it by hand from " + t.url);
+end
+clear cleanup
+if r.action ~= "fetched", say('NonGravForces.downloadData: %s %s\n', t.name, r.action); end
+end
+
+function [ok, why] = localAccept(file, check)
+%LOCALACCEPT A reply against its item's check: the content a status code is not.
+if startsWith(check, "sha:")
+    got = localSha256(file);
+    ok = got == extractAfter(check, "sha:");
+    why = "its SHA-256 " + got + " is not the pin " + extractAfter(check, "sha:");
+elseif check == "groops"
+    ok = localGroopsMagic(file);
+    why = "the reply is not a GROOPS binary";
+else
+    gz = startsWith(check, "gzhead:");
+    ok = localPoolContent(file, extractAfter(check, ":"), gz);
+    why = "the reply is not the expected product (its first lines do not match)";
+end
+end
+
+function r = localFetchFiles(t, files, dl, timeout, say)
+%LOCALFETCHFILES Model source files fetched one by one into the folder at their path below the base URL, each
+%   kept only if its SHA-256 is the pin.
+say('NonGravForces.downloadData: fetching %s (%d files)\n', t.name, numel(files));
+for f = files
+    tmp = [tempname '.part'];
+    cleanup = onCleanup(@() localQuietDelete(tmp));
+    try
+        dl(f.url, tmp, timeout);
+        got = localSha256(tmp);
+    catch err
+        r = localRecord(t, "failed: " + f.name + ": " + string(err.message) + " -> fetch " + f.url + " by hand into " + t.dst);
+        say('NonGravForces.downloadData: %s\n', r.action);
+        return
+    end
+    if got ~= f.sha256
+        r = localRecord(t, "failed: " + f.name + ": SHA-256 " + got + " is not the pin " + f.sha256 + " -> the reply was discarded");
+        say('NonGravForces.downloadData: %s\n', r.action);
+        return
+    end
+    target = fullfile(t.dst, f.name);          % the server's sub-folder kept (Check/, src/libswamif/, data/)
+    if ~isfolder(fileparts(target)), mkdir(fileparts(target)); end
+    movefile(tmp, target, 'f');
+    clear cleanup
+end
+r = localRecord(t, "fetched");
+end
+
+function r = localFetchMsis(t, P, say)
+%LOCALFETCHMSIS The NRLMSISE-00 C source by git clone at the pinned commit (the server is a git repository,
+%   not a release file, so no Downloader serves it).
+dst = t.dst;
+if isfolder(dst), rmdir(dst, 's'); end
+say('NonGravForces.downloadData: fetching NRLMSISE-00 from %s (commit %s)\n', P.MSIS_URL, extractBefore(P.MSIS_COMMIT, 8));
+parent = fileparts(dst);
+if ~isfolder(parent), mkdir(parent); end
+[st, out] = system(sprintf('git clone --quiet "%s" "%s"', P.MSIS_URL, dst));
+if st == 0
+    [st, out] = system(sprintf('git -C "%s" checkout --quiet %s', dst, P.MSIS_COMMIT));
+end
+if st ~= 0
+    if isfolder(dst), rmdir(dst, 's'); end        % never leave a half-clone for buildMex to digest
+    r = localRecord(t, "failed: git: " + string(strtrim(out)) + " -> clone it by hand: git clone " + P.MSIS_URL + " " + dst + ...
+        " && git -C " + dst + " checkout " + P.MSIS_COMMIT);
+    say('NonGravForces.downloadData: %s\n', r.action);
+    return
+end
+r = localRecord(t, "fetched");
+end
+
+function r = localOwner(t, pool, overwrite, ownerDl, verbose, P)
+%LOCALOWNER One file of referenceSystem's product (EOP, SPICE) through referenceSystem.downloadData; its
+%   state mapped, and de440s.bsp then checked against this toolbox's pin.
+if strlength(string(which("referenceSystem.downloadData"))) == 0
+    r = localRecord(t, "failed: referenceSystem.downloadData is not on the path -> run setup_referenceSystem; its products " + ...
+        "(EOP, SPICE) are fetched by their owner, never by a second download here");
+    return
+end
+if t.id == "eop"
+    product = "EOP"; args = {'Series', "finals2000A"}; file = "finals2000A.all";
+else
+    product = "SPICE"; args = {}; file = P.DE440_FILE;
+end
+Cr = referenceSystem.dataCatalogue();
+Cr = Cr(Cr.Product == product & Cr.File == file, :);
+try
+    st = warning('off', 'referenceSystem:downloadData:incompleteFetch');   % reported once, by this function
+    back = onCleanup(@() warning(st));
+    m = referenceSystem.downloadData(product, args{:}, 'Catalogue', Cr, 'DataPool', pool, 'Overwrite', overwrite, ...
+        'Verbose', verbose, 'Downloader', ownerDl);
+    clear back
+catch err
+    r = localRecord(t, "failed: " + string(err.identifier) + ": " + string(err.message));
+    return
+end
+row = m(m.File == file, :);
+if isempty(row)
+    r = localRecord(t, "failed: referenceSystem.downloadData returned no row for " + file);
+    return
+end
+t.url = row.Url(1);
+t.dst = row.Path(1);
+state = row.State(1);
+if startsWith(state, "FAILED")
+    r = localRecord(t, "failed: " + strtrim(extractAfter(state, "FAILED |")) + " -> fetch it by hand from " + row.Url(1));
+    return
+end
+r = localRecord(t, state);          % "present" or "fetched"
+if t.id == "de440"
+    got = localSha256(t.dst);
+    if got ~= P.DE440_SHA256
+        r = localRecord(t, "failed: the file on disk has SHA-256 " + got + ", not the pinned " + P.DE440_SHA256 + ...
+            " -> it is not the kernel this toolbox was tested with; delete it, or rerun with Overwrite=true");
+    end
+end
+end
+
+function records = localFetchL1b(targets, pool, options)
+%LOCALFETCHL1B The GRACE-FO Level-1B days through their owner, gracefoReading.downloadL1b (set "noLRI"),
+%   one call per run of consecutive days to fetch; its report mapped to one record per day.
+records = localNoRecords();
+if isempty(targets), return, end
+fetch = arrayfun(@(t) options.Overwrite || t.state ~= "present", targets);
+for t = targets(~fetch)
+    records(end+1) = localRecord(t, "present"); %#ok<AGROW>
+end
+targets = targets(fetch);
+if isempty(targets), return, end
+if strlength(string(which("gracefoReading.downloadL1b"))) == 0
+    for t = targets
+        records(end+1) = localRecord(t, "failed: gracefoReading.downloadL1b is not on the path -> run setup_gracefoReading; " + ...
+            "the Level-1B days are fetched by their owner"); %#ok<AGROW>
+    end
+    return
+end
+if options.Overwrite, mode = "all"; else, mode = "update"; end
+extra = {};
+if ~isempty(options.Transport), extra = {'Transport', options.Transport}; end
+d = [targets.day];
+breaks = [0, find(days(diff(d)) > 1), numel(d)];
+for r = 1:numel(breaks) - 1
+    run = targets(breaks(r) + 1:breaks(r + 1));
+    range = [run(1).day, run(end).day];
+    try
+        st = warning('off', 'gracefoReading:downloadL1b:downloadFailed');   % reported once, by this function
+        back = onCleanup(@() warning(st));
+        rep = gracefoReading.downloadL1b('DataPool', pool, 'DateRange', range, 'Sets', "noLRI", 'Mode', mode, ...
+            'Verbose', options.Verbose, extra{:});
+        clear back
+    catch err
+        for t = run
+            records(end+1) = localRecord(t, "failed: " + string(err.identifier) + ": " + string(err.message)); %#ok<AGROW>
+        end
+        continue
+    end
+    for t = run
+        row = rep(string(rep.day, 'yyyy-MM-dd') == string(t.day, 'yyyy-MM-dd') & rep.set == "noLRI", :);
+        if isempty(row)
+            rec = localRecord(t, "failed: the server lists no noLRI archive for " + string(t.day, 'yyyy-MM-dd') + ...
+                " -> check https://isdc-data.gfz.de/grace-fo/Level-1B/JPL/INSTRUMENT/RL04/" + year(t.day) + "/");
+        else
+            t.url = row.url(1);
+            t.dst = row.file(1);
+            switch row.status(1)
+                case "downloaded", rec = localRecord(t, "fetched");
+                case "skipped",    rec = localRecord(t, "present");
+                otherwise,         rec = localRecord(t, "failed: " + row.message(1) + " -> fetch it by hand from " + row.url(1));
+            end
+        end
+        records(end+1) = rec; %#ok<AGROW>
+    end
+end
+end
+
+% ================================================================================= the printing
+function localPrintPlan(info)
+%LOCALPRINTPLAN The plan and the licences, before anything moves.
+p = info.plan;
+fprintf('NonGravForces.downloadData: %s into %s\n', localIf(info.dryRun, "plan (DryRun: nothing is fetched)", "plan"), info.dataPool);
+if ~isempty(info.days) || ~isempty(info.months)
+    fprintf('  period: Days %s; Months %s\n', localList(info.days), localList(info.months));
+end
+fprintf('  %-16s %6s %8s %9s %10s  %s\n', 'product', 'items', 'present', 'to fetch', 'MB', 'note');
+for k = 1:height(p)
+    note = "";
+    if p.outside(k) > 0, note = sprintf('%d selected date(s) outside its span', p.outside(k)); end
+    if p.items(k) == 0 && p.selection(k) ~= "none", note = "no selected date in its span"; end
+    fprintf('  %-16s %6d %8d %9d %10.1f  %s\n', p.id(k), p.items(k), p.present(k), p.toFetch(k), p.download_MB(k), note);
+end
+fprintf('  total: %d item(s) to fetch, about %.0f MB (%.2f GB)\n', sum(p.toFetch), info.download_MB, info.download_MB / 1024);
+L = info.licences;
+fprintf('Licences of the selected products (THIRD_PARTY_NOTICES.md; not legal advice):\n');
+for k = 1:height(L)
+    fprintf('  %-16s %-10s %s\n', L.id(k), L.licence(k), L.licenceText(k));
+    if strlength(L.attribution(k)) > 0
+        fprintf('  %-16s %-10s credit: %s\n', '', '', L.attribution(k));
+    end
+    if L.licence(k) == "academic"
+        if L.accepted(k)
+            fprintf('  %-16s %-10s accepted (AcceptLicences)\n', '', '');
+        else
+            fprintf('  %-16s %-10s NOT ACCEPTED: refused unless AcceptLicences names "%s" (or "academic")\n', '', '', L.id(k));
+        end
+    end
+end
+end
+
+function localPrintOutcome(info)
+%LOCALPRINTOUTCOME One line per item that was fetched or failed (a DryRun: the counts alone), then what to do next.
+r = info.records;
+for k = find(~ismember([r.action], ["present" "planned"]))
+    fprintf('  %-40s %s\n', r(k).name, r(k).action);
+end
+n = @(a) nnz(startsWith([r.action], a));
+fprintf('NonGravForces.downloadData: %d present, %d fetched, %d planned, %d failed or incomplete\n', ...
+    n("present"), n("fetched"), n("planned"), n("failed") + n("incomplete"));
+if any([r.action] == "fetched" & ismember([r.id], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"]))
+    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex(''DataPool'', <pool>) (or setup_NonGravForces(''DataPool'', <pool>))\n');
+end
+end
+
+% ======================================================================================= the helpers
 function pool = localPool(pool)
 %LOCALPOOL The folder to fill: given, absolute and existing (rule 4 and DATA_POOL.md section 4).
 if strlength(strtrim(pool)) == 0
     NonGravForces.fail("downloadData", "inputDataPool", ...
-        "no folder to fill is given -> pass 'DataPool', <absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
+        "no folder to fill is given -> pass DataPool=<absolute folder> (NonGravForces.dataPool() names the folder DATAPOOL holds)");
 end
 NonGravForces.absolutePath(pool, "downloadData", "DataPool");
 if ~isfolder(pool)
@@ -349,721 +979,31 @@ else
 end
 end
 
-function ids = localItemIds(ids, T)
-%LOCALITEMIDS Items as download ids: an id of NonGravForces.dataCatalog that is not itself a download id
-%   stands for every download id whose product column names it (unique, in the order given). An id that
-%   is neither is kept, so localPlan refuses it with inputItems.
-out = strings(1, 0);
-for id = ids
-    if any(T.id == id)
-        out(end+1) = id; %#ok<AGROW>
-        continue
-    end
-    serving = T.id(arrayfun(@(p) any(split(p) == id), T.product))';
-    if isempty(serving), serving = id; end
-    out = [out, serving]; %#ok<AGROW>
-end
-ids = unique(out, 'stable');
-if isempty(ids), ids = strings(1, 0); end
-end
-
-function [sources, models, leftOut] = localFetchModelSources(pool, P, catalog, options, modeOf, dl, say)
-%LOCALFETCHMODELSOURCES The four model sources into <pool>/ModelSources/<id>, one record each, marked when
-%   Models or Items leaves one out.
-ms = fullfile(pool, "ModelSources");
-msis00 = localFetchMsis(fullfile(ms, "nrlmsise00"), P.MSIS_URL, P.MSIS_COMMIT, modeOf("nrlmsise00"), say);
-msis21 = localFetchArchive("nrlmsis21", fullfile(ms, "nrlmsis21"), "nrlmsis2.1.tar.gz", P.MSIS21_URL, P.MSIS21_SHA256, ...
-    modeOf("nrlmsis21"), "This software incorporates the MSIS(R) empirical atmospheric model software designed and provided by NRL. " + ...
-    "Use is governed by the Open Source Academic Research License Agreement contained in the file nrlmsis2.1_license.txt (research, academic and non-profit use only).", dl, P.TIMEOUT_S, say);
-hwm14 = localFetchFiles("hwm14", fullfile(ms, "hwm14"), P.HWM14_FILES, modeOf("hwm14"), dl, P.TIMEOUT_S, say);
-dtm2020 = localFetchFiles("dtm2020", fullfile(ms, "dtm2020"), P.DTM2020_FILES, modeOf("dtm2020"), dl, P.TIMEOUT_S, say);
-if dtm2020.action == "fetched"
-    dtm2020.message = "The DTM software is property of CNES, licensed for academic, non-commercial purposes only; it may not be modified " + ...
-        "or redistributed (ModelSources/dtm2020/LICENSE). Mention CNES's DTM in any publication of results based on it.";
-    say('NonGravForces.downloadData: %s\n', dtm2020.message);
-end
-msis00.id = "nrlmsise00"; msis21.id = "nrlmsis21"; hwm14.id = "hwm14"; dtm2020.id = "dtm2020";
-sources = [msis00, msis21, hwm14, dtm2020];
-modelIds = catalog.id(catalog.group == "Model sources")';
-models = unique(options.Models, 'stable');
-leftOut = modelIds(~ismember(modelIds, options.Models));
-for s = 1:numel(sources)
-    if ismember(sources(s).id, leftOut)
-        if startsWith(sources(s).action, "missing")
-            sources(s).action = "missing (not selected by Models)";
-        end
-        sources(s).message = strtrim(sources(s).message + " not selected by 'Models': nothing fetched");
-    elseif ~isempty(options.Items) && ~ismember(sources(s).id, options.Items) && startsWith(sources(s).action, "missing")
-        sources(s).action = "missing (not selected by Items)";
-    end
-end
-end
-
-function localPrintSummary(info)
-%LOCALPRINTSUMMARY One line per model source and per data record, then what to do next.
-for s = 1:numel(info.sources)
-    fprintf('SRC  %-14s %s (%s)\n', info.sources(s).name, info.sources(s).action, info.sources(s).dir);
-end
-if ~isempty(info.modelsLeftOut)
-    fprintf('SRC  left out by Models: %s\n', strjoin(info.modelsLeftOut, ", "));
-end
-for d = 1:numel(info.items)
-    fprintf('DATA %-14s %s\n', info.items(d).name, info.items(d).action);
-end
-if any([info.sources.action] == "fetched")
-    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex(''DataPool'', <pool>) (or setup_NonGravForces(''DataPool'', <pool>))\n');
-end
-end
-
-% ========================================================================================= the plan
-function [T, plan] = localPlan(options)
-%LOCALPLAN The download ids, the expanded selection and the item count per id.
-today = options.Today;
-if isnat(today)
-    today = datetime('now', 'TimeZone', 'UTC');
-end
-today.TimeZone = '';
-today = dateshift(today, 'start', 'day');
-lastComplete = dateshift(today, 'start', 'month') - caldays(1);
-% THE SPANS (measured 2026-11-06 on TU Graz's server listing, the HAPI headers of the committed
-% excerpts data/samples/swarm and data/samples/toleos). Ongoing products end at lastComplete.
-itsgSpans = [datetime(2002, 4, 4), datetime(2017, 6, 29); datetime(2018, 6, 1), lastComplete];
-swarmFirst = datetime(2014, 1, 1);
-l1bFirst = datetime(2018, 6, 1);
-toleos = struct('dataset', {"CH_OPER_DNS_ACC_2_", "GR_OPER_DNS1ACC_2_", "GF_OPER_DNS1ACC_2_"}, ...
-    'start', {"2000-07-29T00:00:00", "2002-04-04T00:00:00", "2018-05-29T00:00:00"}, ...
-    'stop', {"2010-09-04T23:59:50", "2017-10-31T23:59:50", "2026-04-30T23:59:50"});
-tStart = datetime([toleos.start], 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
-tStop = datetime([toleos.stop], 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss');
-T = localRows();
-unknown = setdiff(options.Items, T.id);
-if ~isempty(unknown)
-    NonGravForces.fail("downloadData", "inputItems", ...
-        "unknown id(s) %s -> choose from %s", strjoin(unknown, ", "), strjoin(T.id, ", "));
-end
-if isempty(options.Items), T.selected = true(height(T), 1); else, T.selected = ismember(T.id, options.Items); end
-days = localExpand(options.PoolDays, "day", "PoolDays", itsgSpans, NaT, today);
-poolMonths = localExpand(options.PoolMonths, "month", "PoolMonths", [l1bFirst, lastComplete], l1bFirst, today);
-swarmMonths = localExpand(options.SwarmMonths, "month", "SwarmMonths", [swarmFirst, lastComplete], swarmFirst, today);
-% TOLEOS has a GAP (2017-11..2018-04): each element is judged on its own, the gap months skipped.
-spans = strjoin(string(tStart, 'yyyy-MM') + ".." + string(tStop, 'yyyy-MM'), ", ");
-densityMonths = NaT(1, 0);
-for e = strtrim(options.DensityMonths)
-    em = localExpand(e, "month", "DensityMonths", [tStart(:), tStop(:)], min(tStart), today);
-    flown = arrayfun(@(m) any(localFlying(m, tStart, tStop)), em);
-    if ~any(flown)
-        NonGravForces.fail("downloadData", "inputSpan", ...
-            "no TOLEOS mission flew in %s (spans %s) -> pick a month inside one of them", e, spans);
-    end
-    if any(em(~flown) > dateshift(max(tStop), 'start', 'month'))
-        NonGravForces.fail("downloadData", "inputSpan", ...
-            "DensityMonths element ""%s"" reaches past the last TOLEOS month %s (spans %s) -> end it there", ...
-            e, string(max(tStop), 'yyyy-MM'), spans);
-    end
-    densityMonths = [densityMonths, em(flown)]; %#ok<AGROW>
-end
-densityMonths = unique(densityMonths);
-% Counts: the distinct source URLs this selection requests, per id
-first = unique(dateshift(days, 'start', 'month'));
-n = zeros(height(T), 1);
-put = @(id) find(T.id == id);
-n(ismember(T.id, ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" "eop" "spaceweather" "igrf" "l1b-reference" "de440"])) = 1;
-n(put("ceres")) = 3; n(put("groops-syn1deg")) = 2; n(put("groops-grid")) = 2;
-if ~isempty(days)
-    n(put("dst")) = numel(unique([first, first - calmonths(1)]));
-    n(put("f30")) = 2;
-    n(put("itsg")) = 6 * numel(days);          % two satellites x three products per day
-end
-swarmAll = unique([first(first >= swarmFirst), poolMonths(poolMonths >= swarmFirst), swarmMonths]);
-n(put("swarm")) = 3 * numel(swarmAll);
-tolMonths = unique([first, densityMonths]);
-n(put("toleos")) = sum(arrayfun(@(m) nnz(localFlying(m, tStart, tStop)), tolMonths));
-if ~isempty(poolMonths)
-    n(put("pool-l1b")) = sum(arrayfun(@(m) day(dateshift(m, 'end', 'month')), poolMonths));
-    n(put("pool-spaceweather")) = 1;
-    n(put("pool-eop")) = 1;
-end
-T.count = n;
-plan = struct('PoolDays', string(days, 'yyyy-MM-dd'), 'PoolMonths', string(poolMonths, 'yyyy-MM'), ...
-    'SwarmMonths', string(swarmMonths, 'yyyy-MM'), 'DensityMonths', string(densityMonths, 'yyyy-MM'), ...
-    'Items', T.id(T.selected)', 'toleos', toleos, 'swarmFirst', swarmFirst, 'today', today);
-end
-
-function T = localRows()
-%LOCALROWS One row per download id. product is the NonGravForces.dataCatalog id the files belong to
-%   (tNgfDownloadData compares the folders); download_MB per item, measured 2026-11-06 unless "estimate".
-r = { ...
-% id                   product                                        group                         setting         parameter                            download_MB
-"nrlmsise00",          "nrlmsise00",                                  "Model sources",              "FetchModels",  "",                                  0.3;
-"nrlmsis21",           "nrlmsis21",                                   "Model sources",              "FetchModels",  "",                                  0.3;
-"hwm14",               "hwm14",                                       "Model sources",              "FetchModels",  "",                                  0.3;
-"dtm2020",             "dtm2020",                                     "Model sources",              "FetchModels",  "",                                  1;      % estimate
-"eop",                 "eop",                                         "Reference data",             "FetchData",    "",                                  3.8;
-"spaceweather",        "spaceweather",                                "Reference data",             "FetchData",    "",                                  2.9;
-"igrf",                "igrf",                                        "Reference data",             "FetchData",    "",                                  0.04;
-"l1b-reference",       "l1b",                                         "Reference data",             "FetchData",    "",                                  147;
-"ceres",               "ceres",                                       "Reference data",             "FetchData",    "",                                  21.7;
-"de440",               "de440",                                       "Ephemeris",                  "FetchKernels", "",                                  32.7;
-"groops-syn1deg",      "groops-syn1deg",                              "Earth-radiation grids",      "FetchGroops",  "",                                  1250.9;
-"groops-grid",         "groops-grid",                                 "Earth-radiation grids",      "FetchGroops",  "",                                  1.1;
-"dst",                 "dst",                                         "Reference-day observations", "FetchPool",    "PoolDays",                          0.03;   % estimate
-"f30",                 "f30",                                         "Reference-day observations", "FetchPool",    "PoolDays",                          1;      % estimate
-"itsg",                "itsg",                                        "Reference-day observations", "FetchPool",    "PoolDays",                          0.48;
-"swarm",               "swarm",                                       "Densities",                  "FetchPool",    "PoolDays, PoolMonths, SwarmMonths", 13.3;
-"toleos",              "toleos-champ toleos-grace toleos-gracefo",    "Densities",                  "FetchPool",    "PoolDays, DensityMonths",           39.9;
-"pool-l1b",            "l1b",                                         "Whole months",               "FetchPool",    "PoolMonths",                        150;
-"pool-spaceweather",   "spaceweather",                                "Whole months",               "FetchPool",    "PoolMonths",                        2.9;
-"pool-eop",            "eop",                                         "Whole months",               "FetchPool",    "PoolMonths",                        3.8};
-T = cell2table(r, 'VariableNames', ["id" "product" "group" "setting" "parameter" "download_MB"]);
-for c = ["id" "product" "group" "setting" "parameter"]
-    T.(c) = string(T.(c));
-end
-end
-
-function d = localExpand(list, kind, name, spans, lower, today)
-%LOCALEXPAND Days or months from singles, "a..b" ranges and "all"; sorted and unique (datetime row).
-d = NaT(1, 0);
-if kind == "day"
-    pat = digitsPattern(4) + "-" + digitsPattern(2) + "-" + digitsPattern(2);
-    fmt = 'yyyy-MM-dd';
-else
-    pat = digitsPattern(4) + "-" + digitsPattern(2);
-    fmt = 'yyyy-MM';
-end
-for e = strtrim(list)
-    if e == "all"
-        for s = 1:size(spans, 1)
-            a = spans(s, 1); b = spans(s, 2);
-            if kind == "month", a = dateshift(a, 'start', 'month'); b = dateshift(b, 'start', 'month'); end
-            d = [d, localStep(a, b, kind)]; %#ok<AGROW>
-        end
-        continue
-    end
-    [a, b] = localParseElement(e, pat, fmt, name, today);
-    first = lower;
-    if kind == "month" && ~isnat(first), first = dateshift(first, 'start', 'month'); end
-    if (~isnat(first) && a < first) || b > today
-        if isnat(first), from = "any date"; else, from = string(first, fmt); end
-        NonGravForces.fail("downloadData", "inputSpan", ...
-            "%s element ""%s"" reaches outside %s..%s -> stay inside the published span", name, e, from, string(today, fmt));
-    end
-    d = [d, localStep(a, b, kind)]; %#ok<AGROW>
-end
-d = unique(d);
-end
-
-function [a, b] = localParseElement(e, pat, fmt, name, today)
-%LOCALPARSEELEMENT The first and last date of one element "x" or "x..y" (x, y in fmt); refuses what is none.
-parts = split(e, "..");
-if ~(numel(parts) <= 2 && all(matches(parts, pat)))
-    NonGravForces.fail("downloadData", "inputSyntax", ...
-        "%s element ""%s"" is not ""%s"", ""%s..%s"" or ""all"" -> e.g. ""%s""", name, e, fmt, fmt, fmt, string(today, fmt));
-end
-% A date that does not round-trip is not a calendar date ("2021-02-29" would roll over to March).
-try
-    a = datetime(parts(1), 'InputFormat', fmt);
-    b = datetime(parts(end), 'InputFormat', fmt);
-    ok = ~any(isnat([a b])) && string(a, fmt) == parts(1) && string(b, fmt) == parts(end);
-catch
-    ok = false;
-end
+function localCheckTransport(t)
+%LOCALCHECKTRANSPORT [] or gracefoReading's transport: a scalar struct of three function handles.
+if isempty(t), return, end
+ok = isstruct(t) && isscalar(t) && all(isfield(t, ["listing" "head" "get"])) && ...
+    all(cellfun(@(f) isa(f, 'function_handle'), {t.listing, t.head, t.get}));
 if ~ok
-    NonGravForces.fail("downloadData", "inputSyntax", "%s element ""%s"" is not a calendar date -> correct it", name, e);
-end
-if b < a
-    NonGravForces.fail("downloadData", "inputRange", "%s range ""%s"" ends before it starts -> swap its ends", name, e);
+    NonGravForces.fail("downloadData", "inputTransport", ...
+        "Transport is a %s -> pass [] or a struct with function handles listing, head, get (gracefoReading.downloadL1b's)", class(t));
 end
 end
 
-function d = localStep(a, b, kind)
-if kind == "day", d = a:caldays(1):b; else, d = a:calmonths(1):b; end
+function out = localIf(c, a, b)
+if c, out = a; else, out = b; end
 end
 
-function tf = localFlying(m, tStart, tStop)
-%LOCALFLYING Which TOLEOS datasets cover part of month m; localToleosTargets clips the same way.
-t0 = max(m, tStart);
-t1 = min(m + calmonths(1), tStop);
-tf = t1 > t0;
+function s = localIsAre(n)
+if n == 1, s = "is"; else, s = "are"; end
 end
 
-function modes = localModes(catalog, options)
-%LOCALMODES The mode of every download id: its Fetch setting, or "never" when Items or Models leaves it out.
-%   A selected id whose setting is "never" is REFUSED (R4): both cannot be meant.
-modes = dictionary(string.empty, string.empty);
-for k = 1:height(catalog)
-    setting = options.(catalog.setting(k));
-    leftOut = catalog.group(k) == "Model sources" && ~ismember(catalog.id(k), options.Models);
-    if leftOut && ~isempty(options.Items) && catalog.selected(k)
-        NonGravForces.fail("downloadData", "inputModelsItems", ...
-            "'Items' selects %s but 'Models' leaves it out -> add it to 'Models', or remove it from 'Items'", catalog.id(k));
-    end
-    if leftOut || (~isempty(options.Items) && ~catalog.selected(k))
-        setting = "never";
-    elseif ~isempty(options.Items) && setting == "never"
-        NonGravForces.fail("downloadData", "inputItemsNever", ...
-            "'Items' selects %s but %s is ""never"" -> pass '%s', ""ifMissing"" (or ""force"")", ...
-            catalog.id(k), catalog.setting(k), catalog.setting(k));
-    end
-    modes(catalog.id(k)) = setting;
-end
+function s = localThem(n)
+if n == 1, s = "it"; else, s = "them"; end
 end
 
-% ==================================================================================== the transfers
-function items = localFetchData(pool, P, modeOf, dl, say)
-%LOCALFETCHDATA SW-All, IGRF-14 and the Level-1B reference day, each checked by its content.
-items = localNoItems();
-targets = {"spaceweather", fullfile(pool, "SpaceWeather"), "SW-All.csv", P.SW_URL, '^DATE,BSRN,ND,KP1'; ...
-           "igrf", fullfile(pool, "IGRF"), "igrf14coeffs.txt", P.IGRF_URL, 'IGRF'};
-for t = 1:size(targets, 1)
-    tg = struct('name', targets{t, 1}, 'url', targets{t, 4}, 'dst', string(fullfile(targets{t, 2}, targets{t, 3})), ...
-        'check', string(targets{t, 5}), 'id', targets{t, 1});
-    items = localFetchTargets(items, tg, modeOf, dl, P.TIMEOUT_S, say);
-end
-% GRACE-FO Level-1B, one day archive (~147 MB), kept as served in the pool's year folder.
-url = localL1bUrl(P, P.L1B_DAY);
-items(end+1) = localFetchL1bDay(localL1bArchive(pool, P.L1B_DAY), P.L1B_MEMBERS, url, "l1b", "l1b-reference", ...
-    modeOf("l1b-reference"), dl, P.TIMEOUT_S, say);
-end
-
-function url = localL1bUrl(P, ymd)
-url = P.L1B_BASE + "/" + extractBefore(string(ymd), 5) + "/gracefo_1B_" + ymd + "_RL04.ascii.noLRI.tgz";
-end
-
-function rec = localFetchL1bDay(dst, members, url, name, id, mode, dl, timeout, say)
-%LOCALFETCHL1BDAY One Level-1B day archive, kept AS SERVED at dst (DATA_POOL.md section 2): present when the
-%   archive is; a download is kept only if the members this toolbox reads are in it and each starts with
-%   an L1B 'header:' (checked on a temporary copy, which is then deleted).
-rec = struct('name', name, 'action', "present", 'file', string(dst), 'source', url, 'id', id);
-if isfile(dst) && mode ~= "force"
-    return
-end
-if mode == "never"
-    rec.action = "missing (" + localSettingOf(id) + " never)"; rec.file = "";
-    return
-end
-tmp = [tempname '.tgz']; look = tempname;
-cleanup = onCleanup(@() localQuietDelete(tmp));
-say('NonGravForces.downloadData: fetching GRACE-FO Level-1B %s (about 150 MB) from %s\n', name, url);
-try
-    dl(url, tmp, timeout);
-    mkdir(look);
-    tarFile = gunzip(tmp, look);
-    localTarMembers(tarFile{1}, members, look);
-    got = members(isfile(fullfile(look, members)));
-    got = got(arrayfun(@(m) localHeadMatches(fullfile(look, m), '^header:'), got));
-    if numel(got) == numel(members)
-        folder = fileparts(dst);
-        if ~isfolder(folder), mkdir(folder); end
-        movefile(tmp, dst, 'f');
-        rec.action = "fetched";
-    else
-        rec.action = "incomplete: the archive did not hold readable " + strjoin(setdiff(members, got), ", ") + ...
-            " -> the reply was discarded; fetch it by hand from " + url;
-        rec.file = "";
-    end
-catch err
-    rec.action = "failed: " + string(err.message) + " -> fetch it by hand from " + url;
-    rec.file = "";
-end
-if isfolder(look), rmdir(look, 's'); end
-clear cleanup
-if rec.action ~= "fetched", say('NonGravForces.downloadData: %s %s\n', name, rec.action); end
-end
-
-function s = localSettingOf(id)
-%LOCALSETTINGOF The option that governs an id, for the words of a "missing (... never)" record.
-T = localRows();
-s = T.setting(T.id == id);
-end
-
-function items = localOwnerEop(pool, mode, lastDay, ownerDl, verbose, id)
-%LOCALOWNEREOP finals2000A.all through its owner, referenceSystem.downloadData, into <pool>/EOP.
-%   ifMissing asks the owner only when the file is absent, or (lastDay given, PoolMonths) when it ends
-%   before lastDay -- then with Overwrite, since the owner keeps a file younger than its MaxAge.
-dst = string(fullfile(pool, "EOP", "finals2000A.all"));
-rec = struct('name', id, 'action', "present", 'file', dst, 'source', "referenceSystem.downloadData(""EOP"", Series=""finals2000A"")", 'id', id);
-present = isfile(dst);
-stale = present && ~isnat(lastDay) && ~(localLastDate(dst, "eop") >= lastDay);
-items = rec;
-if mode == "never" || (present && ~stale && mode ~= "force")
-    if ~present, items.action = "missing (" + localSettingOf(id) + " never)"; items.file = ""; end
-    return
-end
-items = localOwner(rec, "EOP", {'Series', "finals2000A"}, pool, mode == "force" || stale, ownerDl, verbose, "finals2000A.all");
-end
-
-function items = localFetchKernel(pool, P, mode, ownerDl, verbose)
-%LOCALFETCHKERNEL de440s.bsp through referenceSystem.downloadData, then checked against this toolbox's pin.
-%   CONTENT, NOT EXISTENCE: a present file is hashed on every call (2026-09-16: a pin checked only on
-%   download protected the first run and nothing after it). A file failing the pin is reported and
-%   NOT used; it is referenceSystem's product, so it is left for the person to delete or Overwrite.
-dst = string(fullfile(pool, "SPICE", P.DE440_FILE));
-rec = struct('name', "de440", 'action', "present", 'file', dst, 'source', "referenceSystem.downloadData(""SPICE"", de440s.bsp)", 'id', "de440");
-present = isfile(dst);
-if mode == "never" || (present && mode ~= "force")
-    if ~present
-        rec.action = "missing (FetchKernels never)"; rec.file = "";
-    else
-        rec = localPin(rec, P.DE440_SHA256);
-    end
-    items = rec;
-    return
-end
-items = localOwner(rec, "SPICE", {}, pool, mode == "force", ownerDl, verbose, P.DE440_FILE);
-if items.action == "fetched" || items.action == "present"
-    items = localPin(items, P.DE440_SHA256);
-end
-end
-
-function rec = localPin(rec, sha256)
-%LOCALPIN The file's SHA-256 is the pin, or the record says it failed and names both digests.
-try
-    got = localSha256(rec.file);
-catch err
-    rec.action = "failed: " + string(err.message); rec.file = "";
-    return
-end
-if got ~= sha256
-    rec.action = "failed: the file on disk has SHA-256 " + got + ", not the pinned " + sha256 + ...
-        " -> it is not the kernel this toolbox was tested with; delete it, or rerun with 'FetchKernels', ""force""";
-    rec.file = "";
-end
-end
-
-function rec = localOwner(rec, product, args, pool, overwrite, ownerDl, verbose, file)
-%LOCALOWNER One file of referenceSystem's product through referenceSystem.downloadData; its status mapped.
-if strlength(string(which("referenceSystem.downloadData"))) == 0
-    rec.action = "failed: referenceSystem.downloadData is not on the path -> run setup_referenceSystem; its products " + ...
-        "(EOP, SPICE) are fetched by their owner, never by a second download here";
-    rec.file = "";
-    return
-end
-C = referenceSystem.dataCatalogue();
-C = C(C.Product == product & C.File == file, :);
-try
-    st = warning('off', 'referenceSystem:downloadData:incompleteFetch');   % reported once, by this function
-    back = onCleanup(@() warning(st));
-    m = referenceSystem.downloadData(product, args{:}, 'Catalogue', C, 'DataPool', pool, 'Overwrite', overwrite, ...
-        'Verbose', verbose, 'Downloader', ownerDl);
-    clear back
-catch err
-    rec.action = "failed: " + string(err.identifier) + ": " + string(err.message); rec.file = "";
-    return
-end
-row = m(m.File == file, :);
-if isempty(row)
-    rec.action = "failed: referenceSystem.downloadData returned no row for " + file; rec.file = "";
-    return
-end
-rec.source = row.Url(1);
-rec.file = row.Path(1);
-status = row.State(1);           % referenceSystem 8.0 renamed the manifest column Status to State
-if startsWith(status, "FAILED")
-    rec.action = "failed: " + strtrim(extractAfter(status, "FAILED |")) + " -> fetch it by hand from " + row.Url(1);
-    rec.file = "";
-else
-    rec.action = status;          % "present" or "fetched"
-end
-end
-
-function items = localFetchGroops(pool, P, modeOf, dl, say)
-%LOCALFETCHGROOPS The GROOPS Earth-radiation grids into <pool>/EarthRadiationPressure, judged by their magic.
-items = localNoItems();
-for k = 1:numel(P.GROOPS_FILES)
-    f = P.GROOPS_FILES(k);
-    dst = string(fullfile(pool, "EarthRadiationPressure", f.name));
-    url = P.GROOPS_BASE + "/" + f.folder + "/" + f.name;
-    rec = struct('name', "groops " + extractBefore(f.name + ".", "."), 'action', "present", 'file', dst, 'source', url, 'id', f.id);
-    mode = modeOf(f.id);
-    present = isfile(dst);
-    if present && mode ~= "force"
-        if ~localGroopsMagic(dst)
-            rec.action = "failed: the file is not a GROOPS binary -> delete it and refetch"; rec.file = "";
-        end
-        items(end+1) = rec; %#ok<AGROW>
-        continue
-    end
-    if mode == "never"
-        rec.action = "missing (FetchGroops never)"; rec.file = "";
-        items(end+1) = rec; %#ok<AGROW>
-        continue
-    end
-    rec = localTransfer(rec, url, dst, '.dat', @(tmp) localGroopsMagic(tmp), ...
-        "the reply is not a GROOPS binary", dl, P.TIMEOUT_S, say);
-    items(end+1) = rec; %#ok<AGROW>
-end
-end
-
-function items = localFetchCeres(pool, P, mode, dl, say)
-%LOCALFETCHCERES The CERES EBAF files, each kept only if its SHA-256 is ESGF's, into <pool>/CERES/EBAF.
-items = localNoItems();
-for k = 1:numel(P.CERES_FILES)
-    variable = extractBefore(P.CERES_FILES(k), "_");
-    url = P.CERES_BASE + "/" + variable + "/gn/v20260220/" + P.CERES_FILES(k);
-    dst = string(fullfile(pool, "CERES", "EBAF", P.CERES_FILES(k)));
-    rec = struct('name', "ceres " + variable, 'action', "present", 'file', dst, 'source', url, 'id', "ceres");
-    present = isfile(dst);
-    if mode == "never" || (present && mode ~= "force")
-        if ~present, rec.action = "missing (FetchData never)"; rec.file = ""; end
-        items(end+1) = rec; %#ok<AGROW>
-        continue
-    end
-    sha = P.CERES_SHA256(k);
-    rec = localTransfer(rec, url, dst, '.nc', @(tmp) localSha256(tmp) == sha, ...
-        "its SHA-256 is not ESGF's " + sha, dl, P.TIMEOUT_S, say);
-    items(end+1) = rec; %#ok<AGROW>
-end
-end
-
-function items = localFetchPool(pool, plan, P, modeOf, dl, say)
-%LOCALFETCHPOOL Observations of the reference days: Dst, F30, TU Graz's products, Swarm and TOLEOS months.
-items = localNoItems();
-if isempty(plan.PoolDays), return, end            % no reference days: nothing at all, F30 included
-d = datetime(plan.PoolDays, 'InputFormat', 'yyyy-MM-dd');
-targets = struct('name', {}, 'url', {}, 'dst', {}, 'check', {}, 'id', {});
-% Dst: each day's month and the month before it, so a three-day history never stops at a month boundary
-first = dateshift(d, 'start', 'month');
-for m = unique([first, first - calmonths(1)])
-    ym = string(m, 'yyyyMM');
-    yymm = extractAfter(ym, 2);
-    targets(end+1) = struct('name', "dst " + ym, 'url', P.DST_BASE + "/" + ym + "/dst" + yymm + ".for.request", ...
-        'dst', string(fullfile(pool, "SpaceWeather", "Dst", "dst" + yymm + ".for.request")), 'check', "^DST" + yymm, 'id', "dst"); %#ok<AGROW>
-end
-for f = P.F30_FILES
-    targets(end+1) = struct('name', "f30 " + extractBefore(f, "_observation"), 'url', P.F30_BASE + "/" + f, ...
-        'dst', string(fullfile(pool, "SpaceWeather", "F30", f)), 'check', "^# File created by CLS", 'id', "f30"); %#ok<AGROW>
-end
-% TU Graz names GRACE-A/B "GRACE-1/-2" and GRACE-C/D "GRACEFO-1/-2"
-for k = 1:numel(d)
-    yyyy = string(year(d(k)));
-    ymd = string(d(k), 'yyyy-MM-dd');
-    if year(d(k)) < 2018, sats = ["GRACE-1" "GRACE-2"]; else, sats = ["GRACEFO-1" "GRACEFO-2"]; end
-    for s = sats
-        for p = P.ITSG_PRODUCTS
-            file = s + "_" + p + "_" + ymd + ".txt.gz";
-            targets(end+1) = struct('name', "itsg " + s + " " + p + " " + ymd, ...
-                'url', P.ITSG_BASE + "/" + s + "/" + p + "/" + yyyy + "/" + file, ...
-                'dst', string(fullfile(pool, "ITSG", "operational", s, p, yyyy, file)), 'check', "^groops instrument", 'id', "itsg"); %#ok<AGROW>
-        end
-    end
-end
-targets = [targets, localSwarmTargets(pool, unique(first(first >= plan.swarmFirst)), P)];
-targets = [targets, localToleosTargets(pool, unique(first), P, plan.toleos)];
-items = localFetchTargets(items, targets, modeOf, dl, P.TIMEOUT_S, say);
-end
-
-function items = localFetchPoolMonths(pool, plan, P, modeOf, dl, ownerDl, verbose, say, listed)
-%LOCALFETCHPOOLMONTHS Whole months: SW-All and finals2000A judged by COVERAGE (refetched when they end
-%   before the last month's last day), the Swarm months, and GRACE-C/D Level-1B of every day.
-items = localNoItems();
-if isempty(plan.PoolMonths), return, end
-m = unique(datetime(plan.PoolMonths, 'InputFormat', 'yyyy-MM'));
-lastDay = dateshift(max(m), 'end', 'month');
-sw = struct('name', "pool spaceweather", 'url', P.SW_URL, 'dst', string(fullfile(pool, "SpaceWeather", "SW-All.csv")), ...
-    'check', "^DATE,BSRN,ND,KP1", 'id', "pool-spaceweather");
-mode = modeOf(sw.id);
-if mode == "ifMissing" && isfile(sw.dst) && ~(localLastDate(sw.dst, "sw") >= lastDay)
-    mode = "force";
-end
-items = localFetchTargets(items, sw, mode, dl, P.TIMEOUT_S, say);
-items = [items, localOwnerEop(pool, modeOf("pool-eop"), lastDay, ownerDl, verbose, "pool-eop")];
-items = [items, localFetchTargets(localNoItems(), localUnlisted(localSwarmTargets(pool, m(m >= plan.swarmFirst), P), [listed, items]), ...
-    modeOf, dl, P.TIMEOUT_S, say)];
-mode = modeOf("pool-l1b");
-for mm = m
-    for day = mm:caldays(1):dateshift(mm, 'end', 'month')
-        ymd = string(day, 'yyyy-MM-dd');
-        members = reshape(P.L1B_MONTH_PRODUCTS' + "_" + ymd + "_" + ["C" "D"] + "_04.txt", 1, []);
-        items(end+1) = localFetchL1bDay(localL1bArchive(pool, ymd), members, localL1bUrl(P, ymd), ...
-            "pool l1b " + ymd, "pool-l1b", mode, dl, P.TIMEOUT_S, say); %#ok<AGROW>
-    end
-end
-end
-
-function t = localToleosTargets(pool, months, P, toleos)
-%LOCALTOLEOSTARGETS One HAPI CSV per TOLEOS dataset and month, clipped to the dataset's span (VirES
-%   answers 400 to a request reaching outside startDate..stopDate).
-t = struct('name', {}, 'url', {}, 'dst', {}, 'check', {}, 'id', {});
-for m = months
-    ym = string(m, 'yyyy-MM');
-    for k = 1:numel(toleos)
-        t0 = max(m, datetime(toleos(k).start, 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss'));
-        t1 = min(m + calmonths(1), datetime(toleos(k).stop, 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss'));
-        if t1 <= t0, continue, end
-        span = "&start=" + string(t0, 'yyyy-MM-dd''T''HH:mm:ss') + "Z&stop=" + string(t1, 'yyyy-MM-dd''T''HH:mm:ss') + "Z";
-        ds = toleos(k).dataset;
-        t(end+1) = struct('name', "toleos " + ds + " " + ym, ...
-            'url', P.HAPI + "?dataset=" + ds + span + "&format=csv&include=header", ...
-            'dst', string(fullfile(pool, "TOLEOS", ds, string(year(m)), ds + ym + ".csv")), 'check', "^#\s*\{", 'id', "toleos"); %#ok<AGROW>
-    end
-end
-end
-
-function t = localSwarmTargets(pool, months, P)
-%LOCALSWARMTARGETS One HAPI CSV per Swarm satellite and month (datetime first days of the months).
-t = struct('name', {}, 'url', {}, 'dst', {}, 'check', {}, 'id', {});
-for m = months
-    ym = string(m, 'yyyy-MM');
-    span = "&start=" + string(m, 'yyyy-MM-dd') + "T00:00:00Z&stop=" + string(m + calmonths(1), 'yyyy-MM-dd') + "T00:00:00Z";
-    for s = P.SWARM_SATS
-        ds = "SW_OPER_DNS" + s + "POD_2_";
-        t(end+1) = struct('name', "swarm " + s + " " + ym, ...
-            'url', P.HAPI + "?dataset=" + ds + span + "&format=csv&include=header", ...
-            'dst', string(fullfile(pool, "Swarm", "DNSxPOD", string(year(m)), ds + ym + ".csv")), 'check', "^#\s*\{", 'id', "swarm"); %#ok<AGROW>
-    end
-end
-end
-
-function items = localFetchTargets(items, targets, modeOf, dl, timeout, say)
-%LOCALFETCHTARGETS Fetch each target unless present; keep a reply only when its head matches.
-%   modeOf maps a target's id to its mode; a plain mode string is accepted for a whole list.
-for t = targets
-    if isa(modeOf, 'function_handle'), mode = modeOf(t.id); else, mode = modeOf; end
-    rec = struct('name', t.name, 'action', "present", 'file', t.dst, 'source', t.url, 'id', t.id);
-    if isfile(t.dst) && mode ~= "force"
-        items(end+1) = rec; %#ok<AGROW>
-        continue
-    end
-    if mode == "never"
-        rec.action = "missing (" + localSettingOf(t.id) + " never)"; rec.file = "";
-        items(end+1) = rec; %#ok<AGROW>
-        continue
-    end
-    gz = endsWith(t.dst, ".gz");
-    if gz, ext = '.txt.gz'; else, ext = '.txt'; end      % gunzip wants the extension
-    check = t.check;
-    rec = localTransfer(rec, t.url, t.dst, ext, @(tmp) localPoolContent(tmp, check, gz), ...
-        "the reply is not the expected product (its first lines do not match)", dl, timeout, say);
-    items(end+1) = rec; %#ok<AGROW>
-end
-end
-
-function rec = localTransfer(rec, url, dst, ext, accept, why, dl, timeout, say)
-%LOCALTRANSFER One file: into a temporary name, judged by accept(tmp), moved to dst only when accepted.
-tmp = [tempname ext];
-cleanup = onCleanup(@() localQuietDelete(tmp));
-say('NonGravForces.downloadData: fetching %s from %s\n', rec.name, url);
-try
-    dl(url, tmp, timeout);
-    if accept(tmp)
-        folder = fileparts(dst);
-        if ~isfolder(folder), mkdir(folder); end
-        movefile(tmp, dst, 'f');
-        rec.action = "fetched";
-    else
-        rec.action = "failed: " + why + " -> the reply was discarded; fetch it by hand from " + url;
-        rec.file = "";
-    end
-catch err
-    rec.action = "failed: " + string(err.message) + " -> fetch it by hand from " + url;
-    rec.file = "";
-end
-clear cleanup
-if rec.action ~= "fetched", say('NonGravForces.downloadData: %s %s\n', rec.name, rec.action); end
-end
-
-function rec = localFetchArchive(name, dst, file, url, sha256, mode, notice, dl, timeout, say)
-%LOCALFETCHARCHIVE A pinned tarball of model source, kept AS DOWNLOADED in dst after its digest matched
-%   (NonGravForces.buildMex extracts it into the pool's cache).
-rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', url, 'message', "");
-target = fullfile(dst, file);
-here = isfile(target);
-if mode == "never" || (here && mode ~= "force")
-    if ~here, rec.action = "missing (FetchModels never)"; end
-    return
-end
-say('NonGravForces.downloadData: fetching %s from %s\n', name, url);
-tmp = [tempname '.tar.gz'];
-cleanup = onCleanup(@() localQuietDelete(tmp));
-try
-    dl(url, tmp, timeout);
-    got = localSha256(tmp);
-catch err
-    rec.action = "failed: " + string(err.message) + " -> fetch " + url + " by hand into " + dst;
-    say('NonGravForces.downloadData: %s\n', rec.action);
-    return
-end
-if got ~= sha256
-    rec.action = "failed: the archive's SHA-256 is " + got + ", the pin is " + sha256 + ...
-        " -> the release changed or the reply is not the archive; it was discarded";
-    say('NonGravForces.downloadData: %s\n', rec.action);
-    return
-end
-if ~isfolder(dst), mkdir(dst); end
-movefile(tmp, target, 'f');
-clear cleanup
-say('NonGravForces.downloadData: %s\n', notice);
-rec.action = "fetched";
-rec.message = notice;
-end
-
-function rec = localFetchFiles(name, dst, files, mode, dl, timeout, say)
-%LOCALFETCHFILES Model source files fetched one by one into dst at their path below the base URL, each kept
-%   only if its SHA-256 is the pin.
-rec = struct('name', name, 'action', "present", 'dir', string(dst), 'source', strjoin([files.url], " "), 'message', "");
-here = all(arrayfun(@(f) isfile(fullfile(dst, f.name)), files));
-if mode == "never" || (here && mode ~= "force")
-    if ~here, rec.action = "missing (FetchModels never)"; end
-    return
-end
-say('NonGravForces.downloadData: fetching %s (%d files)\n', name, numel(files));
-for f = files
-    tmp = [tempname '.part'];
-    cleanup = onCleanup(@() localQuietDelete(tmp));
-    try
-        dl(f.url, tmp, timeout);
-        got = localSha256(tmp);
-    catch err
-        rec.action = "failed: " + f.name + ": " + string(err.message) + " -> fetch " + f.url + " by hand into " + dst;
-        say('NonGravForces.downloadData: %s\n', rec.action);
-        return
-    end
-    if got ~= f.sha256
-        rec.action = "failed: " + f.name + ": SHA-256 " + got + " is not the pin " + f.sha256 + " -> the reply was discarded";
-        say('NonGravForces.downloadData: %s\n', rec.action);
-        return
-    end
-    target = fullfile(dst, f.name);          % the server's sub-folder kept (Check/, src/libswamif/, data/)
-    if ~isfolder(fileparts(target)), mkdir(fileparts(target)); end
-    movefile(tmp, target, 'f');
-    clear cleanup
-end
-rec.action = "fetched";
-end
-
-function m = localFetchMsis(dst, url, commit, mode, say)
-%LOCALFETCHMSIS The NRLMSISE-00 C source by git clone at the pinned commit (the server is a git
-%   repository, not a release file, so no Downloader serves it).
-m = struct('name', "nrlmsise00", 'action', "present", 'dir', string(dst), 'source', url + " @ " + commit, 'message', "");
-here = isfile(fullfile(dst, 'nrlmsise-00.c'));
-if mode == "never" || (here && mode ~= "force")
-    if ~here, m.action = "missing (FetchModels never)"; end
-    return
-end
-if isfolder(dst), rmdir(dst, 's'); end
-say('NonGravForces.downloadData: fetching NRLMSISE-00 from %s (commit %s)\n', url, extractBefore(commit, 8));
-parent = fileparts(dst);
-if ~isfolder(parent), mkdir(parent); end
-[st, out] = system(sprintf('git clone --quiet "%s" "%s"', url, dst));
-if st == 0
-    [st, out] = system(sprintf('git -C "%s" checkout --quiet %s', dst, commit));
-end
-if st ~= 0
-    if isfolder(dst), rmdir(dst, 's'); end        % never leave a half-clone for buildMex to digest
-    m.action = "failed: git: " + string(strtrim(out)) + " -> clone it by hand: git clone " + url + " " + dst + ...
-        " && git -C " + dst + " checkout " + commit;
-    say('NonGravForces.downloadData: %s\n', m.action);
-    return
-end
-m.action = "fetched";
-end
-
-% ======================================================================================= the helpers
-function t = localUnlisted(t, items)
-%LOCALUNLISTED Drop the targets whose (id, source) a record already lists: one record per source.
-if isempty(t) || isempty(items), return, end
-have = [items.id] + " " + [items.source];
-t = t(~ismember([t.id] + " " + [t.url], have));
+function s = localList(x)
+if isempty(x), s = "none"; else, s = strjoin(x, " "); end
 end
 
 function t = localLastDate(file, kind)
@@ -1089,17 +1029,6 @@ else
         t = datetime(y, str2double(tok{2}), str2double(tok{3}));
     end
 end
-end
-
-function items = localNoItems()
-%LOCALNOITEMS The empty record list: every record carries the download id it belongs to.
-items = struct('name', {}, 'action', {}, 'file', {}, 'source', {}, 'id', {});
-end
-
-function file = localL1bArchive(pool, ymd)
-%LOCALL1BARCHIVE <pool>/GRACEFO/L1B/RL04/<yyyy>/gracefo_1B_<ymd>_RL04.ascii.noLRI.tgz: the one spelling of a day archive.
-ymd = string(ymd);
-file = string(fullfile(pool, "GRACEFO", "L1B", "RL04", extractBefore(ymd, 5), "gracefo_1B_" + ymd + "_RL04.ascii.noLRI.tgz"));
 end
 
 function localSay(verbose, varargin)
@@ -1154,50 +1083,6 @@ for k = 1:10
 end
 end
 
-function localTarMembers(tarFile, names, outDir)
-%LOCALTARMEMBERS Write the members of a POSIX (ustar or GNU) tar whose base names are in names.
-%   512-byte headers, each followed by its data padded to 512 bytes; an all-zero header ends it. GNU
-%   long names arrive as a preceding 'L' entry. Only regular files ('0' or NUL) are written.
-fid = fopen(tarFile, 'r');
-if fid < 0
-    NonGravForces.fail("downloadData", "dataFile", "cannot open the archive %s -> fetch it again", tarFile);
-end
-closer = onCleanup(@() fclose(fid));
-longName = "";
-while true
-    h = fread(fid, 512, '*uint8')';
-    if numel(h) < 512 || all(h == 0), break; end
-    name = string(deblank(char(h(1:100))));
-    prefix = string(deblank(char(h(346:500))));
-    if strlength(prefix) > 0, name = prefix + "/" + name; end
-    digits = char(h(125:136));
-    digits = digits(digits >= '0' & digits <= '7');
-    sz = 0;
-    if ~isempty(digits), sz = base2dec(digits, 8); end
-    type = char(h(157));
-    blocks = ceil(sz / 512) * 512;
-    if type == 'L'
-        data = fread(fid, blocks, '*uint8')';
-        longName = string(deblank(char(data(1:sz))));
-        continue
-    end
-    if strlength(longName) > 0, name = longName; longName = ""; end
-    [~, base, ext] = fileparts(name);
-    if (type == '0' || type == char(0)) && any(base + ext == names)
-        data = fread(fid, sz, '*uint8');
-        [out, why] = fopen(fullfile(outDir, base + ext), 'w');
-        if out < 0
-            NonGravForces.fail("downloadData", "dataFile", "cannot write the member %s into %s (%s) -> make tempdir writable", base + ext, outDir, why);
-        end
-        fwrite(out, data, 'uint8');
-        fclose(out);
-        fseek(fid, blocks - sz, 'cof');
-    else
-        fseek(fid, blocks, 'cof');
-    end
-end
-end
-
 function localQuietDelete(f)
 %LOCALQUIETDELETE Remove a temporary file without turning a cleanup into an error.
 if isfile(f)
@@ -1220,7 +1105,6 @@ md.update(fread(fid, Inf, '*uint8'));
 h = string(lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, [])));
 end
 
-% ================================================================================= the default transfer
 function localDownload(url, target, timeout)
 %LOCALDOWNLOAD The default Downloader: one url's content into target, or an error. Content is checked
 %   by every caller after this returns (pins, first lines, the GROOPS magic).

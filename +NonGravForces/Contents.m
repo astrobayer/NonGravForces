@@ -1,5 +1,5 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 2.0.1  12-Dec-2026
+% Version 3.0.0  16-Dec-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | evaluate |
@@ -23,7 +23,8 @@
 %   filePath           - Rule 4: a file to read is an absolute path or a bare name on
 %                        the MATLAB path
 %   downloadData       - Download the products the toolbox reads into the pool (the one
-%                        unit that reaches the network; setup never calls it)
+%                        unit that reaches the network; setup never calls it; shows the
+%                        licences and asks acceptance of the academic-only ones)
 %
 % Layers (see doc)
 %   io      - readers over gracefoReading, space weather, mass, CERES, IGRF

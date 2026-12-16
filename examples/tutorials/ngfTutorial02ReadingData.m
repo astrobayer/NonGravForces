@@ -288,7 +288,7 @@ legend(["Swarm A" "Swarm B" "Swarm C" "GRACE-FO 1 (TOLEOS)"]), title('Observed t
 % the toolbox reads: where to download it, which files, the folder below the pool where it goes,
 % and the licence class this repository has recorded. Setup downloads nothing:
 % |setup_NonGravForces('DataPool', <pool>)| prints this catalogue with [ok] or [missing] per product, and
-% |NonGravForces.downloadData('DataPool', <pool>)|, which nothing calls, fetches what you ask it for.
+% |NonGravForces.downloadData(<ids>, DataPool=<pool>)|, which nothing calls, fetches what you ask it for.
 p = auxG.provenance;
 fprintf('provenance of readGNV1B: unit %s, toolbox %s, option hash %s, %d file(s), created %s\n', p.unit, ...
     p.toolboxVersion, p.optionHash, numel(p.files), string(p.created));

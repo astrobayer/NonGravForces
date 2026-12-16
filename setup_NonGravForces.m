@@ -49,7 +49,7 @@ function info = setup_NonGravForces(options)
 %                                    nothing inspected, the catalogue printed with <pool>, and no model
 %                                    source found for the build.
 %   (The 0.x download options were removed from the setup in 1.0.0 and are refused by MATLAB as
-%   unknown names since 2.0.0; NonGravForces.downloadData takes them.)
+%   unknown names since 2.0.0; NonGravForces.downloadData fetches by catalogue id since 3.0.0.)
 %
 % OUTPUT ARGUMENTS
 %   Name      Size  Type     Units  Description

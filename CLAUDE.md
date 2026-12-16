@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) by Claude Opus 5.5. Toolbox version 2.0.1.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) by Claude Opus 5.5. Toolbox version 3.0.0.
 
 ---
 
@@ -200,7 +200,16 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
 
 ---
 
-## 5. Current status (2026-12-11, release 2.0.0)
+## 5. Current status (2026-12-16, release 3.0.0)
+
+- **2026-12-16, release 3.0.0 (MAJOR; owner: "Go ahead, implement it as 3.0.0"):** `NonGravForces.downloadData(products,
+  DataPool=, Days=, Months=, Overwrite=, AcceptLicences=, DryRun=, ...)`: products are `dataCatalog` ids or the sets
+  models/standard/precise/all, nothing by default; one period for every dated product; the plan and every selected
+  product's licence printed before any transfer and returned; nrlmsis21 and dtm2020 (academic) refused unless
+  accepted; Level-1B through `gracefoReading.downloadL1b`. `dataCatalog` columns attribution, selection, download_MB
+  and a licence line per product in setup's report. ☑ local fast tier 572/572, GATE TRUE, as predicted; CI and the release measurements pending. HANDOVER Part I 2026-12-16.
+
+## 5. Superseded status (2026-12-11, release 2.0.0)
 
 - **2026-12-11, release 2.0.0 (MAJOR; the unified setup, ci-admin docs/SETUP_TEST_DATA.md, owner: "Go"):**
   `setup_NonGravForces` (dependency check that refuses a missing required one, path saved, MEX build from

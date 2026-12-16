@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 2.0.1.
+\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 3.0.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -625,8 +625,8 @@ DataPool & 1x1 & string & - & Absolute path of the data pool. Default "": no col
 \endfoot
 \bottomrule
 \endlastfoot
-T & Px15 & table & - & One row per product, columns (all string except first/last): id, group, description, folder (below the pool, "/"-separated, ending in "/"), from (URL, URL pattern, or "see \textless{}owner\textgreater{}, docs/DATA\_POOL.md section 6"), files (", "-separated names or patterns), afterDownload (what to do with the files after the download: "save as it is" everywhere but the NRLMSISE-00 clone), licence ("open" \textbar{} "academic" \textbar{} "unstated" \textbar{} "unreviewed"), licenceText, notice (the THIRD\_PARTY\_NOTICES.md heading, "" for unreviewed), owner (the toolbox that documents the product), pin (git commit or SHA-256 of the files, "" when none), probe (";"-separated paths below the pool), first, last (datetime: the span the provider publishes, NaT for an undated or ongoing end); plus present (logical) with 'DataPool'. \\
-report & 1xN & char & - & The data catalogue as setup\_NonGravForces prints it: a header naming the pool, or how to name one when 'DataPool' is ""; then per product "[ok]" with its folder, or "[missing]" (no pool: "[no pool]") followed by from / file / then / to lines; when anything is not [ok], a last line naming NonGravForces.downloadData. \\
+T & Px18 & table & - & One row per product, columns (all string except first, last and download\_MB): id, group, description, folder (below the pool, "/"-separated, ending in "/"), from (URL, URL pattern, or "see \textless{}owner\textgreater{}, docs/DATA\_POOL.md section 6"), files (", "-separated names or patterns), afterDownload (what to do with the files after the download: "save as it is" everywhere but the NRLMSISE-00 clone), licence ("open" \textbar{} "academic" \textbar{} "unstated" \textbar{} "unreviewed"), licenceText, notice (the THIRD\_PARTY\_NOTICES.md heading, "" for unreviewed), owner (the toolbox that documents the product), pin (git commit or SHA-256 of the files, "" when none), probe (";"-separated paths below the pool), first, last (datetime: the span the provider publishes, NaT for an undated or ongoing end), attribution (the credit a publication based on the product owes, as THIRD\_PARTY\_NOTICES.md or the data README records it; "" when none is recorded), selection ("none" \textbar{} "day" \textbar{} "month": how NonGravForces.downloadData selects it, by its Days or Months), download\_MB (double: one download item, a model source as a whole, otherwise one file); plus present (logical) with 'DataPool'. \\
+report & 1xN & char & - & The data catalogue as setup\_NonGravForces prints it: a header naming the pool, or how to name one when 'DataPool' is ""; then per product "[ok]" with its folder, or "[missing]" (no pool: "[no pool]") followed by from / file / then / to lines; for every product a licence line (class and terms); when anything is not [ok], a last line naming NonGravForces.downloadData. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -709,18 +709,31 @@ pool & 1x1 & string & - & The root, surrounding blanks removed; "" only when Req
 
 \subsection{\texttt{NonGravForces.downloadData}}
 \label{api:NonGravForces.downloadData}
-\noindent Download the products NonGravForces reads into the data pool: model sources, reference data, observations.
+\noindent Download the products NonGravForces reads into the data pool, after stating their size and licences.
 
 \begin{lstlisting}
-info = NonGravForces.downloadData('DataPool', "E:\DATAPOOL")
-info = NonGravForces.downloadData('DataPool', p, 'Items', "swarm", 'SwarmMonths', "2020-01..2020-03")
-info = NonGravForces.downloadData('DataPool', p, 'Models', "nrlmsise00", 'FetchData', "never", 'FetchKernels', "never", ...
-    'FetchGroops', "never", 'FetchPool', "never")
+info = NonGravForces.downloadData(products, DataPool=folder)
+info = NonGravForces.downloadData(products, DataPool=folder, Days=d, Months=m)
+info = NonGravForces.downloadData(products, DataPool=folder, DryRun=true)
+info = NonGravForces.downloadData(products, DataPool=folder, AcceptLicences=ids)
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
-
-\noindent (none)
+\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endfirsthead
+\toprule
+{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
+\midrule
+\endhead
+\midrule
+\endfoot
+\bottomrule
+\endlastfoot
+products & 1xN & string & - & Ids of NonGravForces.dataCatalog and/or the sets "models", "standard", "precise", "all". Required (an empty list is refused). \\
+\end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
@@ -736,20 +749,15 @@ info = NonGravForces.downloadData('DataPool', p, 'Models', "nrlmsise00", 'FetchD
 \endfoot
 \bottomrule
 \endlastfoot
-DataPool & 1x1 & string & - & REQUIRED: absolute path of the data pool, an existing folder. Nothing is looked up (2.0.0): pass NonGravForces.dataPool() for the folder DATAPOOL names. Refused before any transfer. \\
-Verbose & 1x1 & logical & - & Print the size, each transfer and the summary (default true). \\
-FetchModels & 1x1 & string & - & The four model sources: "ifMissing" (default) fetches what is absent from \textless{}pool\textgreater{}/ModelSources/\textless{}id\textgreater{}, "never" leaves them, "force" fetches again. \\
-Models & 1xN & string & - & The model sources considered, any of "nrlmsise00" "nrlmsis21" "hwm14" "dtm2020" (dataCatalog's ids; its licence column states each one's terms); default all four. One left out is never fetched, whatever FetchModels says, and its record says so. \\
-FetchData & 1x1 & string & - & The same three settings for the reference data: SW-All, IGRF-14, the Level-1B day 2020-01-01 (GNV1B, SCA1B, MAG1B of GRACE-C), CERES EBAF, finals2000A. \\
-FetchKernels & 1x1 & string & - & The same three settings for de440s.bsp (referenceSystem's). \\
-FetchGroops & 1x1 & string & - & The same three settings for the GROOPS Earth-radiation grids (the two SYN1deg climatologies are 1.25 GB each). \\
-FetchPool & 1x1 & string & - & The same three settings for the observations of PoolDays and the months of PoolMonths, SwarmMonths and DensityMonths. \\
-PoolDays & 1xN & string & - & Reference days: Dst (each day's month and the one before), F30, TU Graz's attitude, nonConservativeForces and reducedDynamicOrbit of both satellites, and the Swarm and TOLEOS months they fall in. Default "2008-01-01" "2020-01-01" "2020-01-02" "2020-01-03"; strings(1, 0) fetches no reference-day observation, F30 included. \\
-PoolMonths & 1xM & string & - & Whole months from 2018-06: GRACE-C/D Level-1B ACT1B, GNV1B, SCA1B, THR1B, IMU1B of every day (about 150 MB per day archive), the Swarm month, and SW-All and finals2000A refetched when they end before the last month. Default "2020-01". \\
-SwarmMonths & 1xS & string & - & Swarm A/B/C DNSxPOD months from 2014-01, about 40 MB each. Default "2020-01". \\
-DensityMonths & 1xD & string & - & TOLEOS months (CHAMP, GRACE-A, GRACE-FO 1, whichever flew). Default "2008-01" "2020-01". \\
-Items & 1xI & string & - & Ids to consider; default empty = all. A download id (info.catalog.id), or an id of NonGravForces.dataCatalog, which selects every download id serving that product (info.catalog.product: "l1b" is l1b-reference and pool-l1b, "toleos-champ" is toleos). An id left out is not fetched and says so when absent; a listed id whose setting is "never" is refused. \\
-Downloader & 1x1 & function\_\allowbreak{}handle &  & - Called as Downloader(url, target, timeout\_s); it writes target or raises. Default [] (an https/ftp transfer, 60 s timeout, one retry). It is passed on to referenceSystem.downloadData for EOP and the kernel, whose signature it is. The tests inject one that never reaches the network. Every reply is still checked here. \\
+DataPool & 1x1 & string & - & REQUIRED: absolute path of the data pool, an existing folder. Nothing is looked up: pass NonGravForces.dataPool() for the folder DATAPOOL names. \\
+Days & 1xD & string & - & Days for the dated products (syntax above). Default none. \\
+Months & 1xM & string & - & Months for the dated products (syntax above). Default none. \\
+Overwrite & 1x1 & logical & - & Fetch every selected item again, also when present (default false: a present file is kept). \\
+AcceptLicences & 1xA & string & - & The academic-only products whose terms you accept: their ids, or "academic" for all. Default none. \\
+DryRun & 1x1 & logical & - & Print and return the plan and the licences; fetch nothing, refuse nothing for want of acceptance (default false). Each item reads "present" or "planned". \\
+Verbose & 1x1 & logical & - & Print the plan, the licences, each transfer and the outcome (default true). \\
+Downloader & 1x1 & function\_\allowbreak{}handle & - & Called as Downloader(url, target, timeout\_s); it writes target or raises. Default [] (an https/ftp transfer, 60 s timeout, one retry). Passed on to referenceSystem.downloadData for EOP and the kernel, whose signature it is. The tests inject one that never reaches the network. \\
+Transport & 1x1 & struct & - & Passed on to gracefoReading.downloadL1b for the Level-1B days (fields listing, head, get; its signature). Default [] (gracefoReading's own). The tests inject one. \\
 Today & 1x1 & datetime & - & The date "all" and "in the future" are judged against; default today (UTC). The tests pass a fixed date. \\
 \end{longtable}
 
@@ -767,30 +775,32 @@ Today & 1x1 & datetime & - & The date "all" and "in the future" are judged again
 \endfoot
 \bottomrule
 \endlastfoot
-info & 1x1 & struct & - & .dataPool (string), .download\_MB (double: the upper bound printed first), .catalog (table, one row per download id: id, product (the NonGravForces.dataCatalog id), group, setting, parameter, download\_MB (per item), selected, count (items this selection implies)), .plan (.PoolDays, .PoolMonths, .SwarmMonths, .DensityMonths: the expanded selection, 1xK string; .Items; .toleos; .today), .models, .modelsLeftOut (1xK string), .sources (struct array, one per model source: name, id, action, dir, source, message), .items (struct array, one per data file or day: name, id, action, file, source). action is "present", "fetched", "missing (...)", "incomplete: ..." or "failed: ..."; a failed one names its cause and the url to fetch by hand. \\
+info & 1x1 & struct & - & .dataPool (string); .products (1xP string, the selected ids); .days, .months (1xK string, the period as given, expanded: "yyyy-MM-dd", "yyyy-MM"); .dryRun (logical); .plan (table, one row per selected product: id, group, selection, items (count), present, toFetch, download\_MB (to fetch, double), outside (dates outside the product's span), licence, accepted (logical: may be fetched), owner); .download\_MB (double, the sum of plan.download\_MB); .licences (table, one row per selected product: id, licence, licenceText, attribution, notice, accepted); .records (struct array, one per item: id, name, action, file, source). action is "present", "planned" (DryRun), "fetched", "incomplete: ..." or "failed: ..."; a failed one names its cause and the url to fetch by hand. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputSyntax}] A selection element is not a day, a month, a range or "all".
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputProducts}] No product given, or a name that is neither a dataCatalog id nor a set.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputSyntax}] A Days or Months element is not a day, a month, a range or "all", or not a calendar date.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputRange}] A range ends before it starts.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputSpan}] A date outside the product's published span or after 'Today'; a DensityMonths element no TOLEOS mission flew in.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputItems}] An Items id that is neither a download id nor a dataCatalog id.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputItemsNever}] Items selects an id whose setting is "never".
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputModelsItems}] Items selects a model source that Models leaves out.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputSpan}] A date after 'Today'; a product named by its id that keeps no selected date in its span; "all" for a product without a recorded first date (dst).
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputSpanMissing}] A dated product is selected and neither Days nor Months is given.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputAcceptLicences}] AcceptLicences names neither "academic" nor a dataCatalog id.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputLicence}] An academic-only product is selected and not accepted (not raised by a DryRun).
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputDownloader}] Downloader is neither [] nor a scalar function handle.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputTransport}] Transport is neither [] nor a struct with function handles listing, head, get.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputDataPool}] 'DataPool' is not given (raised before any transfer).
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}inputPathNotAbsolute}] 'DataPool' is not an absolute path.
 \item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataNoSuchFolder}] 'DataPool' is not an existing folder; it is not created.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataDownload}] A transfer failed twice, or a dependency's download function is not on the path.
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataFile}] A file to hash, an archive to check or a member to write cannot be opened.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataDownload}] A transfer failed twice, or an owner's download function is not on the path.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}dataFile}] A file to hash cannot be opened.
 \end{description}
 Raised inside one transfer and CAUGHT into its record, never out of the call:
 
 
 \subsubsection*{WARNINGS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}incompleteFetch}] At least one record failed or is incomplete; read info.sources and info.items and run again.
+\item[\texttt{NonGravForces:\allowbreak{}downloadData:\allowbreak{}incompleteFetch}] At least one record failed or is incomplete; read info.records and run again.
 \end{description}
 
 \section{L1 \texttt{io} --- Level-1B products, the mass model, space weather and external grids}
