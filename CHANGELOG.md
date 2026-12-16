@@ -4,7 +4,7 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
-## 3.0.1 (2026-12-16, PATCH)
+## 3.1.0 (2026-12-16, MINOR)
 
 - The native evaluator (`buildMex` target `rhs`) no longer needs the academic-only model sources: it links
   NRLMSIS 2.1 and HWM14 only when their sources are on disk and is otherwise built without them
@@ -15,6 +15,8 @@ measurements, run ids); this file says what changed for a user. Versions follow 
   them, bitwise as the full build. The gateway answers `rhsGateway('models')`. New `buildMex` option
   `'OutputFolder'` (one named target into a folder of the caller's; `buildMex:inputOutputFolder` with
   "all"). `app.DynamicsSource` gains the hidden `nativeSetup()` for tests of such a variant.
+
+## 3.0.1 (2026-12-16, PATCH)
 
 - HWM14 (`hwm14`) reclassified from `unstated` to `academic` (non-commercial). Its code is published as
   Software S1 of Drob et al. (2015), Earth and Space Science 2, 301, an article under CC BY-NC-ND

@@ -1,5 +1,5 @@
 % ENV  NonGravForces.env - L2 layer.
-% Version 3.0.1  16-Dec-2026
+% Version 3.1.0  16-Dec-2026
 %
 %   density              - Thermosphere density and composition (exponential msis00 msis21 dtm2020)
 %   densityScale         - Observed daily scale on a model density from Swarm POD-only densities
