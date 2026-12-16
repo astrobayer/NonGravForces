@@ -200,7 +200,7 @@ that is "at least one file", not every day or month.
 |---|---|---|---|---|---|
 | `nrlmsise00` | `ModelSources/nrlmsise00/` | `https://git.linta.de/~brodo/nrlmsise-00.git` | `nrlmsise-00.c, nrlmsise-00_data.c, nrlmsise-00.h` | NonGravForces | unstated |
 | `nrlmsis21` | `ModelSources/nrlmsis21/` | `https://map.nrl.navy.mil/map/pub/nrl/NRLMSIS/NRLMSIS2.1/nrlmsis2.1.tar.gz` | `nrlmsis2.1.tar.gz` | NonGravForces | academic |
-| `hwm14` | `ModelSources/hwm14/` | `https://map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/ (dwm07b104i.dat, gd2qd.dat: https://raw.githubusercontent.com/rilma/pyHWM14/115fd958f4d196d6eb89bf6d997b5930355ada98/data/)` | `hwm14.f90, hwm123114.bin, checkhwm14.f90, Check/gfortran.txt, README.txt, dwm07b104i.dat, gd2qd.dat` | NonGravForces | unstated |
+| `hwm14` | `ModelSources/hwm14/` | `https://map.nrl.navy.mil/map/pub/nrl/HWM/HWM14/HWM14_ess224-sup-0002-supinfo/ (dwm07b104i.dat, gd2qd.dat: https://raw.githubusercontent.com/rilma/pyHWM14/115fd958f4d196d6eb89bf6d997b5930355ada98/data/)` | `hwm14.f90, hwm123114.bin, checkhwm14.f90, Check/gfortran.txt, README.txt, dwm07b104i.dat, gd2qd.dat` | NonGravForces | academic |
 | `dtm2020` | `ModelSources/dtm2020/` | `https://raw.githubusercontent.com/swami-h2020-eu/mcm/a488a7c9d030bfbe86e88ab3d28a7ec5589b92e0/ (src/libswamif/, data/)` | `src/libswamif/dtm2020_F107_Kp-subr_MCM.f90, data/DTM_2020_F107_Kp.dat, LICENSE` | NonGravForces | academic |
 | `eop` | `EOP/` | `see referenceSystem, docs/DATA_POOL.md section 6` | `finals2000A.all` | referenceSystem | unreviewed |
 | `de440` | `SPICE/` | `see referenceSystem, docs/DATA_POOL.md section 6` | `de440s.bsp` | referenceSystem | unreviewed |

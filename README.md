@@ -9,7 +9,7 @@ NonGravForces calls five toolboxes by name and expects them as **sibling clones*
 ```matlab
 pool = "E:\DATAPOOL";                                   % the data pool: an ABSOLUTE folder, given explicitly
 NonGravForces.downloadData("models", DataPool=pool, DryRun=true)   % the four model sources: size and licences, nothing fetched
-NonGravForces.downloadData("models", DataPool=pool, AcceptLicences="academic")   % fetch them, once (two are academic-only)
+NonGravForces.downloadData("models", DataPool=pool, AcceptLicences="academic")   % fetch them, once (three are academic-only)
 setup_NonGravForces('DataPool', pool)                    % path (saved), dependency check, MEX build, what the pool holds
 ```
 

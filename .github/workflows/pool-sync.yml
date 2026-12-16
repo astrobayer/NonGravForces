@@ -50,7 +50,7 @@ jobs:
         addpath(pwd);
         want = ["nrlmsis21" "hwm14" "dtm2020" "l1b"];
         % the model sources again as served (Overwrite), the Level-1B month kept when present;
-        % nrlmsis21 and dtm2020 are academic-only: the owner accepts their terms for the runner (3.0.0)
+        % nrlmsis21, hwm14 and dtm2020 are academic-only: the owner accepts their terms for the runner (3.0.0; hwm14 since 2026-12-16)
         info = NonGravForces.downloadData(["nrlmsis21" "hwm14" "dtm2020"], DataPool=pool, ...
             Overwrite=true, AcceptLicences="academic");
         info(2) = NonGravForces.downloadData("l1b", DataPool=pool, Months="2020-01");

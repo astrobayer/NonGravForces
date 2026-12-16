@@ -99,15 +99,16 @@ classdef tNgfDownloadData < NgfTestCase
             tc.verifyTrue(all(strlength(C.attribution(owes)) > 0), strjoin(C.id(owes & strlength(C.attribution) == 0), ", "));
             % (4) THE ACADEMIC GATE: refused unless accepted, by id or "academic"; a DryRun shows, never refuses
             academic = C.id(C.licence == "academic")';
-            tc.verifyEqual(academic, ["nrlmsis21" "dtm2020"]);
+            tc.verifyEqual(academic, ["nrlmsis21" "hwm14" "dtm2020"]);   % hwm14 since 2026-12-16 (CC BY-NC-ND)
             d = tc.dry(academic, 'DataPool', pool);
-            tc.verifyEqual(d.plan.accepted', [false false]);
+            tc.verifyEqual(d.plan.accepted', [false false false]);
             tc.verifyTrue(contains(string(evalc('tc.dry(academic, ''DataPool'', pool, ''Verbose'', true);')), "NOT ACCEPTED"));
             server = localServer(struct());
             call = @(varargin) NonGravForces.downloadData(academic, 'DataPool', pool, 'Verbose', false, 'Today', tc.Today, ...
                 'Downloader', server.get, varargin{:});
             tc.verifyErrorId(@() call(), "NonGravForces:downloadData:inputLicence");
             tc.verifyErrorId(@() call('AcceptLicences', "nrlmsis21"), "NonGravForces:downloadData:inputLicence");
+            tc.verifyErrorId(@() call('AcceptLicences', ["nrlmsis21" "dtm2020"]), "NonGravForces:downloadData:inputLicence");
             tc.verifyEmpty(server.asked(), 'a refused call asked the server for something');
             % accepted: the transfers happen (the server answers nothing it knows, so each fails and is recorded)
             w = warning('off', 'NonGravForces:downloadData:incompleteFetch');
@@ -116,8 +117,8 @@ classdef tNgfDownloadData < NgfTestCase
             b = call('AcceptLicences', academic);
             clear restore
             tc.verifyTrue(all(a.plan.accepted) && all(b.plan.accepted));
-            % NRL's tarball and CNES's first file, twice (a model source's files stop at the first failure)
-            tc.verifyNumElements(server.asked(), 2 * (1 + 1), strjoin(server.asked(), " | "));
+            % NRL's tarball, HWM14's and CNES's first file, twice (a model source's files stop at the first failure)
+            tc.verifyNumElements(server.asked(), 2 * (1 + 1 + 1), strjoin(server.asked(), " | "));
             tc.verifyEqual(localListing(pool), strings(0, 1), 'a reply failing its pin was kept');
             % a product that is not academic needs no acceptance
             tc.verifyTrue(all(tc.dry(["igrf" "swarm" "nrlmsise00"], 'DataPool', pool, 'Months', "2020-01").plan.accepted));
@@ -308,7 +309,8 @@ classdef tNgfDownloadData < NgfTestCase
             % transfer, and a failure writes nothing (a refusing Downloader: the network is down).
             pool = tc.freshPool();
             args = {'DataPool', pool, 'Verbose', false, 'Today', tc.Today, 'Downloader', @localRefuse};
-            info = tc.verifyWarning(@() NonGravForces.downloadData(["swarm" "igrf" "groops-grid" "hwm14"], 'Months', "2020-01", args{:}), ...
+            info = tc.verifyWarning(@() NonGravForces.downloadData(["swarm" "igrf" "groops-grid" "hwm14"], 'Months', "2020-01", ...
+                'AcceptLicences', "hwm14", args{:}), ...
                 "NonGravForces:downloadData:incompleteFetch");
             acts = [info.records.action];
             tc.verifyNumElements(acts, 3 + 1 + 2 + 1);      % three Swarm, one IGRF, two GROOPS, HWM14 as one source
