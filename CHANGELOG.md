@@ -15,6 +15,11 @@ measurements, run ids); this file says what changed for a user. Versions follow 
   PATCH (owner): a licence correction, not a new interface.
 - `dataCatalog` help: `download_MB` is the size of one download item, not the product's total.
 
+Release measurements on the CI runner, made on the release branch but committed after the merge and
+therefore not in v3.0.1: the regression baseline PASSED at 3.0.1 (every sigma as at 3.0.0); benchmark
+standard 20.6 / 3.56 / 0.694 ms per epoch at K = 1 / 10 / 100, fast 8.54 / 1.37 / 0.124, native 0.969 ms
+(`tools/benchmark_reference.csv`).
+
 ## 3.0.0 (2026-12-16, MAJOR)
 
 `NonGravForces.downloadData` redesigned (owner: "It is confusing to use ... Ensure that a user is informed

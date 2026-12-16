@@ -205,6 +205,9 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
 - **2026-12-16, release 3.0.1 (PATCH, a licence correction; owner: "release it as 3.0.1"):** HWM14 (`hwm14`) is `academic`
   (non-commercial): its code is Software S1 of Drob et al. (2015), an article under CC BY-NC-ND; `downloadData` refuses it unless
   `AcceptLicences` names it or "academic" (PR #5). Also the `dataCatalog` help on `download_MB` (PR #4). HANDOVER Part I 2026-12-16.
+  Release measurements on the CI runner, dispatched on the release branch but committed AFTER the merge (not in v3.0.1, as at
+  3.0.0): **baseline PASSED at 3.0.1** (run 49880353984, every sigma as at 3.0.0); benchmark (run 49880361177) standard 20.6 /
+  3.56 / 0.694 ms at K = 1 / 10 / 100, fast 8.54 / 1.37 / 0.124, compiled kernel 0.894 ms, native 0.969 ms.
 
 - **2026-12-16, release 3.0.0 (MAJOR; owner: "Go ahead, implement it as 3.0.0"):** `NonGravForces.downloadData(products,
   DataPool=, Days=, Months=, Overwrite=, AcceptLicences=, DryRun=, ...)`: products are `dataCatalog` ids or the sets
