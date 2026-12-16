@@ -4,14 +4,16 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
-## Unreleased
+## 3.0.1 (2026-12-16, PATCH)
 
 - HWM14 (`hwm14`) reclassified from `unstated` to `academic` (non-commercial). Its code is published as
   Software S1 of Drob et al. (2015), Earth and Space Science 2, 301, an article under CC BY-NC-ND
   (non-commercial, no modification, cite it); the package itself states no licence. `downloadData` now
   refuses `hwm14` unless `AcceptLicences` names it or `"academic"`, as for `nrlmsis21` and `dtm2020`, and
   shows the article as the credit owed. A call that fetched the model sources with
-  `AcceptLicences=["nrlmsis21" "dtm2020"]` is now refused: pass `"academic"` or add `"hwm14"`.
+  `AcceptLicences=["nrlmsis21" "dtm2020"]` is now refused: pass `"academic"` or add `"hwm14"`. Released as a
+  PATCH (owner): a licence correction, not a new interface.
+- `dataCatalog` help: `download_MB` is the size of one download item, not the product's total.
 
 ## 3.0.0 (2026-12-16, MAJOR)
 
