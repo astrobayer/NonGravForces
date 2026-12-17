@@ -99,7 +99,8 @@ function localTime(name, value)
 %LOCALTIME 'Span' and 'Jumps' are int64 ns past 2000-01-01 12:00:00 GPS, as timeSeriesPreparation.Arc stores
 %   time. A double cannot hold such a number (2^53 ns are 104 days), so one is refused HERE, before the
 %   engine's lossless conversion could take a value that happens to be a whole number.
-name = extractAfter("." + name, asManyOfPattern(wildcardPattern + "."));
+parts = split(string(name), ".");
+name = parts(end);                               % "Fit.Jumps" is the fit's Jumps
 if any(name == ["Span" "Jumps"]) && ~isempty(value) && ~isa(value, 'int64')
     throwAsCaller(MException("NonGravForces:fitCalibration:input" + name, ...
         "'%s' must be int64 ns past 2000-01-01 12:00:00 GPS, as timeSeriesPreparation.Arc stores time -> got %s", name, class(value)));
