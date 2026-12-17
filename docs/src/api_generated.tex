@@ -4400,6 +4400,12 @@ reference & 1x1 & NonGravForces.\allowbreak{}Model or Arc & m/\allowbreak{}s\tex
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
+Since 4.0.0 the CHOICES among these are options of the target "calibrate" (NonGravForces.optionSet):
+they may be given as name-value pairs, as one struct first after the positional arguments
+(complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+NonGravForces.optionSet("calibrate", "-doc") prints them. 'Orbit', 'Attitude', 'Config', 'QualFlags' and 'Thrusters' are data.
+
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
 \toprule
 {\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
@@ -4420,7 +4426,7 @@ QualFlags & 1x1 & struct & - & Passed to run's mask stage; default none \\
 Thrusters & 1x1 & Arc & - & THR1B Arc, passed to run's mask stage; for an Arc array one Arc per arc, or a cell with one entry per arc ([] for none); default none \\
 FitDetectedJumps & 1x1 & logical & - & Fit run's "jump" events as bias steps; default false (they are reported in diagnostics.jumps either way). Refused beside 'Fit', \{'Jumps', t\}. (Its old name 'Jumps' was removed in 2.0.0.) \\
 AttributionVifMax & 1x1 & double & - & The attribution's VIF gate (step 4); default 10. (Its old name 'VifMax' was removed in 2.0.0.) The fit's own gate is 'Fit', \{'VifMax', v\} \\
-Fit & 1xN & cell & - & Name-value pairs for app.fitCalibration (BiasBasis, Scale, ScaleBasis for a time-varying scale, Noise, NBoot, Jumps, VifMax, ...); default \{\} \\
+Fit & 1x1 & struct & - & The options of app.fitCalibration as sub-options: "Fit.BiasBasis", "Fit.NBoot", "Fit.Jumps", ... (or a struct). 'Fit', \{name, value, ...\} is still taken, and is the way to hand the fit its data ('Regressors', 'NoiseLaw'); default: the fit's defaults \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -4961,6 +4967,12 @@ ref & 1xN & timeSeriesPreparation.\allowbreak{}Arc & m/\allowbreak{}s\textasciic
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
+Since 4.0.0 the CHOICES among these are options of the target "fitCalibration" (NonGravForces.optionSet):
+they may be given as name-value pairs, as one struct first after the positional arguments
+(complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+NonGravForces.optionSet("fitCalibration", "-doc") prints them. 'Regressors' and 'NoiseLaw' are data.
+
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
 \toprule
 {\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
@@ -4987,7 +4999,8 @@ Span & 1x2 & int64 & ns & [first last] epoch the bias and scale bases must cover
 FixCrossTrack & 1x1 & logical & - & Hold S\_yy at its a-priori value; default true \\
 ScaleApriori & 3x3 & double & - & Values of the entries not estimated; default eye(3) \\
 Quadratic & 1x1 & logical & - & Estimate K2 per axis; default false \\
-Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate"; or one lsqvce.Noise or lsqvce.Noise law, declared for every axis \\
+Noise & 1x1 & string & - & "white" (default) \textbar{} "estimate" \textbar{} "law": the law given as 'NoiseLaw'. ('Noise', \textless{}lsqvce.Noise\textgreater{} is still taken and means "law" with that law.) \\
+NoiseLaw & 1x1 & lsqvce.\allowbreak{}Noise &  & - One law, declared for every axis; with 'Noise' "law" or without 'Noise'; default none \\
 NBoot & 1x1 & double & - & Bootstrap replicates, 0 for none, 1 refused; below 20 it warns (fewReplicates); default 200 \\
 Seed & 1x1 & double & - & Bootstrap seed, and under 'Noise' "estimate" the seed of lsqvce's trace probes (TraceSeed); default 0 \\
 VifMax & 1x1 & double & - & VIF gate for a row with several model columns; default 10 \\
@@ -5122,6 +5135,12 @@ ref & 1x1 & timeSeriesPreparation.\allowbreak{}Arc & m/\allowbreak{}s\textasciic
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
+Since 4.0.0 the CHOICES among these are options of the target "perRevolution" (NonGravForces.optionSet):
+they may be given as name-value pairs, as one struct first after the positional arguments
+(complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+NonGravForces.optionSet("perRevolution", "-doc") prints them. 'Effects' is data.
+
 \begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{6.40cm}@{}}
 \toprule
 {\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Units}} & {\footnotesize\textbf{Description}} \\
@@ -5139,7 +5158,7 @@ OrbitPeriod\_\allowbreak{}s & 1x1 & double & s & Window length, the orbital peri
 MinWindowFraction & 1x1 & double & - & Usable share of a window's rows below which it is gated; default 0.8 \\
 NBoot & 1x1 & double & - & Bootstrap replicates per window, 0 for formal sigmas; default 50 \\
 Seed & 1x1 & double & - & Bootstrap seed; window w uses Seed + w (so window 1 does not use fitCalibration's Seed itself); default 0 \\
-Fit & 1xN & cell & - & Further app.fitCalibration name-value pairs (Kernel, FixCrossTrack, Noise, Robust, ...); 'BiasBasis', 'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's \\
+Fit & 1x1 & struct & - & Further app.fitCalibration options as sub-options ("Fit.Robust"), or 'Fit', \{name, value, ...\} (Kernel, FixCrossTrack, Noise, Robust, ...); 'BiasBasis', 'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's \\
 Effects & 1xE & struct & m/\allowbreak{}s\textasciicircum{}2 & .name (string) .arc (timeSeriesPreparation.Arc, 3 axes, any epochs); default none \\
 \end{longtable}
 

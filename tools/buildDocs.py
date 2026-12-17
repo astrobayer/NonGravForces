@@ -101,7 +101,7 @@ def read_option_sets():
     rows = []
     # one block per family: "function S = schemaDrag()" ... up to the next function
     for fam, body in re.findall(r"^function S = schema(\w+)\(\)\n(.*?)(?=^function )", src, re.S | re.M):
-        if fam == "Model":
+        if fam in ("Model", "FitCalibration", "Calibrate", "PerRevolution"):   # the model families only
             continue                                   # the families' parent: "Preset" is no model choice
         starts = [m for m in re.finditer(r'^    "(\w+)",', body, re.M)]
         for i, m in enumerate(starts):

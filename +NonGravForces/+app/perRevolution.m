@@ -36,6 +36,11 @@ function [T, info] = perRevolution(obs, ref, options)
 %   ref   1x1   timeSeriesPreparation.Arc   m/s^2  Model on the kernel's raw grid, as for app.fitCalibration
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 the CHOICES among these are options of the target "perRevolution" (NonGravForces.optionSet):
+%   they may be given as name-value pairs, as one struct first after the positional arguments
+%   (complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+%   abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+%   NonGravForces.optionSet("perRevolution", "-doc") prints them. 'Effects' is data.
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
 %   OrbitPeriod_s      1x1   double  s      Window length, the orbital period; default 5640 (~490 km)
@@ -47,7 +52,8 @@ function [T, info] = perRevolution(obs, ref, options)
 %                                           default 50
 %   Seed               1x1   double  -      Bootstrap seed; window w uses Seed + w (so window 1 does
 %                                           not use fitCalibration's Seed itself); default 0
-%   Fit                1xN   cell    -      Further app.fitCalibration name-value pairs (Kernel,
+%   Fit                1x1   struct  -      Further app.fitCalibration options as sub-options
+%                                           ("Fit.Robust"), or 'Fit', {name, value, ...} (Kernel,
 %                                           FixCrossTrack, Noise, Robust, ...); 'BiasBasis',
 %                                           'ScaleBasis', 'Span', 'NBoot' and 'Seed' are this unit's
 %   Effects            1xE   struct  m/s^2  .name (string) .arc (timeSeriesPreparation.Arc, 3 axes,
@@ -102,12 +108,21 @@ function [T, info] = perRevolution(obs, ref, options)
 arguments
     obs (1,1)
     ref (1,1)
-    options.OrbitPeriod_s (1,1) double {mustBePositive, mustBeFinite} = 5640
-    options.MinWindowFraction (1,1) double {mustBePositive, mustBeLessThanOrEqual(options.MinWindowFraction, 1)} = 0.8
-    options.NBoot (1,1) double {mustBeInteger, mustBeNonnegative} = 50
-    options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    options.Fit cell = {}
-    options.Effects struct = struct('name', {}, 'arc', {})
+end
+arguments (Repeating)
+    varargin
+end
+% The CHOICES are options of the target "perRevolution", the fit's as its sub-options "Fit"; 'Effects' is data.
+[choice, data] = callArguments("perRevolution", "Effects", varargin);
+options = struct('OrbitPeriod_s', choice.OrbitPeriod_s, 'MinWindowFraction', choice.MinWindowFraction, ...
+    'NBoot', choice.NBoot, 'Seed', choice.Seed, 'Fit', [], 'Effects', []);
+options.Fit = fitArguments(choice, data);          % what the caller GAVE for the fit, as name-value pairs
+options.Effects = struct('name', {}, 'arc', {});
+if ~isempty(data.Effects)
+    if ~isstruct(data.Effects)
+        NonGravForces.fail("perRevolution", "inputEffects", "each effect needs a .name and a three-axis timeSeriesPreparation.Arc in .arc -> check 'Effects'");
+    end
+    options.Effects = data.Effects;
 end
 unit = "perRevolution";
 if ~isa(obs, 'timeSeriesPreparation.Arc') || size(obs.obs, 2) ~= 3

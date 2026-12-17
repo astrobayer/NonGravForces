@@ -1,0 +1,83 @@
+function [options, data] = callArguments(target, dataNames, args)
+%CALLARGUMENTS The arguments of a calibration unit, separated into its options and its data.
+%
+%   [options, data] = callArguments(target, dataNames, args)
+%
+%   PRIVATE to +app. A calibration unit takes CHOICES (basis, knot spacing, bootstrap size,
+%   gates: options, declared in the schema and completed by NonGravForces.optionSet) and DATA
+%   (arcs, regressors, a Config, an lsqvce.Noise law: objects that are no options). Both arrive
+%   in the unit's varargin; this separates them, so that the options are completed and checked
+%   by the common engine and the data are returned as they were given.
+%
+%   Accepted beside the plain forms, so that a call written for 3.x keeps its meaning:
+%     'Noise', <lsqvce.Noise>      -> the option Noise "law" and the data NoiseLaw (when the unit
+%                                     declares NoiseLaw)
+%     'Fit', {name, value, ...}    -> the sub-options "Fit.<name>"; a 'Regressors', 'NoiseLaw' or
+%                                     'Noise' law pair in that cell is data and is returned in
+%                                     data.Fit as name-value pairs for app.fitCalibration
+%
+% INPUT ARGUMENTS
+%   Name       Size  Type    Units  Description
+%   ----       ----  ----    -----  -----------
+%   target     1x1   string  -      options target of the unit ("fitCalibration", "calibrate",
+%                                   "perRevolution")
+%   dataNames  1xN   string  -      the unit's data arguments (exact names)
+%   args       1xM   cell    -      the unit's varargin: optionally first a 1x1 struct (options
+%                                   given so far), then name-value pairs and engine flags
+%
+% OUTPUT ARGUMENTS
+%   options  1x1  struct  -  the complete, checked, stamped options of target
+%   data     1x1  struct  -  one field per name of dataNames ([] when not given), and .Fit, a 1x2K
+%                            cell of the data pairs found in a 'Fit' cell
+%
+% ERRORS
+%   NonGravForces:options:*   as NonGravForces.optionSet raises them
+%
+% See also NonGravForces.optionSet.
+%
+% KEYWORDS options data arguments calibration
+% Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 23:10 UTC.
+data = cell2struct(cell(numel(dataNames), 1), cellstr(dataNames), 1);
+data.Fit = {};
+fitData = ["Regressors" "NoiseLaw"];
+rest = {};
+k = 1;
+if ~isempty(args) && isstruct(args{1})
+    rest = args(1);
+    k = 2;
+end
+while k <= numel(args)
+    name = args{k};
+    isName = (ischar(name) || isstring(name)) && isscalar(string(name));
+    if ~isName || k == numel(args) || (isName && string(name) == "-doc")
+        rest = [rest, args(k)]; %#ok<AGROW>   a flag without a value, or what the engine refuses
+        k = k + 1;
+        continue
+    end
+    name = string(name);
+    value = args{k + 1};
+    if any(name == dataNames)
+        data.(name) = value;
+    elseif name == "Noise" && isa(value, 'lsqvce.Noise') && any(dataNames == "NoiseLaw")
+        data.NoiseLaw = value;
+        rest = [rest, {"Noise", "law"}]; %#ok<AGROW>
+    elseif name == "Fit" && iscell(value)
+        if mod(numel(value), 2) ~= 0
+            throwAsCaller(MException("NonGravForces:options:badCall", ...
+                "'Fit' must be name-value pairs -> got a cell of %d", numel(value)));
+        end
+        for j = 1:2:numel(value)
+            sub = string(value{j});
+            if any(sub == fitData) || (sub == "Noise" && isa(value{j + 1}, 'lsqvce.Noise'))
+                data.Fit = [data.Fit, value(j:j + 1)];
+            else
+                rest = [rest, {"Fit." + sub, value{j + 1}}]; %#ok<AGROW>
+            end
+        end
+    else
+        rest = [rest, {name, value}]; %#ok<AGROW>
+    end
+    k = k + 2;
+end
+options = NonGravForces.optionSet(target, rest{:});
+end

@@ -49,6 +49,16 @@ def help_names(src, title):
     return names
 
 
+def schema_names(target):
+    """The top-level option names of an options target, from private/optionsSchemas.m."""
+    src = open(os.path.join(PKG, 'private', 'optionsSchemas.m'), encoding='utf-8').read()
+    fn = re.search(r"'%s',\s*@(\w+)" % target, src)
+    if not fn:
+        return []
+    body = re.search(r"^function S = %s\(\)\n(.*?)(?=^function )" % fn.group(1), src, re.S | re.M)
+    return re.findall(r'^    "(\w+)",', body.group(1), re.M) if body else []
+
+
 def declared(src):
     sig = re.search(r'^\s*function\s+(?:(?:\[([^\]]*)\]|(\w+))\s*=\s*)?(\w+)\s*\(([^)]*)\)', src, re.M)   # output clause optional as a whole (see audit_class)
     if not sig:
@@ -71,6 +81,13 @@ def declared(src):
             g = re.match(r'^(\w+)', line)
             if g:
                 pos.append(g.group(1))
+    # A unit whose options live in the schema (4.0.0): its NAME-VALUE arguments are the top-level rows of its
+    # options target plus the data names it declares, both named in its call of callArguments. This is the
+    # help-versus-schema comparison: a row of the help that the schema lacks, or the reverse, is a finding.
+    call = re.search(r'callArguments\("(\w+)",\s*(\[[^\]]*\]|"[^"]*")', src)
+    if call:
+        nvs = schema_names(call.group(1)) + re.findall(r'"(\w+)"', call.group(2))
+        pos = [p for p in pos if p != 'varargin']
     if not pos:
         pos = list(ins)
     pos = [p for p in pos if p not in containers]            # only the NAME-VALUE container is dropped

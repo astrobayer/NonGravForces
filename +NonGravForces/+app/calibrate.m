@@ -75,6 +75,11 @@ function res = calibrate(acc, reference, options)
 %                                                         (a campaign: one Arc or one per arc)
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 the CHOICES among these are options of the target "calibrate" (NonGravForces.optionSet):
+%   they may be given as name-value pairs, as one struct first after the positional arguments
+%   (complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+%   abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+%   NonGravForces.optionSet("calibrate", "-doc") prints them. 'Orbit', 'Attitude', 'Config', 'QualFlags' and 'Thrusters' are data.
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
 %   Orbit              1xN   struct  -      .epoch (referenceSystem epoch, GPS), .r and .v (3xK, GCRS,
@@ -98,9 +103,11 @@ function res = calibrate(acc, reference, options)
 %   AttributionVifMax  1x1   double  -      The attribution's VIF gate (step 4); default 10. (Its old name
 %                                           'VifMax' was removed in 2.0.0.) The fit's own gate is
 %                                           'Fit', {'VifMax', v}
-%   Fit                1xN   cell    -      Name-value pairs for app.fitCalibration (BiasBasis, Scale,
-%                                           ScaleBasis for a time-varying scale, Noise, NBoot, Jumps,
-%                                           VifMax, ...); default {}
+%   Fit                1x1   struct  -      The options of app.fitCalibration as sub-options:
+%                                           "Fit.BiasBasis", "Fit.NBoot", "Fit.Jumps", ... (or a
+%                                           struct). 'Fit', {name, value, ...} is still taken, and
+%                                           is the way to hand the fit its data ('Regressors',
+%                                           'NoiseLaw'); default: the fit's defaults
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -188,15 +195,17 @@ function res = calibrate(acc, reference, options)
 arguments
     acc (1,:)
     reference (1,:)
-    options.Orbit = []
-    options.Attitude = []
-    options.Config = []
-    options.QualFlags = []
-    options.Thrusters = []
-    options.FitDetectedJumps (1,1) logical = false
-    options.AttributionVifMax (1,1) double {mustBePositive} = 10
-    options.Fit cell = {}
 end
+arguments (Repeating)
+    varargin
+end
+% The CHOICES are options of the target "calibrate", the fit's as its sub-options "Fit"; the rest is data.
+[choice, data] = callArguments("calibrate", ["Orbit" "Attitude" "Config" "QualFlags" "Thrusters"], varargin);
+options = struct('Orbit', [], 'Attitude', [], 'Config', [], 'QualFlags', [], 'Thrusters', [], ...
+    'FitDetectedJumps', choice.FitDetectedJumps, 'AttributionVifMax', choice.AttributionVifMax, 'Fit', []);
+options.Orbit = data.Orbit; options.Attitude = data.Attitude; options.Config = data.Config;
+options.QualFlags = data.QualFlags; options.Thrusters = data.Thrusters;
+options.Fit = fitArguments(choice, data);          % what the caller GAVE for the fit, as name-value pairs
 unit = "calibrate";
 if options.FitDetectedJumps && localHasName(options.Fit, "Jumps")
     NonGravForces.fail(unit, "inputJumps", "'FitDetectedJumps' true and 'Fit', {'Jumps', t} each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass 'Fit', {'Jumps', union(res.diagnostics.jumps, t)}");

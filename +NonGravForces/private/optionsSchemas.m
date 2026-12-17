@@ -21,6 +21,14 @@ function registry = optionsSchemas()
 %     and O-42. The names of 3.x ("drag.density") are aliases for one major
 %     version and warn with NonGravForces:options:deprecatedName.
 %
+%     Targets "fitCalibration", "calibrate" and "perRevolution" are the CHOICES
+%     of the three calibration units of the app layer (basis, knot spacing,
+%     noise treatment, bootstrap size, gates). What those units take as DATA
+%     (arcs, regressors, an lsqvce.Noise law, a Config) is no option and stays
+%     a name-value argument of the unit; app/private/callArguments separates
+%     the two. "calibrate" and "perRevolution" carry the fit's options as the
+%     sub-options "Fit" ("Fit.NBoot").
+%
 %   INPUTS
 %     none
 %
@@ -34,7 +42,8 @@ function registry = optionsSchemas()
 %
 %   Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 21:30 UTC.
 
-registry = struct('model', @schemaModel);
+registry = struct('model', @schemaModel, 'fitCalibration', @schemaFitCalibration, ...
+    'calibrate', @schemaCalibrate, 'perRevolution', @schemaPerRevolution);
 end
 
 function S = schemaModel()
@@ -226,6 +235,104 @@ S.fields = {
     };
 S.rules = cell(0, 3);
 S.presets = struct();
+end
+
+function S = schemaFitCalibration()
+% Target "fitCalibration": the choices of NonGravForces.app.fitCalibration (defaults as 3.1.0).
+S.name = "fitCalibration";
+S.version = 1;
+bases = ["constant" "linear" "hat" "pspline"];
+S.fields = {
+    "Kernel",             "crn",    ["string" "struct" "double"], [NaN NaN], "Filter of both sides: ""crn"", a timeSeriesPreparation.crnKernel struct, or [] for none", ...
+        {"AllowEmpty", true, "Validate", @iKernel, "ValidateId", "fitCalibration:inputKernel"}
+    "BiasBasis",          "linear", "string", [1 1], "Basis of the bias", {"Allowed", bases}
+    "BiasKnotSpacing_s",  10800,    "double", [1 1], "Knot spacing of a hat or pspline bias [s]", ...
+        {"Min", 0, "MinExclusive", true, "Max", realmax}
+    "Scale",              "diag",   ["string" "logical" "double"], [NaN NaN], "Estimated entries of the scale matrix: ""diag"", ""full"" or a 3x3 mask", ...
+        {"Validate", @iScale, "ValidateId", "fitCalibration:inputScale"}
+    "ScaleBasis",         "constant", "string", [1 1], "Basis of the scale in time", {"Allowed", bases}
+    "ScaleKnotSpacing_s", 43200,    "double", [1 1], "Knot spacing of a hat or pspline scale [s]", ...
+        {"Min", 0, "MinExclusive", true, "Max", realmax}
+    "Span",               int64([]), "int64", [NaN NaN], "[first last] ns past 2000-01-01 12:00:00 GPS the bases span; [] the arc", ...
+        {"AllowEmpty", true, "Validate", @iSpan, "ValidateId", "fitCalibration:inputSpan"}
+    "ScaleMode",          "common", "string", [1 1], "Several arcs: one common scale, or one fit per arc", {"Allowed", ["common" "perArc"]}
+    "ScaleTemperature",   "",       "string", [1 1], "Column of 'Regressors' the scale depends on; """" none", {}
+    "FixCrossTrack",      true,     "logical", [1 1], "Hold the cross-track scale at its a-priori value", {}
+    "ScaleApriori",       eye(3),   "double", [3 3], "A-priori scale matrix", {}
+    "Quadratic",          false,    "logical", [1 1], "Estimate the quadratic factors K2", {}
+    "Noise",              "white",  "string", [1 1], "Noise treatment: ""white"", ""estimate"", or ""law"" with the data argument 'NoiseLaw'", ...
+        {"Allowed", ["white" "estimate" "law"]}
+    "NBoot",              200,      "double", [1 1], "Bootstrap replicates; 0 none", {"Min", 0, "Integer", true}
+    "Seed",               0,        "double", [1 1], "Seed of the bootstrap", {"Min", 0, "Integer", true}
+    "VifMax",             10,       "double", [1 1], "Largest variance inflation factor the gate passes", {"Min", 0, "MinExclusive", true}
+    "MinWeightFraction",  0.5,      "double", [1 1], "Smallest usable fraction of the arc", {"Min", 0, "MinExclusive", true, "Max", 1}
+    "Jumps",              zeros(1, 0, 'int64'), "int64", [NaN NaN], "Bias steps, ns past 2000-01-01 12:00:00 GPS", {"AllowEmpty", true}
+    "Robust",             "none",   "string", [1 1], "Robust weights", {"Allowed", ["none" "huber" "igg3" "bisquare"]}
+    };
+S.rules = cell(0, 3);
+S.presets = struct();
+S.example = struct();
+end
+
+function S = schemaCalibrate()
+% Target "calibrate": the choices of NonGravForces.app.calibrate; "Fit" are fitCalibration's.
+S.name = "calibrate";
+S.version = 1;
+S.fields = {
+    "FitDetectedJumps",  false, "logical", [1 1], "Fit a bias step at every jump the preparation detected", {}
+    "AttributionVifMax", 10,    "double",  [1 1], "Largest variance inflation factor of the attribution", {"Min", 0, "MinExclusive", true}
+    "Fit",               [],    "struct",  [1 1], "Options of app.fitCalibration", {"Sub", schemaFitCalibration()}
+    };
+S.rules = {
+    "calibrate:inputJumps", ...
+        "FitDetectedJumps true and Fit.Jumps each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass the detected jumps beside your own in Fit.Jumps", ...
+        @(o) ~(o.FitDetectedJumps && ~isempty(o.Fit.Jumps))
+    };
+S.presets = struct();
+S.example = struct();
+end
+
+function S = schemaPerRevolution()
+% Target "perRevolution": the choices of NonGravForces.app.perRevolution; "Fit" are fitCalibration's.
+S.name = "perRevolution";
+S.version = 1;
+S.fields = {
+    "OrbitPeriod_s",     5640, "double", [1 1], "Length of one window [s]", {"Min", 0, "MinExclusive", true, "Max", realmax}
+    "MinWindowFraction", 0.8,  "double", [1 1], "Smallest usable fraction of a window", {"Min", 0, "MinExclusive", true, "Max", 1}
+    "NBoot",             50,   "double", [1 1], "Bootstrap replicates per window; 0 none", {"Min", 0, "Integer", true}
+    "Seed",              0,    "double", [1 1], "Seed of the first window's bootstrap", {"Min", 0, "Integer", true}
+    "Fit",               [],   "struct", [1 1], "Options of app.fitCalibration (not BiasBasis, ScaleBasis, Span, NBoot, Seed)", {"Sub", schemaFitCalibration()}
+    };
+S.rules = cell(0, 3);
+S.presets = struct();
+S.example = struct();
+end
+
+function msg = iKernel(v)
+% "crn" or a timeSeriesPreparation.crnKernel struct ([] passes through AllowEmpty).
+msg = "";
+ok = (isstring(v) && isscalar(v) && v == "crn") || ...
+     (isstruct(v) && isscalar(v) && all(isfield(v, {'F', 'fs', 'Nf', 'Nh', 'Tf', 'preset'})));
+if ~ok
+    msg = "must be ""crn"", a timeSeriesPreparation.crnKernel struct or [], got a " + class(v);
+end
+end
+
+function msg = iScale(v)
+% "diag", "full" or a 3x3 mask.
+msg = "";
+ok = (isstring(v) && isscalar(v) && any(v == ["diag" "full"])) || (~isstring(v) && isequal(size(v), [3 3]));
+if ~ok
+    msg = "must be ""diag"", ""full"" or a 3x3 logical mask";
+end
+end
+
+function msg = iSpan(v)
+% An increasing pair.
+msg = "";
+if numel(v) ~= 2 || v(2) <= v(1)
+    msg = "must be an increasing int64 pair [first last] of ns past 2000-01-01 12:00:00 GPS";
+end
 end
 
 function extras = iOld(former, varargin)
