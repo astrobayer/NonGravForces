@@ -54,6 +54,11 @@ measurements, run ids); this file says what changed for a user. Versions follow 
   and `opt.meta.hash`, a SHA-256 of the content. `provenance.optionHash` of a Model differs from 3.1.0's
   for the same choices (the hashed struct has other field names).
 
+Release measurements on the CI runner, committed to the release branch before the merge: benchmark at 4.0.0
+(run 50155047366) standard 19.5 / 3.53 / 0.649 ms per epoch at K = 1 / 10 / 100, fast 8.79 / 1.43 / 0.127,
+native 0.997 ms (`tools/benchmark_reference.csv`); the option struct costs nothing per epoch against 3.1.0
+(18.8 / 4.18 / 0.708, fast 8.68 / 1.38 / 0.122, native 0.981).
+
 ## 3.1.0 (2026-12-16, MINOR)
 
 - The native evaluator (`buildMex` target `rhs`) no longer needs the academic-only model sources: it links
