@@ -270,7 +270,7 @@ classdef Model
 % Created 2026-08-27 by Claude Fable 5 (Anthropic); flow shadowing, per-source heating, honest options 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         macro
-        options (1,1) NonGravForces.optionSet("model")
+        options (1,1) struct
         attitude
         mass struct
         eop
@@ -298,10 +298,11 @@ classdef Model
                 nv.Climatology = []
                 nv.DensityScale = []
             end
-            if ~isa(options, 'NonGravForces.optionSet("model")') || ~isscalar(options)
+            if ~isstruct(options) || ~isscalar(options)
                 NonGravForces.fail("Model", "inputOptions", ...
-                    "options must be a scalar NonGravForces.optionSet("model") -> build one with NonGravForces.optionSet("model", "Preset", preset)");
+                    "options must be a scalar struct of the target ""model"" -> build one with NonGravForces.optionSet(""model"", ...)");
             end
+            options = NonGravForces.optionSet("model", options);   % complete, checked, stamped (as it is when it already was)
             if ~isa(macro, 'NonGravForces.geom.MacroModel')
                 NonGravForces.fail("Model", "inputMacro", ...
                     "macro must be a NonGravForces.geom.MacroModel -> build one with geom.graceFO or geom.boxWing");

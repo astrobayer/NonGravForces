@@ -273,7 +273,7 @@ classdef tNgfCore < NgfTestCase
         function optionSetRobustness(tc)
             % Empty override list and repeated overrides are well defined.
             o = NonGravForces.optionSet("model", "Preset", "standard");
-            o = NonGravForces.optionSet("model", o, "Drag.Gsi", "maxwell"); o = NonGravForces.optionSet("model", o, "Drag.Gsi", "sentman");
+            o = NonGravForces.optionSet("model", o, "Drag.Gsi", "constantCd"); o = NonGravForces.optionSet("model", o, "Drag.Gsi", "sentman");
             tc.verifyEqual(o.Drag.Gsi, "sentman");
             tc.verifyTrue(isstruct(o) && isfield(o, 'Drag') && isfield(o, 'meta'));
         end
