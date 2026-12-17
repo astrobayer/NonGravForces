@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 4 - Sunlight, shadow and Earth radiation</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial04Radiation.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -127,7 +127,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Thirty minutes of orbit with a shadow entry</h2>
 <p>The multiday excerpts hold the first 30 minutes (1800 epochs at 1 s) of GNV1B and SCA1B of 2020-01-01; the ten-minute excerpt of Tutorials 1-3 ends before the satellite reaches the shadow. The orbit is read into the GCRS (m, m/s) and the attitude into an <tt>AttitudeProvider</tt> (BODY -&gt; GCRS), as in Tutorial 2.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 md = f(<span class="string">'samples'</span>, <span class="string">'multiday'</span>);
@@ -161,7 +161,7 @@ fprintf(<span class="string">'Sun at %.5f au, Moon at %.0f km; beta angle %.2f .
 <li>"solaarsCF" (the precise preset): Robertson's (2015) fit to a ray-traced shadow with the Earth's oblateness and the ATMOSPHERE (refraction, absorption), which makes the real shadow wider and its edge softer. It maps the oblateness along the Earth's spin axis.</li>
 </ul>
 </div>
-<p>Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B, SOLAARS-CF put both shadow edges within about 1 s and the conical model's entry about 4 s late (CLAUDE.md, PR #129); that was measured with the earlier ecliptic-normal mapping, which differs from the exact spin-axis silhouette by up to 1.2 s per edge, and the exact mapping has not yet been measured against ACT1B (HANDOVER O-75).</p>
+<p>Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and the penumbra between them. Against ACT1B (five days of 2020-01, GRACE-C and -D, measured with the exact spin-axis silhouette, HANDOVER O-75), SOLAARS-CF puts the shadow exit within -0.8..+0.2 s on the along- and cross-track axes and most entries within about 1 s, while the conical shadow exits 1.5-2.2 s late: the real shadow is wider, by the atmosphere.</p>
 <pre class="codeinput">models = [<span class="string">"cylindrical"</span> <span class="string">"conical"</span> <span class="string">"solaarsCF"</span>];
 nu = zeros(numel(models), numel(t));
 <span class="keyword">for</span> k = 1:numel(models)
@@ -189,7 +189,7 @@ conical             742 s        758 s       16 s
 solaarsCF           713 s        769 s       56 s
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial04Radiation_01.png" alt=""> <h2 id="4">Step 4 - The Moon's shadow</h2>
-<p>With <tt>'Moon'</tt> the factor also includes a lunar eclipse (always geometric-conical) and multiplies the Earth's and the Moon's factors; <tt>info.moon</tt> is the lunar factor alone. Lunar eclipses of a LEO satellite are rare and short - the option exists (<tt>srp.lunarEclipse</tt>), the presets leave it off. On this arc:</p>
+<p>With <tt>'Moon'</tt> the factor also includes a lunar eclipse (always geometric-conical) and multiplies the Earth's and the Moon's factors; <tt>info.moon</tt> is the lunar factor alone. Lunar eclipses of a LEO satellite are rare and short - the option exists (<tt>Srp.LunarEclipse</tt>), the presets leave it off. On this arc:</p>
 <pre class="codeinput">[nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, <span class="string">'Moon'</span>, rm);
 fprintf(<span class="string">'lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n'</span>, <span class="keyword">...</span>
     min(infoL.moon), max(abs(nuL - nu(2, :))));
@@ -202,11 +202,11 @@ fprintf(<span class="string">'lunar factor along the arc: min %.6f; with the Moo
 <pre class="codeinput">idx = 1:10:numel(t);
 e10 = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
 q10 = att.at(e10);
-opt = NonGravForces.Options(<span class="string">"standard"</span>);
+opt = NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>);
 [src, info] = NonGravForces.env.radiationSources(e10, r(:, idx), q10, opt);
 cl = info.speedOfLight_m_s; Mt = (src.M - 1) / 2;
 Esun = cl * src.P(1, :); Ealb = cl * sum(src.P(2:1 + Mt, :), 1); Eir = cl * sum(src.P(2 + Mt:end, :), 1);
-fprintf(<span class="string">'options: srp.eclipse %s, erp.backend %s, erp.grid %s; M = %d sources (%d vis, %d ir), %d epochs\n'</span>, <span class="keyword">...</span>
+fprintf(<span class="string">'options: Srp.Eclipse %s, Erp.Backend %s, Erp.Grid %s; M = %d sources (%d vis, %d ir), %d epochs\n'</span>, <span class="keyword">...</span>
     info.eclipseModel, info.erpBackend, mat2str(info.grid), src.M, nnz(src.band == <span class="string">"vis"</span>), nnz(src.band == <span class="string">"ir"</span>), src.K);
 fprintf(<span class="string">'sunlit: Sun %.1f W/m^2; summed over the tiles: albedo up to %.1f W/m^2, infrared %.1f .. %.1f W/m^2\n'</span>, <span class="keyword">...</span>
     max(Esun), max(Ealb), min(Eir), max(Eir));
@@ -215,12 +215,12 @@ plot(t(idx), Esun, t(idx), Ealb, t(idx), Eir), grid <span class="string">on</spa
 xlabel(<span class="string">'seconds since 2020-01-01 00:00:00 GPS'</span>), ylabel(<span class="string">'W/m^2 (c P summed over the sources)'</span>)
 legend(<span class="string">"Sun"</span>, <span class="string">"Earth albedo"</span>, <span class="string">"Earth infrared"</span>, <span class="string">'Location'</span>, <span class="string">'east'</span>), title(<span class="string">'Radiation reaching GRACE-C'</span>)
 </pre>
-<pre class="codeoutput">options: srp.eclipse conical, erp.backend knocke, erp.grid [12 24]; M = 577 sources (289 vis, 288 ir), 180 epochs
+<pre class="codeoutput">options: Srp.Eclipse conical, Erp.Backend knocke, Erp.Grid [12 24]; M = 577 sources (289 vis, 288 ir), 180 epochs
 sunlit: Sun 1407.7 W/m^2; summed over the tiles: albedo up to 74.4 W/m^2, infrared 241.2 .. 342.3 W/m^2
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial04Radiation_02.png" alt=""> <h2 id="6">Step 6 - The Earth's cap, tile by tile (Knocke)</h2>
 <p>
-<tt>env.earthRadiance("knocke", epoch, grid, r)</tt> tiles the cap of the Earth visible from the satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal azimuth (<tt>erp.grid</tt> = [rings sectors]). Rings are needed because the sub-satellite tiles dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile count misses the flux by half at 490 km. Each tile carries Knocke, Ries &amp; Tapley's (1988) zonal albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the cap area exactly.</p>
+<tt>env.earthRadiance("knocke", epoch, grid, r)</tt> tiles the cap of the Earth visible from the satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal azimuth (<tt>Erp.Grid</tt> = [rings sectors]). Rings are needed because the sub-satellite tiles dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile count misses the flux by half at 490 km. Each tile carries Knocke, Ries &amp; Tapley's (1988) zonal albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the cap area exactly.</p>
 <pre class="codeinput">e1 = referenceSystem.daySecondToEpoch([double(ep.day(1)) double(ep.sec(1))], string(ep.scale));
 fprintf(<span class="string">'%-8s %6s %16s %16s\n'</span>, <span class="string">'grid'</span>, <span class="string">'tiles'</span>, <span class="string">'sum of areas'</span>, <span class="string">'cap area (km^2)'</span>);
 <span class="keyword">for</span> g = {[6 12], [12 24], [24 48]}
@@ -239,7 +239,7 @@ fprintf(<span class="string">'Knocke [12 24]: area-weighted albedo %.3f, emissiv
 Knocke [12 24]: area-weighted albedo 0.416, emissivity 0.639 over the cap (half angle 22.1 deg)
 </pre>
 <h2 id="7">Step 7 - Measured Earth radiation: CERES EBAF</h2>
-<p>NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in W/m^2. <tt>io.importCERES</tt> reads the three files (December 2019 and January 2020 are committed). With erp.backend = "ceres" (the precise preset) the same cap tiles take the measured albedo rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed frame, so the ceres backend needs the ITRS -&gt; GCRS rotation as well.</p>
+<p>NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in W/m^2. <tt>io.importCERES</tt> reads the three files (December 2019 and January 2020 are committed). With Erp.Backend = "ceres" (the precise preset) the same cap tiles take the measured albedo rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed frame, so the ceres backend needs the ITRS -&gt; GCRS rotation as well.</p>
 <pre class="codeinput">cer = NonGravForces.io.importCERES(string(f(<span class="string">'ceres'</span>, [<span class="string">"rsut"</span> <span class="string">"rlut"</span> <span class="string">"rsdt"</span>] + <span class="string">"_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc"</span>)));
 w = sind(cer.lat_deg(:) + 0.5) - sind(cer.lat_deg(:) - 0.5);          <span class="comment">% area weight of a 1-degree row</span>
 gm = @(x) sum(double(x) .* w, <span class="string">'all'</span>) / (360 * sum(w));
@@ -250,7 +250,7 @@ R10 = referenceSystem.rotationItrsToGcrs(e10, <span class="string">'Eop'</span>,
 tC = NonGravForces.env.earthRadiance(<span class="string">"ceres"</span>, e1, [12 24], r(:, 1), <span class="string">'Ceres'</span>, cer, <span class="string">'RotationItrsToGcrs'</span>, R10(:, :, 1));
 fprintf(<span class="string">'the cap at the first epoch: area-weighted albedo Knocke %.3f, CERES %.3f\n'</span>, <span class="keyword">...</span>
     sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tC.albedo .* tC.area_m2) / sum(tC.area_m2));
-optC = NonGravForces.Options(<span class="string">"standard"</span>, <span class="string">"erp.backend"</span>, <span class="string">"ceres"</span>);
+optC = NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>, <span class="string">"Erp.Backend"</span>, <span class="string">"ceres"</span>);
 srcC = NonGravForces.env.radiationSources(e10, r(:, idx), q10, optC, <span class="string">'Ceres'</span>, cer, <span class="string">'RotationItrsToGcrs'</span>, R10);
 EalbC = cl * sum(srcC.P(2:1 + Mt, :), 1); EirC = cl * sum(srcC.P(2 + Mt:end, :), 1);
 fprintf(<span class="string">'along the arc, CERES / Knocke: albedo irradiance %.3f, infrared %.3f (sums over the arc)\n'</span>, sum(EalbC) / sum(Ealb), sum(EirC) / sum(Eir));
@@ -336,7 +336,7 @@ the dipole alone differs from degree 13 by up to 33.7 % of the intensity
 % 2020-01-01; the ten-minute excerpt of Tutorials 1-3 ends before the satellite reaches the
 % shadow. The orbit is read into the GCRS (m, m/s) and the attitude into an
 % |AttitudeProvider| (BODY -> GCRS), as in Tutorial 2.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 md = f('samples', 'multiday');
@@ -372,10 +372,10 @@ fprintf('Sun at %.5f au, Moon at %.0f km; beta angle %.2f .. %.2f deg\n', mean(v
 %   wider and its edge softer. It maps the oblateness along the Earth's spin axis.
 %
 % Below, for each model, the times at which nu falls below 0.99 and below 0.01 on this entry, and
-% the penumbra between them. Against ACT1B, SOLAARS-CF put both shadow edges within about 1 s and the
-% conical model's entry about 4 s late (CLAUDE.md, PR #129); that was measured with the earlier
-% ecliptic-normal mapping, which differs from the exact spin-axis silhouette by up to 1.2 s per edge,
-% and the exact mapping has not yet been measured against ACT1B (HANDOVER O-75).
+% the penumbra between them. Against ACT1B (five days of 2020-01, GRACE-C and -D, measured with
+% the exact spin-axis silhouette, HANDOVER O-75), SOLAARS-CF puts the shadow exit within -0.8..+0.2 s
+% on the along- and cross-track axes and most entries within about 1 s, while the conical shadow exits
+% 1.5-2.2 s late: the real shadow is wider, by the atmosphere.
 models = ["cylindrical" "conical" "solaarsCF"];
 nu = zeros(numel(models), numel(t));
 for k = 1:numel(models)
@@ -400,7 +400,7 @@ legend(models, 'Location', 'southwest'), title('Shadow entry of GRACE-C: three m
 %% Step 4 - The Moon's shadow
 % With |'Moon'| the factor also includes a lunar eclipse (always geometric-conical) and multiplies
 % the Earth's and the Moon's factors; |info.moon| is the lunar factor alone. Lunar eclipses of a
-% LEO satellite are rare and short - the option exists (|srp.lunarEclipse|), the presets leave it
+% LEO satellite are rare and short - the option exists (|Srp.LunarEclipse|), the presets leave it
 % off. On this arc:
 [nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, 'Moon', rm);
 fprintf('lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n', ...
@@ -418,11 +418,11 @@ fprintf('lunar factor along the arc: min %.6f; with the Moon the conical nu chan
 idx = 1:10:numel(t);
 e10 = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
 q10 = att.at(e10);
-opt = NonGravForces.Options("standard");
+opt = NonGravForces.optionSet("model", "Preset", "standard");
 [src, info] = NonGravForces.env.radiationSources(e10, r(:, idx), q10, opt);
 cl = info.speedOfLight_m_s; Mt = (src.M - 1) / 2;
 Esun = cl * src.P(1, :); Ealb = cl * sum(src.P(2:1 + Mt, :), 1); Eir = cl * sum(src.P(2 + Mt:end, :), 1);
-fprintf('options: srp.eclipse %s, erp.backend %s, erp.grid %s; M = %d sources (%d vis, %d ir), %d epochs\n', ...
+fprintf('options: Srp.Eclipse %s, Erp.Backend %s, Erp.Grid %s; M = %d sources (%d vis, %d ir), %d epochs\n', ...
     info.eclipseModel, info.erpBackend, mat2str(info.grid), src.M, nnz(src.band == "vis"), nnz(src.band == "ir"), src.K);
 fprintf('sunlit: Sun %.1f W/m^2; summed over the tiles: albedo up to %.1f W/m^2, infrared %.1f .. %.1f W/m^2\n', ...
     max(Esun), max(Ealb), min(Eir), max(Eir));
@@ -434,7 +434,7 @@ legend("Sun", "Earth albedo", "Earth infrared", 'Location', 'east'), title('Radi
 %% Step 6 - The Earth's cap, tile by tile (Knocke)
 % |env.earthRadiance("knocke", epoch, grid, r)| tiles the cap of the Earth visible from the
 % satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal
-% azimuth (|erp.grid| = [rings sectors]). Rings are needed because the sub-satellite tiles
+% azimuth (|Erp.Grid| = [rings sectors]). Rings are needed because the sub-satellite tiles
 % dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile
 % count misses the flux by half at 490 km. Each tile carries Knocke, Ries & Tapley's (1988) zonal
 % albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the
@@ -454,7 +454,7 @@ fprintf('Knocke [12 24]: area-weighted albedo %.3f, emissivity %.3f over the cap
 % NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the
 % emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in
 % W/m^2. |io.importCERES| reads the three files (December 2019 and January 2020 are committed).
-% With erp.backend = "ceres" (the precise preset) the same cap tiles take the measured albedo
+% With Erp.Backend = "ceres" (the precise preset) the same cap tiles take the measured albedo
 % rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in
 % space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed
 % frame, so the ceres backend needs the ITRS -> GCRS rotation as well.
@@ -468,7 +468,7 @@ R10 = referenceSystem.rotationItrsToGcrs(e10, 'Eop', eop);
 tC = NonGravForces.env.earthRadiance("ceres", e1, [12 24], r(:, 1), 'Ceres', cer, 'RotationItrsToGcrs', R10(:, :, 1));
 fprintf('the cap at the first epoch: area-weighted albedo Knocke %.3f, CERES %.3f\n', ...
     sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tC.albedo .* tC.area_m2) / sum(tC.area_m2));
-optC = NonGravForces.Options("standard", "erp.backend", "ceres");
+optC = NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "ceres");
 srcC = NonGravForces.env.radiationSources(e10, r(:, idx), q10, optC, 'Ceres', cer, 'RotationItrsToGcrs', R10);
 EalbC = cl * sum(srcC.P(2:1 + Mt, :), 1); EirC = cl * sum(srcC.P(2 + Mt:end, :), 1);
 fprintf('along the arc, CERES / Knocke: albedo irradiance %.3f, infrared %.3f (sums over the arc)\n', sum(EalbC) / sum(Ealb), sum(EirC) / sum(Eir));

@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 6 - Inside the kernel: one panel, one gas, one beam</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial06Kernel.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -94,7 +94,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </ul>
 </div>
 <p>
-<b>Requirements:</b> none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the compiled kernel (<tt>NonGravForces.buildMex('Target', "kernel")</tt>; <tt>ciGate</tt> builds it) and says so if it is missing. Run time: about ten seconds.</p>
+<b>Requirements:</b> none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the compiled kernel (<tt>NonGravForces.buildMex('Target', "kernel")</tt>; <tt>runTest_NonGravForces</tt> builds it) and says so if it is missing. Run time: about ten seconds.</p>
 <p>Requirements: none</p>
 <p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
 <!--/introduction-->
@@ -135,7 +135,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - One epoch of the real orbit: the gas the satellite meets</h2>
 <p>The kernel needs the gas in the body frame. We build it exactly as <tt>Model</tt> does (its help lists the order): the satellite velocity relative to the co-rotating atmosphere from <tt>env.wind</tt> (GCRS, m/s), rotated into the body frame with the SCA1B attitude; the geodetic position on WGS-84 from the ITRS position; and NRLMSISE-00 (<tt>env.density("msis00", ...)</tt>) for the total mass density <tt>rho</tt> (kg/m^3), the eight number densities <tt>sp</tt> (1/m^3, in the order of <tt>const.speciesName</tt>) and the temperatures <tt>T</tt> (K; <tt>T(2)</tt> is the gas temperature at the satellite). No observed density scale is applied here - it multiplies every species alike and changes nothing in what this tutorial shows.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -321,7 +321,7 @@ sentman, walker2014  a = [9.958e-09 -4.362e-10 -3.376e-10] m/s^2, Cd on projecte
 <h2 id="7">Step 7 - Radiation beams and thermal recoil</h2>
 <p>
 <tt>env.radiationSources(epoch, r, q, options)</tt> turns the Sun (with the eclipse factor inside its pressure), the Earth's albedo tiles (band "vis") and its longwave tiles (band "ir") into ONE list of beams: <tt>src.dir</tt> 3 x M unit vectors from the satellite to each source (body frame), <tt>src.P</tt> the pressure in Pa. The kernel does not know which beam is which effect (principle P3). <tt>kernel.radiationPanelForce(macro, src)</tt> applies the flat-plate optical model (absorbed, specular, diffuse) to every panel and beam; its <tt>info.absorbed_W_m2</tt> is the absorbed flux per panel, from which <tt>geom.thermalState</tt> forms the panel temperatures (here the steady state; the standard preset integrates them in time) and <tt>kernel.thermalRecoil</tt> the recoil of their Lambertian emission, F_k = -(2/3) eps sigma T^4 A / c n_k.</p>
-<pre class="codeinput">opt = NonGravForces.Options(<span class="string">"standard"</span>);
+<pre class="codeinput">opt = NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>);
 src = NonGravForces.env.radiationSources(e1, r1, q1, opt);
 bands = string(src.band);
 fprintf(<span class="string">'%d beams: %d "vis", %d "ir"; Sun pressure %.3e Pa\n'</span>, numel(bands), nnz(bands == <span class="string">"vis"</span>), nnz(bands == <span class="string">"ir"</span>), src.P(1));
@@ -381,16 +381,16 @@ fprintf(<span class="string">'  gravity gradient [%10.3e %10.3e %10.3e] (enabled
         max(abs(Fse - Fml) ./ max(abs(Fml), [], 1), [], <span class="string">'all'</span>));
 
     expo = struct(<span class="string">'rho0_kg_m3'</span>, 3e-12, <span class="string">'h0_m'</span>, 450e3, <span class="string">'H_m'</span>, 60e3);
-    Mfast = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"fast"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+    Mfast = NonGravForces.Model(macro, NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"fast"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
         <span class="string">'SpaceWeather'</span>, sw, <span class="string">'Exponential'</span>, expo);
     o = Mfast.options;
     [aRef, ai] = Mfast.accel(e1, r1, v1, q1);
-    vrf = NonGravForces.env.wind(o.drag.wind, e1, r1, v1, <span class="string">'Eop'</span>, eop);
+    vrf = NonGravForces.env.wind(o.Drag.Wind, e1, r1, v1, <span class="string">'Eop'</span>, eop);
     [rf, spf, Tf] = NonGravForces.env.density(<span class="string">"exponential"</span>, e1, lla, [], <span class="string">'Exponential'</span>, expo);
     srcF = NonGravForces.env.radiationSources(e1, r1, q1, o);
     gasF = struct(<span class="string">'rho'</span>, rf, <span class="string">'species'</span>, spf, <span class="string">'T_K'</span>, Tf(2), <span class="string">'vrel_body'</span>, R' * vrf, <span class="string">'shadow'</span>, []);
-    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], <span class="string">'Model'</span>, o.drag.gsi, <span class="string">'Cd'</span>, o.drag.cd, <span class="keyword">...</span>
-        <span class="string">'CdScale'</span>, o.drag.cdScale, <span class="string">'CrScale'</span>, o.srp.crScale);
+    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], <span class="string">'Model'</span>, o.Drag.Gsi, <span class="string">'Cd'</span>, o.Drag.Cd, <span class="keyword">...</span>
+        <span class="string">'CdScale'</span>, o.Drag.CdScale, <span class="string">'CrScale'</span>, o.Srp.CrScale);
     got = Ff / ai.mass_kg;
     want = [ai.drag, ai.radiation, ai.thermal];
     fprintf(<span class="string">'singleEpoch vs Model.accel (fast preset): max difference %.1e of the largest effect\n'</span>, <span class="keyword">...</span>
@@ -463,7 +463,7 @@ radiation / pressure scale     1.5581e-05      0.0e+00
 % * how |kernel.partials| compares with finite differences of the force.
 %
 % *Requirements:* none - one epoch of the committed 2020-01-01 GRACE-C day. Step 9 uses the
-% compiled kernel (|NonGravForces.buildMex('Target', "kernel")|; |ciGate| builds it) and says
+% compiled kernel (|NonGravForces.buildMex('Target', "kernel")|; |runTest_NonGravForces| builds it) and says
 % so if it is missing. Run time: about ten seconds.
 %
 % Requirements: none
@@ -479,7 +479,7 @@ radiation / pressure scale     1.5581e-05      0.0e+00
 % order of |const.speciesName|) and the temperatures |T| (K; |T(2)| is the gas temperature at
 % the satellite). No observed density scale is applied here - it multiplies every species alike
 % and changes nothing in what this tutorial shows.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -641,7 +641,7 @@ end
 % absorbed flux per panel, from which |geom.thermalState| forms the panel temperatures (here
 % the steady state; the standard preset integrates them in time) and |kernel.thermalRecoil|
 % the recoil of their Lambertian emission, F_k = -(2/3) eps sigma T^4 A / c n_k.
-opt = NonGravForces.Options("standard");
+opt = NonGravForces.optionSet("model", "Preset", "standard");
 src = NonGravForces.env.radiationSources(e1, r1, q1, opt);
 bands = string(src.band);
 fprintf('%d beams: %d "vis", %d "ir"; Sun pressure %.3e Pa\n', numel(bands), nnz(bands == "vis"), nnz(bands == "ir"), src.P(1));
@@ -692,16 +692,16 @@ if rep.present && rep.upToDate
         max(abs(Fse - Fml) ./ max(abs(Fml), [], 1), [], 'all'));
 
     expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
-    Mfast = NonGravForces.Model(macro, NonGravForces.Options("fast"), 'Attitude', att, 'Eop', eop, ...
+    Mfast = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "fast"), 'Attitude', att, 'Eop', eop, ...
         'SpaceWeather', sw, 'Exponential', expo);
     o = Mfast.options;
     [aRef, ai] = Mfast.accel(e1, r1, v1, q1);
-    vrf = NonGravForces.env.wind(o.drag.wind, e1, r1, v1, 'Eop', eop);
+    vrf = NonGravForces.env.wind(o.Drag.Wind, e1, r1, v1, 'Eop', eop);
     [rf, spf, Tf] = NonGravForces.env.density("exponential", e1, lla, [], 'Exponential', expo);
     srcF = NonGravForces.env.radiationSources(e1, r1, q1, o);
     gasF = struct('rho', rf, 'species', spf, 'T_K', Tf(2), 'vrel_body', R' * vrf, 'shadow', []);
-    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], 'Model', o.drag.gsi, 'Cd', o.drag.cd, ...
-        'CdScale', o.drag.cdScale, 'CrScale', o.srp.crScale);
+    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], 'Model', o.Drag.Gsi, 'Cd', o.Drag.Cd, ...
+        'CdScale', o.Drag.CdScale, 'CrScale', o.Srp.CrScale);
     got = Ff / ai.mass_kg;
     want = [ai.drag, ai.radiation, ai.thermal];
     fprintf('singleEpoch vs Model.accel (fast preset): max difference %.1e of the largest effect\n', ...

@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 10 - Several days, one scale; does the scale vary?</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial10MultiDay.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -125,7 +125,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 <h2 id="1">Step 1 - Three real days as an Arc array</h2>
 <p>
 <tt>data/samples/multiday</tt> holds 30 minutes of ACT1B, GNV1B and SCA1B for each of 2020-01-01, -02 and -03 (GRACE-C). Each day's ACT1B becomes one <tt>timeSeriesPreparation.Arc</tt> (three columns in m/s2, epochs in int64 ns past 2000-01-01 12:00:00 GPS) and the three are put in a 1x3 array, in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the three days' SCA1B quaternions into ONE attitude provider, which the Model and <tt>calibrate</tt> evaluate at any epoch of the three.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -157,7 +157,7 @@ att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS
 <pre class="codeinput">cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
 swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
 S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
     <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
 res = NonGravForces.app.calibrate(accs, M, <span class="string">'Orbit'</span>, orbs, <span class="string">'Attitude'</span>, att, <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 0});
 disp(res.summary(:, {<span class="string">'day'</span>, <span class="string">'status'</span>}))
@@ -233,7 +233,9 @@ fprintf(<span class="string">'best by CV per axis: %s (planted: linear / constan
 [~, ka] = min(T.aic);
 fprintf(<span class="string">'lowest AIC per axis: %s\n'</span>, strjoin(T.name(ka)', <span class="string">' / '</span>));
 </pre>
-<pre class="codeoutput">      name                      cvMse                        rank          nParams  
+<pre class="codeoutput">Warning: Matrix is close to singular or badly scaled. Results may be inaccurate.
+RCOND =  2.169276e-16. 
+      name                      cvMse                        rank          nParams  
     ________    ______________________________________    ___________    ___________
 
     "const"     2.8945e-20     9.532e-19    1.9213e-20    2    1    2    2    1    2
@@ -266,11 +268,11 @@ fprintf(<span class="string">'drivers offered: %s\n'</span>, strjoin(string(ainf
 figA = NonGravForces.app.plotAttribution(Trev, A, ainfo);
 fprintf(<span class="string">'figure "%s"\n'</span>, figA.Name);
 </pre>
-<pre class="codeoutput">    parameter      verdict               reason             significantDrivers       r2       nRows    significant
-    _________    ____________    _______________________    __________________    ________    _____    ___________
+<pre class="codeoutput">    parameter      verdict               reason             significantDrivers       r2       nRows
+    _________    ____________    _______________________    __________________    ________    _____
 
-     "S_xx"      "sensor"        ""                               "time"            0.9989     30        "time"   
-     "S_zz"      "unresolved"    "no significant driver"          ""              0.031002     30        ""       
+     "S_xx"      "sensor"        ""                               "time"            0.9989     30  
+     "S_zz"      "unresolved"    "no significant driver"          ""              0.031002     30  
 
 drivers offered: time
 figure "attribution"
@@ -335,7 +337,7 @@ figure "calibration": the S_xx panel shows the curve and its band
 % in time order. The orbits go into a 1x3 struct array (.epoch, .r, .v in the GCRS), and the
 % three days' SCA1B quaternions into ONE attitude provider, which the Model and |calibrate|
 % evaluate at any epoch of the three.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -371,7 +373,7 @@ att = NonGravForces.geom.AttitudeProvider(referenceSystem.daySecondToEpoch([dayS
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, ...
     'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 res = NonGravForces.app.calibrate(accs, M, 'Orbit', orbs, 'Attitude', att, 'Fit', {'NBoot', 0});
 disp(res.summary(:, {'day', 'status'}))

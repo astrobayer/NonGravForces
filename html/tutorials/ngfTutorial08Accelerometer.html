@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 8 - From true dynamics to what the accelerometer reads</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial08Accelerometer.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -129,7 +129,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - The true dynamics: the model along ten minutes</h2>
 <p>As in Tutorial 1: the standard preset with the observed density scale, evaluated at the 600 GNV1B epochs (1 Hz). <tt>a</tt> is the non-gravitational acceleration at the centre of mass, body frame (the science reference frame, SRF), m/s^2. ACT1B and THR1B are read beside it; THR1B is the WHOLE day, ACT1B the first ten minutes.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -141,7 +141,7 @@ S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</s
 [epa, act] = NonGravForces.io.readACC1B(f(<span class="string">'samples'</span>, <span class="string">'ACT1B_2020-01-01_C_04.txt'</span>));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 macro = NonGravForces.geom.graceFO(<span class="string">"C"</span>);
-M = NonGravForces.Model(macro, NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
+M = NonGravForces.Model(macro, NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="string">'Eop'</span>, eop, <span class="keyword">...</span>
     <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
 K = 600; idx = 1:K;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
@@ -341,7 +341,7 @@ max |J theta - y| on valid samples = 1.1e-20 m/s^2 (signal 3.0e-06)
 % GNV1B epochs (1 Hz). |a| is the non-gravitational acceleration at the centre of mass, body frame
 % (the science reference frame, SRF), m/s^2. ACT1B and THR1B are read beside it; THR1B is the
 % WHOLE day, ACT1B the first ten minutes.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -353,7 +353,7 @@ S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.dens
 [epa, act] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 macro = NonGravForces.geom.graceFO("C");
-M = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+M = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 K = 600; idx = 1:K;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);

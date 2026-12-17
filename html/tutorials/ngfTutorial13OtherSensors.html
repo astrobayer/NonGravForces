@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 13 - Beyond the electrostatic accelerometer: atom interferometers and drag-free control</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial13OtherSensors.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -124,7 +124,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - The true acceleration on a 10 Hz grid</h2>
 <p>The input every sensor takes is a struct <tt>dyn</tt> with the true acceleration <tt>dyn.a</tt> (3xK, body frame, m/s^2) and, for the instruments that need them, the angular rate <tt>dyn.omega</tt> and its derivative <tt>dyn.omegaDot</tt> (3xK, rad/s and rad/s^2, body frame). Here <tt>a</tt> is the standard Model (Tutorial 1) along the committed ten minutes of GRACE-C at 1 Hz, interpolated by pchip onto a 10 Hz grid, because the atom interferometer's sensitivity window and the drag-free loop are resolved in tenths of a second. The rate is held constant at the Earth-pointing value (0, 1.10e-3, 0) rad/s that <tt>geom.attitudeQuality</tt> measures on these days (CLAUDE.md, N-12).</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -134,7 +134,7 @@ swarm = string(f(<span class="string">'samples'</span>, <span class="string">'sw
 [eq, q] = NonGravForces.io.readSCA1B(f(<span class="string">'samples'</span>, <span class="string">'SCA1B_2020-01-01_C_04.txt'</span>));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
     <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
 idx = 1:600;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
@@ -302,7 +302,7 @@ AI gain column equals the bias-free phase at the readings: largest difference 0.
 % 10 Hz grid, because the atom interferometer's sensitivity window and the drag-free loop are
 % resolved in tenths of a second. The rate is held constant at the Earth-pointing value (0,
 % 1.10e-3, 0) rad/s that |geom.attitudeQuality| measures on these days (CLAUDE.md, N-12).
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -312,7 +312,7 @@ swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020
 [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, ...
     'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 idx = 1:600;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
