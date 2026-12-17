@@ -37,6 +37,19 @@ measurements, run ids); this file says what changed for a user. Versions follow 
   `NonGravForces:Model:inputOptions`, which now covers only what needs the macro model or the density scale.
 - `NonGravForces.Model(macro, options)` takes the struct, complete or not, and completes and checks it; an
   empty struct is the standard preset. `Model.options` is that struct. `env.radiationSources` takes it too.
+- **The calibration units and the Level-1B readers take their options through the same engine.** Targets
+  `"fitCalibration"`, `"calibrate"`, `"perRevolution"` (the CHOICES of `app.fitCalibration`, `app.calibrate`,
+  `app.perRevolution`), `"readL1B"` (readACC1B, readSCA1B, readTHR1B, readMAS1B, readMAG1B, readIMU1B) and
+  `"readGNV1B"`. Each unit takes name-value pairs as before, one struct first after the positional
+  arguments, or a struct with pairs over it; defaults are unchanged. What a unit takes as DATA stays a
+  name-value argument (`Regressors`, `NoiseLaw`, `Orbit`, `Attitude`, `Config`, `QualFlags`, `Thrusters`,
+  `Effects`, `Eop`). Breaking in this: option names are exact (no abbreviation, case-sensitive); a wrong
+  value raises `NonGravForces:options:*` instead of MATLAB's validator identifiers
+  (`MATLAB:validators:mustBeMember`, ...), every problem of the call in one error.
+  `calibrate` and `perRevolution` carry the fit's options as the sub-options `Fit` (`"Fit.NBoot", 0`);
+  `'Fit', {name, value, ...}` is still taken. `fitCalibration` gains `'Noise', "law"` with the data argument
+  `'NoiseLaw'`; `'Noise', <lsqvce.Noise>` is still taken. `tools/audit_args.py` now compares each of these
+  units' help table with its schema.
 - New: `NonGravForces.optionSet("model", "-doc")` (the table of every option), `"-save"` / `"-load"` (JSON),
   and `opt.meta.hash`, a SHA-256 of the content. `provenance.optionHash` of a Model differs from 3.1.0's
   for the same choices (the hashed struct has other field names).
