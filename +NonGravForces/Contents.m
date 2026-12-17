@@ -1,10 +1,11 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 3.1.0  16-Dec-2026
+% Version 4.0.0  17-Dec-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | evaluate |
 %                        series | partials | budget
-%   Options            - Validated option set with presets fast/standard/precise
+%   optionSet          - The options of a unit: complete, checked, stamped (target "model"
+%                        with the presets fast/standard/precise)
 %
 % Core (L0)
 %   const              - Constants owned by this toolbox (S0, sigmaSB, species)

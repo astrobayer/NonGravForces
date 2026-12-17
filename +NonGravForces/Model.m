@@ -101,7 +101,7 @@ classdef Model
 %                                         "combined" (env.densityScale with 'Fallback', the standard preset)
 %     4. the radiation source list        env.radiationSources (Sun, Earth tiles, eclipse)
 %     5. occlusion                        geom.selfShadow per radiation source; geom.flowShadow for the gas
-%                                         (Method "table" when geom.flowShadow is "table", the standard preset)
+%                                         (Method "table" when Geom.FlowShadow is "table", the standard preset)
 %     6. panel temperatures               geom.thermalState with the per-source occlusion (steady state,
 %                                         or integrated over the call's epochs for "transient")
 %     7. accommodation                    kernel.accommodation (fixed, pilinski2010/2011, walker2014, sesam)
@@ -119,8 +119,10 @@ classdef Model
 %   Name     Size  Type                            Units  Description
 %   ----     ----  ----                            -----  -----------
 %   macro    1x1   NonGravForces.geom.MacroModel   -      Packed panel geometry
-%   options  1x1   NonGravForces.optionSet("model")           -      Resolved options (default "standard", which
-%                                                          evaluates only with 'DensityScale')
+%   options  1x1   struct                          -      Options of the target "model" (NonGravForces.optionSet),
+%                                                          complete or not: completed and checked here.
+%                                                          Default: the preset "standard", which evaluates
+%                                                          only with 'DensityScale'
 %
 % CONSTRUCTOR NAME-VALUE ARGUMENTS
 %   Name          Size  Type            Units  Description
@@ -152,7 +154,7 @@ classdef Model
 %                                              the gas force scales exactly (it is linear in them).
 %
 % PROPERTIES (read-only; set at construction)
-%   macro (geom.MacroModel), options (Options), attitude (AttitudeProvider or []), mass (struct:
+%   macro (geom.MacroModel), options (struct of the target "model", NonGravForces.optionSet), attitude (AttitudeProvider or []), mass (struct:
 %   .kind .value_kg .source .at(epoch) -> 1xK kg, or an io.massModel result), eop, spaceWeather,
 %   ephemeris, exponential, ceres, climatology, densityScale (the constructor's name-value arguments
 %   as given), lut (struct: .built, .table the self-shadow look-up table of geom.selfShadow), and
@@ -214,11 +216,14 @@ classdef Model
 %
 % ERRORS
 %   NonGravForces:Model:inputMacro      macro is not a MacroModel
-%   NonGravForces:Model:inputOptions    options is not an Options object, or its choices contradict each other
-%                                       (alpha beside a non-fixed accommodation, maxwell without a specular
-%                                       fraction, walker2014 without a surface mass, internal power without shares,
-%                                       geom.flowShadow table beside selfShadow raycast, a 'DensityScale' with
+%   NonGravForces:Model:inputOptions    options is not a scalar struct, or contradicts the macro model or the
+%                                       density scale (internal power without shares; a 'DensityScale' with
 %                                       Drag.DensityScale "none", of the other kind, or formed for another Drag.Density)
+%   NonGravForces:options:*             options that are incomplete are completed, and what they contradict in
+%                                       THEMSELVES is refused by NonGravForces.optionSet, which the constructor
+%                                       calls: :unknownName, :notAllowed, :badRange, :rule (alpha beside a
+%                                       non-fixed accommodation, maxwell without a specular fraction, walker2014
+%                                       without a surface mass, Geom.FlowShadow table beside SelfShadow raycast)
 %   NonGravForces:Model:inputMass       no 'Mass' and no mass on the macro model, or 'Mass' not a positive mass / massModel
 %   NonGravForces:Model:inputState      epoch, r, v or q disagree in size, or are not finite, or the attitude
 %                                       provider returned the wrong number of quaternions, or 'DensityFactor' is not

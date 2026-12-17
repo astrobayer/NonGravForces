@@ -95,7 +95,7 @@ swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
 
 % The model: built once
-M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), ...
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), ...
     'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 
 % Evaluated on the whole arc in one call
@@ -124,7 +124,10 @@ default is the body frame, which is what an accelerometer reads.
 
 ## 4. Choosing the fidelity: presets and options
 
-`NonGravForces.Options` fixes every modelling choice. Start from a preset and change single fields:
+`NonGravForces.optionSet("model", ...)` fixes every modelling choice and returns it as one plain struct:
+complete, checked and stamped. Start from a preset and change single options (4.0.0; the class
+`NonGravForces.Options` of 3.x is gone, and its names such as `"drag.density"` are accepted with a warning
+for one major version):
 
 | Preset | Density | Gas–surface | Radiation | Walls | Use it for |
 |---|---|---|---|---|---|
@@ -133,12 +136,14 @@ default is the body frame, which is what an accelerometer reads.
 | `"precise"` | NRLMSIS 2.1 | Sentman | Sun (DE440) + CERES | transient | studies of the models themselves |
 
 ```matlab
-opt = NonGravForces.Options("standard");
-opt = opt.set("srp.tsi", 1367);                         % one dotted field at a time
-disp(opt.toStruct().drag)
+opt = NonGravForces.optionSet("model", "Preset", "standard");
+opt = NonGravForces.optionSet("model", opt, "Srp.Tsi", 1367, "Drag.Cd", 2.4);   % a copy with options replaced
+disp(opt.Drag)
+NonGravForces.optionSet("model", "-doc")                                       % every option, default and range
 ```
 
-An unknown field or value is **refused**, so a typo cannot silently select a default. Rules that save time:
+An unknown option or value is **refused**, with every problem of the call in one error (and a "did you
+mean" for a misspelt name), so a typo cannot silently select a default. Rules that save time:
 
 - **Use `standard`** unless you have a reason not to. It is the configuration the regression baseline verifies
   at every release.
@@ -186,7 +191,7 @@ For long arcs or several models at once use `app.forceBudget`. It evaluates in c
 sums, so memory stays flat:
 
 ```matlab
-Mf = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), ...
+Mf = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"), ...
     'Attitude', att, 'Eop', eop, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 490e3, 'H_m', 60e3));
 [Bm, binfo] = NonGravForces.app.forceBudget({Mf, M}, ep, r, v, [], 'Chunk', 200, 'Labels', ["fast" "standard"]);
 ```
@@ -265,7 +270,7 @@ This is a sketch: `taiDatetime` (the run epoch, a TAI datetime), `orbRef` (a ref
 
 The native evaluator needs only NRLMSISE-00 among the model sources (3.1.0). NRLMSIS 2.1 and HWM14 are
 academic-only; `NonGravForces.buildMex` links each only when its source is in `<pool>/ModelSources`, reports
-a build without one (`.withoutModels`), and such a build refuses `drag.density` "msis21" or `drag.wind`
+a build without one (`.withoutModels`), and such a build refuses `Drag.Density` "msis21" or `Drag.Wind`
 "hwm14" at `prepare()` (`NonGravForces:rhsGateway:depModelLeftOut`). Every other Model -- the standard
 preset among them -- integrates bit for bit as with the full build.
 
@@ -287,9 +292,9 @@ Rules that follow:
 2. **Build the Model once.** Construction resolves the options and builds the self-shadow table, so reuse the
    object across calls.
 3. **Use `evaluate`** when you need both acceleration and torque: one environment pass instead of two.
-4. **Long arcs: `M.series`** chunks automatically (`series.chunk`, default 8640 epochs). It carries the
+4. **Long arcs: `M.series`** chunks automatically (`Series.Chunk`, default 8640 epochs). It carries the
    transient wall temperatures across chunks, so the result equals one big call. Set
-   `opt.set("series.useParallel", true)` to run chunks on a parallel pool (Parallel Computing Toolbox).
+   `NonGravForces.optionSet("model", opt, "Series.UseParallel", true)` to run chunks on a parallel pool (Parallel Computing Toolbox).
 5. **Splitting an arc yourself under transient walls:** pass the last column of `info.temperature_K` as `'T0_K'`
    to the next call. Otherwise each call restarts the walls from the steady state. That start-up error is as
    large as the thermal recoil itself and decays over 1000–1500 s.
@@ -300,7 +305,7 @@ Rules that follow:
    ```
 7. **For integration use the native path** of `app.DynamicsSource`: one right-hand-side evaluation costs
    about 0.98 ms per epoch, against tens of milliseconds for a one-epoch Model call.
-8. **Keep the default flow-shadow table** (`geom.flowShadow = "table"` in standard). It is about 100x cheaper
+8. **Keep the default flow-shadow table** (`Geom.FlowShadow = "table"` in standard). It is about 100x cheaper
    per epoch than the exact integration, and changes drag by at most about 7e-13 m/s².
 9. **`fast` for plumbing.** Debug a pipeline on the fast preset, then switch to standard for numbers that
    count.

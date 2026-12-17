@@ -14,13 +14,13 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   3xMxK / MxK array.
 %
 %   SUN. Position from referenceSystem.geocentricBodyState ("sofa" analytic
-%   for Options.Sun.Source "rs.analytic"; "mice" with a furnished ephemeris
+%   for option Sun.Source "rs.analytic"; "mice" with a furnished ephemeris
 %   for "rs.de440", which must be passed as 'Ephemeris'). Pressure
 %   P = tsi/c (au/|r_sun - r|)^2 nu with nu from eclipseFactor (Options
 %   Srp.Eclipse; the lunar factor when Srp.LunarEclipse is true; 'SpinAxis'
 %   is passed on to it).
 %
-%   EARTH (Options.Erp.Backend). knocke: earthRadiance's cap tiles (Erp.Grid =
+%   EARTH (option Erp.Backend). knocke: earthRadiance's cap tiles (Erp.Grid =
 %   [rings sectors] around the sub-satellite point; the zonal latitude from the
 %   Earth's pole when 'RotationItrsToGcrs' is given); for
 %   tile j with normal n_j, area A_j, at distance rho from the satellite with

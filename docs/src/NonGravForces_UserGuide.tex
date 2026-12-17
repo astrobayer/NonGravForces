@@ -4,7 +4,7 @@
 \usepackage{amsmath,amssymb,bm,booktabs,longtable,array,siunitx,xcolor,listings,enumitem}
 \usepackage[hidelinks]{hyperref}
 % Version, date and every enumerated option list come from tools/buildDocs.py, which reads
-% toolboxVersion.m and Options.validateValue; the complete API comes from the same generator,
+% toolboxVersion.m and the options schema (private/optionsSchemas.m); the complete API comes from the same generator,
 % reading docs/functionlist.csv and the help blocks. tools/auditPackage.py refuses either file when it is
 % stale, BY CONTENT, so this document cannot state a version, an option or a signature that the
 % toolbox would not honour.
@@ -109,7 +109,7 @@ L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, eart
             magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B/IMU1B, massModel, spaceWeather,
             importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity
-L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
+L0 core     const, toolboxVersion, dependencyReport, fail, provenance, optionSet, buildMex,
             dataCatalog, dataPool, downloadData
 \end{lstlisting}
 
@@ -120,7 +120,7 @@ authority: continuous integration checks it against the files on disk in both di
 Most of the architecture is invisible from outside. Four decisions are not.
 
 \begin{description}[leftmargin=1.4em,style=nextline]
-\item[Configure once, evaluate many.] \texttt{Options} and \texttt{Model} are built once and then
+\item[Configure once, evaluate many.] The option set and the \texttt{Model} are built once and then
  evaluated over many epochs. Everything is vectorised over epochs; a $3\times K$ array is the
  normal shape of a result.
 \item[Sources, not effects.] \texttt{env} produces a list of radiation sources (Sun, Earth tiles)
@@ -335,31 +335,31 @@ form the code implements, and every approximation is named with its magnitude.
 \chapter{Practical implementation}
 \label{ch:practical}
 
-\section{\texttt{Options}: the fidelity ladder}
-An \texttt{Options} object is a validated, immutable option set. Three presets fix the default tier
+\section{\texttt{optionSet}: the fidelity ladder}
+\texttt{NonGravForces.optionSet("model", ...)} returns the option set as one plain struct: complete, checked and stamped (4.0.0; the class \texttt{NonGravForces.Options} of 3.x is gone). Three presets fix the default tier
 of every model family:
 
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}llll@{}}\toprule
  & \texttt{fast} & \texttt{standard} & \texttt{precise}\\\midrule
-\texttt{drag.density} & exponential & NRLMSISE-00 & NRLMSIS 2.1\\
-\texttt{drag.wind} & co-rotation & co-rotation & co-rotation (HWM14 opt-in)\\
-\texttt{drag.gsi} & \texttt{constantCd} & Sentman & Sentman\\
-\texttt{drag.accommodation} & fixed 0.85 & fixed 0.85 & fixed 0.85\\
-\texttt{srp.eclipse} & conical & conical & SOLAARS-CF\\
-\texttt{erp.backend} & none & Knocke & CERES\\
-\texttt{erp.grid} & --- & $12\times24$ & $24\times48$\\
-\texttt{thermal.model} & none & transient & transient (steady-state opt-in)\\
-\texttt{geom.selfShadow} & none & LUT 16 & LUT 32\\
-\texttt{sun.source} & analytic & analytic & DE440\\
+\texttt{Drag.Density} & exponential & NRLMSISE-00 & NRLMSIS 2.1\\
+\texttt{Drag.Wind} & co-rotation & co-rotation & co-rotation (HWM14 opt-in)\\
+\texttt{Drag.Gsi} & \texttt{constantCd} & Sentman & Sentman\\
+\texttt{Drag.Accommodation} & fixed 0.85 & fixed 0.85 & fixed 0.85\\
+\texttt{Srp.Eclipse} & conical & conical & SOLAARS-CF\\
+\texttt{Erp.Backend} & none & Knocke & CERES\\
+\texttt{Erp.Grid} & --- & $12\times24$ & $24\times48$\\
+\texttt{Thermal.Model} & none & transient & transient (steady-state opt-in)\\
+\texttt{Geom.SelfShadow} & none & LUT 16 & LUT 32\\
+\texttt{Sun.Source} & analytic & analytic & DE440\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{lstlisting}
-opt = NonGravForces.Options("standard");
-opt = NonGravForces.Options("precise", "drag.wind", "hwm14");   % an opt-in extension
-opt = opt.set("srp.tsi", 1367);        % a COPY: Options is a value class
+opt = NonGravForces.optionSet("model", "Preset", "standard");
+opt = NonGravForces.optionSet("model", "Preset", "precise", "Drag.Wind", "hwm14");   % an opt-in extension
+opt = NonGravForces.optionSet("model", opt, "Srp.Tsi", 1367);        % a COPY with one option replaced
 \end{lstlisting}
 
 \noindent Two rules make this safe to rely on. \textbf{Every admissible value evaluates}: a value
@@ -370,7 +370,7 @@ of the owner, each measured against ACT1B before it was made: the observed densi
 and the transient thermal model of the \texttt{standard} preset (2026-10-31, Section~\ref{sec:trp}).
 
 An option a model does not read is not silently ignored when it contradicts the choice:
-\texttt{Model} refuses a non-empty \texttt{drag.alpha} beside a computed accommodation, a
+\texttt{optionSet} refuses a non-empty \texttt{Drag.Alpha} beside a computed accommodation, a
 \texttt{maxwell} gas without a specular fraction, and \texttt{walker2014} without a surface mass.
 
 \section{\texttt{Model}: the single point of access}
@@ -453,7 +453,7 @@ chain in C against them.
 
 \section{Using it}
 \begin{lstlisting}
-M   = NonGravForces.Model(macro, NonGravForces.Options("standard"), ...
+M   = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), ...
           'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 
 orb = struct('epoch', ep, 'r', r, 'v', v);     % the arc's GNV1B: the walls' reference orbit
@@ -474,7 +474,7 @@ $8\times10^{-11}$ relative between nodes, and the error falls as the fourth powe
 
 \section{Native or vectorised}
 \begin{lstlisting}
-Ms  = NonGravForces.Model(macro, NonGravForces.Options("standard").set("thermal.model", "steadyState"), ...
+Ms  = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard", "Thermal.Model", "steadyState"), ...
           'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 src = NonGravForces.app.DynamicsSource(Ms, 'Epoch', t0, 'Native', false);  % MATLAB binding
 \end{lstlisting}
@@ -492,15 +492,15 @@ is how you find \emph{where} two implementations differ rather than only that th
 
 \section{What it refuses, and why that is a feature}
 \begin{itemize}[leftmargin=1.4em]
-\item \texttt{thermal.model = "transient"} \emph{without} \texttt{'ThermalOrbit'}, or with
+\item \texttt{Thermal.Model = "transient"} \emph{without} \texttt{'ThermalOrbit'}, or with
  \texttt{'Native', false} --- the walls carry their temperatures from epoch to epoch, and an
  integrator calls the right-hand side non-monotonically and repeatedly at one $t$. Since 2026-10-31
  \texttt{prepare} integrates them ONCE along a reference orbit (\texttt{'ThermalOrbit'}, e.g.\ the
  arc's GNV1B) and the C evaluator reads them by time; without that orbit there is no correct answer,
  so there is no answer.
-\item \texttt{geom.selfShadow = "raycast"} --- a ray cast per direction is not an inner loop.
-\item \texttt{erp.backend = "ceresClimatology"} --- not for want of memory: the native path already
- carries three EBAF grids of that size for \texttt{erp.backend = "ceres"}. It is refused because it
+\item \texttt{Geom.SelfShadow = "raycast"} --- a ray cast per direction is not an inner loop.
+\item \texttt{Erp.Backend = "ceresClimatology"} --- not for want of memory: the native path already
+ carries three EBAF grids of that size for \texttt{Erp.Backend = "ceres"}. It is refused because it
  would buy no physics. EBAF is also $180\times360$ at one degree and also a measured exitance, so
  over an integration span the two differ in source and reference level rather than in what they can
  express; what the climatology uniquely offers is an epoch range of 1900--2101 and provenance shared
@@ -579,8 +579,8 @@ pass it to \texttt{Model} as \texttt{'Mass'} (HANDOVER O-46).
 
 \section{Step 4: the options and the model}
 \begin{lstlisting}
-opt = NonGravForces.Options("standard");
-% the standard preset's drag.densityScale "combined" (0.17.0): Swarm's daily factor, the F30 driver fit elsewhere
+opt = NonGravForces.optionSet("model", "Preset", "standard");
+% the standard preset's Drag.DensityScale "combined" (0.17.0): Swarm's daily factor, the F30 driver fit elsewhere
 S   = NonGravForces.env.densityScale(swarmFiles, sw, ...
           'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
 M   = NonGravForces.Model(macro, opt, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
@@ -848,7 +848,7 @@ given. A limitation a user discovers is a defect; a limitation written down is a
 
 \section{Energy accommodation: the presets use a fitted constant}
 \label{sec:lim-accommodation}
-All three presets set \texttt{drag.accommodation = "fixed"} with $\alpha_E=0.85$, the value March
+All three presets set \texttt{Drag.Accommodation = "fixed"} with $\alpha_E=0.85$, the value March
 et al.\ (2021) recommend after optimising a \emph{constant} per mission against attitude manoeuvres
 and wind analyses. The adsorption models --- \texttt{pilinski2010}, \texttt{pilinski2011},
 \texttt{walker2014}, \texttt{sesam} --- are available by name and are not defaults.
@@ -868,7 +868,7 @@ choice is worth \SI{17.5}{\percent} of the drag:
 
 \begin{table}[h]\centering\footnotesize
 \begin{tabular}{@{}lll@{}}\toprule
-\texttt{drag.accommodation} & $\alpha_E$ & drag RMS [\si{\metre\per\second\squared}]\\\midrule
+\texttt{Drag.Accommodation} & $\alpha_E$ & drag RMS [\si{\metre\per\second\squared}]\\\midrule
 \texttt{fixed} 0.85 (shipped) & 0.850 & \num{6.8826e-9}\\
 \texttt{fixed} 0.93 (Doornbos 2011, superseded) & 0.930 & \num{6.6158e-9}\\
 \texttt{walker2014} & \numrange{0.116}{0.164} & \num{8.0886e-9}\\
@@ -883,7 +883,7 @@ scale factor and propagates into any density inverted from it. If you select a c
 toolbox warns once per call that it is extrapolating, and \texttt{info.insideFit} says which epochs.
 
 \section{Gas--surface interaction: CLL is refused}
-\texttt{drag.gsi} offers \texttt{sentman}, \texttt{maxwell} and \texttt{constantCd}. The
+\texttt{Drag.Gsi} offers \texttt{sentman}, \texttt{maxwell} and \texttt{constantCd}. The
 Cercignani--Lampis--Lord model is \emph{not} offered and is refused by name. Walker et al.\ (2014)
 publish closed forms for \emph{whole bodies} --- sphere, cylinder, and a flat plate at normal
 incidence only --- and defer arbitrary orientation to a source this project does not hold. This
@@ -891,7 +891,7 @@ kernel needs per-panel $C_p$ and $C_\tau$ at arbitrary incidence, which no equat
 provides. Offering a CLL that silently used the normal-incidence form would be worse than refusing.
 
 \section{Earth radiation: no diurnal cycle}
-\texttt{erp.backend = "ceres"} uses monthly CERES EBAF fluxes; \texttt{"ceresClimatology"} uses the
+\texttt{Erp.Backend = "ceres"} uses monthly CERES EBAF fluxes; \texttt{"ceresClimatology"} uses the
 1\textdegree\ GROOPS monthly climatology. \textbf{Neither carries a diurnal cycle}, whatever the
 file is named --- the GROOPS file is called SYN1deg but is a monthly mean. The albedo is applied to
 the \emph{instantaneous} insolation, which restores the day side; the longwave is a monthly mean and
@@ -904,7 +904,7 @@ construction.
 \section{Thermal re-radiation: the literature disagrees with itself}
 \label{sec:trp}
 \textbf{Since 2026-10-31 the \texttt{standard} and \texttt{precise} presets model it with thermal inertia}
-(\texttt{thermal.model = "transient"}, Woeske's lumped walls; \texttt{"steadyState"} is the
+(\texttt{Thermal.Model = "transient"}, Woeske's lumped walls; \texttt{"steadyState"} is the
 instantaneous opt-in). The reason is this toolbox's own measurement on 2020-01,
 GRACE-C and -D: the instantaneous recoil LED ACT1B by 8--18\,s on the cross-track and radial axes,
 the walls take that to 2--4\,s and the radial residual from 3.25 to \SI{2.28}{\nano\metre\per\second\squared},
@@ -925,7 +925,7 @@ peer-reviewed results disagreed about whether instantaneous re-radiation helps a
 do, to thermal inertia: it is the right satellite, four years later, and its
 Section~3 repairs the cross-track calibration that the second names as a possible cause of its own
 result --- it also names neglected horizontal winds, which this toolbox models and that study did
-not. \textbf{It is an open question in the field.} Set \texttt{thermal.model = "none"} to take the
+not. \textbf{It is an open question in the field.} Set \texttt{Thermal.Model = "none"} to take the
 other position.
 
 There is also no exact per-axis TRP oracle for GRACE-FO in the literature this project holds. What

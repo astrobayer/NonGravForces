@@ -6,7 +6,7 @@ function S = densityScale(files, sw, options)
 %   f = S.at(epoch, h_m)          % 1xK factor; h_m GEODETIC height above WGS-84 [m]
 %
 %   Turns ESA's Swarm thermosphere densities (io.readHapiDensity) into a factor on a
-%   model density that a Model applies to its drag (Options Drag.DensityScale "swarm").
+%   model density that a Model applies to its drag (option Drag.DensityScale "swarm").
 %   For each Swarm satellite and UTC day,
 %
 %       f_s(day) = sum(rho_Swarm) / sum(rho_model)

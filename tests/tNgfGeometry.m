@@ -705,7 +705,7 @@ classdef tNgfGeometry < NgfTestCase
     % ===================================================================== metamorphic
     methods (Test, TestTags = {'metamorphic'})
         function flowShadowTableMetamorphic(tc)
-            % Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
+            % Switching Geom.FlowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
             % recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
             [ep, r, v, q] = tc.sampleState();
             eop = referenceSystem.readEop(fullfile(tc.root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));

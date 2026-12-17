@@ -296,7 +296,7 @@ classdef tNgfMex < NgfTestCase
             % Model.evaluate composes it, hands one epoch to the compiled kernel, and requires the
             % acceleration back to be the one Model.accel returns for that epoch.
             %
-            % The fast preset is used deliberately: it sets geom.selfShadow "none" and
+            % The fast preset is used deliberately: it sets Geom.SelfShadow "none" and
             % Thermal.Model "none", so the shadow arrays are all ones and the recoil is zero, and
             % what is left under test is the composition itself rather than two more interpolators.
             o = tc.Mfast.options;

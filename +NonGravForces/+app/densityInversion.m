@@ -73,7 +73,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   ----      ----  ----    -----  -----------
 %   Frame     1x1   string  -      "body" (default) or "gcrs"; aMeasured is read in it
 %   Chunk     1x1   double  -      Epochs per evaluation, >= 1; default the model's
-%                                  Options.Series.Chunk; rounded to an integer. Changes
+%                                  option Series.Chunk; rounded to an integer. Changes
 %                                  the result by rounding only, transient walls included
 %                                  (see ACCURACY)
 %   MinDrag   1x1   double  m/s^2  At or below this modelled drag magnitude the epoch is marked

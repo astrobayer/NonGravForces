@@ -13,7 +13,7 @@ function [tau, info] = bodyTorques(macro, rBody_m, options)
 %
 %   with r the geocentric position of the satellite IN THE BODY FRAME and I the
 %   inertia tensor of the macro model (JPL D-56935 Table 4 for GRACE-FO). Both
-%   terms are off unless requested (Options.Torques.GravityGradient/.Magnetic
+%   terms are off unless requested (option Torques.GravityGradient/.Magnetic
 %   are false in every preset); with neither enabled the result is zero and
 %   info.enabled says so.
 %

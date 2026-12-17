@@ -59,7 +59,7 @@ Mf = NonGravForces.Model(macro, optF, 'Attitude', att, 'Eop', eop, 'SpaceWeather
 Ms = NonGravForces.Model(macro, optS, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 Mt = NonGravForces.Model(macro, optT, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 
-fields = ["Drag.Density" "Drag.DensityScale" "Drag.Gsi" "Erp.Backend" "geom.selfShadow" "Thermal.Model"];
+fields = ["Drag.Density" "Drag.DensityScale" "Drag.Gsi" "Erp.Backend" "Geom.SelfShadow" "Thermal.Model"];
 optP = NonGravForces.optionSet("model", "Preset", "precise");
 opts = {optF, optS, optT, optP};
 fprintf('%-18s %-12s %-12s %-14s %-12s\n', 'option', 'fast', 'standard', 'std, steady', 'precise');

@@ -34,7 +34,7 @@ function S = densityDriverScale(sw, cls, options)
 %   satellite's own level in log f, -0.041 for GRACE-FO 1 (its accelerometer densities read
 %   4 % below Swarm's in the same years).
 %
-%   A Model applies S as its 'DensityScale' under Options Drag.DensityScale "driver"; under
+%   A Model applies S as its 'DensityScale' under the option Drag.DensityScale "driver"; under
 %   "combined" (the standard preset) S is the 'Fallback' of env.densityScale and
 %   serves the days without a Swarm factor.
 %

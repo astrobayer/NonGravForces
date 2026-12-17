@@ -17,7 +17,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   builds every time-only quantity into tables -- the ITRS->GCRS rotation and its
 %   rate, Sun and Moon, the attitude nodes, the space-weather drivers, the UTC
 %   calendar, the mass, the CERES months, the self-shadow table and, under
-%   geom.flowShadow "table", its table of gas-stream ratios -- hands them to
+%   Geom.FlowShadow "table", its table of gas-stream ratios -- hands them to
 %   the compiled evaluator (mex/ngfRhs.c, NonGravForces.buildMex target "rhs") and
 %   publishes a gj_native_entry, so a run bound "native" steps in C and evaluates
 %   in C. accel() then calls THAT entry, so the MATLAB side of such a run
@@ -36,7 +36,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   that entry itself.
 %
 %   WHAT THE NATIVE PATH SERVES. Every option Model evaluates except
-%   geom.selfShadow "raycast" (use "lut"), an attitude provider built with
+%   Geom.SelfShadow "raycast" (use "lut"), an attitude provider built with
 %   "squad" (prepare() refuses both), and Erp.Backend "ceresClimatology" and
 %   Drag.Density "dtm2020", which have no native evaluator and are refused at
 %   construction. Each is refused by name rather than degraded to something else.
@@ -729,7 +729,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
                 NonGravForces.fail(unit, "depMissing", "the native evaluator %s is not built -> run NonGravForces.buildMex (target rhs, which needs gjToolbox for csrc/gj_native.h), or construct with 'Native', false", fullfile(here, "rhsGateway." + mexext));
             end
             if M.options.Geom.SelfShadow == "raycast"
-                NonGravForces.fail(unit, "inputNative", "the native evaluator serves geom.selfShadow none and lut, not raycast (a ray cast per direction is not an integrator's inner loop) -> use lut, or construct with 'Native', false");
+                NonGravForces.fail(unit, "inputNative", "the native evaluator serves Geom.SelfShadow none and lut, not raycast (a ray cast per direction is not an integrator's inner loop) -> use lut, or construct with 'Native', false");
             end
             s = obj.packNative(tbl);
             [handle, entryPtr] = rhsGateway('create', s);

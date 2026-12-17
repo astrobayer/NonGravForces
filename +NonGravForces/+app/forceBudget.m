@@ -55,7 +55,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 %   ----     ----  ----    -----  -----------
 %   Frame    1x1   string  -      "body" (default) or "gcrs"
 %   Chunk    1x1   double  -      Epochs per evaluation, >= 1; default the first model's
-%                                 Options.Series.Chunk; rounded to an integer. The
+%                                 option Series.Chunk; rounded to an integer. The
 %                                 result does not depend on it beyond the rounding
 %                                 named under ACCURACY, transient walls included
 %   Labels   1xM   string  -      One label per model, default the model's preset name with
