@@ -29,6 +29,11 @@ function registry = optionsSchemas()
 %     the two. "calibrate" and "perRevolution" carry the fit's options as the
 %     sub-options "Fit" ("Fit.NBoot").
 %
+%     Target "readL1B" is the option set the Level-1B readers of the io layer
+%     share (readACC1B, readSCA1B, readTHR1B, readMAS1B, readMAG1B, readIMU1B):
+%     TimeRange, QualityBitMask, CacheDir, forwarded to gracefoReading, which
+%     owns their meaning and checks their values. "readGNV1B" adds Frame.
+%
 %   INPUTS
 %     none
 %
@@ -43,7 +48,8 @@ function registry = optionsSchemas()
 %   Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 21:30 UTC.
 
 registry = struct('model', @schemaModel, 'fitCalibration', @schemaFitCalibration, ...
-    'calibrate', @schemaCalibrate, 'perRevolution', @schemaPerRevolution);
+    'calibrate', @schemaCalibrate, 'perRevolution', @schemaPerRevolution, ...
+    'readL1B', @schemaReadL1B, 'readGNV1B', @schemaReadGNV1B);
 end
 
 function S = schemaModel()
@@ -333,6 +339,39 @@ msg = "";
 if numel(v) ~= 2 || v(2) <= v(1)
     msg = "must be an increasing int64 pair [first last] of ns past 2000-01-01 12:00:00 GPS";
 end
+end
+
+function S = schemaReadL1B()
+% Target "readL1B": what the Level-1B readers forward to gracefoReading.readL1bMulti.
+S.name = "readL1B";
+S.version = 1;
+S.fields = iReaderRows();
+S.rules = cell(0, 3);
+S.presets = struct();
+S.example = struct();
+end
+
+function S = schemaReadGNV1B()
+% Target "readGNV1B": the readers' options and the frame of the orbit ('Eop' is data).
+S.name = "readGNV1B";
+S.version = 1;
+S.fields = [{
+    "Frame", "GCRS", "string", [1 1], "Frame of position and velocity", {"Allowed", ["GCRS" "ITRS"]}
+    }; iReaderRows()];
+S.rules = cell(0, 3);
+S.presets = struct();
+S.example = struct();
+end
+
+function rows = iReaderRows()
+% The three options every Level-1B reader forwards; gracefoReading checks the values.
+rows = {
+    "TimeRange",      [], ["double" "datetime"], [NaN NaN], "Inclusive window: decimal MJD on the GPS scale or unzoned datetime; [] whole files", ...
+        {"AllowEmpty", true, "AllowNaN", true}
+    "QualityBitMask", [], "double", [1 NaN], "Quality bits that drop a record; [] none", {"AllowEmpty", true}
+    "CacheDir",       "", "string", [1 1],   "Folder of gracefoReading's binary cache (absolute); """" none", ...
+        {"AllowEmpty", true}                 % absolute: checked by the reader (rule 4, <unit>:inputPathNotAbsolute)
+    };
 end
 
 function extras = iOld(former, varargin)

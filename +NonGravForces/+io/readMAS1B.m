@@ -24,6 +24,9 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 %   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more MAS1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 these are options of the target "readL1B" (NonGravForces.optionSet), given as
+%   name-value pairs, as one struct first after files, or as both; names are exact, and every
+%   problem of a call is one error (NonGravForces:options:unknownName, :badType, :badSize, :notAllowed).
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
 %   TimeRange       1x2   double|datetime   -  Inclusive window forwarded to readL1b: decimal
@@ -93,10 +96,11 @@ function [epoch, tank, aux] = readMAS1B(files, options)
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.TimeRange = []
-    options.QualityBitMask (1,:) double = []
-    options.CacheDir (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.optionSet("readL1B", varargin{:});   % pairs, a struct, or both: complete and checked
 unit = "readMAS1B";
 maxTankTotal_kg = 100;      % a GRACE-FO tank total is about 30 kg; the spacecraft is about 601 kg
 [epoch, obs, raw, aux] = l1bLoad(unit, files, "MAS1B", options, "file");

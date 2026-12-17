@@ -32,7 +32,7 @@ def main():
     src = open(os.path.join(PKG, 'private', 'optionsSchemas.m'), encoding='utf-8').read()
     pairs = []
     for fam, body in re.findall(r"^function S = schema(\w+)\(\)\n(.*?)(?=^function )", src, re.S | re.M):
-        if fam in ('Model', 'FitCalibration', 'Calibrate', 'PerRevolution'):   # the model families only
+        if fam not in ('Drag', 'Srp', 'Erp', 'Thermal', 'Torques', 'Geom', 'Sun', 'Series', 'Partials'):   # the model families only
             continue
         starts = [m for m in re.finditer(r'^    "(\w+)",', body, re.M)]
         for i, m in enumerate(starts):

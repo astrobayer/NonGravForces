@@ -34,6 +34,9 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 %                                 chronological; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 these are options of the target "readGNV1B" (NonGravForces.optionSet), given as
+%   name-value pairs, as one struct first after files, or as both; names are exact, and every
+%   problem of a call is one error (NonGravForces:options:unknownName, :badType, :badSize, :notAllowed). 'Eop' is data.
 %   Name            Size  Type              Units  Description
 %   ----            ----  ----              -----  -----------
 %   Eop             1x1   struct|string     -      EOP series from
@@ -121,12 +124,22 @@ function [epoch, r, v, aux] = readGNV1B(files, options)
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.Eop = []
-    options.Frame (1,1) string {mustBeMember(options.Frame, ["GCRS","ITRS"])} = "GCRS"
-    options.TimeRange = []
-    options.QualityBitMask (1,:) double = []
-    options.CacheDir (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+% 'Eop' is data (a referenceSystem.readEop struct or a file); the rest are options of the target "readGNV1B".
+dataNames = "Eop";
+eop = [];
+keep = true(1, numel(varargin));
+for k = 1 + (~isempty(varargin) && isstruct(varargin{1})):2:numel(varargin) - 1
+    if (ischar(varargin{k}) || isstring(varargin{k})) && isscalar(string(varargin{k})) && string(varargin{k}) == dataNames
+        eop = varargin{k + 1};
+        keep([k, k + 1]) = false;
+    end
+end
+options = NonGravForces.optionSet("readGNV1B", varargin{keep});
+options.Eop = eop;
 unit = "readGNV1B";
 % Eop is validated BEFORE reading so a wrong call fails in milliseconds.
 eopArg = {};
