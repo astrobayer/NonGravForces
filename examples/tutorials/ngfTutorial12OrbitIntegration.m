@@ -66,7 +66,7 @@ fprintf('run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n', string(tai), nu
 % name rather than evaluated as something else. Four cases, each caught and its identifier
 % printed:
 %
-% * |drag.density| "dtm2020" and |erp.backend| "ceresClimatology" have no native evaluator
+% * |Drag.Density| "dtm2020" and |Erp.Backend| "ceresClimatology" have no native evaluator
 %   (|unsupportedOption|, at construction) - use them through |Model.accel| or |series|;
 % * the standard preset's TRANSIENT wall temperatures depend on their history, while an
 %   integrator calls |accel| at times out of order and repeatedly at one t. The native path
@@ -76,13 +76,13 @@ fprintf('run epoch (TAI) %s; %d orbit records, t = 0 .. %d s\n', string(tai), nu
 %
 % The first two Models use the standard preset unscaled with steady walls, so that the refusal
 % shown is the one about the option named.
-base = NonGravForces.Options("standard", "drag.densityScale", "none", "thermal.model", "steadyState");
+base = NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "none", "Thermal.Model", "steadyState");
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-Mstd = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+Mstd = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 cases = {
-    "dtm2020",             NonGravForces.Model(macro, base.set("drag.density", "dtm2020"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
-    "ceresClimatology",    NonGravForces.Model(macro, base.set("erp.backend", "ceresClimatology"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
+    "dtm2020",             NonGravForces.Model(macro, NonGravForces.optionSet("model", base, "Drag.Density", "dtm2020"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
+    "ceresClimatology",    NonGravForces.Model(macro, NonGravForces.optionSet("model", base, "Erp.Backend", "ceresClimatology"), 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw), {}
     "transient, no orbit", Mstd, {}
     "transient, MATLAB",   Mstd, {'Native', false, 'ThermalOrbit', orbAll}};
 for c = 1:size(cases, 1)
@@ -117,11 +117,11 @@ fprintf('native diagnostics at t = 180 s: rho %.3e kg/m^3 (scale %.3f), shadow f
 src.release();
 
 %% Step 5 - The two paths of one source
-% With steady-state walls ('thermal.model' "steadyState") the MATLAB path can serve the same Model:
+% With steady-state walls ('Thermal.Model' "steadyState") the MATLAB path can serve the same Model:
 % 'Native' false makes |accel| call |Model.accel| itself. The two paths of one source agree at a
 % node to rounding; the native one exists to be cheap in an integrator's inner loop, which the
 % timing of single-state calls shows.
-Ms = NonGravForces.Model(macro, NonGravForces.Options("standard").set("thermal.model", "steadyState"), 'Attitude', att, ...
+Ms = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard", "Thermal.Model", "steadyState"), 'Attitude', att, ...
     'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 srcN = NonGravForces.app.DynamicsSource(Ms, 'Epoch', tai, 'Margin_s', 30, 'TableStep_s', 60);
 srcN = srcN.prepare(struct('Span', [120 420], 'StencilSpan', [120 420], 'MaxColumns', 1));
@@ -150,7 +150,7 @@ srcN.release(); srcM.release();
 % where the standard scale refuses. So this run uses the DRIVER scale (one factor per day, no
 % height dependence) and steady walls, as the toolbox's own integration test does. The point is
 % that the source is the same on both bindings, not that the arc is an orbit.
-Ma = NonGravForces.Model(macro, NonGravForces.Options("standard").set("drag.densityScale", "driver").set("thermal.model", "steadyState"), ...
+Ma = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "driver", "Thermal.Model", "steadyState"), ...
     'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', NonGravForces.env.densityDriverScale(sw, cls));
 warnState = warning('off', 'gjToolbox:dynamics:fdGradient');
 opt = gjToolbox.Options('Epoch', tai, 'Step', 5, 'Order', 8, 'Startup', "onesided");

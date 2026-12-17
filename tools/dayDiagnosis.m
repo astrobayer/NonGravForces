@@ -14,7 +14,7 @@ function R = dayDiagnosis(options)
 %   flagged or missing data.
 %
 %   METHOD, per case (a satellite and a day) on the ACT1B/GNV1B epochs every Step_s seconds:
-%   the preset's Model (drag.densityScale "none": the cross-track axis does not see the density
+%   the preset's Model (Drag.DensityScale "none": the cross-track axis does not see the density
 %   scale, and the tool must not depend on the Swarm month) against ACT1B with ONE bias per day and
 %   scale 1, as dragScaleMonth does. Per GPS hour of the day it prints
 %     n        ACT1B records in the hour (1 Hz: 3600 when complete) and model epochs used
@@ -75,7 +75,7 @@ if ~isfile(eopFile) || ~isfile(swFile)
 end
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
-o = NonGravForces.Options(options.Preset).set("drag.densityScale", "none");
+o = NonGravForces.optionSet("model", "Preset", options.Preset, "Drag.DensityScale", "none");
 halfCrn = (1407 - 1) / 2 * 0.1;
 R = struct('case', {}, 'hours', {}, 'day', {}, 'timeRefs', {});
 for c = options.Cases

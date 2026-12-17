@@ -134,7 +134,7 @@ function res = calibrate(acc, reference, options)
 %   1.1e-10 m/s^2 on the raw grid at the shadow boundary, 9.3e-13 m/s^2 after
 %   the CRN filter, 3e-5 of the filtered signal -- far below the Model's own
 %   error (density, 10-30 %). The Model is evaluated in ONE call per arc
-%   (per day in a campaign), so a transient thermal model (thermal.model
+%   (per day in a campaign), so a transient thermal model (Thermal.Model
 %   "transient", the standard preset's since PR #126) starts its walls from the
 %   steady state at the first orbit epoch used, half a CRN window before the
 %   arc; nothing carries them from one day to the next. The estimation accuracy is
@@ -176,7 +176,7 @@ function res = calibrate(acc, reference, options)
 %   aux = struct("obsNames", {n}, "variableNames", {n}, "variableFieldNames", {n}, "variableUnits", ...
 %       cell2struct({'m/s2'; 'm/s2'; 'm/s2'}, n, 1), "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
 %   acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), 'Attitude', att, ...
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"), 'Attitude', att, ...
 %       'Eop', eop, 'SpaceWeather', sw, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
 %   res = NonGravForces.app.calibrate(acc, M, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'Attitude', att, 'Fit', {'NBoot', 50});
 %   res.calibration.summaryTable()

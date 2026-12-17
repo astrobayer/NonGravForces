@@ -33,7 +33,7 @@ classdef tNgfApp < NgfTestCase
             [eps2, qq] = NonGravForces.io.readSCA1B(f('data', 'samples', 'SCA1B_2020-01-01_C_04.txt'));
             tc.att = NonGravForces.geom.AttitudeProvider(eps2, qq);
             tc.macro = NonGravForces.geom.graceFO("C");
-            tc.Mfast = NonGravForces.Model(tc.macro, NonGravForces.Options("fast"), ...
+            tc.Mfast = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "fast"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, ...
                 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
             tc.Mstd = NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled(), ...
@@ -119,7 +119,7 @@ classdef tNgfApp < NgfTestCase
             % chunk is evaluated from one epoch early and drops it. Chunked and unchunked then integrate the same
             % intervals from the same states, and differ by the rounding of the overlap epoch evaluated in another batch.
             [e, rr, vv] = tc.arc(40);
-            o = NgfTestCase.standardUnscaled("thermal.model", "transient");
+            o = NgfTestCase.standardUnscaled("Thermal.Model", "transient");
             Mt = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             B1 = NonGravForces.app.forceBudget(Mt, e, rr, vv, [], 'Chunk', 40);
             B7 = NonGravForces.app.forceBudget(Mt, e, rr, vv, [], 'Chunk', 7);
@@ -127,7 +127,7 @@ classdef tNgfApp < NgfTestCase
             tc.verifyBoundAndRecord("forceBudget, transient walls, chunks of 7 vs one chunk", rel, 1e-12, "-", ...
                 "the boundary intervals are integrated as in one call; a held step would show at ~1e-4 relative in the thermal row");
             % Model.series carries the walls the same way.
-            M7 = NonGravForces.Model(tc.macro, o.set("series.chunk", 7), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            M7 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Series.Chunk", 7), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             S1 = Mt.series(e, rr, vv, tc.att.at(e));
             S7 = M7.series(e, rr, vv, tc.att.at(e));
             A1 = [S1.ax S1.ay S1.az]; A7 = [S7.ax S7.ay S7.az];
@@ -169,7 +169,7 @@ classdef tNgfApp < NgfTestCase
             % A chunk larger than the arc is not an error; it is one chunk.
             [~, i2] = NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Chunk', 1000);
             tc.verifyEqual(i2.chunks, 1);
-            % The fast preset sets thermal.model = "none" (Options D.5), so that row must be
+            % The fast preset sets Thermal.Model = "none" (Options D.5), so that row must be
             % EXACTLY zero and the shares must stay finite rather than becoming 0/0.
             Bf = NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, []);
             tc.verifyEqual(Bf.rms_norm(Bf.effect == "thermal"), 0);
@@ -207,7 +207,7 @@ classdef tNgfApp < NgfTestCase
             % 4. Scaling the gas force by cdScale scales that row and leaves the radiation row
             %    alone. Radiation, not thermal: the fast preset has no thermal recoil at all, so a
             %    thermal invariance here would assert 0 == 0 and measure nothing.
-            M2 = NonGravForces.Model(tc.macro, NonGravForces.Options("fast", "drag.cdScale", 2), ...
+            M2 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "fast", "Drag.CdScale", 2), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, ...
                 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
             B2 = NonGravForces.app.forceBudget(M2, e, rr, vv, [], 'Chunk', 6);
@@ -421,8 +421,8 @@ classdef tNgfApp < NgfTestCase
             idx = 1:12; e = tc.arc(12); rr = tc.r(:, idx); vv = tc.v(:, idx); qq = tc.att.at(e);
             s = 1.3;
             for acc = accs
-                o = NgfTestCase.standardUnscaled("thermal.model", "transient").set("drag.alpha", []).set("drag.accommodation", acc);
-                if acc == "walker2014", o = o.set("drag.surfaceMass_amu", 263.3223); end
+                o = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled("Thermal.Model", "transient"), "Drag.Alpha", [], "Drag.Accommodation", acc);
+                if acc == "walker2014", o = NonGravForces.optionSet("model", o, "Drag.SurfaceMass_amu", 263.3223); end
                 M = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
                 [~, ai] = M.accel(e, rr, vv, qq, 'DensityFactor', s * ones(1, 12));
                 [T, info] = NonGravForces.app.densityInversion(M, e, rr, vv, qq, ai.drag + ai.radiation + ai.thermal);
@@ -446,7 +446,7 @@ classdef tNgfApp < NgfTestCase
             % back through the subtracted thermal term, in one chunk and in chunks of 7 (whose walls carry over with
             % one lead epoch, as in forceBudget), and in the gcrs frame.
             [e, rr, vv] = tc.arc(40); qq = tc.att.at(e);
-            Mt = NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled("thermal.model", "transient"), ...
+            Mt = NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled("Thermal.Model", "transient"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [~, ai] = Mt.accel(e, rr, vv, qq);
             tc.assumeGreaterThan(min(vecnorm(ai.thermal)), 0.01 * max(vecnorm(ai.drag)), 'the thermal term must carry signal or this measures nothing');

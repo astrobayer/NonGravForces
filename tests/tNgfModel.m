@@ -33,7 +33,7 @@ classdef tNgfModel < NgfTestCase
             tc.macro = NonGravForces.geom.graceFO("C");
             tc.M = NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled(), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
-            tc.Mfast = NonGravForces.Model(tc.macro, NonGravForces.Options("fast"), ...
+            tc.Mfast = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "fast"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, ...
                 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
             tc.q = tc.att.at(tc.slice(1:5));
@@ -105,11 +105,13 @@ classdef tNgfModel < NgfTestCase
     methods (Test, TestTags = {'contract'})
         function modelContract(tc)
             mm = tc.macro;
-            M0 = NonGravForces.Model(mm, NonGravForces.Options("fast"));
-            tc.verifyEqual(M0.options.preset, "fast");
+            M0 = NonGravForces.Model(mm, NonGravForces.optionSet("model", "Preset", "fast"));
+            tc.verifyEqual(M0.options.Preset, "fast");
             tc.verifyEqual(M0.provenance.unit, "Model");
             tc.verifyErrorId(@() NonGravForces.Model(struct()), 'NonGravForces:Model:inputMacro');
-            tc.verifyErrorId(@() NonGravForces.Model(mm, struct()), 'NonGravForces:Model:inputOptions');
+            tc.verifyErrorId(@() NonGravForces.Model(mm, 5), 'NonGravForces:Model:inputOptions');
+            tc.verifyErrorId(@() NonGravForces.Model(mm, struct('NoSuchFamily', 1)), 'NonGravForces:options:unknownName');
+            tc.verifyEqual(NonGravForces.Model(mm, struct()).options.Preset, "standard", 'an empty struct is completed to the standard preset');
             [e, rr, vv] = tc.arc(3);
             [a, info] = tc.M.accel(e, rr, vv);
             tc.verifySize(a, [3 3]); tc.verifyEqual(info.frame, "body"); tc.verifyEqual(info.K, 3);
@@ -167,7 +169,7 @@ classdef tNgfModel < NgfTestCase
             u = -info.vrel_body ./ vecnorm(info.vrel_body);
             cosang = sum(info.drag .* u, 1) ./ vecnorm(info.drag);
             tc.verifyBoundAndRecord("Sentman lift: drag angle off the stream", max(acosd(min(cosang, 1))), 2.0, "deg", "the flank shear of an 8-plate GRACE-FO model; measured 0.34 deg");
-            oc = tc.M.options.set("drag.gsi", "constantCd");
+            oc = NonGravForces.optionSet("model", tc.M.options, "Drag.Gsi", "constantCd");
             Mc = NonGravForces.Model(tc.macro, oc, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [~, ic] = Mc.accel(e, rr, vv);
             uc = -ic.vrel_body ./ vecnorm(ic.vrel_body);
@@ -387,8 +389,8 @@ classdef tNgfModel < NgfTestCase
             [arcs, keep] = tc.act1bArcs(10);
             o = tc.M.options;
             variants = struct('name', {"standard", "msis21", "constantCd 2.4", "sentman alpha 1", "msis21 + Cd 2.4"}, ...
-                'opt', {o, o.set("drag.density", "msis21"), o.set("drag.gsi", "constantCd").set("drag.cd", 2.4), o.set("drag.alpha", 1), ...
-                o.set("drag.density", "msis21").set("drag.gsi", "constantCd").set("drag.cd", 2.4)});
+                'opt', {o, NonGravForces.optionSet("model", o, "Drag.Density", "msis21"), NonGravForces.optionSet("model", o, "Drag.Gsi", "constantCd", "Drag.Cd", 2.4), NonGravForces.optionSet("model", o, "Drag.Alpha", 1), ...
+                NonGravForces.optionSet("model", o, "Drag.Density", "msis21", "Drag.Gsi", "constantCd", "Drag.Cd", 2.4)});
             nV = numel(variants);
             dragG = zeros(3, size(aG, 2), nV); dragA = cell(nV, 3);
             for v = 1:nV
@@ -508,8 +510,8 @@ classdef tNgfModel < NgfTestCase
                 tc.verifyEqual(a(:, k), ak, sprintf('epoch %d batched vs alone', k));
             end
             o = tc.M.options;
-            Mc = NonGravForces.Model(tc.macro, o.set("series.chunk", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
-            M1 = NonGravForces.Model(tc.macro, o.set("series.chunk", 1000), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            Mc = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Series.Chunk", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            M1 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Series.Chunk", 1000), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             Tc = Mc.series(e, rr, vv); T1 = M1.series(e, rr, vv);
             tc.verifyEqual(Tc.Variables, T1.Variables, 'a series in chunks of 2 must equal the unchunked one bitwise');
             tc.verifyEqual(Tc.Properties.RowTimes, T1.Properties.RowTimes);
@@ -524,7 +526,7 @@ classdef tNgfModel < NgfTestCase
     methods (Test, TestTags = {'robustness'})
         function modelRobustness(tc)
             M0 = NonGravForces.Model(NonGravForces.geom.graceFO("D"));
-            tc.verifyEqual(M0.options.preset, "standard");
+            tc.verifyEqual(M0.options.Preset, "standard");
             tc.verifyEmpty(M0.attitude);
             % A single epoch, and an option combination the level does not deliver.
             [e, rr, vv] = tc.arc(1);
@@ -532,29 +534,29 @@ classdef tNgfModel < NgfTestCase
             tc.verifySize(a, [3 1]); tc.verifyTrue(all(isfinite(a)));
             % Options that contradict each other are refused at construction (LP-C F5), and each refusal is paired with
             % the construction that must succeed (T6).
-            o = tc.M.options.set("drag.gsi", "maxwell");
+            % (4.0.0: what an option set contradicts in itself is refused by optionSet, before a Model is asked)
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", tc.M.options, "Drag.Gsi", "maxwell"), 'NonGravForces:options:rule');
             mk = @(oo, varargin) NonGravForces.Model(tc.macro, oo, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, varargin{:});
-            tc.verifyErrorId(@() mk(o), 'NonGravForces:Model:inputOptions');
-            am = mk(o.set("drag.specularFraction", 0.1)).accel(e, rr, vv); tc.verifyTrue(all(isfinite(am)));
-            tc.verifyErrorId(@() mk(tc.M.options.set("drag.accommodation", "walker2014")), 'NonGravForces:Model:inputOptions');
-            tc.verifyErrorId(@() mk(tc.M.options.set("drag.accommodation", "walker2014").set("drag.alpha", []).set("drag.surfaceMass_amu", [])), 'NonGravForces:Model:inputOptions');
-            aw = mk(tc.M.options.set("drag.accommodation", "walker2014").set("drag.alpha", []).set("drag.surfaceMass_amu", 263.3223)).accel(e, rr, vv);
-            ap = mk(tc.M.options.set("drag.accommodation", "pilinski2010").set("drag.alpha", [])).accel(e, rr, vv);
+            am = mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Gsi", "maxwell", "Drag.SpecularFraction", 0.1)).accel(e, rr, vv); tc.verifyTrue(all(isfinite(am)));
+            tc.verifyErrorId(@() mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Accommodation", "walker2014")), 'NonGravForces:options:rule');
+            tc.verifyErrorId(@() mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Accommodation", "walker2014", "Drag.Alpha", [], "Drag.SurfaceMass_amu", [])), 'NonGravForces:options:rule');
+            aw = mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Accommodation", "walker2014", "Drag.Alpha", [], "Drag.SurfaceMass_amu", 263.3223)).accel(e, rr, vv);
+            ap = mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Accommodation", "pilinski2010", "Drag.Alpha", [])).accel(e, rr, vv);
             tc.verifyTrue(all(isfinite([aw; ap])));
-            tc.verifyErrorId(@() mk(tc.M.options.set("drag.alpha", [])), 'NonGravForces:Model:inputOptions');
-            tc.verifyErrorId(@() mk(tc.M.options.set("geom.selfShadow", "raycast")), 'NonGravForces:Model:inputOptions');   % a table of the lut beside a ray cast
-            tc.verifyClass(mk(tc.M.options.set("geom.selfShadow", "raycast").set("geom.flowShadow", "exact")), 'NonGravForces.Model');
-            tc.verifyErrorId(@() mk(tc.M.options.set("thermal.internalPower_W", 100)), 'NonGravForces:Model:inputOptions');
+            tc.verifyErrorId(@() mk(NonGravForces.optionSet("model", tc.M.options, "Drag.Alpha", [])), 'NonGravForces:options:rule');
+            tc.verifyErrorId(@() mk(NonGravForces.optionSet("model", tc.M.options, "Geom.SelfShadow", "raycast")), 'NonGravForces:options:rule');   % a table of the lut beside a ray cast
+            tc.verifyClass(mk(NonGravForces.optionSet("model", tc.M.options, "Geom.SelfShadow", "raycast", "Geom.FlowShadow", "exact")), 'NonGravForces.Model');
+            tc.verifyErrorId(@() mk(NonGravForces.optionSet("model", tc.M.options, "Thermal.InternalPower_W", 100)), 'NonGravForces:Model:inputOptions');
             % the mass is the macro model's, or the caller's, never GRACE-C's by default (LP-C F10)
             o6 = struct('bus', struct('vis', [0.34 0.40 0.26], 'ir', [0.62 0.23 0.15]));
             bw = NonGravForces.geom.boxWing([3 1.9 0.7], o6);
-            tc.verifyErrorId(@() NonGravForces.Model(bw, NonGravForces.Options("fast")), 'NonGravForces:Model:inputMass');
-            tc.verifyErrorId(@() NonGravForces.Model(bw, NonGravForces.Options("fast"), 'Mass', -3), 'NonGravForces:Model:inputMass');
-            tc.verifyEqual(NonGravForces.Model(bw, NonGravForces.Options("fast"), 'Mass', 150).mass.value_kg, 150);
-            tc.verifyEqual(NonGravForces.Model(NonGravForces.geom.graceFO("D"), NonGravForces.Options("fast")).mass.value_kg, NonGravForces.const().graceFO.massD);
-            % erp.backend ceres (LP-C WP-C8) evaluates through the Model with the committed EBAF excerpt, and without it refuses
+            tc.verifyErrorId(@() NonGravForces.Model(bw, NonGravForces.optionSet("model", "Preset", "fast")), 'NonGravForces:Model:inputMass');
+            tc.verifyErrorId(@() NonGravForces.Model(bw, NonGravForces.optionSet("model", "Preset", "fast"), 'Mass', -3), 'NonGravForces:Model:inputMass');
+            tc.verifyEqual(NonGravForces.Model(bw, NonGravForces.optionSet("model", "Preset", "fast"), 'Mass', 150).mass.value_kg, 150);
+            tc.verifyEqual(NonGravForces.Model(NonGravForces.geom.graceFO("D"), NonGravForces.optionSet("model", "Preset", "fast")).mass.value_kg, NonGravForces.const().graceFO.massD);
+            % Erp.Backend ceres (LP-C WP-C8) evaluates through the Model with the committed EBAF excerpt, and without it refuses
             cerFiles = string(fullfile(tc.root, 'data', 'ceres', ["rsut" "rlut" "rsdt"] + "_mon_CERES-EBAF-4-2-1_NASA-GISS_gn_201912-202001.nc"));
-            oC = tc.M.options.set("erp.backend", "ceres");
+            oC = NonGravForces.optionSet("model", tc.M.options, "Erp.Backend", "ceres");
             tc.verifyErrorId(@() mk(oC).accel(e, rr, vv), 'NonGravForces:Model:dependCeres');
             [aC, iC] = mk(oC, 'Ceres', NonGravForces.io.importCERES(cerFiles)).accel(e, rr, vv);
             tc.verifyTrue(all(isfinite(aC))); tc.verifyEqual(iC.backends.erp, "ceres");
@@ -582,7 +584,7 @@ classdef tNgfModel < NgfTestCase
             % steadyState to rounding would be a stub, and one that moved the force by 10 nm/s^2
             % would be wrong; both are excluded here.
             [eL, rL, vL] = tc.arc(200);
-            Mtr = NonGravForces.Model(tc.macro, o.set("thermal.model", "transient"), ...
+            Mtr = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Thermal.Model", "transient"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [~, iSt] = tc.M.accel(eL, rL, vL);
             [~, iTr] = Mtr.accel(eL, rL, vL);
@@ -590,17 +592,17 @@ classdef tNgfModel < NgfTestCase
             tc.verifyBoundAndRecord("thermal inertia vs instantaneous: the step it is worth", step, 4e-9, "m/s^2", "[H24] Table 3 (b)->(c) buys 1.34 nm/s^2 of residual on GRACE-FO; measured 0.950e-9 as a model difference, the same order");
             tc.verifyGreaterThan(step, 1e-10, 'a transient model that matched steadyState would be a stub, not a model');
             % Doubling the drag scale doubles the drag and leaves the rest untouched.
-            M2 = NonGravForces.Model(tc.macro, o.set("drag.cdScale", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            M2 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Drag.CdScale", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [~, i2] = M2.accel(e, rr, vv);
             tc.verifyBoundAndRecord("drag doubles with cdScale", max(abs(i2.drag - 2 * info.drag), [], 'all') / max(abs(info.drag), [], 'all'), 1e-15, "-", "an exact power of two through a linear factor");
             tc.verifyEqual(i2.radiation, info.radiation, 'the radiation must not notice the drag scale');
             % Doubling the radiation scale does the same on its side.
-            M3 = NonGravForces.Model(tc.macro, o.set("srp.crScale", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            M3 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Srp.CrScale", 2), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [~, i3] = M3.accel(e, rr, vv);
             tc.verifyBoundAndRecord("radiation doubles with crScale", max(abs(i3.radiation - 2 * info.radiation), [], 'all') / max(abs(info.radiation), [], 'all'), 1e-15, "-", "as above");
             tc.verifyEqual(i3.drag, info.drag, 'the drag must not notice the radiation scale');
             % Changing the density backend (msis00 -> msis21, LP-C WP-C6) changes the drag and nothing else.
-            M21 = NonGravForces.Model(tc.macro, o.set("drag.density", "msis21"), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
+            M21 = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", o, "Drag.Density", "msis21"), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             [a21, i21] = M21.accel(e, rr, vv);
             tc.verifyEqual(i21.backends.density, "msis21"); tc.verifyTrue(all(isfinite(a21), 'all'));
             tc.verifyEqual(i21.radiation, info.radiation, 'the radiation must not notice the density backend');
@@ -645,10 +647,10 @@ classdef tNgfModel < NgfTestCase
         end
     end
     methods (Test, TestTags = {'contract'})
-        % drag.densityScale "swarm" (O-19, 2026-10-27)
+        % Drag.DensityScale "swarm" (O-19, 2026-10-27)
         function modelDensityScaleContract(tc)
             S = tc.swarmScale();
-            oS = NgfTestCase.standardUnscaled().set("drag.densityScale", "swarm");
+            oS = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled(), "Drag.DensityScale", "swarm");
             idx = 101:103;                                % past 00:00:18 GPS: the first 18 s of the GPS day are 2019-12-31 in UTC
             e = tc.slice(idx); rr = tc.r(:, idx); vv = tc.v(:, idx);
             % the option without the scale is refused at evaluation, the scale without the option at construction
@@ -657,7 +659,7 @@ classdef tNgfModel < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, NgfTestCase.standardUnscaled(), 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S), ...
                 'NonGravForces:Model:inputOptions');
             % a scale formed for msis00 is refused by a Model on msis21
-            tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS.set("drag.density", "msis21"), 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S), ...
+            tc.verifyErrorId(@() NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", oS, "Drag.Density", "msis21"), 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S), ...
                 'NonGravForces:Model:inputOptions');
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', struct('x', 1)), ...
                 'NonGravForces:Model:inputOptions');
@@ -667,22 +669,22 @@ classdef tNgfModel < NgfTestCase
             tc.verifySize(info.densityFactor, [1 3]); tc.verifyTrue(all(info.densityFactor > 0.3 & info.densityFactor < 0.8));
             [~, info0] = tc.M.accel(e, rr, vv);
             tc.verifyEqual(info0.densityFactor, ones(1, 3));
-            % drag.densityScale "driver" (2026-10-28): the predicted factor of env.densityDriverScale, and a scale of
+            % Drag.DensityScale "driver" (2026-10-28): the predicted factor of env.densityDriverScale, and a scale of
             % the other kind is refused either way round
             cls = NonGravForces.io.spaceWeather(fullfile(tc.root, 'data', 'spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
             D = NonGravForces.env.densityDriverScale(tc.sw, cls);
-            oD = NgfTestCase.standardUnscaled().set("drag.densityScale", "driver");
+            oD = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled(), "Drag.DensityScale", "driver");
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oD, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S), 'NonGravForces:Model:inputOptions');
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', D), 'NonGravForces:Model:inputOptions');
             MD = NonGravForces.Model(tc.macro, oD, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', D);
             [~, infoD] = MD.accel(e, rr, vv);
             tc.verifyEqual(infoD.densityFactor, D.at(e, infoD.lla(3, :)));
             tc.verifyEqual(infoD.rho, infoD.densityFactor .* info0.rho, 'RelTol', 4 * eps);
-            % drag.densityScale "combined" (2026-10-28): env.densityScale with the driver scale as 'Fallback'; the plain
+            % Drag.DensityScale "combined" (2026-10-28): env.densityScale with the driver scale as 'Fallback'; the plain
             % Swarm scale is refused by it, and on a Swarm day it gives the Swarm factor
             files = string(fullfile(tc.root, 'data', 'samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
             C = NonGravForces.env.densityScale(files, tc.sw, 'Fallback', D);
-            oC = NgfTestCase.standardUnscaled().set("drag.densityScale", "combined");
+            oC = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled(), "Drag.DensityScale", "combined");
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oC, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S), 'NonGravForces:Model:inputOptions');
             tc.verifyErrorId(@() NonGravForces.Model(tc.macro, oS, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C), 'NonGravForces:Model:inputOptions');
             MC = NonGravForces.Model(tc.macro, oC, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C);
@@ -690,14 +692,14 @@ classdef tNgfModel < NgfTestCase
             tc.verifyEqual(infoC.densityFactor, info.densityFactor);
             % THE STANDARD PRESET AS SHIPPED (0.17.0, owner 2026-10-29) is the combined scale: without
             % 'DensityScale' it refuses to evaluate rather than run unscaled, and with it it is MC bitwise
-            oP = NonGravForces.Options("standard");
-            tc.verifyEqual(oP.drag.densityScale, "combined");
+            oP = NonGravForces.optionSet("model", "Preset", "standard");
+            tc.verifyEqual(oP.Drag.DensityScale, "combined");
             MP0 = NonGravForces.Model(tc.macro, oP, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             tc.verifyErrorId(@() MP0.accel(e, rr, vv), 'NonGravForces:Model:dependDensityScale');
             MP = NonGravForces.Model(tc.macro, oP, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C);
             % (since 2026-10-31 the shipped preset is also transient: compared with the combined Model of the same walls)
-            tc.verifyEqual(oP.thermal.model, "transient");
-            MCt = NonGravForces.Model(tc.macro, oC.set("thermal.model", "transient"), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C);
+            tc.verifyEqual(oP.Thermal.Model, "transient");
+            MCt = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", oC, "Thermal.Model", "transient"), 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', C);
             tc.verifyEqual(MP.accel(e, rr, vv), MCt.accel(e, rr, vv));
         end
     end
@@ -707,7 +709,7 @@ classdef tNgfModel < NgfTestCase
             % drag times the factor at each epoch, and nothing else moves (radiation, thermal, the factor itself is
             % S.at at the Model's own geodetic height). Bound from the rounding of one product per term.
             S = tc.swarmScale();
-            oS = NgfTestCase.standardUnscaled().set("drag.densityScale", "swarm");
+            oS = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled(), "Drag.DensityScale", "swarm");
             M = NonGravForces.Model(tc.macro, oS, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'DensityScale', S);
             idx = 101:120;                                % UTC 2020-01-01: Swarm has a factor for it
             e = tc.slice(idx); rr = tc.r(:, idx); vv = tc.v(:, idx);
@@ -765,7 +767,7 @@ classdef tNgfModel < NgfTestCase
             % walls always started from the steady state at the call's first epoch): the torque from given walls
             % is evaluate's, bitwise, and differs from the steady start (5 K warmer walls: 1.2e-7 N m of
             % thermal torque on this arc, measured 2026-12-05).
-            Mtr = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+            Mtr = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "none"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);       % transient walls (standardUnscaled is steady)
             [e, rr, vv] = tc.arc(5);
             [~, i0] = Mtr.accel(e, rr, vv);
@@ -783,12 +785,12 @@ classdef tNgfModel < NgfTestCase
         function modelInfoNamesContract(tc)
             % THE RENAMED INFO FIELDS (1.1.0) and their deprecated old names, with the same values: densityFactor
             % (densityScale), nSources (sources), torque's info.torque (its .drag .radiation .thermal), and partials'
-            % scalarParameters in 'WithRespectTo' order (analytic: the same, sorted). drag.density "exponential"
+            % scalarParameters in 'WithRespectTo' order (analytic: the same, sorted). Drag.Density "exponential"
             % without 'Exponential' is dependExponential (dependWeather until 1.1.0).
             [e, rr, vv] = tc.arc(3);
             [~, ia] = tc.M.accel(e, rr, vv);
             tc.verifyFalse(any(isfield(ia, {'densityScale', 'sources'})), 'the old names were removed in 2.0.0');
-            tc.verifyEqual(ia.densityFactor, ones(1, 3), 'drag.densityScale "none" applies no factor');
+            tc.verifyEqual(ia.densityFactor, ones(1, 3), 'Drag.DensityScale "none" applies no factor');
             tc.verifyTrue(isscalar(ia.nSources) && ia.nSources > 1 && mod(ia.nSources, 2) == 1, ...
                 'the Sun and two sources (albedo, longwave) per Earth tile');
             [~, it] = tc.M.torque(e, rr, vv);
@@ -799,7 +801,7 @@ classdef tNgfModel < NgfTestCase
             tc.verifyFalse(isfield(ip, 'analytic'), 'info.analytic was removed in 2.0.0');
             [~, ~, ipf] = tc.M.partials(e, rr, vv, [], 'WithRespectTo', ["crScale" "cdScale"], 'Method', "finiteDiff");
             tc.verifyEqual(ipf.scalarParameters, ["crScale" "cdScale"], 'the same under finiteDiff');
-            noExp = NonGravForces.Model(tc.macro, NonGravForces.Options("fast"), 'Attitude', tc.att, 'Eop', tc.eop);
+            noExp = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "fast"), 'Attitude', tc.att, 'Eop', tc.eop);
             tc.verifyErrorId(@() noExp.accel(e, rr, vv), 'NonGravForces:Model:dependExponential');
         end
     end
@@ -811,7 +813,7 @@ classdef tNgfModel < NgfTestCase
             % when the whole arc was shifted through the walls' integration). Same epoch, two call starts. The
             % bound is ~6x the central difference's own truncation (1.6e-7, by h/4): the step h = eps^(1/3) x the
             % call's median |r| differs between the two calls.
-            Mtr = NonGravForces.Model(tc.macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+            Mtr = NonGravForces.Model(tc.macro, NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "none"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
             k = 30; J = cell(1, 2); starts = [k, 1];
             for j = 1:2

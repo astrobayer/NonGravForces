@@ -58,53 +58,53 @@ classdef tNgfCore < NgfTestCase
             tc.verifyEqual(p.optionHash, "4f77d9b7");
         end
         function optionsContract(tc)
-            o = NonGravForces.Options;
-            tc.verifyEqual(o.preset, "standard");
-            tc.verifyEqual(o.drag.density, "msis00");
+            o = NonGravForces.optionSet("model");
+            tc.verifyEqual(o.Preset, "standard");
+            tc.verifyEqual(o.Drag.Density, "msis00");
             % the observed density scale: standard takes the combined scale since 2026-10-29 (owner, O-19), fast and
             % precise stay unscaled (fast's exponential density and precise's msis21 have no fitted driver record)
-            tc.verifyEqual([o.drag.densityScale, NonGravForces.Options("fast").drag.densityScale, NonGravForces.Options("precise").drag.densityScale], ["combined" "none" "none"]);
-            tc.verifyEqual(o.set("drag.densityScale", "swarm").drag.densityScale, "swarm");
-            tc.verifyErrorId(@() NonGravForces.Options("standard", "drag.densityScale", "dtm"), 'NonGravForces:Options:inputValue');
-            p = NonGravForces.Options("precise"); tc.verifyEqual(p.erp.backend, "ceres");
+            tc.verifyEqual([o.Drag.DensityScale, NonGravForces.optionSet("model", "Preset", "fast").Drag.DensityScale, NonGravForces.optionSet("model", "Preset", "precise").Drag.DensityScale], ["combined" "none" "none"]);
+            tc.verifyEqual(NonGravForces.optionSet("model", o, "Drag.DensityScale", "swarm").Drag.DensityScale, "swarm");
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "dtm"), 'NonGravForces:options:notAllowed');
+            p = NonGravForces.optionSet("model", "Preset", "precise"); tc.verifyEqual(p.Erp.Backend, "ceres");
             % the thermal ladder: precise follows standard into the transient walls (owner ruling 2026-10-31)
-            tc.verifyEqual([NonGravForces.Options("fast").thermal.model, o.thermal.model, p.thermal.model], ["none" "transient" "transient"]);
-            f = NonGravForces.Options("fast");    tc.verifyEqual(f.erp.backend, "none");
-            tc.verifyErrorId(@() NonGravForces.Options("best"), 'NonGravForces:Options:inputPreset');
-            tc.verifyErrorId(@() NonGravForces.Options("fast", "drag.densty", "msis00"), 'NonGravForces:Options:inputField');
-            tc.verifyErrorId(@() NonGravForces.Options("fast", "drag.density", "nrlmsis"), 'NonGravForces:Options:inputValue');
-            tc.verifyErrorId(@() NonGravForces.Options("fast", "drag.alpha", 1.5), 'NonGravForces:Options:inputValue');
-            tc.verifyErrorId(@() NonGravForces.Options("fast", "drag.alpha"), 'NonGravForces:Options:inputField');
+            tc.verifyEqual([NonGravForces.optionSet("model", "Preset", "fast").Thermal.Model, o.Thermal.Model, p.Thermal.Model], ["none" "transient" "transient"]);
+            f = NonGravForces.optionSet("model", "Preset", "fast");    tc.verifyEqual(f.Erp.Backend, "none");
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "best"), 'NonGravForces:options:unknownPreset');
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "fast", "Drag.Densty", "msis00"), 'NonGravForces:options:unknownName');
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "fast", "Drag.Density", "nrlmsis"), 'NonGravForces:options:notAllowed');
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "fast", "Drag.Alpha", 1.5), 'NonGravForces:options:badRange');
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "fast", "Drag.Alpha"), 'NonGravForces:options:badCall');
             % LP-C F4/F5: every admissible value evaluates, so what cannot is refused here, by name
-            for bad = {{"drag.gsi", "cll"}, {"drag.gsi", "schamberg"}, {"drag.density", "jb2008"}, ...
-                       {"drag.accommodation", "dria"}, {"thermal.model", "foldedIntoSrp"}, {"partials.method", "complexStep"}}
-                tc.verifyErrorId(@() NonGravForces.Options("standard", bad{1}{:}), 'NonGravForces:Options:inputValue');
+            for bad = {{"Drag.Gsi", "cll"}, {"Drag.Gsi", "schamberg"}, {"Drag.Density", "jb2008"}, ...
+                       {"Drag.Accommodation", "dria"}, {"Thermal.Model", "foldedIntoSrp"}, {"Partials.Method", "complexStep"}}
+                tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "standard", bad{1}{:}), 'NonGravForces:options:notAllowed');
             end
-            tc.verifyErrorId(@() NonGravForces.Options("standard", "erp.anisotropy", "adm"), 'NonGravForces:Options:inputField');
-            tc.verifyErrorId(@() NonGravForces.Options("standard", "geom.lutResolution", 16.5), 'NonGravForces:Options:inputValue');
-            p2 = NonGravForces.Options("precise");
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "standard", "Erp.Anisotropy", "adm"), 'NonGravForces:options:unknownName');
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "standard", "Geom.LutResolution", 16.5), 'NonGravForces:options:badRange');
+            p2 = NonGravForces.optionSet("model", "Preset", "precise");
             % O-42, 2026-09-17: precise takes March et al. (2021)'s FITTED 0.85, not a computed
             % accommodation. The substrate mass must clear with it -- a value left behind beside a
             % model that does not read it is exactly the contradiction Options is supposed to refuse.
-            tc.verifyEqual([p2.drag.accommodation, p2.drag.density, p2.geom.selfShadow], ["fixed", "msis21", "lut"]);
-            tc.verifyEqual(p2.drag.alpha, 0.85); tc.verifyEmpty(p2.drag.surfaceMass_amu); tc.verifyEqual(p2.geom.lutResolution, 32);
-            tc.verifyEqual([NonGravForces.Options("fast").geom.flowShadow, NonGravForces.Options("standard").geom.flowShadow, p2.geom.flowShadow], ["exact", "table", "exact"]);
-            tc.verifyErrorId(@() NonGravForces.Options("standard", "geom.flowShadow", "lut"), 'NonGravForces:Options:inputValue');
+            tc.verifyEqual([p2.Drag.Accommodation, p2.Drag.Density, p2.Geom.SelfShadow], ["fixed", "msis21", "lut"]);
+            tc.verifyEqual(p2.Drag.Alpha, 0.85); tc.verifyEmpty(p2.Drag.SurfaceMass_amu); tc.verifyEqual(p2.Geom.LutResolution, 32);
+            tc.verifyEqual([NonGravForces.optionSet("model", "Preset", "fast").Geom.FlowShadow, NonGravForces.optionSet("model", "Preset", "standard").Geom.FlowShadow, p2.Geom.FlowShadow], ["exact", "table", "exact"]);
+            tc.verifyErrorId(@() NonGravForces.optionSet("model", "Preset", "standard", "Geom.FlowShadow", "lut"), 'NonGravForces:options:notAllowed');
             % and the computed models stay reachable by name, with the mass the sources disagree over
-            pw = NonGravForces.Options("precise", "drag.alpha", [], "drag.accommodation", "walker2014", "drag.surfaceMass_amu", 263.3223);
-            tc.verifyEqual([pw.drag.accommodation, pw.drag.density], ["walker2014", "msis21"]);
-            tc.verifyEqual(pw.drag.surfaceMass_amu, 263.3223); tc.verifyEmpty(pw.drag.alpha);
-            tc.verifyEmpty(o.set("drag.specularFraction", 0.1).set("drag.specularFraction", []).drag.specularFraction, 'an optional value clears back to empty');
-            o2 = o.set("srp.tsi", 1367);
-            tc.verifyEqual(o2.srp.tsi, 1367);
-            tc.verifyEqual(o.srp.tsi, 1361, 'value semantics: the original must not change');
+            pw = NonGravForces.optionSet("model", "Preset", "precise", "Drag.Alpha", [], "Drag.Accommodation", "walker2014", "Drag.SurfaceMass_amu", 263.3223);
+            tc.verifyEqual([pw.Drag.Accommodation, pw.Drag.Density], ["walker2014", "msis21"]);
+            tc.verifyEqual(pw.Drag.SurfaceMass_amu, 263.3223); tc.verifyEmpty(pw.Drag.Alpha);
+            tc.verifyEmpty(NonGravForces.optionSet("model", o, "Drag.SpecularFraction", 0.1, "Drag.SpecularFraction", []).Drag.SpecularFraction, 'an optional value clears back to empty');
+            o2 = NonGravForces.optionSet("model", o, "Srp.Tsi", 1367);
+            tc.verifyEqual(o2.Srp.Tsi, 1367);
+            tc.verifyEqual(o.Srp.Tsi, 1361, 'value semantics: the original must not change');
         end
         function dependencyReportContract(tc)
             d = NonGravForces.dependencyReport('Verbose', false);
             tc.verifyEqual(numel(d), 6);
             % lsqvce left this table on 2026-09-09 with the owner's ruling that it is overkill for
             % WP-19, and came back on 2026-10-15 (N-02b): app.fitCalibration solves through it.
-            % mice joined on 2026-09-16: the suite evaluates sun.source rs.de440, the precise preset's
+            % mice joined on 2026-09-16: the suite evaluates Sun.Source rs.de440, the precise preset's
             % own default, which cannot run without NAIF's toolkit. It is listed because it was
             % reachable only through this machine's saved pathdef, and an undeclared dependency that
             % happens to be present is the failure mode this project met twice that day.
@@ -192,11 +192,11 @@ classdef tNgfCore < NgfTestCase
             tc.verifyError(@() NonGravForces.toolboxVersion('bogus'), 'MATLAB:validators:mustBeMember');
         end
         function optionsRobustness(tc)
-            % Empty override list and repeated set() are well defined.
-            o = NonGravForces.Options("standard");
-            o = o.set("drag.gsi", "maxwell"); o = o.set("drag.gsi", "sentman");
-            tc.verifyEqual(o.drag.gsi, "sentman");
-            s = o.toStruct(); tc.verifyTrue(isstruct(s) && isfield(s, 'drag'));
+            % Empty override list and repeated overrides are well defined.
+            o = NonGravForces.optionSet("model", "Preset", "standard");
+            o = NonGravForces.optionSet("model", o, "Drag.Gsi", "maxwell"); o = NonGravForces.optionSet("model", o, "Drag.Gsi", "sentman");
+            tc.verifyEqual(o.Drag.Gsi, "sentman");
+            tc.verifyTrue(isstruct(o) && isfield(o, 'Drag') && isfield(o, 'meta'));
         end
         function failRobustness(tc)
             % Message with a literal percent sign must survive sprintf.
@@ -217,11 +217,11 @@ classdef tNgfCore < NgfTestCase
         function optionsMetamorphic(tc)
             % Setting a field to its own value is the identity; two orders of
             % independent overrides give equal structs.
-            o = NonGravForces.Options("standard");
-            tc.verifyEqual(o.set("drag.alpha", 0.85).toStruct(), o.toStruct());
-            a = NonGravForces.Options("fast", "drag.wind", "hwm14", "srp.tsi", 1362);
-            b = NonGravForces.Options("fast", "srp.tsi", 1362, "drag.wind", "hwm14");
-            tc.verifyEqual(a.toStruct(), b.toStruct());
+            o = NonGravForces.optionSet("model", "Preset", "standard");
+            tc.verifyEqual(NgfTestCase.bare(NonGravForces.optionSet("model", o, "Drag.Alpha", 0.85)), NgfTestCase.bare(o));
+            a = NonGravForces.optionSet("model", "Preset", "fast", "Drag.Wind", "hwm14", "Srp.Tsi", 1362);
+            b = NonGravForces.optionSet("model", "Preset", "fast", "Srp.Tsi", 1362, "Drag.Wind", "hwm14");
+            tc.verifyEqual(a, b);
         end
         function provenanceMetamorphic(tc)
             % Hash depends on content only, not on field order of the struct.

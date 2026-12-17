@@ -15,7 +15,7 @@ function result = runTest_NonGravForces(varargin)
 %        Save false: referenceSystem, gracefoReading, odeSuite (gjToolbox), timeSeriesPreparation and
 %        lsqvce (setup_<repo>.m each; the gate needs all five, the toolbox only the first two);
 %     3. builds gjToolbox's native stepping kernel when it is missing or stale (odeSuite's own
-%        buildtool mex), and requires NAIF MICE for the deep tier (sun.source rs.de440);
+%        buildtool mex), and requires NAIF MICE for the deep tier (Sun.Source rs.de440);
 %     4. runs setup_NonGravForces (Save false, nothing built) and then NonGravForces.buildMex with
 %        'DataPool', which compiles the four model sources from <DataPool>/ModelSources/<id>; every
 %        target must build and the dependencies must meet their minimums;
@@ -184,7 +184,7 @@ cd(here);
 % 3. MICE (deep) and gjToolbox's native stepper
 if tier == "deep"
     if exist('cspice_tkvrsn', 'file') == 0
-        NonGravForces.fail(unit, "depMissing", "NAIF MICE is not on the MATLAB path -> the deep tier evaluates sun.source rs.de440, the precise preset's default; install MICE or add it to the path");
+        NonGravForces.fail(unit, "depMissing", "NAIF MICE is not on the MATLAB path -> the deep tier evaluates Sun.Source rs.de440, the precise preset's default; install MICE or add it to the path");
     end
     fprintf("runTest_NonGravForces: MICE %s\n", string(cspice_tkvrsn('TOOLKIT')));
 end

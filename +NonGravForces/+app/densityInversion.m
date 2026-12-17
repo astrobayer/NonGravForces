@@ -20,8 +20,8 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   the density cannot explain, and it grows when the attitude, the radiation
 %   model or the calibration is wrong.
 %
-%   The same holds for drag.gsi "constantCd". A COMPUTED accommodation
-%   (drag.accommodation pilinski2010, pilinski2011, walker2014, sesam) depends on
+%   The same holds for Drag.Gsi "constantCd". A COMPUTED accommodation
+%   (Drag.Accommodation pilinski2010, pilinski2011, walker2014, sesam) depends on
 %   the densities itself, a(s rho) ~= a(rho), so the force is NOT linear in them and
 %   the one division is biased (0.2-1.4 % at s = 0.5..2, measured on the 2020-01-01
 %   GRACE-C fixture). There the division is ITERATED (Doornbos 2011, ch. 4): the
@@ -47,7 +47,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   modelling error, and it is a statement about the data. Clipping at zero would
 %   turn a visible failure into a plausible-looking density floor.
 %
-%   A TRANSIENT THERMAL MODEL (thermal.model "transient", the standard preset's
+%   A TRANSIENT THERMAL MODEL (Thermal.Model "transient", the standard preset's
 %   thermal model) carries its wall temperatures from chunk to chunk: the last
 %   epoch's temperatures of one chunk are passed as 'T0_K' to Model.accel for
 %   the next, as Model.series does, so the subtracted thermal recoil is not
@@ -73,7 +73,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   ----      ----  ----    -----  -----------
 %   Frame     1x1   string  -      "body" (default) or "gcrs"; aMeasured is read in it
 %   Chunk     1x1   double  -      Epochs per evaluation, >= 1; default the model's
-%                                  Options.series.chunk; rounded to an integer. Changes
+%                                  Options.Series.Chunk; rounded to an integer. Changes
 %                                  the result by rounding only, transient walls included
 %                                  (see ACCURACY)
 %   MinDrag   1x1   double  m/s^2  At or below this modelled drag magnitude the epoch is marked
@@ -107,7 +107,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   reference test (planted scales recovered to ~1e-15 with a fixed accommodation;
 %   to the iteration's 1e-12 with a computed one, tests/tNgfApp.m). Against real data the accuracy is that of everything
 %   subtracted first - the radiation model, the macro model, the attitude and the
-%   calibration - and no bound here can speak for those. For thermal.model
+%   calibration - and no bound here can speak for those. For Thermal.Model
 %   "transient" 'Chunk' changes the subtracted thermal recoil only by the
 %   rounding of the overlap epoch evaluated twice.
 %
@@ -136,7 +136,7 @@ function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
 %   eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), ...
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"), ...
 %       'Attitude', NonGravForces.geom.AttitudeProvider(eq, q), 'Eop', eop, ...
 %       'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
 %   [~, ai] = M.accel(ep, r, v, []);
@@ -162,7 +162,7 @@ arguments
 end
 [K, chunk] = localCheckInputs(model, epoch, r, v, q, aMeasured, options);
 % A computed accommodation depends on the densities, so the force is not linear in them: iterate.
-iterate = model.options.drag.gsi ~= "constantCd" && model.options.drag.accommodation ~= "fixed";
+iterate = model.options.Drag.Gsi ~= "constantCd" && model.options.Drag.Accommodation ~= "fixed";
 maxEval = floor(options.MaxEvaluations); nEvalMax = 1;
 
 first = 1:chunk:K;
@@ -178,7 +178,7 @@ for c = 1:nC
     qc = []; if ~isempty(q), qc = q(:, idxE); end
     T0c = T0;
     [~, ai] = model.accel(ep, r(:, idxE), v(:, idxE), qc, 'Frame', options.Frame, 'T0_K', T0c);
-    if model.options.thermal.model == "transient", T0 = ai.temperature_K(:, end); end
+    if model.options.Thermal.Model == "transient", T0 = ai.temperature_K(:, end); end
     if lead
         for f = ["drag" "radiation" "thermal" "rho"], ai.(f) = ai.(f)(:, 2:end); end
     end
@@ -197,7 +197,7 @@ for c = 1:nC
         call = @(densityFactor) model.accel(ep, r(:, idxE), v(:, idxE), qc, 'Frame', options.Frame, 'T0_K', T0c, ...
             'DensityFactor', [ones(1, lead), densityFactor]);
         [scaleC, act, perpC, nEval] = localIterateAccommodation(call, residual, dragProj(idx), nrm, perp(idx), ok, lead, maxEval, ...
-            model.options.drag.accommodation, first(c), last(c));
+            model.options.Drag.Accommodation, first(c), last(c));
         perp(idx(act)) = perpC(act);
         scaleIt(idx(act)) = scaleC(act);
         iterated(idx(act)) = true;
@@ -250,7 +250,7 @@ if ~isfinite(options.MaxEvaluations) || options.MaxEvaluations < 1
     NonGravForces.fail(unit, "inputRange", "'MaxEvaluations' must be finite and >= 1 -> got %g", options.MaxEvaluations);
 end
 if isempty(options.Chunk)
-    chunk = model.options.series.chunk;
+    chunk = model.options.Series.Chunk;
 else
     chunk = options.Chunk;
 end
@@ -273,7 +273,7 @@ densityFactor = ones(1, numel(s));
 nEval = 1;
 while any(abs(s(act) - 1) > tol)
     if nEval >= maxEval
-        NonGravForces.fail("densityInversion", "numericConvergence", "the iteration for the computed accommodation %s left |s - 1| = %.3g after %d model evaluations (epochs %d..%d) -> check the measurement against the model, or use drag.accommodation fixed", ...
+        NonGravForces.fail("densityInversion", "numericConvergence", "the iteration for the computed accommodation %s left |s - 1| = %.3g after %d model evaluations (epochs %d..%d) -> check the measurement against the model, or use Drag.Accommodation fixed", ...
             accommodation, max(abs(s(act) - 1)), nEval, e1, e2);
     end
     densityFactor(act) = densityFactor(act) .* s(act);

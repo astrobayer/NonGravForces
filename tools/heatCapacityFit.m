@@ -5,7 +5,7 @@ function T = heatCapacityFit(options)
 %   T = heatCapacityFit('Days', 1:2, 'Satellites', "C", 'Factors', [0.5 1 2])   % a quick trial
 %
 %   WHY IT EXISTS. tools/alignmentMonth.m (PR #126, run 41042736099) found that the y/z lag of
-%   ACT1B against the standard model is thermal inertia: with thermal.model "transient" the lags
+%   ACT1B against the standard model is thermal inertia: with Thermal.Model "transient" the lags
 %   fall from 8-18 s to 2-4 s, and the per-day scale moves (z 0.82 -> 1.09). The transient model's
 %   heat capacities are Woeske's (2019, Table 6.1) layer-stack estimates (geom.graceFO), so they
 %   now set S_zz. The owner's ruling (2026-10-30): fit them, then switch the standard preset to
@@ -86,16 +86,16 @@ days = localL1bDays(monthDir, options.Month);      % the day archives as downloa
 if ~isempty(options.Days), days = days(ismember(str2double(extractAfter(days, 8)), options.Days)); end
 
 % The standard preset's density scale, as regressionBaseline builds it.
-oSS = NonGravForces.Options("standard", "thermal.model", "steadyState");
-oTr = NonGravForces.Options("standard", "thermal.model", "transient");
+oSS = NonGravForces.optionSet("model", "Preset", "standard", "Thermal.Model", "steadyState");
+oTr = NonGravForces.optionSet("model", "Preset", "standard", "Thermal.Model", "transient");
 swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
 f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
 if ~all(isfile(swarm)) || ~isfile(f30)
-    NonGravForces.fail(unit, "dataMissing", "the standard preset takes drag.densityScale combined and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
+    NonGravForces.fail(unit, "dataMissing", "the standard preset takes Drag.DensityScale combined and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
         strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
 end
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', oSS.drag.density, 'Fallback', D)};
+scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', oSS.Drag.Density, 'Fallback', D)};
 K = timeSeriesPreparation.crnKernel("ACC");
 ids = ["timeSeriesPreparation:checkAlignment:offset" "timeSeriesPreparation:checkAlignment:grossOffset" ...
     "timeSeriesPreparation:checkAlignment:undetermined"];

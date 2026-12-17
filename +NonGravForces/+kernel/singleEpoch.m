@@ -78,7 +78,7 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %                                          OPTIONAL, unlike gas.shadow (absent means all 1)
 %                                         M = 0 is legal and gives no radiation force
 %   Tpanel_K    Nx1    double      K      Plate temperatures (geom.thermalState), >= 0, or [] for no
-%                                         thermal recoil (Options.thermal.model == "none")
+%                                         thermal recoil (Options.Thermal.Model == "none")
 %
 % NAME-VALUE ARGUMENTS
 %   Name              Size  Type    Units  Description
@@ -88,8 +88,8 @@ function [F, tau, info] = singleEpoch(macro, gas, src, Tpanel_K, options)
 %   Tw_K              1x1   double  K      Wall temperature > 0; required by sentman/maxwell
 %   Cd                1x1   double  -      Drag coefficient > 0; required by constantCd
 %   SpecularFraction  1x1   double  -      In [0,1]; required by maxwell
-%   CdScale           1x1   double  -      Factor on the gas force (Options.drag.cdScale), default 1
-%   CrScale           1x1   double  -      Factor on the radiation force (Options.srp.crScale), default 1
+%   CdScale           1x1   double  -      Factor on the gas force (Options.Drag.CdScale), default 1
+%   CrScale           1x1   double  -      Factor on the radiation force (Options.Srp.CrScale), default 1
 %   CentreOfMass_m    3x1   double  m      Torque reference point, body frame, default macro.centreOfMass
 %
 % OUTPUT ARGUMENTS

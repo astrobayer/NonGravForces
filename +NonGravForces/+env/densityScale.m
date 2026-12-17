@@ -6,7 +6,7 @@ function S = densityScale(files, sw, options)
 %   f = S.at(epoch, h_m)          % 1xK factor; h_m GEODETIC height above WGS-84 [m]
 %
 %   Turns ESA's Swarm thermosphere densities (io.readHapiDensity) into a factor on a
-%   model density that a Model applies to its drag (Options drag.densityScale "swarm").
+%   model density that a Model applies to its drag (Options Drag.DensityScale "swarm").
 %   For each Swarm satellite and UTC day,
 %
 %       f_s(day) = sum(rho_Swarm) / sum(rho_model)
@@ -37,7 +37,7 @@ function S = densityScale(files, sw, options)
 %   COMBINED: with 'Fallback', an env.densityDriverScale result, every day without a Swarm
 %   factor takes the predicted one. The measurement where it exists (2013-12 on), the
 %   prediction from F30 and Ap everywhere else -- the switch is per UTC day and stated by
-%   S.source, so no day mixes the two. The standard preset takes drag.densityScale
+%   S.source, so no day mixes the two. The standard preset takes Drag.DensityScale
 %   "combined", and a standard Model refuses to evaluate without this result as its
 %   'DensityScale'.
 %
@@ -59,14 +59,14 @@ function S = densityScale(files, sw, options)
 %   ----          ----  ----    -----  -----------
 %   DensityModel  1x1   string  -      env.density backend the factor is FOR: "msis00" (default),
 %                                      "msis21" or "dtm2020". A Model refuses a scale formed for
-%                                      another density model than its drag.density.
+%                                      another density model than its Drag.Density.
 %   Stride        1x1   double  -      Every Stride-th valid 30 s record enters the sums (default
 %                                      10, i.e. 5 min; the product's own resolution is ~20 min).
 %   MinRecords    1x1   double  -      Fewer used records in a day make that day's factor NaN, which
 %                                      S.at refuses (default 100, about a third of a day at Stride 10).
 %   Fallback      1x1   struct  -      an env.densityDriverScale result for the same DensityModel
 %                                      (default none). Given, S is of kind "combined" (Options
-%                                      drag.densityScale "combined"): Swarm's factor on every day
+%                                      Drag.DensityScale "combined"): Swarm's factor on every day
 %                                      that has one, the fallback's predicted factor on every other
 %                                      day -- never mixed within a day. S.source(epoch) says which
 %                                      per epoch.
@@ -120,7 +120,7 @@ function S = densityScale(files, sw, options)
 %   S = NonGravForces.env.densityScale(f, sw);
 %   S.at(referenceSystem.mjdToEpoch(58849.5, "UTC"), 490e3)
 %
-% See also NonGravForces.io.readHapiDensity, NonGravForces.env.density, NonGravForces.Model, NonGravForces.Options.
+% See also NonGravForces.io.readHapiDensity, NonGravForces.env.density, NonGravForces.Model, NonGravForces.optionSet.
 %
 % KEYWORDS density scale Swarm observed correction drag thermosphere
 % Created 2026-10-27 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).

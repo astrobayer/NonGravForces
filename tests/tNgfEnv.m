@@ -171,8 +171,8 @@ classdef tNgfEnv < NgfTestCase
             K = tc.knocke;
             ep = referenceSystem.datetimeToEpoch(datetime(1981, 12, 22) + days(K.days_since_t0(k)), "UTC");
             r = [K.rx(k); K.ry(k); K.rz(k)]; sun = tc.au * [K.sunx(k); K.suny(k); K.sunz(k)];
-            opt = NgfTestCase.standardUnscaled("erp.backend", backend, "srp.eclipse", "cylindrical");
-            if ~isempty(grid), opt = opt.set("erp.grid", grid); end
+            opt = NgfTestCase.standardUnscaled("Erp.Backend", backend, "Srp.Eclipse", "cylindrical");
+            if ~isempty(grid), opt = NonGravForces.optionSet("model", opt, "Erp.Grid", grid); end
             src = NonGravForces.env.radiationSources(ep, r, [1; 0; 0; 0], opt, 'Sun', sun);
             Mt = (src.M - 1) / 2;
             Ea = sum(src.P(2:1+Mt)) * tc.cLight; Ei = sum(src.P(2+Mt:end)) * tc.cLight;
@@ -342,7 +342,7 @@ classdef tNgfEnv < NgfTestCase
         function radiationSourcesDe440Reference(tc)
             % THE PRECISE PRESET'S OWN DEFAULT, evaluated at last. Until 2026-09-16 the only test
             % naming rs.de440 asserted that it REFUSES without kernels, so a shipped preset's default
-            % sun.source had never produced a number (HANDOVER O-7, O-15).
+            % Sun.Source had never produced a number (HANDOVER O-7, O-15).
             %
             % Oracle: JPL's DE440 through referenceSystem's MICE provider -- an ephemeris this project
             % did not compute. The claim is NOT that the two agree to rounding; they are different
@@ -361,8 +361,8 @@ classdef tNgfEnv < NgfTestCase
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
             [srcD, infoD] = NonGravForces.env.radiationSources(ep5, r5, q5, ...
-                NgfTestCase.standardUnscaled("sun.source", "rs.de440"), 'Ephemeris', eph);
-            [srcA, infoA] = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"));
+                NgfTestCase.standardUnscaled("Sun.Source", "rs.de440"), 'Ephemeris', eph);
+            [srcA, infoA] = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"));
             tc.verifyEqual(infoD.sunSource, "rs.de440", 'the source list must report which ephemeris produced it');
             tc.verifyEqual(infoA.sunSource, "rs.analytic");
             % Direction, in GCRS so the comparison does not run through the attitude.
@@ -383,25 +383,25 @@ classdef tNgfEnv < NgfTestCase
         function radiationSourcesContract(tc)
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
-            [src, info] = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"));
+            [src, info] = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"));
             tc.verifyEqual(src.M, 1 + 2 * 288); tc.verifySize(src.dir, [3 577 5]); tc.verifySize(src.P, [577 5]); tc.verifySize(src.band, [1 577]);
             tc.verifyEqual(src.band(1), "vis"); tc.verifyEqual(nnz(src.band == "vis"), 289); tc.verifyEqual(nnz(src.band == "ir"), 288);
             tc.verifySize(src.nu, [1 5]); tc.verifyEqual(src.frame, "body"); tc.verifyTrue(all(src.P(:) >= 0));
             tc.verifyLessThan(max(abs(vecnorm(src.dir(:, 1, :)) - 1)), 1e-14, 'unit Sun direction');
             tc.verifyEqual(info.sunSource, "rs.analytic"); tc.verifyEqual(info.erpBackend, "knocke"); tc.verifyEqual(info.provenance.unit, "env.radiationSources");
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5(:, 1:4), q5, NonGravForces.Options("standard")), 'NonGravForces:radiationSources:inputShape');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5(1:3, :), NonGravForces.Options("standard")), 'NonGravForces:radiationSources:inputShape');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "sun.source", "rs.de440")), 'NonGravForces:radiationSources:depKernel');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"), 'Sun', [tc.au; 0; 0]), 'NonGravForces:radiationSources:inputShape');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5(:, 1:4), q5, NonGravForces.optionSet("model", "Preset", "standard")), 'NonGravForces:radiationSources:inputShape');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5(1:3, :), NonGravForces.optionSet("model", "Preset", "standard")), 'NonGravForces:radiationSources:inputShape');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard", "Sun.Source", "rs.de440")), 'NonGravForces:radiationSources:depKernel');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"), 'Sun', [tc.au; 0; 0]), 'NonGravForces:radiationSources:inputShape');
             tc.verifyError(@() NonGravForces.env.radiationSources(ep5, r5, q5, struct()), 'MATLAB:validation:UnableToConvert');
             % ceres: 1 + 2 x tiles sources as for knocke; the CERES inputs are refused where nothing reads them
-            oC = NgfTestCase.standardUnscaled("erp.backend", "ceres");
+            oC = NgfTestCase.standardUnscaled("Erp.Backend", "ceres");
             sC = NonGravForces.env.radiationSources(ep5, r5, q5, oC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(5));
             tc.verifyEqual(sC.M, 1 + 2 * 288); tc.verifyTrue(all(sC.P(:) >= 0)); tc.verifyEqual(sC.meta.erpBackend, "ceres");
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, oC), 'NonGravForces:earthRadiance:inputCeres');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "erp.backend", "none"), 'Ceres', tc.cer), 'NonGravForces:radiationSources:inputCeres');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "erp.backend", "none"), 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:radiationSources:inputRotation');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"), 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:earthRadiance:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "none"), 'Ceres', tc.cer), 'NonGravForces:radiationSources:inputCeres');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "none"), 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:radiationSources:inputRotation');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"), 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(5)), 'NonGravForces:earthRadiance:inputCeres');
         end
         function buildMexContract(tc)
             % 'Target' names one gateway and the report is scalar; the default "all" returns one
@@ -623,11 +623,11 @@ classdef tNgfEnv < NgfTestCase
             err = zeros(height(T), 4, 2);                        % case x [albSum lwSum albVec lwVec] x grid
             for g = 1:2
                 grid = [24 48] * g;
-                o = NgfTestCase.standardUnscaled("erp.backend", "ceres", "erp.grid", grid, "srp.eclipse", "cylindrical");
+                o = NgfTestCase.standardUnscaled("Erp.Backend", "ceres", "Erp.Grid", grid, "Srp.Eclipse", "cylindrical");
                 for i = 1:height(T)
                     ep = referenceSystem.datetimeToEpoch(datetime(T.epoch_utc(i), 'InputFormat', 'yyyy-MM-dd''T''HH:mm:ss''Z'''), "UTC");
                     r = [T.rx_m(i); T.ry_m(i); T.rz_m(i)];
-                    rs = [T.sx(i); T.sy(i); T.sz(i)] * tc.au * sqrt(o.srp.tsi / T.S_W_m2(i));   % so that tsi (au/|rs|)^2 = S of the case
+                    rs = [T.sx(i); T.sy(i); T.sz(i)] * tc.au * sqrt(o.Srp.Tsi / T.S_W_m2(i));   % so that tsi (au/|rs|)^2 = S of the case
                     src = NonGravForces.env.radiationSources(ep, r, [1; 0; 0; 0], o, 'Sun', rs, 'Ceres', tc.cer, 'RotationItrsToGcrs', eye(3));
                     Mt = (src.M - 1) / 2; ia = 2:1+Mt; il = 2+Mt:src.M;
                     scale = T.E_alb_sum(i) + T.E_lw_sum(i);      % the total Earth irradiance: albedo alone can be exactly 0
@@ -743,7 +743,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyBoundAndRecord("pointSource longwave vs uniform sphere at 100 R", worstI, 5e-3, "rel", "exact law; oracle rim tiles ~2e-3");
             % SRP: at exactly 1 au and full light P = tsi / c (CODATA c, IAU 2015 B3 tsi 1361).
             ep = referenceSystem.mjdToEpoch(58849.5, "UTC");
-            src = NonGravForces.env.radiationSources(ep, [7e6; 0; 0], [1; 0; 0; 0], NonGravForces.Options("standard", "erp.backend", "none"), 'Sun', [tc.au + 7e6; 0; 0]);
+            src = NonGravForces.env.radiationSources(ep, [7e6; 0; 0], [1; 0; 0; 0], NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "none"), 'Sun', [tc.au + 7e6; 0; 0]);
             tc.verifyBoundAndRecord("SRP at 1 au vs tsi/c", abs(src.P(1) - 1361 / 299792458) / (1361 / 299792458), 1e-15, "rel", "one division");
         end
     end
@@ -906,7 +906,7 @@ classdef tNgfEnv < NgfTestCase
             % Anti-solar geometry: every albedo tile is unlit, so the albedo pressure is exactly zero while longwave is not;
             % the Sun direction in the body frame with the identity attitude is the GCRS unit vector to 1e-15.
             ep = referenceSystem.mjdToEpoch(58849.5, "UTC"); r = [-6.88e6; 0; 0]; sun = [tc.au; 0; 0];
-            src = NonGravForces.env.radiationSources(ep, r, [1; 0; 0; 0], NonGravForces.Options("standard", "srp.eclipse", "cylindrical"), 'Sun', sun);
+            src = NonGravForces.env.radiationSources(ep, r, [1; 0; 0; 0], NonGravForces.optionSet("model", "Preset", "standard", "Srp.Eclipse", "cylindrical"), 'Sun', sun);
             Mt = (src.M - 1) / 2;
             tc.verifyEqual(sum(src.P(2:1+Mt)), 0); tc.verifyGreaterThan(sum(src.P(2+Mt:end)), 0); tc.verifyEqual(src.nu, 0);
             d = (sun - r) / norm(sun - r);
@@ -1023,10 +1023,10 @@ classdef tNgfEnv < NgfTestCase
             [ep, r, q] = tc.sampleState();
             idx = [1 100 250 400 600];
             epB = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], "GPS");
-            src = NonGravForces.env.radiationSources(epB, r(:, idx), q(:, idx), NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(epB, r(:, idx), q(:, idx), NonGravForces.optionSet("model", "Preset", "standard"));
             for k = 1:5
                 ep1 = referenceSystem.daySecondToEpoch([ep.day(idx(k)) ep.sec(idx(k))], "GPS");
-                s1 = NonGravForces.env.radiationSources(ep1, r(:, idx(k)), q(:, idx(k)), NonGravForces.Options("standard"));
+                s1 = NonGravForces.env.radiationSources(ep1, r(:, idx(k)), q(:, idx(k)), NonGravForces.optionSet("model", "Preset", "standard"));
                 tc.verifyEqual(src.P(:, k), s1.P); tc.verifyEqual(src.dir(:, :, k), s1.dir); tc.verifyEqual(src.nu(k), s1.nu);
             end
         end
@@ -1232,24 +1232,24 @@ classdef tNgfEnv < NgfTestCase
         end
         function radiationSourcesRobustness(tc)
             ep = referenceSystem.mjdToEpoch(58849.5, "UTC"); r = [-6.88e6; 0; 0]; q = [1; 0; 0; 0]; sun = [tc.au; 0; 0];
-            sNone = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "erp.backend", "none"), 'Sun', sun);
+            sNone = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "none"), 'Sun', sun);
             tc.verifyEqual(sNone.M, 1); tc.verifyEqual(sNone.P, 0, 'umbra: no solar pressure'); tc.verifyEqual(sNone.band, "vis");
-            sPt = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "erp.backend", "pointSource"), 'Sun', sun);
+            sPt = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "pointSource"), 'Sun', sun);
             tc.verifyEqual(sPt.M, 3); tc.verifyEqual(sPt.band, ["vis","vis","ir"]); tc.verifyLessThan(sPt.P(2), 1e-20, 'anti-solar: albedo is the rounding of sin(pi) in the phase law'); tc.verifyGreaterThan(sPt.P(3), 0);
-            sL = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.lunarEclipse", true));
+            sL = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Srp.LunarEclipse", true));
             tc.verifySize(sL.nu, [1 1]);
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.lunarEclipse", true), 'Sun', sun), 'NonGravForces:radiationSources:inputShape');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, [NaN; 0; 0; 0], NonGravForces.Options("standard")), 'NonGravForces:radiationSources:numericNaN');
-            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("precise")), 'NonGravForces:radiationSources:depKernel');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Srp.LunarEclipse", true), 'Sun', sun), 'NonGravForces:radiationSources:inputShape');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, [NaN; 0; 0; 0], NonGravForces.optionSet("model", "Preset", "standard")), 'NonGravForces:radiationSources:numericNaN');
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "precise")), 'NonGravForces:radiationSources:depKernel');
             % solaarsCF through the ephemeris path and the caller path; the caller path needs no spin axis (GCRS z by
             % default) and the deprecated 'EclipticNormal' changes nothing (radiationSourcesDeprecatedEclipticNormalContract).
-            sSol = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"));
+            sSol = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Srp.Eclipse", "solaarsCF"));
             tc.verifyEqual(sSol.meta.eclipse.model, "solaarsCF"); tc.verifyTrue(sSol.nu >= 0 && sSol.nu <= 1);
-            sSol2 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard", "srp.eclipse", "solaarsCF"), 'Sun', sun);
+            sSol2 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard", "Srp.Eclipse", "solaarsCF"), 'Sun', sun);
             tc.verifyEqual(sSol2.nu, 0, 'the anti-solar point is deep umbra in SOLAARS-CF too');
             % a non-unit quaternion is normalised by referenceSystem: directions agree to 1e-15
-            s1 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"), 'Sun', sun);
-            s2 = NonGravForces.env.radiationSources(ep, r, 2 * q, NonGravForces.Options("standard"), 'Sun', sun);
+            s1 = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard"), 'Sun', sun);
+            s2 = NonGravForces.env.radiationSources(ep, r, 2 * q, NonGravForces.optionSet("model", "Preset", "standard"), 'Sun', sun);
             tc.verifyLessThan(max(abs(s1.dir(:) - s2.dir(:))), 1e-15); tc.verifyEqual(s1.P, s2.P);
         end
         function buildMexRobustness(tc)
@@ -1459,15 +1459,15 @@ classdef tNgfEnv < NgfTestCase
             [ep, r, q] = tc.sampleState();
             ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS"); r5 = r(:, 1:5); q5 = q(:, 1:5);
             qz = [cos(0.3); 0; 0; sin(0.3)];
-            s1 = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard"));
-            s2 = NonGravForces.env.radiationSources(ep5, r5, referenceSystem.multiplyQuaternions(q5, qz), NonGravForces.Options("standard"));
+            s1 = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"));
+            s2 = NonGravForces.env.radiationSources(ep5, r5, referenceSystem.multiplyQuaternions(q5, qz), NonGravForces.optionSet("model", "Preset", "standard"));
             tc.verifyEqual(s2.P, s1.P);
             % convention-free: with R(q) BODY->GCRS, dir_gcrs = R1 dir1 and dir2 = R2' dir_gcrs
             R1 = referenceSystem.rotationFromQuaternion(q5); R2 = referenceSystem.rotationFromQuaternion(referenceSystem.multiplyQuaternions(q5, qz));
             expect = pagemtimes(R2, 'transpose', pagemtimes(R1, s1.dir), 'none');
             tc.verifyBoundAndRecord("source directions rotate with the attitude", max(abs(expect - s2.dir), [], 'all'), 1e-14, "-", "two rotations");
             % every pressure is linear in tsi: the ratio of two runs is the ratio of the two tsi values (1e-14: one division)
-            s3 = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.Options("standard", "srp.tsi", 1400));
+            s3 = NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard", "Srp.Tsi", 1400));
             nz = s1.P > 0;
             tc.verifyBoundAndRecord("pressures scale with tsi", max(abs(s3.P(nz) ./ s1.P(nz) - 1400 / 1361)), 1e-14, "-", "one division");
             % grid refinement moves the flux monotonically towards the oracle (first-order convergence)
@@ -2173,7 +2173,7 @@ classdef tNgfEnv < NgfTestCase
             idx = 1:60:600;
             e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);
             p = [0; sind(0.5); cosd(0.5)];                      % a deliberately tilted axis, so that it shows
-            o = NonGravForces.Options("standard", "srp.eclipse", "solaarsCF", "erp.backend", "none");
+            o = NonGravForces.optionSet("model", "Preset", "standard", "Srp.Eclipse", "solaarsCF", "Erp.Backend", "none");
             sP = NonGravForces.env.radiationSources(e, r(:, idx), repmat([1; 0; 0; 0], 1, numel(idx)), o, 'SpinAxis', p);
             rs = referenceSystem.geocentricBodyState("sun", e);
             [nuE, infoE] = NonGravForces.env.eclipseFactor(r(:, idx), rs, 'Model', "solaarsCF", 'SpinAxis', p);

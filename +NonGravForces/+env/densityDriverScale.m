@@ -34,7 +34,7 @@ function S = densityDriverScale(sw, cls, options)
 %   satellite's own level in log f, -0.041 for GRACE-FO 1 (its accelerometer densities read
 %   4 % below Swarm's in the same years).
 %
-%   A Model applies S as its 'DensityScale' under Options drag.densityScale "driver"; under
+%   A Model applies S as its 'DensityScale' under Options Drag.DensityScale "driver"; under
 %   "combined" (the standard preset) S is the 'Fallback' of env.densityScale and
 %   serves the days without a Swarm factor.
 %
@@ -110,7 +110,7 @@ if isempty(options.DensityModel)
     options.DensityModel = "msis00";                   % the default
 end
 if options.DensityModel ~= "msis00"
-    NonGravForces.fail(unit, "inputModel", "the coefficients were fitted against msis00, not %s -> use drag.density msis00, or refit with tools/densityDriverFit.m 'Model'", options.DensityModel);
+    NonGravForces.fail(unit, "inputModel", "the coefficients were fitted against msis00, not %s -> use Drag.Density msis00, or refit with tools/densityDriverFit.m 'Model'", options.DensityModel);
 end
 if ~isfield(sw, 'index') || ~isfield(sw.index, 'apDaily') || ~isfield(cls, 'index') || ~isfield(cls.index, 'f30')
     NonGravForces.fail(unit, "inputFamily", "sw must be io.spaceWeather of SW-All (celestrak) and cls of CLS's adjusted radio flux (f30) -> read the two files with io.spaceWeather");

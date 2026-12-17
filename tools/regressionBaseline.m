@@ -140,20 +140,20 @@ if ~isempty(options.Days), days = days(ismember(str2double(extractAfter(days, 8)
 
 % The standard preset's combined density scale (0.17.0, O-19): Swarm's factor of the month from the pool, the
 % F30 driver fit on any day without one. A preset that asks for it is never run unscaled.
-o = NonGravForces.Options(options.Preset);
+o = NonGravForces.optionSet("model", "Preset", options.Preset);
 scaleArgs = {};
-if o.drag.densityScale ~= "none"
+if o.Drag.DensityScale ~= "none"
     swarm = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(options.Month, 5), "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_" + options.Month + ".csv"));
     f30 = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
     if ~all(isfile(swarm)) || ~isfile(f30)
-        NonGravForces.fail(unit, "dataMissing", "preset %s takes drag.densityScale %s and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
-            options.Preset, o.drag.densityScale, strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
+        NonGravForces.fail(unit, "dataMissing", "preset %s takes Drag.DensityScale %s and the pool lacks %s -> download them into the pool as setup_NonGravForces prints (NonGravForces.dataCatalog)", ...
+            options.Preset, o.Drag.DensityScale, strjoin([swarm(~isfile(swarm)) string(f30(~isfile(f30)))], ", "));
     end
     D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-    switch o.drag.densityScale
+    switch o.Drag.DensityScale
         case "driver",   scaleArgs = {'DensityScale', D};
-        case "swarm",    scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density)};
-        case "combined", scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D)};
+        case "swarm",    scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.Drag.Density)};
+        case "combined", scaleArgs = {'DensityScale', NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.Drag.Density, 'Fallback', D)};
     end
 end
 t0 = tic;

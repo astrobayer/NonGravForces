@@ -56,10 +56,10 @@ fprintf('days: %s\n', strjoin(days, ', '));
 % preset's.
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
-o = NonGravForces.Options("standard");
+o = NonGravForces.optionSet("model", "Preset", "standard");
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D);
-fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
+S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.Drag.Density, 'Fallback', D);
+fprintf('preset standard: density %s x scale %s, thermal %s\n', o.Drag.Density, o.Drag.DensityScale, o.Thermal.Model);
 
 %% Step 3 - Read the days of both satellites
 % Each day is the archive |gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz| as the server serves it; the

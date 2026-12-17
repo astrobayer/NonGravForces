@@ -44,7 +44,7 @@ function p = provenance(unit, options)
 % EXAMPLE
 %   p = NonGravForces.provenance("env.eclipseFactor");
 %
-% See also NonGravForces.dependencyReport, NonGravForces.Options.
+% See also NonGravForces.dependencyReport, NonGravForces.optionSet.
 %
 % KEYWORDS provenance metadata audit
 % Created 2026-08-27 by Claude Fable 5 (Anthropic).

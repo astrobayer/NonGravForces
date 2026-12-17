@@ -162,7 +162,7 @@ ylabel('factor on NRLMSISE-00'), title('Predicted (driver) and measured (Swarm) 
 legend("driver", "driver, GRACE-FO offset", "Swarm at 490 km", 'Location', 'best')
 
 %% Step 7 - "combined": the standard preset's scale
-% The standard preset uses drag.densityScale = "combined": Swarm's factor on every UTC day that
+% The standard preset uses Drag.DensityScale = "combined": Swarm's factor on every UTC day that
 % has one, the driver prediction on every other day, never mixed within a day. It is
 % |env.densityScale| with the driver scale as |'Fallback'|; |C.source(epoch)| says which one
 % serves each epoch. The committed Swarm excerpt ends on 2020-01-03, so from 2020-01-04 on the
@@ -177,8 +177,8 @@ srcArc = C.source(ep);                % the day of an epoch is its UTC day: GPS 
 fprintf('along the arc the factor comes from: %s (%d epochs from the driver)\n', strjoin(unique(srcArc), ", "), nnz(srcArc == "driver"));
 fprintf('along the arc: factor %.3f .. %.3f, scaled density %.3e kg/m^3 on average (unscaled %.3e)\n', ...
     min(fArc), max(fArc), mean(rho .* fArc), mean(rho));
-opt = NonGravForces.Options("standard");
-fprintf('the standard preset: drag.density %s, drag.densityScale %s\n', opt.drag.density, opt.drag.densityScale);
+opt = NonGravForces.optionSet("model", "Preset", "standard");
+fprintf('the standard preset: Drag.Density %s, Drag.DensityScale %s\n', opt.Drag.Density, opt.Drag.DensityScale);
 
 %% Step 8 - An independent check: GRACE-FO's own densities
 % TU Delft derives thermosphere densities from the GRACE-FO 1 (GRACE-C) accelerometer itself
