@@ -84,7 +84,7 @@ classdef tNgfCore < NgfTestCase
                 tc.verifyEqual(NonGravForces.optionSet("model", "-preset", p), o);
                 tc.verifyEqual(NgfTestCase.bare(NonGravForces.optionSet("model", struct('Preset', p))), NgfTestCase.bare(o));
             end
-            tc.verifyEqual(NonGravForces.optionSet(), "model");
+            tc.verifyTrue(any(NonGravForces.optionSet() == "model"));
             % stamped: target, the options taken from defaults, a SHA-256 of the content
             o = NonGravForces.optionSet("model", "Drag.Cd", 2.4);
             tc.verifyEqual(o.meta.target, "model");

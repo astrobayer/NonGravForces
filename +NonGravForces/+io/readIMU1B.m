@@ -1,4 +1,4 @@
-function [epoch, angle_rad, aux] = readIMU1B(files, options)
+function [epoch, angle_rad, aux] = readIMU1B(files, varargin)
 %READIMU1B IMU1B reader: the filtered, accumulated angle of each GRACE-FO gyro, in radians, one record per sample.
 %
 %   [epoch, angle_rad, aux] = NonGravForces.io.readIMU1B(file)

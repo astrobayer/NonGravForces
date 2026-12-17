@@ -1,4 +1,4 @@
-function [T, info] = perRevolution(obs, ref, options)
+function [T, info] = perRevolution(obs, ref, varargin)
 %PERREVOLUTION Accelerometer bias and diagonal scale fitted per orbital revolution, gated per window.
 %
 %   T = NonGravForces.app.perRevolution(obs, ref)

@@ -1,4 +1,4 @@
-function res = calibrate(acc, reference, options)
+function res = calibrate(acc, reference, varargin)
 %CALIBRATE Calibrate an accelerometer arc against a NonGravForces Model or a reference arc, through timeSeriesPreparation.run and lsqvce.fit.
 %
 %   res = NonGravForces.app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att)   % a priori from the Model

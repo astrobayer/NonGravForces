@@ -1,4 +1,4 @@
-function [cal, info] = fitCalibration(obs, ref, options)
+function [cal, info] = fitCalibration(obs, ref, varargin)
 %FITCALIBRATION Estimate an accelerometer calibration from a filtered observation arc and a raw-rate model arc, through lsqvce.fit.
 %
 %   cal = NonGravForces.app.fitCalibration(obs, ref)

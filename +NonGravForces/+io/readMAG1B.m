@@ -1,4 +1,4 @@
-function [epoch, field, aux] = readMAG1B(files, options)
+function [epoch, field, aux] = readMAG1B(files, varargin)
 %READMAG1B MAG1B reader: measured magnetic field and magnetorquer currents in the SRF.
 %
 %   [epoch, field, aux] = NonGravForces.io.readMAG1B(file)

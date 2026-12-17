@@ -1,4 +1,4 @@
-function [epoch, q_body2gcrs, aux] = readSCA1B(files, options)
+function [epoch, q_body2gcrs, aux] = readSCA1B(files, varargin)
 %READSCA1B SCA1B reader: ICRF->SRF quaternions conjugated ONCE to BODY->GCRS, 4xK scalar first.
 %
 %   [epoch, q, aux] = NonGravForces.io.readSCA1B(file)

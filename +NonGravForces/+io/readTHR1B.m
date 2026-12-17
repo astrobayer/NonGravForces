@@ -1,4 +1,4 @@
-function [events, aux] = readTHR1B(files, options)
+function [events, aux] = readTHR1B(files, varargin)
 %READTHR1B THR1B thruster-activation reader: timeSeriesPreparation.qc.eventTable impulse priors plus per-thruster on-times.
 %
 %   [events, aux] = NonGravForces.io.readTHR1B(file)

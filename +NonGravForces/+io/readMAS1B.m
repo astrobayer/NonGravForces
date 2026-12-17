@@ -1,4 +1,4 @@
-function [epoch, tank, aux] = readMAS1B(files, options)
+function [epoch, tank, aux] = readMAS1B(files, varargin)
 %READMAS1B MAS1B reader: cold-gas TANK masses (kg) with GPS epochs. NOT the spacecraft mass.
 %
 %   [epoch, tank, aux] = NonGravForces.io.readMAS1B(file)

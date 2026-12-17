@@ -1,4 +1,4 @@
-function [epoch, a_srf, aux] = readACC1B(files, options)
+function [epoch, a_srf, aux] = readACC1B(files, varargin)
 %READACC1B ACC1B/ACT1B/ACH1B reader over gracefoReading: 3xK SRF accelerations, GPS epochs, aux.
 %
 %   [epoch, a_srf, aux] = NonGravForces.io.readACC1B(file)

@@ -1,4 +1,4 @@
-function [epoch, r, v, aux] = readGNV1B(files, options)
+function [epoch, r, v, aux] = readGNV1B(files, varargin)
 %READGNV1B GNV1B reader: Earth-fixed state rotated to the GCRS through referenceSystem, 3xK.
 %
 %   [epoch, r, v, aux] = NonGravForces.io.readGNV1B(file, 'Eop', eop)
