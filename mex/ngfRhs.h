@@ -62,6 +62,11 @@ enum { NGF_SCALE_MISSING = 0, NGF_SCALE_BRACKET = 1, NGF_SCALE_DAY = 2 };
 #define NGF_ALLOC         21
 #define NGF_MODEL_FAIL    22   /* a density or wind model refused (its gateway checks failed) */
 #define NGF_BAD_SHAPE     23   /* a gradient asked for a parameter count the context was not built with */
+#define NGF_LEFT_OUT      24   /* the setup asks for a model this build was compiled without (3.1.0) */
+
+/* the optional models a build links (ngfRhsModels); NRLMSISE-00 is always linked */
+#define NGF_RHS_HAS_MSIS21 1
+#define NGF_RHS_HAS_HWM14  2
 
 typedef struct ngfRhsContext ngfRhsContext;
 
@@ -121,6 +126,13 @@ typedef struct {
     /* P17 S4: the declared parameters, in order (0 cdScale, 1 crScale); nParams 0..2 */
     int nParams; int paramKind[2];
 } ngfRhsSetup;
+
+/*
+ * The optional models this build links, as NGF_RHS_HAS_* bits (3.1.0). buildMex compiles with
+ * NGF_RHS_NO_MSIS21 / NGF_RHS_NO_HWM14 when a source is absent; ngfRhsCreate then refuses a setup with
+ * drag.density msis21 or drag.wind hwm14 (NGF_LEFT_OUT), and every other setup evaluates as in a full build.
+ */
+int  ngfRhsModels(void);
 
 int  ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **ctx);
 void ngfRhsDestroy(ngfRhsContext *ctx);

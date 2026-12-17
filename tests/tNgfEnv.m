@@ -1964,15 +1964,26 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyFalse(r(4).sourcesPresent); tc.verifyFalse(r(4).upToDate);
             tc.verifyTrue(startsWith(r(4).message, "skipped:") && contains(r(4).message, "dtm2020") && contains(r(4).message, "ModelSources"), r(4).message);
             tc.verifyTrue(contains(r(2).message, "nrlmsis21"), r(2).message);
-            % rhs links nrlmsise00, nrlmsis21 and hwm14, not dtm2020: it names the one it lacks
+            % rhs needs nrlmsise00 and links nrlmsis21 and hwm14 when present (3.1.0): without nrlmsis21 it is
+            % BUILT WITHOUT it, and says so; dtm2020 it never links
             tc.verifyTrue(contains(r(5).message, "nrlmsis21") && ~contains(r(5).message, "dtm2020"), r(5).message);
-            tc.verifyFalse(r(5).upToDate);
+            tc.verifyTrue(startsWith(r(5).message, "built without nrlmsis21"), r(5).message);
+            tc.verifyEqual(r(5).withoutModels, "nrlmsis21");
+            tc.verifyTrue(r(5).sourcesPresent, 'every source of the reduced build is on disk');
+            tc.verifyFalse(any(endsWith(r(5).sources, "msis_calc.F90")));
+            tc.verifyTrue(any(endsWith(r(5).sources, "hwm14.f90")), 'HWM14 is present and linked');
+            tc.verifyFalse(r(5).upToDate, 'the gateway in use is the full build, whose digest differs');
+            tc.verifyEqual([r([1:4 6]).withoutModels], strings(1, 0), 'only rhs has optional models');
             % the targets whose sources are on disk say nothing and stay current
             tc.verifyEqual([r([1 3 6]).message], ["" "" ""]);
             tc.verifyTrue(all([r([1 3 6]).upToDate]));
             % a named target refuses before any compiler is looked for
             tc.verifyErrorId(@() NonGravForces.buildMex('Target', "dtm2020", 'Dtm2020Source', e), 'NonGravForces:buildMex:depMissing');
-            tc.verifyErrorId(@() NonGravForces.buildMex('Target', "rhs", 'Msis21Source', e), 'NonGravForces:buildMex:depMissing');
+            % ... and rhs without nrlmsise00, the one model it cannot do without
+            tc.verifyErrorId(@() NonGravForces.buildMex('Target', "rhs", 'MsisSource', e), 'NonGravForces:buildMex:depMissing');
+            % 'OutputFolder' takes one named target
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'OutputFolder', e), 'NonGravForces:buildMex:inputOutputFolder');
+            tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'Target', "kernel", 'OutputFolder', "out"), 'NonGravForces:buildMex:inputPathNotAbsolute');
         end
 
         function buildMexArchiveRobustness(tc)

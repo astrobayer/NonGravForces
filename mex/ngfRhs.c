@@ -22,12 +22,19 @@
 #define NGF_BIN_S 10800.0
 #define NGF_OWN_MAX 64
 
-/* the Fortran shims and the HWM14 loader */
+/* the Fortran shims and the HWM14 loader. A build without a model's source (3.1.0: NRLMSIS 2.1 and HWM14
+ * are academic-only, so a user may not hold them) defines NGF_RHS_NO_MSIS21 / NGF_RHS_NO_HWM14: the model's
+ * symbols are then never referenced, its branch below refuses, and ngfRhsCreate refuses a setup that asks
+ * for it (NGF_LEFT_OUT). Nothing stands in for a left-out model: no stub returns a number. */
+#ifndef NGF_RHS_NO_MSIS21
 extern void ngf_msis21_init(const char *dir, int n, int aphistory, int anomalous, int *status);
 extern void ngf_msis21_calc(double day, double utsec, double z, double lat, double lon,
                             double f107a, double f107, const double *ap, double *tn, double *dn, double *tex);
+#endif
+#ifndef NGF_RHS_NO_HWM14
 extern void ngf_hwm14_calc(int iyd, double sec, double alt, double glat, double glon, double ap2, double *w);
 extern int ngfHwm14Load(const char *dir, char *missing, int missingSize);
+#endif
 
 struct ngfRhsContext {
     ngfRhsSetup s;                   /* array members re-pointed at the context's own copies */
@@ -924,6 +931,9 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         for (i = 0; i < 3; i++) { vrel[i] = v[i] - corot[i]; }
     }
     if (S->wind == NGF_WIND_HWM14) {
+#ifdef NGF_RHS_NO_HWM14
+        return ngfFail(c, NGF_LEFT_OUT, "this build has no HWM14 (its source was absent when it was built)");
+#else
         double w[2], sl, cl, so, co, north[3], east[3], wI[3], wG[3];
         if (lla[2] < 0.0) {
             return ngfFail(c, NGF_DOMAIN, "hwm14 below the ellipsoid (the model does not return there)");
@@ -942,6 +952,7 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         for (i = 0; i < 3; i++) { wI[i] = w[0] * north[i] + w[1] * east[i]; }
         mul33(Ri, wI, wG);
         for (i = 0; i < 3; i++) { vrel[i] = vrel[i] - wG[i]; }
+#endif
     }
     mul33t(Rb, vrel, vB);
     /* 3. density (env.density) */
@@ -967,6 +978,9 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         sp[4] = out.d[4] * 1e6; sp[5] = out.d[6] * 1e6; sp[6] = out.d[7] * 1e6; sp[7] = out.d[8] * 1e6;
         Tg = out.t[1];
     } else {
+#ifdef NGF_RHS_NO_MSIS21
+        return ngfFail(c, NGF_LEFT_OUT, "this build has no NRLMSIS 2.1 (its source was absent when it was built)");
+#else
         double dn[10], tn, tex, apk[7];
         if (!c->msis21Ready) {
             int st;
@@ -985,6 +999,7 @@ static int ngfEvalOne(ngfRhsContext *c, double t, const double *r, const double 
         sp[0] = dn[4]; sp[1] = dn[3]; sp[2] = dn[1]; sp[3] = dn[2];
         sp[4] = dn[6]; sp[5] = dn[5]; sp[6] = dn[7]; sp[7] = dn[8];
         Tg = tn;
+#endif
     }
     /* 3b. the daily density scale (Model.callDensity: rho and every species times f; composition and T the model's) */
     if (S->nScaleDay > 0) {
@@ -1182,6 +1197,18 @@ static int ngfEntryAccel(double t, const double *R, const double *V, double *A, 
     return (status == NGF_DOMAIN) ? GJ_NATIVE_EDOMAIN : GJ_NATIVE_EFAIL;
 }
 
+int ngfRhsModels(void)
+{
+    int m = 0;
+#ifndef NGF_RHS_NO_MSIS21
+    m |= NGF_RHS_HAS_MSIS21;
+#endif
+#ifndef NGF_RHS_NO_HWM14
+    m |= NGF_RHS_HAS_HWM14;
+#endif
+    return m;
+}
+
 int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
 {
     ngfRhsContext *c;
@@ -1203,6 +1230,12 @@ int ngfRhsCreate(const ngfRhsSetup *setup, ngfRhsContext **out)
         (S->thermal == NGF_THERMAL_TABLE && (S->thN < 4 || !(S->thDt > 0.0)))) {
         free(c);
         return NGF_BAD_RANGE;
+    }
+    /* a model this build was compiled without is refused here, before any table is copied (3.1.0) */
+    if ((S->density == NGF_DENS_MSIS21 && !(ngfRhsModels() & NGF_RHS_HAS_MSIS21)) ||
+        (S->wind == NGF_WIND_HWM14 && !(ngfRhsModels() & NGF_RHS_HAS_HWM14))) {
+        free(c);
+        return NGF_LEFT_OUT;
     }
     nT = (size_t)S->nT;
     nb = (size_t)S->nb;

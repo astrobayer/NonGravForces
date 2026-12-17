@@ -4,6 +4,23 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 3.1.0 (2026-12-16, MINOR)
+
+- The native evaluator (`buildMex` target `rhs`) no longer needs the academic-only model sources: it links
+  NRLMSIS 2.1 and HWM14 only when their sources are on disk and is otherwise built without them
+  (`NGF_RHS_NO_MSIS21`, `NGF_RHS_NO_HWM14`), reported in the new report field `.withoutModels` and in
+  `.message`. Until now the whole target was skipped when either was absent. Such a build refuses
+  `drag.density` "msis21" and `drag.wind` "hwm14" when a context is created
+  (`NonGravForces:rhsGateway:depModelLeftOut`) and evaluates every other Model, the standard preset among
+  them, bitwise as the full build. The gateway answers `rhsGateway('models')`. New `buildMex` option
+  `'OutputFolder'` (one named target into a folder of the caller's; `buildMex:inputOutputFolder` with
+  "all"). `app.DynamicsSource` gains the hidden `nativeSetup()` for tests of such a variant.
+
+Release measurements on the CI runner, committed to the release branch before the merge and therefore in
+v3.1.0: the regression baseline PASSED at 3.1.0 (every sigma as at 3.0.0); benchmark standard 18.8 / 4.18 /
+0.708 ms per epoch at K = 1 / 10 / 100, fast 8.68 / 1.38 / 0.122, native 0.981 ms
+(`tools/benchmark_reference.csv`).
+
 ## 3.0.1 (2026-12-16, PATCH)
 
 - HWM14 (`hwm14`) reclassified from `unstated` to `academic` (non-commercial). Its code is published as

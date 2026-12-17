@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 3.0.1.
+\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 3.1.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -544,6 +544,7 @@ Hwm14Source & 1x1 & string & - & Absolute path of the folder holding the HWM14 f
 Dtm2020Source & 1x1 & string & - & Absolute path of the folder holding the DTM2020 files. Default "": \textless{}DataPool\textgreater{}/ModelSources/dtm2020. \\
 DataPool & 1x1 & string & - & Absolute path of the data pool whose ModelSources/ is searched for a model named by no option, and whose cache/NonGravForces/ receives an extracted archive. Default "": the pool is not searched (nothing is looked up, 2.0.0: neither DATAPOOL, the preference nor NGF\_*), and an archive given through an option is extracted below tempdir. \\
 GjToolboxSource & 1x1 & string & - & Absolute path of the folder holding gj\_native.h (odeSuite's mex). Default "": the C folder of the gjToolbox on the MATLAB path. \\
+OutputFolder & 1x1 & string & - & Absolute path of a folder to build ONE named Target into instead of its package private folder (3.1.0), with its data and digest; e.g. to try a variant beside the gateway in use, which a running MATLAB (a parallel pool's workers included) keeps open. Default "": the package's folder. \\
 \end{longtable}
 
 \noindent (The deprecated alias 'Pool' and the variables NGF\_NRLMSISE00, NGF\_NRLMSIS21, NGF\_HWM14,
@@ -564,7 +565,7 @@ GjToolboxSource & 1x1 & string & - & Absolute path of the folder holding gj\_nat
 \endfoot
 \bottomrule
 \endlastfoot
-report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 for "all"), each with .target (string: the target's name, "nrlmsise00" also when asked for by its alias), .file (string), .present (logical), .upToDate (logical: present and digest matches the sources), .sourceDigest (string, SHA-256 of the sources), .binaryDigest (string recorded at build time, "" if none), .compiler (string, "" when not built now), .built (logical: compiled in this call), .sources (1xN string), .sourcesPresent (logical: every source file exists; false is a REPORT under 'Check' and an error otherwise), .message (string, "" when there is nothing to say; otherwise why the target was skipped or cannot be built: the absent model source and where to place it), .sourceDir (string, the folder holding the model's first file -- for nrlmsis21 from the pool, the cache folder of the extracted tarball -- or, when it is absent, where it was looked for; gjToolbox's C folder for rhs; "" for the kernel, which has none, and for an unbuildable rhs). The digest covers whatever source was actually used, so a different NRLMSISE-00 release marks the binary stale and forces a rebuild -- which is the mechanism that makes tracking upstream safe rather than merely convenient. \\
+report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 for "all"), each with .target (string: the target's name, "nrlmsise00" also when asked for by its alias), .file (string), .present (logical), .upToDate (logical: present and digest matches the sources), .sourceDigest (string, SHA-256 of the sources), .binaryDigest (string recorded at build time, "" if none), .compiler (string, "" when not built now), .built (logical: compiled in this call), .sources (1xN string), .sourcesPresent (logical: every source file exists; false is a REPORT under 'Check' and an error otherwise), .message (string, "" when there is nothing to say; otherwise why the target was skipped or cannot be built: the absent model source and where to place it; or, for rhs, which models it is built without), .withoutModels (1xN string: the optional models the target is, or would be, built without; rhs only, "nrlmsis21" and/or "hwm14"; empty for a full build and every other target), .sourceDir (string, the folder holding the model's first file -- for nrlmsis21 from the pool, the cache folder of the extracted tarball -- or, when it is absent, where it was looked for; gjToolbox's C folder for rhs; "" for the kernel, which has none, and for an unbuildable rhs). The digest covers whatever source was actually used, so a different NRLMSISE-00 release marks the binary stale and forces a rebuild -- which is the mechanism that makes tracking upstream safe rather than merely convenient. \\
 \end{longtable}
 
 \subsubsection*{ERRORS}
@@ -576,7 +577,8 @@ report & 1xT & struct & - & One element per target (T = 1 for a named Target, 6 
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataUnreadable}] a source file exists but cannot be opened for reading
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataArchive}] an archive in a model's folder cannot be opened, or its cache folder holds another version's extraction that is in use (the message names it)
 \item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}dataAmbiguous}] a model file is found in two or more copies with different bytes below the model's folder and its archives' extraction (e.g. a stale unpacked folder beside a newer archive); the message names them
-\item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}inputPathNotAbsolute}] a source option or 'DataPool' is not an absolute path
+\item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}inputPathNotAbsolute}] a source option, 'DataPool' or 'OutputFolder' is not an absolute path
+\item[\texttt{NonGravForces:\allowbreak{}buildMex:\allowbreak{}inputOutputFolder}] 'OutputFolder' with Target "all"
 \item[\texttt{MATLAB:\allowbreak{}mex:\allowbreak{}*}] compiler errors propagate unwrapped
 \end{description}
 
@@ -4657,6 +4659,7 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}depMissing}] the rhs MEX is not built (Native), or sun.source rs.de440 without the Model's 'Ephemeris'. Without gjToolbox the class does not load at all (MATLAB's own error)
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}dataRange}] the attitude nodes or 'ThermalOrbit' do not cover the tables' span (the stencil span plus 'Margin\_s' plus one 'TableStep\_s' on each side, on the table grid); a space-weather file that does not cover it raises io.spaceWeather's own error
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputSetup}] prepare() with 64 native contexts alive -\textgreater{} release() sources you no longer use
+\item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}depModelLeftOut}] prepare() of a Model with drag.density msis21 or drag.wind hwm14 on an evaluator built without that model's source (3.1.0; NonGravForces.buildMex's report .withoutModels)
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}dataRange}] native evaluation outside its domain: t outside the tables, a UTC day without a density scale, a height too far outside Swarm's bracket, hwm14 below the ellipsoid
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}numericModel}] native evaluation failed otherwise (e.g. the gravity entry)
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputShape}] accel() given more columns than the run's 'MaxColumns' (the native block buffers are sized by it)

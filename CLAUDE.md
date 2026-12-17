@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) and 2026-12-16 (release 3.0.1, HWM14 non-commercial) by Claude Opus 5.5. Toolbox version 3.0.1.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) and 2026-12-16 (release 3.0.1, HWM14 non-commercial) and 2026-12-16 (release 3.1.0, the native evaluator without the academic models) by Claude Opus 5.5. Toolbox version 3.1.0.
 
 ---
 
@@ -200,7 +200,19 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
 
 ---
 
-## 5. Current status (2026-12-16, release 3.0.1)
+## 5. Current status (2026-12-16, release 3.1.0)
+
+- **2026-12-16, release 3.1.0 (MINOR; owner: "Yes, implement it as 3.1.0"):** `buildMex` target `rhs` needs NRLMSISE-00 only
+  and links NRLMSIS 2.1 and HWM14 when their sources are on disk; without one it is built with `NGF_RHS_NO_MSIS21` /
+  `NGF_RHS_NO_HWM14` (report `.withoutModels`), and `create` refuses the left-out model (`rhsGateway:depModelLeftOut`).
+  The standard preset integrates natively with no academic licence, bitwise as the full build
+  (`tNgfIntegration/DynamicsSourceCoreBuildMetamorphic`, built into a temp folder through `buildMex 'OutputFolder'`).
+  ☑ local fast tier 573/573, GATE TRUE, as predicted; ☑ CI on PR #7 (run 49899923511). Release measurements on the CI
+  runner, committed BEFORE the merge (in v3.1.0): **baseline PASSED at 3.1.0** (run 49899909035, every sigma as at 3.0.0);
+  benchmark (run 49899914839) standard 18.8 / 4.18 / 0.708 ms at K = 1 / 10 / 100, fast 8.68 / 1.38 / 0.122, compiled kernel
+  0.885 ms, native 0.981 ms. HANDOVER Part I 2026-12-16.
+
+## 5. Superseded status (2026-12-16, release 3.0.1)
 
 - **2026-12-16, release 3.0.1 (PATCH, a licence correction; owner: "release it as 3.0.1"):** HWM14 (`hwm14`) is `academic`
   (non-commercial): its code is Software S1 of Drob et al. (2015), an article under CC BY-NC-ND; `downloadData` refuses it unless
