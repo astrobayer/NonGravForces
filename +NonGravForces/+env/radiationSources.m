@@ -117,6 +117,8 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   NonGravForces:radiationSources:inputCeres      'Ceres' or 'Climatology' given with Erp.Backend none
 %   NonGravForces:radiationSources:inputRotation   'RotationItrsToGcrs' given with Erp.Backend none
 %   NonGravForces:earthRadiance:inputCeres         ceres inputs missing, or given to another backend
+%   NonGravForces:options:*                        opts that are not stamped are completed and checked by
+%                                                  NonGravForces.optionSet (:unknownName, :notAllowed, ...)
 %   NonGravForces:earthRadiance:inputRotation      the rotation missing for ceres or ceresClimatology,
 %                                                  malformed, or given with pointSource
 %   NonGravForces:earthRadiance:inputClimatology   ceresClimatology inputs missing, or given to another backend
@@ -150,6 +152,9 @@ arguments
     options.RotationItrsToGcrs = []
 end
 unit = "radiationSources";
+if ~isfield(opts, 'meta')
+    opts = NonGravForces.optionSet("model", opts);    % not stamped yet: complete and check (a Model hands its stamped set)
+end
 if ~all(isfield(epoch, ["day","sec","scale"]))
     NonGravForces.fail(unit, "inputShape", "epoch must be a referenceSystem epoch struct -> build one with mjdToEpoch or daySecondToEpoch");
 end

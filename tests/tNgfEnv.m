@@ -393,7 +393,11 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5(1:3, :), NonGravForces.optionSet("model", "Preset", "standard")), 'NonGravForces:radiationSources:inputShape');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard", "Sun.Source", "rs.de440")), 'NonGravForces:radiationSources:depKernel');
             tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, NonGravForces.optionSet("model", "Preset", "standard"), 'Sun', [tc.au; 0; 0]), 'NonGravForces:radiationSources:inputShape');
-            tc.verifyError(@() NonGravForces.env.radiationSources(ep5, r5, q5, struct()), 'MATLAB:validation:UnableToConvert');
+            tc.verifyError(@() NonGravForces.env.radiationSources(ep5, r5, q5, "standard"), 'MATLAB:validation:UnableToConvert');
+            % (4.0.0) options that are not complete yet are completed and checked: an empty struct is the standard preset
+            sE = NonGravForces.env.radiationSources(ep5, r5, q5, struct());
+            tc.verifyEqual(sE.P, src.P);
+            tc.verifyErrorId(@() NonGravForces.env.radiationSources(ep5, r5, q5, struct('Erp', struct('Backend', "adm"))), 'NonGravForces:options:notAllowed');
             % ceres: 1 + 2 x tiles sources as for knocke; the CERES inputs are refused where nothing reads them
             oC = NgfTestCase.standardUnscaled("Erp.Backend", "ceres");
             sC = NonGravForces.env.radiationSources(ep5, r5, q5, oC, 'Ceres', tc.cer, 'RotationItrsToGcrs', tc.eyes(5));

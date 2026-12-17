@@ -421,8 +421,9 @@ classdef tNgfApp < NgfTestCase
             idx = 1:12; e = tc.arc(12); rr = tc.r(:, idx); vv = tc.v(:, idx); qq = tc.att.at(e);
             s = 1.3;
             for acc = accs
-                o = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled("Thermal.Model", "transient"), "Drag.Alpha", [], "Drag.Accommodation", acc);
-                if acc == "walker2014", o = NonGravForces.optionSet("model", o, "Drag.SurfaceMass_amu", 263.3223); end
+                pairs = {"Drag.Alpha", [], "Drag.Accommodation", acc};          % one call: an option set is checked as a whole
+                if acc == "walker2014", pairs = [pairs, {"Drag.SurfaceMass_amu", 263.3223}]; end
+                o = NonGravForces.optionSet("model", NgfTestCase.standardUnscaled("Thermal.Model", "transient"), pairs{:});
                 M = NonGravForces.Model(tc.macro, o, 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw);
                 [~, ai] = M.accel(e, rr, vv, qq, 'DensityFactor', s * ones(1, 12));
                 [T, info] = NonGravForces.app.densityInversion(M, e, rr, vv, qq, ai.drag + ai.radiation + ai.thermal);
