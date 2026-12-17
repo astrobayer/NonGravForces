@@ -10,8 +10,8 @@ function [options, data] = callArguments(target, dataNames, args)
 %   by the common engine and the data are returned as they were given.
 %
 %   Accepted beside the plain forms, so that a call written for 3.x keeps its meaning:
-%     'Noise', <lsqvce.Noise>      -> the option Noise "law" and the data NoiseLaw (when the unit
-%                                     declares NoiseLaw)
+%     'Noise', <not a text>        -> the option Noise "law" and the data NoiseLaw (when the unit
+%                                     declares NoiseLaw); the unit refuses what is no lsqvce.Noise
 %     'Fit', {name, value, ...}    -> the sub-options "Fit.<name>"; a 'Regressors', 'NoiseLaw' or
 %                                     'Noise' law pair in that cell is data and is returned in
 %                                     data.Fit as name-value pairs for app.fitCalibration
@@ -31,7 +31,8 @@ function [options, data] = callArguments(target, dataNames, args)
 %                            cell of the data pairs found in a 'Fit' cell
 %
 % ERRORS
-%   NonGravForces:options:*   as NonGravForces.optionSet raises them
+%   NonGravForces:options:*        as NonGravForces.optionSet raises them
+%   NonGravForces:<target>:inputFit  'Fit' given as a cell that is not name-value pairs
 %
 % See also NonGravForces.optionSet.
 %
@@ -58,17 +59,18 @@ while k <= numel(args)
     value = args{k + 1};
     if any(name == dataNames)
         data.(name) = value;
-    elseif name == "Noise" && isa(value, 'lsqvce.Noise') && any(dataNames == "NoiseLaw")
+    elseif name == "Noise" && ~(ischar(value) || isstring(value)) && any(dataNames == "NoiseLaw")
+        % a law (or what was meant as one: the unit judges it, <unit>:inputNoise) is data
         data.NoiseLaw = value;
         rest = [rest, {"Noise", "law"}]; %#ok<AGROW>
     elseif name == "Fit" && iscell(value)
         if mod(numel(value), 2) ~= 0
-            throwAsCaller(MException("NonGravForces:options:badCall", ...
+            throwAsCaller(MException("NonGravForces:" + target + ":inputFit", ...
                 "'Fit' must be name-value pairs -> got a cell of %d", numel(value)));
         end
         for j = 1:2:numel(value)
             sub = string(value{j});
-            if any(sub == fitData) || (sub == "Noise" && isa(value{j + 1}, 'lsqvce.Noise'))
+            if any(sub == fitData) || (sub == "Noise" && ~(ischar(value{j + 1}) || isstring(value{j + 1})))
                 data.Fit = [data.Fit, value(j:j + 1)];
             else
                 rest = [rest, {"Fit." + sub, value{j + 1}}]; %#ok<AGROW>

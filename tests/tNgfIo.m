@@ -195,7 +195,7 @@ classdef tNgfIo < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.io.readGNV1B(tc.f.sca, 'Eop', tc.eop), 'NonGravForces:readGNV1B:dataProduct');
             tc.verifyErrorId(@() NonGravForces.io.readGNV1B(tc.f.gnv, 'Frame', "TEME"), 'NonGravForces:options:notAllowed');
             % (4.0.0) the readers' options through the engine: a struct, and a misspelt name refused with every problem
-            [rS, ~, ~, auxS] = NonGravForces.io.readGNV1B(tc.f.gnv, struct('Frame', "ITRS"));
+            [~, rS, ~, auxS] = NonGravForces.io.readGNV1B(tc.f.gnv, struct('Frame', "ITRS"));
             tc.verifyEqual(auxS.frame, "ITRS"); tc.verifyEqual(rS, rI);
             tc.verifyErrorId(@() NonGravForces.io.readGNV1B(tc.f.gnv, 'Frame', "ITRS", 'TimeRnage', []), 'NonGravForces:options:unknownName');
         end

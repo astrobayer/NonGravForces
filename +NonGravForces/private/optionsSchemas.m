@@ -259,12 +259,12 @@ S.fields = {
     "ScaleBasis",         "constant", "string", [1 1], "Basis of the scale in time", {"Allowed", bases}
     "ScaleKnotSpacing_s", 43200,    "double", [1 1], "Knot spacing of a hat or pspline scale [s]", ...
         {"Min", 0, "MinExclusive", true, "Max", realmax}
-    "Span",               int64([]), "int64", [NaN NaN], "[first last] ns past 2000-01-01 12:00:00 GPS the bases span; [] the arc", ...
+    "Span",               int64([]), ["int64" "double"], [NaN NaN], "[first last] ns past 2000-01-01 12:00:00 GPS the bases span (int64: a double cannot hold them); [] the arc", ...
         {"AllowEmpty", true, "Validate", @iSpan, "ValidateId", "fitCalibration:inputSpan"}
     "ScaleMode",          "common", "string", [1 1], "Several arcs: one common scale, or one fit per arc", {"Allowed", ["common" "perArc"]}
     "ScaleTemperature",   "",       "string", [1 1], "Column of 'Regressors' the scale depends on; """" none", {}
     "FixCrossTrack",      true,     "logical", [1 1], "Hold the cross-track scale at its a-priori value", {}
-    "ScaleApriori",       eye(3),   "double", [3 3], "A-priori scale matrix", {}
+    "ScaleApriori",       eye(3),   "double", [3 3], "A-priori scale matrix (finite: checked by the unit)", {"AllowNaN", true}
     "Quadratic",          false,    "logical", [1 1], "Estimate the quadratic factors K2", {}
     "Noise",              "white",  "string", [1 1], "Noise treatment: ""white"", ""estimate"", or ""law"" with the data argument 'NoiseLaw'", ...
         {"Allowed", ["white" "estimate" "law"]}
@@ -272,7 +272,7 @@ S.fields = {
     "Seed",               0,        "double", [1 1], "Seed of the bootstrap", {"Min", 0, "Integer", true}
     "VifMax",             10,       "double", [1 1], "Largest variance inflation factor the gate passes", {"Min", 0, "MinExclusive", true}
     "MinWeightFraction",  0.5,      "double", [1 1], "Smallest usable fraction of the arc", {"Min", 0, "MinExclusive", true, "Max", 1}
-    "Jumps",              zeros(1, 0, 'int64'), "int64", [NaN NaN], "Bias steps, ns past 2000-01-01 12:00:00 GPS", {"AllowEmpty", true}
+    "Jumps",              zeros(1, 0, 'int64'), ["int64" "double"], [NaN NaN], "Bias steps, int64 ns past 2000-01-01 12:00:00 GPS (the unit refuses another class)", {"AllowEmpty", true}
     "Robust",             "none",   "string", [1 1], "Robust weights", {"Allowed", ["none" "huber" "igg3" "bisquare"]}
     };
 S.rules = cell(0, 3);
@@ -336,7 +336,7 @@ end
 function msg = iSpan(v)
 % An increasing pair.
 msg = "";
-if numel(v) ~= 2 || v(2) <= v(1)
+if ~isa(v, 'int64') || numel(v) ~= 2 || v(2) <= v(1)
     msg = "must be an increasing int64 pair [first last] of ns past 2000-01-01 12:00:00 GPS";
 end
 end
