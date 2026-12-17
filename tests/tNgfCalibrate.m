@@ -41,6 +41,23 @@ classdef tNgfCalibrate < NgfTestCase
 
     % ===================================================================== contract
     methods (Test, TestTags = {'contract'})
+        function calibrateOptionsContract(tc)
+            % (4.0.0) The fit's options are the sub-options "Fit" of the target "calibrate"; the cell form of 3.x
+            % means the same, and only what the caller GAVE is passed on to the fit.
+            start = int64(7306 * 86400 - 43200 + 18) * int64(1e9);
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2, 'Start', start);
+            a = NonGravForces.app.calibrate(obs, ref, 'Fit', {'NBoot', 0, 'BiasBasis', "constant"});
+            b = NonGravForces.app.calibrate(obs, ref, "Fit.NBoot", 0, "Fit.BiasBasis", "constant");
+            c = NonGravForces.app.calibrate(obs, ref, struct('Fit', struct('NBoot', 0)), "Fit.BiasBasis", "constant");
+            tc.verifyEqual(b.calibration.scale, a.calibration.scale); tc.verifyEqual(c.calibration.scale, a.calibration.scale);
+            tc.verifyEqual(b.calibration.bias.coef, a.calibration.bias.coef);
+            tc.verifyEqual(a.calibration.bias.basis, "constant");
+            o = NonGravForces.optionSet("calibrate", "Fit.NBoot", 0);
+            tc.verifyEqual(o.Fit.NBoot, 0); tc.verifyEqual(o.Fit.BiasBasis, "linear"); tc.verifyFalse(o.FitDetectedJumps);
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, "Fit.NBoott", 0), 'NonGravForces:options:unknownName');
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'AttributionVifMax', 0), 'NonGravForces:options:badRange');
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, "Fit.Jumps", obs.t(100)), 'NonGravForces:calibrate:inputJumps');
+        end
         function calibrateContract(tc)
             % a day after the real excerpt, so that the orbit of 2020-01-01 cannot cover it
             start = int64(7306 * 86400 - 43200 + 18) * int64(1e9);

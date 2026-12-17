@@ -40,6 +40,15 @@ classdef tNgfRevolutions < NgfTestCase
 
     % ===================================================================== contract
     methods (Test, TestTags = {'contract'})
+        function perRevolutionOptionsContract(tc)
+            % (4.0.0) The choices are options of the target "perRevolution", the fit's its sub-options "Fit".
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.2, 'Seed', 2);
+            a = NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0, 'Fit', {'Robust', "huber"});
+            b = NonGravForces.app.perRevolution(obs, ref, struct('NBoot', 0), "Fit.Robust", "huber");
+            tc.verifyEqual(b.scale, a.scale); tc.verifyEqual(b.bias, a.bias);
+            tc.verifyErrorId(@() NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0, 'MinWindowFraction', 1.5), 'NonGravForces:options:badRange');
+            tc.verifyErrorId(@() NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0, "Fit.Seed", 3), 'NonGravForces:perRevolution:inputFit');
+        end
         function perRevolutionContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.2, 'Seed', 2);
             [T, info] = NonGravForces.app.perRevolution(obs, ref, 'NBoot', 0);
