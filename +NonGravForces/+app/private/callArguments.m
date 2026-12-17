@@ -33,6 +33,7 @@ function [options, data] = callArguments(target, dataNames, args)
 % ERRORS
 %   NonGravForces:options:*        as NonGravForces.optionSet raises them
 %   NonGravForces:<target>:inputFit  'Fit' given as a cell that is not name-value pairs
+%   NonGravForces:fitCalibration:inputSpan, :inputJumps   a 'Span' or 'Jumps' that is not int64
 %
 % See also NonGravForces.optionSet.
 %
@@ -46,6 +47,14 @@ k = 1;
 if ~isempty(args) && isstruct(args{1})
     rest = args(1);
     k = 2;
+    if isscalar(args{1})
+        for f = string(fieldnames(args{1}))'
+            localTime(f, args{1}.(f));
+            if f == "Fit" && isstruct(args{1}.Fit) && isscalar(args{1}.Fit)
+                for g = string(fieldnames(args{1}.Fit))', localTime(g, args{1}.Fit.(g)); end
+            end
+        end
+    end
 end
 while k <= numel(args)
     name = args{k};
@@ -57,6 +66,7 @@ while k <= numel(args)
     end
     name = string(name);
     value = args{k + 1};
+    localTime(name, value);
     if any(name == dataNames)
         data.(name) = value;
     elseif name == "Noise" && ~(ischar(value) || isstring(value)) && any(dataNames == "NoiseLaw")
@@ -70,6 +80,7 @@ while k <= numel(args)
         end
         for j = 1:2:numel(value)
             sub = string(value{j});
+            localTime(sub, value{j + 1});
             if any(sub == fitData) || (sub == "Noise" && ~(ischar(value{j + 1}) || isstring(value{j + 1})))
                 data.Fit = [data.Fit, value(j:j + 1)];
             else
@@ -82,4 +93,15 @@ while k <= numel(args)
     k = k + 2;
 end
 options = NonGravForces.optionSet(target, rest{:});
+end
+
+function localTime(name, value)
+%LOCALTIME 'Span' and 'Jumps' are int64 ns past 2000-01-01 12:00:00 GPS, as timeSeriesPreparation.Arc stores
+%   time. A double cannot hold such a number (2^53 ns are 104 days), so one is refused HERE, before the
+%   engine's lossless conversion could take a value that happens to be a whole number.
+name = extractAfter("." + name, asManyOfPattern(wildcardPattern + "."));
+if any(name == ["Span" "Jumps"]) && ~isempty(value) && ~isa(value, 'int64')
+    throwAsCaller(MException("NonGravForces:fitCalibration:input" + name, ...
+        "'%s' must be int64 ns past 2000-01-01 12:00:00 GPS, as timeSeriesPreparation.Arc stores time -> got %s", name, class(value)));
+end
 end
