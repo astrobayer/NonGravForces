@@ -4,7 +4,7 @@ Orientation file for an AI assistant working in this repository.
 `HANDOVER.md` is the single source of truth; this file is the short form.
 Read `HANDOVER.md` Part A, then the level prompt in Part G for the level being worked.
 
-Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) and 2026-12-16 (release 3.0.1, HWM14 non-commercial) and 2026-12-16 (release 3.1.0, the native evaluator without the academic models) by Claude Opus 5.5. Toolbox version 3.1.0.
+Created 2026-09-06 by Claude Opus 5 (Anthropic); updated 2026-10-18 (release 0.16.0), 2026-10-26 (PR #107, observation data) 2026-10-29 (release 0.17.0), 2026-10-31 (release 0.18.0), 2026-11-04 (release 0.19.0), 2026-11-08 (release 0.20.0) 2026-11-09 (release 0.20.1) and 2026-11-28 (release 0.21.0) and 2026-11-28 (release 0.22.0, the data-pool convention) and 2026-11-30 (release 1.0.0, nothing downloads; test tiers) and 2026-12-01 (NonGravForces.downloadData; the data pool as downloaded) and 2026-12-11 (release 2.0.0, the unified setup) and 2026-12-12 (release 2.0.1, the common repository layout) and 2026-12-16 (release 3.0.0, downloadData by catalogue id with the licences shown) and 2026-12-16 (release 3.0.1, HWM14 non-commercial) and 2026-12-16 (release 3.1.0, the native evaluator without the academic models) by Claude Opus 5.5. and 2026-12-17 (4.0.0 in work: Options on the common options engine) by Claude Fable 5.2. Toolbox version 4.0.0.
 
 ---
 
@@ -45,7 +45,7 @@ L3 geom     MacroModel, graceFO, grace, boxWing, selfShadow, flowShadow, thermal
 L2 env      density, densityScale, densityDriverScale, wind, eclipseFactor, earthRadiance, magneticField, radiationSources
 L1 io       readACC1B/SCA1B/GNV1B/THR1B/MAS1B/MAG1B, massModel, spaceWeather,
             importCERES, importGroopsGrid, igrfCoefficients, readHapiDensity, readIMU1B
-L0 core     const, toolboxVersion, dependencyReport, fail, provenance, Options, buildMex,
+L0 core     const, toolboxVersion, dependencyReport, fail, provenance, optionSet, buildMex,
             dataCatalog, dataPool (optional helper), absolutePath, filePath, downloadData
 ```
 
@@ -75,7 +75,7 @@ records — A.2 rule, B.4 — follow with N-02c.)
 - **P3 sources, not effects**: `env` produces a source list (Sun, Earth tiles,
   atmosphere); the kernel does not know which effect it is computing.
 - **P4 body frame inside**: everything internal is body frame + radians + SI.
-- **P5 configure once, evaluate many**: `Options` and `Model` are built once,
+- **P5 configure once, evaluate many**: the option set (`optionSet("model", ...)`) and `Model` are built once,
   then evaluated over epochs; vectorised over epochs throughout.
 - **P8 sensors are adapters**: the physics core returns true dynamics
   (a_ng, τ, ω, ω̇); `sensor.*` maps them to an observable (CoM coupling, CRN
@@ -200,7 +200,13 @@ Until 2.0.0: `doc/html`, `doc/src`, `doc/functionlist.csv`, `demos/`, `tutorials
 
 ---
 
-## 5. Current status (2026-12-16, release 3.1.0)
+## 5. Current status (2026-12-17, 4.0.0 in work; last release 3.1.0)
+
+- **2026-12-17, 4.0.0 IN WORK (MAJOR; owner: "We go for 3. If we touch it, we do it comprehensively"):** the class
+  `NonGravForces.Options` is removed; `NonGravForces.optionSet("model", ...)` returns the options as a plain struct,
+  complete, checked and stamped, through the common options engine (`private/optionsEngine.m`, carried word for word,
+  hash pinned by `tests/tOptionsEngine.m`) and the one schema `private/optionsSchemas.m`. Names are UpperCamelCase
+  (`Drag.Density`); 3.x names warn. HANDOVER Part I, first row, says what is still owed in the branch.
 
 - **2026-12-16, release 3.1.0 (MINOR; owner: "Yes, implement it as 3.1.0"):** `buildMex` target `rhs` needs NRLMSISE-00 only
   and links NRLMSIS 2.1 and HWM14 when their sources are on disk; without one it is built with `NGF_RHS_NO_MSIS21` /
