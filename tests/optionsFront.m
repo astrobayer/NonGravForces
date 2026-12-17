@@ -10,7 +10,7 @@ function front = optionsFront()
 % OUTPUT ARGUMENTS
 %   front  1x1  struct  -  .fn (1,1) function_handle, .engine (1,1) string, .prefix (1,1) string
 %
-% Created 2026-12-17 21:30 UTC by Claude Fable 5.2 (Anthropic).
+% Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 21:30 UTC.
 
 root = fileparts(fileparts(mfilename('fullpath')));
 front.fn = @NonGravForces.optionSet;

@@ -32,7 +32,7 @@ function registry = optionsSchemas()
 %
 %   See also NonGravForces.optionSet, NonGravForces.Model.
 %
-%   Generated 2026-12-17 21:30 UTC by Claude Fable 5.2 (Anthropic).
+%   Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 21:30 UTC.
 
 registry = struct('model', @schemaModel);
 end

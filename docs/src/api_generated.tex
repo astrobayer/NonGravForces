@@ -9,51 +9,19 @@
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
-\subsection{\texttt{NonGravForces.Options}}
-\label{api:NonGravForces.Options}
-\noindent Validated option set for NonGravForces.Model, with fidelity presets.
+\subsection{\texttt{NonGravForces.optionSet}}
+\label{api:NonGravForces.optionSet}
+\noindent The options of a NonGravForces unit: complete, checked, stamped.
 
 \begin{lstlisting}
-opt = NonGravForces.Options                       % preset "standard"
-opt = NonGravForces.Options("precise")
-opt = NonGravForces.Options("fast", "drag.density", "msis00")
-opt = opt.set("srp.tsi", 1367)                    % legacy TSI, explicit
-s   = opt.toStruct()                              % plain struct, for hashing/display
-\end{lstlisting}
-
-\subsubsection*{METHODS}
-\begin{lstlisting}
-opt = set(obj, name, value)        A COPY with ONE dotted field replaced (chain calls for
-                                   several); this is a value class, so the original is
-                                   unchanged. Unknown names error; text becomes a string.
-s   = toStruct(obj)                The same option set as a plain struct, with one field per
-                                   family (.preset .drag .srp .erp .thermal .torques .geom
-                                   .sun .series .partials). It exists so that provenance can
-                                   HASH an option set and so that display is readable; it is
-                                   not a second way to configure anything, and nothing reads
-                                   it back.
-\end{lstlisting}
-Configure once, evaluate many (principle P5). Every field is validated at construction; an unknown field name errors, and EVERY ADMISSIBLE VALUE EVALUATES: a value this toolbox cannot compute is not offered (rule R4, HANDOVER LP-C finding F5). Presets fix the DEFAULT tier of every model family; extended models (HWM14 winds, body torques) are opt-ins no preset enables, so preset results never move when one lands. The standard preset takes the combined observed density scale (drag.densityScale), and the standard and precise presets the transient thermal model: a transient Model integrates the walls over the epochs of ONE call, from the steady state at its first epoch (Model.accel, torque and evaluate take 'T0\_K' to carry them on; Model.series does so between its chunks); app.DynamicsSource serves it only on its native path, from a temperature table built with 'ThermalOrbit'. Measured against ACT1B over 2020-01, the transient walls take the lag of the thermal recoil from 8-20 s to 2-7 s on y and z. Changed 2026-10-29 (densityScale "combined" in standard) and 2026-10-31 (transient walls in standard and precise): HANDOVER Part I and O-19 record the rulings and runs.
-
-\begin{lstlisting}
-FIDELITY LADDER
-  field                   fast          standard        precise
-  drag.density            exponential   msis00          msis21  (+dtm2020 opt-in)
-  drag.densityScale       none          combined        none    (+swarm, driver opt-in)
-  drag.wind               corotation    corotation      corotation (+hwm14 opt-in)
-  drag.gsi                constantCd    sentman         sentman
-  drag.accommodation      fixed 0.85    fixed 0.85      fixed 0.85 (March et al. 2021)
-  srp.eclipse             conical       conical         solaarsCF
-  erp.backend             none          knocke          ceres
-  erp.grid                -             12x24           24x48
-  thermal.model           none          transient       transient   (+steadyState opt-in)
-  geom.selfShadow         none          lut 16          lut 32
-  geom.flowShadow         exact         table           exact
-  sun.source              rs.analytic   rs.analytic     rs.de440
-Common to all three: drag.wind corotation, drag.Tw_K 300, drag.cdScale 1, drag.cd 2.2,
-drag.specularFraction [], drag.surfaceMass_amu [], srp.tsi const.S0 (1361),
-srp.lunarEclipse false, srp.crScale 1, thermal.internalPower_W 0, torques false,
-series.useParallel false, series.chunk 8640, partials.method "analytic".
+targets = NonGravForces.optionSet()
+opt = NonGravForces.optionSet("model")                          % preset "standard"
+opt = NonGravForces.optionSet("model", "Preset", "precise")
+opt = NonGravForces.optionSet("model", "Preset", "fast", "Drag.Density", "msis00")
+opt = NonGravForces.optionSet("model", opt, "Srp.Tsi", 1367)    % a COPY with one option replaced
+opt = NonGravForces.optionSet(..., "-save", file)
+opt = NonGravForces.optionSet("model", "-load", file)
+T   = NonGravForces.optionSet("model", "-doc")
 \end{lstlisting}
 
 \subsubsection*{INPUT ARGUMENTS}
@@ -70,83 +38,26 @@ series.useParallel false, series.chunk 8640, partials.method "analytic".
 \endfoot
 \bottomrule
 \endlastfoot
-preset & 1x1 & string & - & "fast", "standard" (default) or "precise" \\
-overrides & 1x2N & - & - & optional "group.field", value, "group.field", value, ... as separate arguments after preset (not a cell), applied by set() in order. A repeating argument rather than an arguments-block name-value because the names are dotted ("drag.density"), which name-value arguments cannot carry. \\
+target & 1x1 & string \textbar{}\allowbreak{} struct & - & "model"; omitted or "": the targets are returned; a schema struct is taken as it is (tests) \\
+varargin & 1xN & cell & - & optional, in this order: first a 1x1 struct, the options given so far (complete or not, stamped or not); then Name, Value pairs, Name a 1x1 string: an option ("Preset", "Drag.Density") or a flag: "-preset" name, "-check" "static", "-save" / "-load" file (JSON), "-doc" (no value) \\
 \end{longtable}
-
-\subsubsection*{NAME-VALUE ARGUMENTS}
-The overrides above: any dotted field of PROPERTIES, e.g. "drag.density", "msis00". Numeric ranges: drag.alpha and drag.specularFraction [0, 1] or [], drag.surfaceMass\_amu (0, 1e6] or [], drag.Tw\_K [1, 2000], drag.cdScale and srp.crScale [0.1, 10], drag.cd [0.5, 10], srp.tsi [1300, 1400], thermal.internalPower\_W [0, 1e4], series.chunk [1, 1e7], geom.lutResolution integer [1, 256]; erp.grid [nRings nSectors] non-negative integers; srp.lunarEclipse, torques.*, series.useParallel logical scalars.
-
 
 \subsubsection*{OUTPUT ARGUMENTS}
-\begin{longtable}{@{}>{\footnotesize\raggedright\arraybackslash\ttfamily}p{3.00cm}>{\footnotesize\raggedright\arraybackslash}p{1.50cm}>{\footnotesize\raggedright\arraybackslash}p{2.20cm}>{\footnotesize\raggedright\arraybackslash}p{7.90cm}@{}}
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endfirsthead
-\toprule
-{\footnotesize\textbf{Name}} & {\footnotesize\textbf{Size}} & {\footnotesize\textbf{Type}} & {\footnotesize\textbf{Description}} \\
-\midrule
-\endhead
-\midrule
-\endfoot
-\bottomrule
-\endlastfoot
-opt & 1x1 & NonGravForces.\allowbreak{}Options & the validated option set (value class) \\
-\end{longtable}
+varargout  1x1  cell  -  one output: opt (1x1 struct, the complete options: .Preset, one struct
+per family .Drag .Srp .Erp .Thermal .Torques .Geom .Sun .Series
+.Partials, and .meta); or targets (1xn string) when target is omitted;
 
-\subsubsection*{PROPERTIES (read-only after construction; change through set())}
-\begin{lstlisting}
-preset      string    "fast" | "standard" | "precise"
-drag        struct    .density  "exponential" | "msis00" | "msis21" | "dtm2020" (CNES licence:
-                                academic, non-commercial use only; THIRD_PARTY_NOTICES.md)
-                      .wind     "none" | "corotation" | "hwm14"
-                      .gsi      "constantCd" | "sentman" | "maxwell"
-                      .accommodation "fixed" | "pilinski2010" | "pilinski2011" | "walker2014" | "sesam"
-                      .alpha    accommodation coefficient, read by "fixed" only ([] otherwise)
-                      .surfaceMass_amu  substrate particle mass, read by "walker2014" only
-                                        (sesam fixes its own at 65 amu)
-                      .specularFraction specular fraction, read by "maxwell" only
-                      .Tw_K     wall temperature [K]
-                      .cdScale  estimated scale on the whole drag force
-                      .cd       the coefficient constantCd uses (2.2 for a convex LEO body;
-                                Montenbruck & Gill 2005)
-                      .densityScale "none" | "swarm" | "driver" | "combined": the model density times an
-                                OBSERVED daily factor from Swarm's POD-only densities ("swarm",
-                                env.densityScale) or a factor PREDICTED from F30 and Ap for any
-                                date ("driver", env.densityDriverScale), or Swarm's where it has a
-                                day and the predicted one elsewhere ("combined", env.densityScale
-                                with 'Fallback'), passed to Model as 'DensityScale' (HANDOVER O-19).
-                                "combined" in the standard preset since 2026-10-29 (owner): a
-                                standard Model evaluates only with 'DensityScale', never
-                                silently unscaled; set "none" for the unscaled model
-srp         struct    .tsi [W/m^2] .eclipse "cylindrical"|"conical"|"solaarsCF"
-                      .lunarEclipse (logical) .crScale (estimated scale on the whole
-                      radiation force; the optics are per panel, there is no lumped Cr)
-erp         struct    .backend "none"|"pointSource"|"knocke"|"ceres"|"ceresClimatology"
-                      .grid [nRings nSectors].
-                      Earth radiance is Lambertian in every backend (no angular
-                      distribution models: the field that pretended otherwise is gone)
-thermal     struct    .model "none"|"steadyState"|"transient" .internalPower_W
-torques     struct    .gravityGradient .magnetic (logical)
-geom        struct    .selfShadow "none"|"lut"|"raycast" .lutResolution (cube-map cells per face edge)
-                      .flowShadow "exact"|"table": the gas stream's shadow ratios computed per epoch,
-                      or read from geom.flowShadow's table (Method "table"; drag changes by <= 7e-13
-                      m/s^2 on GRACE-FO, measured 2026-10-17). "table" needs selfShadow "lut"; with
-                      selfShadow "none" or drag.gsi constantCd there is no stream shadow to tabulate
-sun         struct    .source "rs.analytic"|"rs.de440"
-series      struct    .useParallel (logical) .chunk (double, epochs)
-partials    struct    .method "analytic" | "finiteDiff"
-\end{lstlisting}
-A field a model does not read is NOT silently ignored when it contradicts the choice: Model refuses a non-empty drag.alpha beside a non-fixed accommodation (and fixed without one), a maxwell gas without drag.specularFraction, walker2014 without drag.surfaceMass\_amu (and a surface mass beside any other accommodation), geom.flowShadow "table" beside selfShadow "raycast", and internal power on a macro model with no shares.
 
+\noindent "-doc", printed when no output is asked
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}Options:\allowbreak{}inputPreset}] unknown preset
-\item[\texttt{NonGravForces:\allowbreak{}Options:\allowbreak{}inputField}] unknown dotted field name (or "preset"), or overrides not in pairs
-\item[\texttt{NonGravForces:\allowbreak{}Options:\allowbreak{}inputValue}] value outside its admissible set
+\item[\texttt{NonGravForces:\allowbreak{}options:\allowbreak{}unknownTarget}] :badCall (also: "Preset" beside a completed struct)
 \end{description}
+:unknownName  :unknownPreset  :badType  :badSize  :badRange  :notAllowed  :rule
+
+:wrongTarget  :cannotRead  :cannotWrite; warning NonGravForces:options:deprecatedName
+
 
 \subsection{\texttt{NonGravForces.const}}
 \label{api:NonGravForces.const}
@@ -1927,10 +1838,10 @@ sw & 1x1 & struct & - & io.spaceWeather result (celestrak family), the drivers o
 \endfoot
 \bottomrule
 \endlastfoot
-DensityModel & 1x1 & string & - & env.density backend the factor is FOR: "msis00" (default), "msis21" or "dtm2020". A Model refuses a scale formed for another density model than its drag.density. \\
+DensityModel & 1x1 & string & - & env.density backend the factor is FOR: "msis00" (default), "msis21" or "dtm2020". A Model refuses a scale formed for another density model than its Drag.Density. \\
 Stride & 1x1 & double & - & Every Stride-th valid 30 s record enters the sums (default 10, i.e. 5 min; the product's own resolution is \textasciitilde{}20 min). \\
 MinRecords & 1x1 & double & - & Fewer used records in a day make that day's factor NaN, which S.at refuses (default 100, about a third of a day at Stride 10). \\
-Fallback & 1x1 & struct & - & an env.densityDriverScale result for the same DensityModel (default none). Given, S is of kind "combined" (Options drag.densityScale "combined"): Swarm's factor on every day that has one, the fallback's predicted factor on every other day -- never mixed within a day. S.source(epoch) says which per epoch. \\
+Fallback & 1x1 & struct & - & an env.densityDriverScale result for the same DensityModel (default none). Given, S is of kind "combined" (Options Drag.DensityScale "combined"): Swarm's factor on every day that has one, the fallback's predicted factor on every other day -- never mixed within a day. S.source(epoch) says which per epoch. \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -2229,7 +2140,7 @@ tiles = NonGravForces.env.earthRadiance("ceresClimatology", epoch, [24 48], r, '
 \endlastfoot
 backend & 1x1 & string & - & "knocke" \textbar{} "pointSource" \textbar{} "ceres" \textbar{} "ceresClimatology" \\
 epoch & 1x1 & struct & - & referenceSystem epoch struct, K entries, any scale \\
-grid & 1x2 & double & - & [nRings nSectors], positive integers (Options erp.grid). pointSource does not read it and accepts anything; pass []. \\
+grid & 1x2 & double & - & [nRings nSectors], positive integers (Options Erp.Grid). pointSource does not read it and accepts anything; pass []. \\
 r & 3xK & double & m & Satellite position (Earth-centred, GCRS); the cap is centred on r/\textbar{}r\textbar{}. \\
 \end{longtable}
 
@@ -2384,7 +2295,7 @@ info & 1x1 & struct & - & .itrs\_T (3xK Earth-fixed), .northEastDown\_T (3xK, ge
 epoch & 1x1 & struct & - & referenceSystem epoch struct, K entries \\
 r & 3xK & double & m & Satellite position, GCRS \\
 q\_\allowbreak{}body2gcrs & 4xK & double & - & Unit quaternions BODY-\textgreater{}GCRS, scalar first \\
-opts & 1x1 & NonGravForces.\allowbreak{}Options & - & srp.*, erp.*, sun.source are read \\
+opts & 1x1 & struct - options & of the & target "model" (NonGravForces.optionSet): Srp.*, Erp.*, Sun.Source are read; completed and checked here when not stamped yet \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -2401,13 +2312,13 @@ opts & 1x1 & NonGravForces.\allowbreak{}Options & - & srp.*, erp.*, sun.source a
 \endfoot
 \bottomrule
 \endlastfoot
-Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result; required for sun.source "rs.de440". Default []. \\
+Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result; required for Sun.Source "rs.de440". Default []. \\
 Sun & 3xK & double & m & Caller-supplied Earth -\textgreater{} Sun vector (GCRS) that REPLACES the ephemeris (info.sunSource "caller"): for tests and external ephemerides. Default []. \\
-Moon & 3xK & double & m & Caller-supplied Earth -\textgreater{} Moon vector, used with 'Sun' when srp.lunarEclipse is true. Default []. \\
-SpinAxis & 3xK\textbar{}\allowbreak{}3x1 & double & - & The Earth's spin axis in the GCRS, passed on to eclipseFactor (read by srp.eclipse solaarsCF only): R(:, 3, k) of referenceSystem.rotationItrsToGcrs. Default [] = eclipseFactor's GCRS z (41 m in rE). \\
-Ceres & 1x1 & struct & - & io.importCERES result; erp.backend ceres only. Default []. \\
-Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results; erp.backend ceresClimatology only. Default []. \\
-RotationItrsToGcrs & 3x3xK & double & - & ITRS-\textgreater{}GCRS rotation; required by erp.backend ceres and ceresClimatology; for knocke it puts the zonal latitude on the Earth's pole (Model passes it; without it the latitude is measured from GCRS z, 0.109 deg off, see earthRadiance's ACCURACY); refused by pointSource and none. Default []. \\
+Moon & 3xK & double & m & Caller-supplied Earth -\textgreater{} Moon vector, used with 'Sun' when Srp.LunarEclipse is true. Default []. \\
+SpinAxis & 3xK\textbar{}\allowbreak{}3x1 & double & - & The Earth's spin axis in the GCRS, passed on to eclipseFactor (read by Srp.Eclipse solaarsCF only): R(:, 3, k) of referenceSystem.rotationItrsToGcrs. Default [] = eclipseFactor's GCRS z (41 m in rE). \\
+Ceres & 1x1 & struct & - & io.importCERES result; Erp.Backend ceres only. Default []. \\
+Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results; Erp.Backend ceresClimatology only. Default []. \\
+RotationItrsToGcrs & 3x3xK & double & - & ITRS-\textgreater{}GCRS rotation; required by Erp.Backend ceres and ceresClimatology; for knocke it puts the zonal latitude on the Earth's pole (Model passes it; without it the latitude is measured from GCRS z, 0.109 deg off, see earthRadiance's ACCURACY); refused by pointSource and none. Default []. \\
 \end{longtable}
 
 \noindent (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
@@ -2432,11 +2343,11 @@ info & 1x1 & struct & - & .sunSource (Options value or "caller"), .sunDistance\_
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputShape}] epoch not an epoch struct, r not 3xK, q not 4xK, or K differs from epoch; a caller 'Sun' not a finite 3xK, or given without 'Moon' (srp.lunarEclipse)
+\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputShape}] epoch not an epoch struct, r not 3xK, q not 4xK, or K differs from epoch; a caller 'Sun' not a finite 3xK, or given without 'Moon' (Srp.LunarEclipse)
 \item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}numericNaN}] NaN/Inf in r or q
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}depKernel}] sun.source rs.de440 without 'Ephemeris'
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputCeres}] 'Ceres' or 'Climatology' given with erp.backend none
-\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputRotation}] 'RotationItrsToGcrs' given with erp.backend none
+\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}depKernel}] Sun.Source rs.de440 without 'Ephemeris'
+\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputCeres}] 'Ceres' or 'Climatology' given with Erp.Backend none
+\item[\texttt{NonGravForces:\allowbreak{}radiationSources:\allowbreak{}inputRotation}] 'RotationItrsToGcrs' given with Erp.Backend none
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputCeres}] ceres inputs missing, or given to another backend
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputRotation}] the rotation missing for ceres or ceresClimatology, malformed, or given with pointSource
 \item[\texttt{NonGravForces:\allowbreak{}earthRadiance:\allowbreak{}inputClimatology}] ceresClimatology inputs missing, or given to another backend
@@ -3899,7 +3810,7 @@ info & 1x1 & struct & - & .what, .wrt, .K, .N, .provenance, and .unit, the unit 
 macro & 1x1 & MacroModel & - & Panel model: areas, unit normals, centroids, optics \\
 gas & 1x1 & struct & - & .rho 1x1 kg/m\textasciicircum{}3 total mass density (used by constantCd) .species 8x1 1/m\textasciicircum{}3 number densities in const.speciesName order, \textgreater{}= 0, or [] for constantCd .T\_K 1x1 K gas kinetic temperature (density's T(2)). READ ONLY by sentman and maxwell. constantCd still requires it to be 1x1, but does not read its value or screen it, so the NaN that env.density("exponential") returns by design is legal .vrel\_body 3x1 m/s satellite velocity relative to the gas, body frame, 1e-3 \textless{}= \textbar{}v\textbar{} \textless{}= 299792458 (kernel.dragPanelForce) .shadow Nx1 self-shadow fraction of each plate for the gas stream in [0,1], or [] for all 1. All five gas fields are REQUIRED (pass [] where one does not apply) \\
 src & 1x1 & struct & - & .dir 3xM unit vectors satellite -\textgreater{} source, body frame .P Mx1 Pa radiation pressure (the eclipse factor is already inside the Sun's) .band 1xM string "vis" \textbar{} "ir" .shadow NxM per plate and source in [0,1], or [] for all 1; OPTIONAL, unlike gas.shadow (absent means all 1) M = 0 is legal and gives no radiation force \\
-Tpanel\_\allowbreak{}K & Nx1 & double & K & Plate temperatures (geom.thermalState), \textgreater{}= 0, or [] for no thermal recoil (Options.thermal.model == "none") \\
+Tpanel\_\allowbreak{}K & Nx1 & double & K & Plate temperatures (geom.thermalState), \textgreater{}= 0, or [] for no thermal recoil (Options.Thermal.Model == "none") \\
 \end{longtable}
 
 \subsubsection*{NAME-VALUE ARGUMENTS}
@@ -3921,8 +3832,8 @@ Alpha & 1x1 & double & - & Accommodation coefficient in [0,1]; required by sentm
 Tw\_\allowbreak{}K & 1x1 & double & K & Wall temperature \textgreater{} 0; required by sentman/maxwell \\
 Cd & 1x1 & double & - & Drag coefficient \textgreater{} 0; required by constantCd \\
 SpecularFraction & 1x1 & double & - & In [0,1]; required by maxwell \\
-CdScale & 1x1 & double & - & Factor on the gas force (Options.drag.cdScale), default 1 \\
-CrScale & 1x1 & double & - & Factor on the radiation force (Options.srp.crScale), default 1 \\
+CdScale & 1x1 & double & - & Factor on the gas force (Options.Drag.CdScale), default 1 \\
+CrScale & 1x1 & double & - & Factor on the radiation force (Options.Srp.CrScale), default 1 \\
 CentreOfMass\_\allowbreak{}m & 3x1 & double & m & Torque reference point, body frame, default macro.centreOfMass \\
 \end{longtable}
 
@@ -3992,12 +3903,12 @@ Every method takes 'Frame', "body" (default) or "gcrs". These are the rest.
 \bottomrule
 \endlastfoot
 torque, evaluate & B\_\allowbreak{}body & 3xK & double & T & Magnetic field at the satellite, BODY frame. Required by the magnetic torque and by nothing else; default [] and the term is omitted. Get it from env.magneticField, rotated to the body. \\
-torque, evaluate & Dipole\_\allowbreak{}Am2 & 3x1 & double & A m\textasciicircum{}2 & Residual magnetic dipole of the spacecraft, body frame; default []. The torque is m x B, so BOTH of these are needed or neither is: one alone leaves the term out silently. torques.magnetic must also be true. \\
-accel, torque, evaluate & T0\_\allowbreak{}K & Nx1 & double & K & Initial panel temperatures for a TRANSIENT thermal model (the standard preset), one per panel; default [] and the steady state at the call's FIRST epoch is the start, so pass the last column of info.temperature\_K to carry the walls from one call into the next (series does this between its chunks). Ignored by thermal.model "none" and "steadyState". torque takes it since 1.1.0 (before, its walls always started from the steady state). \\
+torque, evaluate & Dipole\_\allowbreak{}Am2 & 3x1 & double & A m\textasciicircum{}2 & Residual magnetic dipole of the spacecraft, body frame; default []. The torque is m x B, so BOTH of these are needed or neither is: one alone leaves the term out silently. Torques.Magnetic must also be true. \\
+accel, torque, evaluate & T0\_\allowbreak{}K & Nx1 & double & K & Initial panel temperatures for a TRANSIENT thermal model (the standard preset), one per panel; default [] and the steady state at the call's FIRST epoch is the start, so pass the last column of info.temperature\_K to carry the walls from one call into the next (series does this between its chunks). Ignored by Thermal.Model "none" and "steadyState". torque takes it since 1.1.0 (before, its walls always started from the steady state). \\
 accel & DensityFactor & 1xK & double & - & A positive factor per epoch on the density and every species density, applied after the Model's own 'DensityScale'; default [] (none). For app.densityInversion's iteration under a computed accommodation, where the gas force is not linear in the density. \\
 series & Quantities & 1xQ & string & - & "accel" (default), "torque", or both. Selects which columns the timetable carries; a torque column costs the torque reduction, which accel alone does not pay for. \\
-partials & Method & 1x1 & string & - & "" (default: the Options' partials.method), "analytic" or "finiteDiff". analytic uses kernel.partials' closed forms; finiteDiff is a central difference in the parameter, for cross-checking the analytic form. A complex step is NOT offered and is refused by name: MATLAB's erf, erfc and every norm in the chain discard the imaginary part (measured 2026-09-08). \\
-partials & WithRespectTo & 1xP & string & - & Any of "r", "v" (default ["r" "v"]), "cdScale", "crScale", "alpha". alpha is refused unless drag.accommodation is "fixed" (every other model computes its own), and under finiteDiff when it sits on the edge of [0, 1]. Under thermal.model "transient" the r and v columns hold the call's own wall temperatures fixed: the walls carry the arc's HISTORY, not a function of the state at that epoch, so d a\_k / d x\_k has no thermal part and does not depend on where the call started (as the native gradient of app.DynamicsSource, whose temperatures are a table in time). \\
+partials & Method & 1x1 & string & - & "" (default: the Options' Partials.Method), "analytic" or "finiteDiff". analytic uses kernel.partials' closed forms; finiteDiff is a central difference in the parameter, for cross-checking the analytic form. A complex step is NOT offered and is refused by name: MATLAB's erf, erfc and every norm in the chain discard the imaginary part (measured 2026-09-08). \\
+partials & WithRespectTo & 1xP & string & - & Any of "r", "v" (default ["r" "v"]), "cdScale", "crScale", "alpha". alpha is refused unless Drag.Accommodation is "fixed" (every other model computes its own), and under finiteDiff when it sits on the edge of [0, 1]. Under Thermal.Model "transient" the r and v columns hold the call's own wall temperatures fixed: the walls carry the arc's HISTORY, not a function of the state at that epoch, so d a\_k / d x\_k has no thermal part and does not depend on where the call started (as the native gradient of app.DynamicsSource, whose temperatures are a table in time). \\
 \end{longtable}
 The Model owns the packed macro model, the attitude provider, the mass, the Earth-orientation, space-weather, ephemeris and CERES sources, the resolved Options and the self-shadow table. It computes forces and torques and nothing else: time, frames and attitude kinematics are referenceSystem, reading is gracefoReading, integration is gjToolbox (through app.DynamicsSource).
 
@@ -4008,7 +3919,7 @@ WHAT IT COMPOSES, in order, per epoch:
   1. the relative velocity            env.wind (co-rotation from referenceSystem)
   2. the geodetic height              referenceSystem.cartesianToGeodetic on the ITRS position
   3. density and composition          env.density with the space-weather drivers, times the observed
-                                      daily scale when drag.densityScale is "swarm" (env.densityScale,
+                                      daily scale when Drag.DensityScale is "swarm" (env.densityScale,
                                       observed), "driver" (env.densityDriverScale, predicted) or
                                       "combined" (env.densityScale with 'Fallback', the standard preset)
   4. the radiation source list        env.radiationSources (Sun, Earth tiles, eclipse)
@@ -4041,7 +3952,7 @@ FRAME. Results are BODY frame by default (principle P4: the body frame is what a
 \bottomrule
 \endlastfoot
 macro & 1x1 & NonGravForces.\allowbreak{}geom.\allowbreak{}MacroModel & - & Packed panel geometry \\
-options & 1x1 & NonGravForces.\allowbreak{}Options & - & Resolved options (default "standard", which evaluates only with 'DensityScale') \\
+options & 1x1 & NonGravForces.\allowbreak{}optionSet("model") &  & - Resolved options (default "standard", which evaluates only with 'DensityScale') \\
 \end{longtable}
 
 \subsubsection*{CONSTRUCTOR NAME-VALUE ARGUMENTS}
@@ -4061,12 +3972,12 @@ options & 1x1 & NonGravForces.\allowbreak{}Options & - & Resolved options (defau
 Attitude & 1x1 & AttitudeProvider & - & BODY-\textgreater{}GCRS quaternions, used when a method is called without q. Default []. \\
 Mass & 1x1 & double\textbar{}\allowbreak{}struct & kg & A constant mass, or an io.massModel result. Default: the macro model's mass\_kg (geom.graceFO carries the handbook value); a macro model without one is REFUSED, never given GRACE-C's (LP-C F10). \\
 Eop & 1x1 & struct & - & referenceSystem.readEop result or a file path. REQUIRED to evaluate: the geodetic height needs the ITRS rotation and the co-rotation its rate. \\
-SpaceWeather & 1x1 & struct & - & io.spaceWeather result. Required by msis00, msis21 and dtm2020, and by drag.wind "hwm14". \\
-Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result, required when sun.source is "rs.de440". \\
-Exponential & 1x1 & struct & - & .rho0\_kg\_m3 .h0\_m .H\_m, required when drag.density is "exponential". \\
-Ceres & 1x1 & struct & - & io.importCERES result, required when erp.backend is "ceres". \\
-Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results, required when erp.backend is "ceresClimatology". \\
-DensityScale & 1x1 & struct & - & env.densityScale result (drag.densityScale "swarm"; with 'Fallback' "combined") or env.densityDriverScale result ("driver"), required by those (so by the standard preset) and refused otherwise; its kind must match the option and it must have been formed for this Model's drag.density. Density and every species density are multiplied by S.at(epoch, geodetic height), so the gas force scales exactly (it is linear in them). \\
+SpaceWeather & 1x1 & struct & - & io.spaceWeather result. Required by msis00, msis21 and dtm2020, and by Drag.Wind "hwm14". \\
+Ephemeris & 1x1 & struct & - & referenceSystem.readEphemeris result, required when Sun.Source is "rs.de440". \\
+Exponential & 1x1 & struct & - & .rho0\_kg\_m3 .h0\_m .H\_m, required when Drag.Density is "exponential". \\
+Ceres & 1x1 & struct & - & io.importCERES result, required when Erp.Backend is "ceres". \\
+Climatology & 1x1 & struct & - & .albedo and .longwave io.importGroopsGrid results, required when Erp.Backend is "ceresClimatology". \\
+DensityScale & 1x1 & struct & - & env.densityScale result (Drag.DensityScale "swarm"; with 'Fallback' "combined") or env.densityDriverScale result ("driver"), required by those (so by the standard preset) and refused otherwise; its kind must match the option and it must have been formed for this Model's Drag.Density. Density and every species density are multiplied by S.at(epoch, geodetic height), so the gas force scales exactly (it is linear in them). \\
 \end{longtable}
 
 \subsubsection*{PROPERTIES (read-only; set at construction)}
@@ -4094,7 +4005,7 @@ provenance (the record of the construction, NonGravForces.provenance).
 \endlastfoot
 a & 3xK & double & m/\allowbreak{}s\textasciicircum{}2 & acceleration, in 'Frame' (body by default) \\
 tau & 3xK & double & N m & torque about the centre of mass, in 'Frame' \\
-info & 1x1 & struct & - & .frame (string), .K (number of epochs), .drag .radiation .thermal 3xK, in 'Frame': the ACCELERATION per effect [m/s\textasciicircum{}2] (accel, evaluate; torque's per-effect torques under these names were removed in 2.0.0: read info.torque), .torque (torque, evaluate) .drag .radiation .thermal 3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m] the gravity-gradient and magnetic torques, .rho 1xK [kg/m\textasciicircum{}3] total mass density (scaled), .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit), .mass\_kg 1xK [kg], .vrel\_body 3xK [m/s] the gas-relative velocity in the BODY frame, .nSources [-] the number M of radiation sources (Sun and Earth tiles; the old name .sources was removed in 2.0.0), .temperature\_K NxK [K] panel temperatures, .flowShadow (geom.flowShadow's struct, [] without self-shadowing), .accommodation (kernel.accommodation's struct, [] for constantCd), .lla 3xK [rad; rad; m] geodetic latitude, longitude, height above WGS-84, .densityFactor 1xK [-] the daily density scale applied (ones with drag.densityScale "none"; its old name .densityScale was removed in 2.0.0), .backends (the models evaluated), .provenance \\
+info & 1x1 & struct & - & .frame (string), .K (number of epochs), .drag .radiation .thermal 3xK, in 'Frame': the ACCELERATION per effect [m/s\textasciicircum{}2] (accel, evaluate; torque's per-effect torques under these names were removed in 2.0.0: read info.torque), .torque (torque, evaluate) .drag .radiation .thermal 3xK [N m], .bodyTorque (torque, evaluate) 3xK [N m] the gravity-gradient and magnetic torques, .rho 1xK [kg/m\textasciicircum{}3] total mass density (scaled), .nu 1xK [-] Sun shadow factor 0 (umbra)..1 (sunlit), .mass\_kg 1xK [kg], .vrel\_body 3xK [m/s] the gas-relative velocity in the BODY frame, .nSources [-] the number M of radiation sources (Sun and Earth tiles; the old name .sources was removed in 2.0.0), .temperature\_K NxK [K] panel temperatures, .flowShadow (geom.flowShadow's struct, [] without self-shadowing), .accommodation (kernel.accommodation's struct, [] for constantCd), .lla 3xK [rad; rad; m] geodetic latitude, longitude, height above WGS-84, .densityFactor 1xK [-] the daily density scale applied (ones with Drag.DensityScale "none"; its old name .densityScale was removed in 2.0.0), .backends (the models evaluated), .provenance \\
 OUTPUT & (series & /\allowbreak{} & budget /\allowbreak{} partials) &  \\
 T & timetable &  & one row & per epoch: ax ay az [m/s\textasciicircum{}2] and/or tx ty tz [N m] \\
 B & table &  & rows drag, & radiation, thermal, total; rms\_x..rms\_z, max\_x..max\_z, rms\_norm [m/s\textasciicircum{}2] \\
@@ -4106,16 +4017,16 @@ info & 1x1 & struct & .\allowbreak{}method & .frame .stateStep .scalarParameters
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputMacro}] macro is not a MacroModel
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputOptions}] options is not an Options object, or its choices contradict each other (alpha beside a non-fixed accommodation, maxwell without a specular fraction, walker2014 without a surface mass, internal power without shares, geom.flowShadow table beside selfShadow raycast, a 'DensityScale' with drag.densityScale "none", of the other kind, or formed for another drag.density)
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputOptions}] options is not an Options object, or its choices contradict each other (alpha beside a non-fixed accommodation, maxwell without a specular fraction, walker2014 without a surface mass, internal power without shares, geom.flowShadow table beside selfShadow raycast, a 'DensityScale' with Drag.DensityScale "none", of the other kind, or formed for another Drag.Density)
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputMass}] no 'Mass' and no mass on the macro model, or 'Mass' not a positive mass / massModel
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputState}] epoch, r, v or q disagree in size, or are not finite, or the attitude provider returned the wrong number of quaternions, or 'DensityFactor' is not 1xK, finite and positive
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}inputAttitude}] no q was given and the Model has no attitude provider
 \item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependEop}] evaluated without 'Eop'
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependWeather}] evaluated without 'SpaceWeather' for the density backend or for drag.wind hwm14
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependExponential}] evaluated with drag.density "exponential" and no 'Exponential' (changed 1.1.0: dependWeather until then)
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependDensityScale}] evaluated with drag.densityScale "swarm", "driver" or "combined" and no 'DensityScale'
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependCeres}] evaluated with erp.backend ceres and no 'Ceres', or ceresClimatology and no 'Climatology'
-\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}unsupported}] a method option this Model cannot honour (partials of alpha for a computed accommodation or, by finiteDiff, at the edge of [0, 1]; an unknown 'WithRespectTo' entry or 'Method'; transient thermal under series.useParallel; unknown 'Quantities')
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependWeather}] evaluated without 'SpaceWeather' for the density backend or for Drag.Wind hwm14
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependExponential}] evaluated with Drag.Density "exponential" and no 'Exponential' (changed 1.1.0: dependWeather until then)
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependDensityScale}] evaluated with Drag.DensityScale "swarm", "driver" or "combined" and no 'DensityScale'
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}dependCeres}] evaluated with Erp.Backend ceres and no 'Ceres', or ceresClimatology and no 'Climatology'
+\item[\texttt{NonGravForces:\allowbreak{}Model:\allowbreak{}unsupported}] a method option this Model cannot honour (partials of alpha for a computed accommodation or, by finiteDiff, at the edge of [0, 1]; an unknown 'WithRespectTo' entry or 'Method'; transient thermal under Series.UseParallel; unknown 'Quantities')
 \item[\texttt{NonGravForces:\allowbreak{}\textless{}unit\textgreater{}:\allowbreak{}*}] propagated unwrapped from the unit that refused
 \end{description}
 
@@ -4569,7 +4480,7 @@ A campaign has no .diagnostics: run's per-day diagnostics are in .results{k}.
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai)
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Gravity', gravitySource)
 src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Parameters', ["cdScale" "crScale"])
-src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % thermal.model transient
+src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % Thermal.Model transient
 sol = gjToolbox.propagate(gjToolbox.Dynamics(src, 'Binding', "native"), [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5))
 \end{lstlisting}
 
@@ -4612,8 +4523,8 @@ Native & 1x1 & logical & - & Publish the compiled entry (default true) \\
 Gravity & 1x1 & object & - & Another gjToolbox.DynamicsSource added before this one; default [] \\
 Margin\_\allowbreak{}s & 1x1 & double & s & Table margin beyond the stencil span, finite, \textgreater{}= 0 (default 3600) \\
 TableStep\_\allowbreak{}s & 1x1 & double & s & Table spacing, finite, \textgreater{} 0 (default 60) \\
-ThermalStep\_\allowbreak{}s & 1x1 & double & s & thermal.model transient: the largest spacing of the wall-temperature table, which has its OWN grid (default 5): TableStep\_s / ceil( TableStep\_s / ThermalStep\_s), so its nodes include the time tables' nodes. Ignored by the other thermal models \\
-ThermalOrbit & 1x1 & struct & - & thermal.model transient only, and required by it: the reference orbit (.epoch, a referenceSystem epoch struct with K increasing entries; .r and .v, 3xK in GCRS, m and m/s; e.g. the three outputs of io.readGNV1B packed into a struct) along which prepare() integrates the wall temperatures; it must cover the tables' span and should start well before it (the walls start from the steady state at its first epoch). Default struct() \\
+ThermalStep\_\allowbreak{}s & 1x1 & double & s & Thermal.Model transient: the largest spacing of the wall-temperature table, which has its OWN grid (default 5): TableStep\_s / ceil( TableStep\_s / ThermalStep\_s), so its nodes include the time tables' nodes. Ignored by the other thermal models \\
+ThermalOrbit & 1x1 & struct & - & Thermal.Model transient only, and required by it: the reference orbit (.epoch, a referenceSystem epoch struct with K increasing entries; .r and .v, 3xK in GCRS, m and m/s; e.g. the three outputs of io.readGNV1B packed into a struct) along which prepare() integrates the wall temperatures; it must cover the tables' span and should start well before it (the walls start from the steady state at its first epoch). Default struct() \\
 \end{longtable}
 
 \subsubsection*{PROPERTIES (beyond the interface's)}
@@ -4649,17 +4560,17 @@ release()          Free the native context (called under onCleanup by gjToolbox.
 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
-\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputModel}] model is not a scalar NonGravForces.Model; thermal.model transient without 'ThermalOrbit'; the Model lacks what its options need (Eop, the attitude provider, SpaceWeather, Ceres, DensityScale, Exponential)
-\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputNative}] the native path cannot serve the Model (geom.selfShadow raycast; a non-slerp attitude provider), thermal.model transient with 'Native' false, or diagnostics() without 'Native'
+\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputModel}] model is not a scalar NonGravForces.Model; Thermal.Model transient without 'ThermalOrbit'; the Model lacks what its options need (Eop, the attitude provider, SpaceWeather, Ceres, DensityScale, Exponential)
+\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputNative}] the native path cannot serve the Model (geom.selfShadow raycast; a non-slerp attitude provider), Thermal.Model transient with 'Native' false, or diagnostics() without 'Native'
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputRange}] 'Parameters' outside cdScale/crScale; 'Margin\_s' \textless{} 0 or not finite; 'TableStep\_s' or 'ThermalStep\_s' \textless{}= 0 or not finite
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputShape}] accel() given a non-scalar or non-finite t, or R and V that are not 3xm of the same size
-\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}unsupportedOption}] erp.backend ceresClimatology or drag.density dtm2020, which have no native evaluator; use Model.accel or series instead
+\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}unsupportedOption}] Erp.Backend ceresClimatology or Drag.Density dtm2020, which have no native evaluator; use Model.accel or series instead
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputEpoch}] no 'Epoch' (or a zoned one), or a context Epoch that disagrees
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}inputGravity}] 'Gravity' is not a gjToolbox.DynamicsSource, or (Native) publishes no NativeEntry
-\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}depMissing}] the rhs MEX is not built (Native), or sun.source rs.de440 without the Model's 'Ephemeris'. Without gjToolbox the class does not load at all (MATLAB's own error)
+\item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}depMissing}] the rhs MEX is not built (Native), or Sun.Source rs.de440 without the Model's 'Ephemeris'. Without gjToolbox the class does not load at all (MATLAB's own error)
 \item[\texttt{NonGravForces:\allowbreak{}DynamicsSource:\allowbreak{}dataRange}] the attitude nodes or 'ThermalOrbit' do not cover the tables' span (the stencil span plus 'Margin\_s' plus one 'TableStep\_s' on each side, on the table grid); a space-weather file that does not cover it raises io.spaceWeather's own error
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputSetup}] prepare() with 64 native contexts alive -\textgreater{} release() sources you no longer use
-\item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}depModelLeftOut}] prepare() of a Model with drag.density msis21 or drag.wind hwm14 on an evaluator built without that model's source (3.1.0; NonGravForces.buildMex's report .withoutModels)
+\item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}depModelLeftOut}] prepare() of a Model with Drag.Density msis21 or Drag.Wind hwm14 on an evaluator built without that model's source (3.1.0; NonGravForces.buildMex's report .withoutModels)
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}dataRange}] native evaluation outside its domain: t outside the tables, a UTC day without a density scale, a height too far outside Swarm's bracket, hwm14 below the ellipsoid
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}numericModel}] native evaluation failed otherwise (e.g. the gravity entry)
 \item[\texttt{NonGravForces:\allowbreak{}rhsGateway:\allowbreak{}inputShape}] accel() given more columns than the run's 'MaxColumns' (the native block buffers are sized by it)
@@ -4715,7 +4626,7 @@ q & 4xK & double & - & BODY-\textgreater{}GCRS unit quaternions, scalar first, o
 \bottomrule
 \endlastfoot
 Frame & 1x1 & string & - & "body" (default) or "gcrs" \\
-Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the first model's Options.series.chunk; rounded to an integer. The result does not depend on it beyond the rounding named under ACCURACY, transient walls included \\
+Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the first model's Options.Series.Chunk; rounded to an integer. The result does not depend on it beyond the rounding named under ACCURACY, transient walls included \\
 Labels & 1xM & string & - & One label per model, default the model's preset name with an index appended when two share it \\
 \end{longtable}
 
@@ -4791,7 +4702,7 @@ aMeasured & 3xK & double & m/\allowbreak{}s\textasciicircum{}2 & Calibrated non-
 \bottomrule
 \endlastfoot
 Frame & 1x1 & string & - & "body" (default) or "gcrs"; aMeasured is read in it \\
-Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the model's Options.series.chunk; rounded to an integer. Changes the result by rounding only, transient walls included (see ACCURACY) \\
+Chunk & 1x1 & double & - & Epochs per evaluation, \textgreater{}= 1; default the model's Options.Series.Chunk; rounded to an integer. Changes the result by rounding only, transient walls included (see ACCURACY) \\
 MinDrag & 1x1 & double & m/\allowbreak{}s\textasciicircum{}2 & At or below this modelled drag magnitude the epoch is marked unusable instead of dividing by it; default 1e-12 \\
 MaxEvaluations & 1x1 & double & - & Model evaluations per chunk the iteration of a computed accommodation may take, \textgreater{}= 1; default 50 (about six are needed) \\
 \end{longtable}

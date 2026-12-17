@@ -100,18 +100,19 @@ function varargout = optionSet(target, varargin)
 %   ----      ----  ----             -----  -----------
 %   target    1x1   string | struct  -      "model"; omitted or "": the targets are returned; a
 %                                           schema struct is taken as it is (tests)
-%   partial   1x1   struct           -      optional, first after target: options given so far
-%                                           (complete or not, stamped or not)
-%   Name      1x1   string           -      an option ("Preset", "Drag.Density") or a flag:
-%                                           "-preset" name, "-check" "static", "-save" / "-load"
-%                                           file (JSON), "-doc" (no value)
-%   Value     -     -                -      its value
+%   varargin  1xN   cell             -      optional, in this order: first a 1x1 struct, the options
+%                                           given so far (complete or not, stamped or not); then
+%                                           Name, Value pairs, Name a 1x1 string: an option
+%                                           ("Preset", "Drag.Density") or a flag: "-preset" name,
+%                                           "-check" "static", "-save" / "-load" file (JSON),
+%                                           "-doc" (no value)
 %
 % OUTPUT ARGUMENTS
-%   opt      1x1  struct  -  the complete options: .Preset and one struct per family (.Drag .Srp
-%                            .Erp .Thermal .Torques .Geom .Sun .Series .Partials), and .meta
-%   targets  1xn  string  -  the targets
-%   T        nx6  table   -  Name, Class, Size, Default, Kind, Description
+%   varargout  1x1  cell  -  one output: opt (1x1 struct, the complete options: .Preset, one struct
+%                            per family .Drag .Srp .Erp .Thermal .Torques .Geom .Sun .Series
+%                            .Partials, and .meta); or targets (1xn string) when target is omitted;
+%                            or T (nx6 table: Name, Class, Size, Default, Kind, Description) with
+%                            "-doc", printed when no output is asked
 %
 % ACCURACY
 %   No numerical content: the accuracy of a choice is stated by the unit that evaluates it.
@@ -132,7 +133,7 @@ function varargout = optionSet(target, varargin)
 % See also NonGravForces.Model.
 %
 % KEYWORDS options presets fidelity validation early fail
-% Created 2026-12-17 21:30 UTC by Claude Fable 5.2 (Anthropic).
+% Created 2026-12-17 by Claude Fable 5.2 (Anthropic), 21:30 UTC.
 
 if nargin < 1
     target = "";

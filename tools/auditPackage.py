@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "+NonGravForces")
 TAXONOMY = ("input", "dep", "data", "numeric", "unsupported", "notImplemented")
-PRINT_ALLOWED = {"dependencyReport.m", "downloadData.m"}   # downloadData: the size before a transfer, 2026-12-01
+PRINT_ALLOWED = {"dependencyReport.m", "downloadData.m", "optionSet.m"}   # optionSet: the "-doc" table when no output is asked, 2026-12-17;   # downloadData: the size before a transfer, 2026-12-01
 findings = []
 warnings = []
 
