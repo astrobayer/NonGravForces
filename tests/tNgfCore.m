@@ -57,7 +57,47 @@ classdef tNgfCore < NgfTestCase
             % (2026-10-31: the double product had rounded its low bits away)
             tc.verifyEqual(p.optionHash, "4f77d9b7");
         end
-        function optionsContract(tc)
+        function optionSetPresetsContract(tc)
+            % THE THREE PRESETS, VALUE BY VALUE, as NonGravForces.Options 3.1.0 built them (transcribed from its
+            % applyPreset, the class 4.0.0 removed): the schema's static defaults are "standard", and "fast" and
+            % "precise" state what differs. A preset that moves, moves here first.
+            S0 = NonGravForces.const().S0;
+            want = @(dens, dscale, gsi, ecl, erpB, grid, th, ss, lutN, fs, sunS) struct( ...
+                'Drag', struct('Density', dens, 'Wind', "corotation", 'Gsi', gsi, 'Accommodation', "fixed", 'Alpha', 0.85, ...
+                               'SurfaceMass_amu', [], 'SpecularFraction', [], 'Tw_K', 300, 'CdScale', 1, 'Cd', 2.2, 'DensityScale', dscale), ...
+                'Srp', struct('Tsi', S0, 'Eclipse', ecl, 'LunarEclipse', false, 'CrScale', 1), ...
+                'Erp', struct('Backend', erpB, 'Grid', grid), ...
+                'Thermal', struct('Model', th, 'InternalPower_W', 0), ...
+                'Torques', struct('GravityGradient', false, 'Magnetic', false), ...
+                'Geom', struct('SelfShadow', ss, 'LutResolution', lutN, 'FlowShadow', fs), ...
+                'Sun', struct('Source', sunS), ...
+                'Series', struct('UseParallel', false, 'Chunk', 8640), ...
+                'Partials', struct('Method', "analytic"));
+            table.fast     = want("exponential", "none",     "constantCd", "conical",   "none",   [0 0],   "none",      "none", 16, "exact", "rs.analytic");
+            table.standard = want("msis00",      "combined", "sentman",    "conical",   "knocke", [12 24], "transient", "lut",  16, "table", "rs.analytic");
+            table.precise  = want("msis21",      "none",     "sentman",    "solaarsCF", "ceres",  [24 48], "transient", "lut",  32, "exact", "rs.de440");
+            for p = ["fast" "standard" "precise"]
+                o = NonGravForces.optionSet("model", "Preset", p);
+                tc.verifyEqual(o.Preset, p);
+                tc.verifyEqual(rmfield(NgfTestCase.bare(o), 'Preset'), table.(p), "preset " + p);
+                % the same set by the engine's flag, and from a struct that only names the preset
+                tc.verifyEqual(NonGravForces.optionSet("model", "-preset", p), o);
+                tc.verifyEqual(NgfTestCase.bare(NonGravForces.optionSet("model", struct('Preset', p))), NgfTestCase.bare(o));
+            end
+            tc.verifyEqual(NonGravForces.optionSet(), "model");
+            % stamped: target, the options taken from defaults, a SHA-256 of the content
+            o = NonGravForces.optionSet("model", "Drag.Cd", 2.4);
+            tc.verifyEqual(o.meta.target, "model");
+            tc.verifyMatches(o.meta.hash, "^[0-9a-f]{64}$");
+            tc.verifyFalse(any(o.meta.assumed == "Drag.Cd")); tc.verifyTrue(any(o.meta.assumed == "Drag.Density"));
+            % the table "-doc" prints names every option of the help's list, and the help names every option
+            T = NonGravForces.optionSet("model", "-doc");
+            helpText = string(help('NonGravForces.optionSet'));
+            for name = T.Name(contains(T.Name, "."))'
+                tc.verifyTrue(contains(helpText, name) || contains(helpText, extractBefore(name, ".") + ".*"), name + " is not in the help of optionSet");
+            end
+        end
+        function optionSetContract(tc)
             o = NonGravForces.optionSet("model");
             tc.verifyEqual(o.Preset, "standard");
             tc.verifyEqual(o.Drag.Density, "msis00");
@@ -191,7 +231,46 @@ classdef tNgfCore < NgfTestCase
             tc.verifyEqual(NonGravForces.toolboxVersion(), v, 'no hidden state between calls');
             tc.verifyError(@() NonGravForces.toolboxVersion('bogus'), 'MATLAB:validators:mustBeMember');
         end
-        function optionsRobustness(tc)
+        function optionSetRulesRobustness(tc)
+            % What an option set contradicts in itself is refused when it is completed (4.0.0; Model refused it
+            % until 3.1.0), each refusal paired with the set that must pass.
+            f = @(varargin) NonGravForces.optionSet("model", varargin{:});
+            tc.verifyErrorId(@() f("Drag.Alpha", []), 'NonGravForces:options:rule');
+            tc.verifyErrorId(@() f("Drag.Accommodation", "pilinski2010"), 'NonGravForces:options:rule');
+            tc.verifyEqual(f("Drag.Accommodation", "pilinski2010", "Drag.Alpha", []).Drag.Accommodation, "pilinski2010");
+            tc.verifyErrorId(@() f("Drag.Accommodation", "walker2014", "Drag.Alpha", []), 'NonGravForces:options:rule');
+            tc.verifyErrorId(@() f("Drag.SurfaceMass_amu", 65), 'NonGravForces:options:rule');
+            tc.verifyEqual(f("Drag.Accommodation", "walker2014", "Drag.Alpha", [], "Drag.SurfaceMass_amu", 65).Drag.SurfaceMass_amu, 65);
+            tc.verifyErrorId(@() f("Drag.Gsi", "maxwell"), 'NonGravForces:options:rule');
+            tc.verifyEqual(f("Drag.Gsi", "maxwell", "Drag.SpecularFraction", 0.1).Drag.SpecularFraction, 0.1);
+            tc.verifyErrorId(@() f("Geom.SelfShadow", "raycast"), 'NonGravForces:options:rule');
+            tc.verifyEqual(f("Geom.SelfShadow", "raycast", "Geom.FlowShadow", "exact").Geom.SelfShadow, "raycast");
+            % constantCd reads no accommodation at all, so the fast preset may leave Alpha empty
+            tc.verifyEmpty(f("Preset", "fast", "Drag.Alpha", []).Drag.Alpha);
+            % every problem in ONE error, the first one's identifier, each a cause
+            try
+                f("Drag.Density", "jb2008", "Srp.Tsi", 5, "Erp.Anisotropy", "adm");
+                tc.verifyFail('three wrong options were accepted');
+            catch err
+                tc.verifyEqual(numel(err.cause), 3);
+            end
+            % "Preset" starts an option set: beside a completed one it is refused, not silently a label
+            o = f("Preset", "fast");
+            tc.verifyErrorId(@() f(o, "Preset", "precise"), 'NonGravForces:options:badCall');
+            % a struct edited by hand is completed and checked again by whoever receives it
+            o.Drag.Density = "jb2008";
+            tc.verifyErrorId(@() f(o), 'NonGravForces:options:notAllowed');
+            % the names of 3.x are accepted for one major version, with a warning
+            tc.verifyWarning(@() f("drag.density", "msis21"), 'NonGravForces:options:deprecatedName');
+            w = warning('off', 'NonGravForces:options:deprecatedName'); restore = onCleanup(@() warning(w));
+            tc.verifyEqual(f("Preset", "fast", "drag.density", "msis21").Drag.Density, "msis21");
+            % save and load: the same content, the same hash
+            file = string(tempname) + ".json"; drop = onCleanup(@() delete(file));
+            a = f("Preset", "precise", "Drag.Cd", 2.4, "-save", file);
+            b = f("-load", file);
+            tc.verifyEqual(NgfTestCase.bare(b), NgfTestCase.bare(a)); tc.verifyEqual(b.meta.hash, a.meta.hash);
+        end
+        function optionSetRobustness(tc)
             % Empty override list and repeated overrides are well defined.
             o = NonGravForces.optionSet("model", "Preset", "standard");
             o = NonGravForces.optionSet("model", o, "Drag.Gsi", "maxwell"); o = NonGravForces.optionSet("model", o, "Drag.Gsi", "sentman");
@@ -214,7 +293,7 @@ classdef tNgfCore < NgfTestCase
         end
     end
     methods (Test, TestTags = {'metamorphic'})
-        function optionsMetamorphic(tc)
+        function optionSetMetamorphic(tc)
             % Setting a field to its own value is the identity; two orders of
             % independent overrides give equal structs.
             o = NonGravForces.optionSet("model", "Preset", "standard");

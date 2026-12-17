@@ -3,7 +3,7 @@
 % DO NOT EDIT: tools/auditPackage.py compares this file by content and refuses a stale one.
 % Regenerate with: python tools/buildDocs.py
 
-\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 623 test methods in 27 classes, 585 recorded bounds, toolbox version 3.1.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 2.0.0  tier fast  run 2026-12-11 21:34 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 572  passed 572  failed 0  incomplete 0  duration 193.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
+\noindent This catalogue is generated from the test classes by \texttt{tools/buildDocs.py}: 625 test methods in 28 classes, 585 recorded bounds, toolbox version 3.1.0. For each method it gives the category its \texttt{TestTags} block assigns, the unit \texttt{auditTestCategories} credits it to (the longest catalogued name the method name begins with), the comment under its function line, and every bound it records through \texttt{verifyBoundAndRecord}: label, bound, units and the reason stated for the bound's size. The measured value beside a bound is the one \texttt{tests/last\_run.txt} holds, from the run: \emph{NonGravForces 2.0.0  tier fast  run 2026-12-11 21:34 UTC  MATLAB 26.1.0.3346908 (R2026a) Update 5 tests 572  passed 572  failed 0  incomplete 0  duration 193.0 s  GATE TRUE}; a dash means that run did not record the label (a newer test, or a label built at run time). A method whose label is computed at run time is shown as \emph{(computed label)}. The seven categories and the rules behind them are those of the section on testing.
 
 \subsection{\texttt{tNgfApp}}
 \noindent Tests of the application layer (LP-7): app.forceBudget, app.densityInversion.
@@ -297,17 +297,19 @@
 \item[constContract] {\small\emph{contract \textperiodcentered\ \texttt{const}}}
 \item[failContract] {\small\emph{contract \textperiodcentered\ \texttt{fail}}}
 \item[provenanceContract] {\small\emph{contract \textperiodcentered\ \texttt{provenance}}}
-\item[optionsContract] {\small\emph{contract \textperiodcentered\ no unit}}
+\item[optionSetPresetsContract] {\small\emph{contract \textperiodcentered\ \texttt{optionSet}}} --- THREE PRESETS, VALUE BY VALUE, as NonGravForces.Options 3.1.0 built them (transcribed from its applyPreset, the class 4.0.0 removed): the schema's static defaults are "standard", and "fast" and "precise" state what differs. A preset that moves, moves here first.
+\item[optionSetContract] {\small\emph{contract \textperiodcentered\ \texttt{optionSet}}}
 \item[dependencyReportContract] {\small\emph{contract \textperiodcentered\ \texttt{dependencyReport}}}
 \item[constReference] {\small\emph{reference \textperiodcentered\ \texttt{const}}} --- 2018 exact values and IAU 2015 B3 nominal solar radius.
 \item[constPrecision] {\small\emph{precision \textperiodcentered\ \texttt{const}}} --- Solar radiation pressure at 1 au: S0/c. Bound 1e-15: pure arithmetic.
 \item[constRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{const}}} --- The constants are data, so robustness is about the data being well formed: nothing non-finite, nothing non-positive that is physically positive, the two species arrays the same length, and no hidden state between calls.
 \item[toolboxVersionRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{toolboxVersion}}} --- The numeric fields are the authority and `semantic` is composed from them (rule R1): the robustness claim is that the two can never drift, and that a bad format refuses.
-\item[optionsRobustness] {\small\emph{robustness \textperiodcentered\ no unit}} --- Empty override list and repeated overrides are well defined.
+\item[optionSetRulesRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{optionSet}}} --- What an option set contradicts in itself is refused when it is completed (4.0.0; Model refused it until 3.1.0), each refusal paired with the set that must pass.
+\item[optionSetRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{optionSet}}} --- Empty override list and repeated overrides are well defined.
 \item[failRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{fail}}} --- Message with a literal percent sign must survive sprintf.
 \item[provenanceRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{provenance}}}
 \item[dependencyReportRobustness] {\small\emph{robustness \textperiodcentered\ \texttt{dependencyReport}}} --- Must not error whatever is on the path; only warn.
-\item[optionsMetamorphic] {\small\emph{metamorphic \textperiodcentered\ no unit}} --- Setting a field to its own value is the identity; two orders of independent overrides give equal structs.
+\item[optionSetMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{optionSet}}} --- Setting a field to its own value is the identity; two orders of independent overrides give equal structs.
 \item[provenanceMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{provenance}}} --- Hash depends on content only, not on field order of the struct.
 \item[failMetamorphic] {\small\emph{metamorphic \textperiodcentered\ \texttt{fail}}} --- The identifier is a pure function of (unit, mnemonic).
 \end{description}
@@ -1755,6 +1757,11 @@
 \item partials at one epoch, transient walls, call starting there vs 29 epochs earlier (v): measured 2.6594e-11, bound 1e-6 rel --- \emph{as for r}
 \end{itemize}
 \end{description}
+
+\subsection{\texttt{tNgfOptionsEngine}}
+\noindent The carried tests of the common options engine, under a name runNgfTests collects.
+
+\noindent (no test methods)
 
 \subsection{\texttt{tNgfPaths}}
 \noindent Rule 4 of the data convention (2.0.0): absolute paths, bare file names on the MATLAB path, the entry points.
