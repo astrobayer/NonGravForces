@@ -376,8 +376,9 @@ classdef tNgfCalibrate < NgfTestCase
             tj = obs.t(round(numel(obs.t) / 2));
             tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, 'Fit', {'NBoot', 0, 'Jumps', tj}), ...
                 "NonGravForces:calibrate:inputJumps");
-            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, 'Fit', {'NBoot', 0, 'Jumps', tj}), ...
-                "NonGravForces:calibrate:inputJumps");
+            % (4.0.0) option names are exact: the lower-case name of 3.x is refused, with the name that was meant
+            tc.verifyErrorId(@() NonGravForces.app.calibrate(obs, ref, 'FitDetectedJumps', true, 'Fit', {'NBoot', 0, 'jumps', tj}), ...
+                "NonGravForces:options:unknownName");
             res = NonGravForces.app.calibrate(obs, ref, 'Fit', {'NBoot', 0, 'Jumps', tj});
             tc.verifyEqual(res.calibration.bias.jumps, tj, 'one list alone is fitted');
         end
