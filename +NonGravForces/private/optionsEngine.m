@@ -121,6 +121,8 @@ function out = optionsEngine(registry, prefix, target, varargin)
 %
 %   Generated 2026-12-17 14:00 UTC by Claude Fable 5.2 (Anthropic); 1.1.0 the
 %   same day: datetime, several classes, "Validate", identifiers of a schema.
+%   1.1.1, 2026-12-18 07:00 UTC: a struct that gives some sub-options no
+%   longer discards a preset's values for the other sub-options.
 
 prefix = string(prefix);
 if nargin < 3 || (~isstruct(target) && all(strlength(string(target)) == 0))
@@ -403,10 +405,11 @@ for k = 1:numel(F)
     full = where + f.name;
     if ~isempty(f.sub)
         sub = struct();
+        if isfield(P, f.name)
+            sub = P.(f.name);                          % the preset's part of the sub-options ...
+        end
         if isfield(given, f.name)
-            sub = given.(f.name);
-        elseif isfield(P, f.name)
-            sub = P.(f.name);
+            sub = iOverlay(sub, given.(f.name));       % ... below every one that was given
         end
         subPairs = cell(0, 2);
         if isfield(subNv, f.name)
@@ -663,9 +666,28 @@ end
 
 % -------------------------------------------------------------------- stamp
 
+function base = iOverlay(base, given)
+%IOVERLAY The given sub-options over a preset's: option by option, at every depth.
+%   Precedence is per option. A struct that gives one sub-option does not
+%   discard the preset's values for the others (1.1.1).
+if ~(isstruct(given) && isscalar(given) && isstruct(base) && isscalar(base))
+    base = given;                                      % nothing to merge; checked later
+    return
+end
+names = fieldnames(given);
+for k = 1:numel(names)
+    n = names{k};
+    if isfield(base, n) && isstruct(base.(n)) && isstruct(given.(n))
+        base.(n) = iOverlay(base.(n), given.(n));
+    else
+        base.(n) = given.(n);
+    end
+end
+end
+
 function v = iEngineVersion()
 % This file's version; part of every stamp.
-v = "1.1.0";
+v = "1.1.1";
 end
 
 function r = iRank(level)

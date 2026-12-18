@@ -83,6 +83,13 @@ classdef tNgfCore < NgfTestCase
                 % the same set by the engine's flag, and from a struct that only names the preset
                 tc.verifyEqual(NonGravForces.optionSet("model", "-preset", p), o);
                 tc.verifyEqual(NgfTestCase.bare(NonGravForces.optionSet("model", struct('Preset', p))), NgfTestCase.bare(o));
+                % (4.0.1, engine 1.1.1) a struct that gives ONE option of a family keeps the preset's values
+                % for the rest of the family, as the name-value form does
+                viaPairs = NonGravForces.optionSet("model", "Preset", p, "Drag.Cd", 2.4, "Geom.LutResolution", 8);
+                viaStruct = NonGravForces.optionSet("model", struct('Preset', p, 'Drag', struct('Cd', 2.4), ...
+                    'Geom', struct('LutResolution', 8)));
+                tc.verifyEqual(NgfTestCase.bare(viaStruct), NgfTestCase.bare(viaPairs), "struct form, preset " + p);
+                tc.verifyEqual(viaStruct.Drag.Density, table.(p).Drag.Density);
             end
             tc.verifyTrue(any(NonGravForces.optionSet() == "model"));
             % stamped: target, the options taken from defaults, a SHA-256 of the content
