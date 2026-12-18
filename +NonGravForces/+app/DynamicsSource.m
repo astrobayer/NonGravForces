@@ -4,7 +4,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai)
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Gravity', gravitySource)
 %   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'Parameters', ["cdScale" "crScale"])
-%   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % thermal.model transient
+%   src = NonGravForces.app.DynamicsSource(model, 'Epoch', tai, 'ThermalOrbit', orb)   % Thermal.Model transient
 %   sol = gjToolbox.propagate(gjToolbox.Dynamics(src, 'Binding', "native"), [0 5400], r0, v0, gjToolbox.Options('Epoch', tai, 'Step', 5))
 %
 %   WHAT IT IS. NonGravForces computes forces; gjToolbox integrates. This class is
@@ -17,7 +17,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   builds every time-only quantity into tables -- the ITRS->GCRS rotation and its
 %   rate, Sun and Moon, the attitude nodes, the space-weather drivers, the UTC
 %   calendar, the mass, the CERES months, the self-shadow table and, under
-%   geom.flowShadow "table", its table of gas-stream ratios -- hands them to
+%   Geom.FlowShadow "table", its table of gas-stream ratios -- hands them to
 %   the compiled evaluator (mex/ngfRhs.c, NonGravForces.buildMex target "rhs") and
 %   publishes a gj_native_entry, so a run bound "native" steps in C and evaluates
 %   in C. accel() then calls THAT entry, so the MATLAB side of such a run
@@ -36,11 +36,11 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   that entry itself.
 %
 %   WHAT THE NATIVE PATH SERVES. Every option Model evaluates except
-%   geom.selfShadow "raycast" (use "lut"), an attitude provider built with
-%   "squad" (prepare() refuses both), and erp.backend "ceresClimatology" and
-%   drag.density "dtm2020", which have no native evaluator and are refused at
+%   Geom.SelfShadow "raycast" (use "lut"), an attitude provider built with
+%   "squad" (prepare() refuses both), and Erp.Backend "ceresClimatology" and
+%   Drag.Density "dtm2020", which have no native evaluator and are refused at
 %   construction. Each is refused by name rather than degraded to something else.
-%   drag.density "msis21" and drag.wind "hwm14" are served by a FULL build of the
+%   Drag.Density "msis21" and Drag.Wind "hwm14" are served by a FULL build of the
 %   evaluator only: both models are academic-only, and NonGravForces.buildMex
 %   builds the evaluator without the one whose source the user has not placed
 %   (3.1.0). Such a build refuses them at prepare(), when the context is created
@@ -48,19 +48,19 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   every other Model -- the standard preset (msis00, co-rotation) among them --
 %   it evaluates bit for bit as the full build does, so an integration needs no
 %   academic licence.
-%   thermal.model "transient" is served by a TABLE: the walls' temperatures depend
+%   Thermal.Model "transient" is served by a TABLE: the walls' temperatures depend
 %   on their history, and the integrator calls accel non-monotonically and
 %   repeatedly at one t, so prepare() integrates them ONCE, with Model.accel along
 %   a reference orbit ('ThermalOrbit', e.g. the arc's GNV1B), and the C evaluator
 %   reads them by time like every other table and forms the recoil from them.
 %   Only the native path can do that: with 'Native' false Model.accel would
 %   restart the walls from the steady state at every call, so that combination is
-%   refused. drag.densityScale (swarm, driver, combined) is served: prepare()
+%   refused. Drag.DensityScale (swarm, driver, combined) is served: prepare()
 %   turns the Model's scale into one row per UTC day -- Swarm's bracket,
 %   interpolated in height in C as env.densityScale does, or the day's single
 %   factor -- and it switches at the aligned driver-bin edge of UTC midnight,
 %   which is already a declared breakpoint. A UTC day with no scale
-%   (drag.densityScale "swarm" on a day Swarm does not cover), or a height further
+%   (Drag.DensityScale "swarm" on a day Swarm does not cover), or a height further
 %   outside Swarm's bracket than the bracket is wide, is refused by the native
 %   evaluator when it is reached (NonGravForces:rhsGateway:dataRange), not at
 %   prepare().
@@ -98,11 +98,11 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   Gravity        1x1   object    -      Another gjToolbox.DynamicsSource added before this one; default []
 %   Margin_s       1x1   double    s      Table margin beyond the stencil span, finite, >= 0 (default 3600)
 %   TableStep_s    1x1   double    s      Table spacing, finite, > 0 (default 60)
-%   ThermalStep_s  1x1   double    s      thermal.model transient: the largest spacing of the wall-temperature
+%   ThermalStep_s  1x1   double    s      Thermal.Model transient: the largest spacing of the wall-temperature
 %                                         table, which has its OWN grid (default 5): TableStep_s / ceil(
 %                                         TableStep_s / ThermalStep_s), so its nodes include the time tables'
 %                                         nodes. Ignored by the other thermal models
-%   ThermalOrbit   1x1   struct    -      thermal.model transient only, and required by it: the reference
+%   ThermalOrbit   1x1   struct    -      Thermal.Model transient only, and required by it: the reference
 %                                         orbit (.epoch, a referenceSystem epoch struct with K increasing
 %                                         entries; .r and .v, 3xK in GCRS, m and m/s; e.g. the three outputs
 %                                         of io.readGNV1B packed into a struct) along which
@@ -143,7 +143,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   error between nodes; both are measured per run in tests/tNgfIntegration.m
 %   (2.5e-14 and 8.1e-11 relative at a 60 s table step, measured 2026-09-16).
 %   The time tables are exact at their nodes by construction.
-%   thermal.model transient: the temperatures are those of the REFERENCE orbit, not
+%   Thermal.Model transient: the temperatures are those of the REFERENCE orbit, not
 %   of the integrated state, so the thermal recoil ignores the state's departure from
 %   it (a few km of along-track error moves the eclipse edges by under a second); at a
 %   node and on the reference orbit the native path equals Model.accel of the same orbit
@@ -168,14 +168,14 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                   .species    8x1 number densities [1/m^3] in Model.accel's
 %                                               info.species order (times .densityScale)
 %                                   .Tgas_K     the density model's temperature [K]; NaN under
-%                                               drag.density exponential, as Model.accel's
+%                                               Drag.Density exponential, as Model.accel's
 %                                   .vrel_body  3x1 velocity relative to the atmosphere [m/s], BODY
 %                                   .lla        3x1 geodetic (WGS84) latitude, longitude [rad] and
 %                                               height [m]
 %                                   .nu         shadow function, 0 (umbra) to 1 (sunlit)
 %                                   .mass_kg    the spacecraft mass at t [kg]
 %                                   .rotationBodyToGcrs  3x3
-%                                   .densityScale  the drag.densityScale factor (1 without one)
+%                                   .densityScale  the Drag.DensityScale factor (1 without one)
 %                                   It exists to pin WHERE the native path and Model.accel
 %                                   differ rather than only that they do, which is what the
 %                                   parity tests need when a bound moves. Requires 'Native',
@@ -186,12 +186,12 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                   same time scale the tables were built on.
 %
 % ERRORS
-%   NonGravForces:DynamicsSource:inputModel     model is not a scalar NonGravForces.Model; thermal.model
+%   NonGravForces:DynamicsSource:inputModel     model is not a scalar NonGravForces.Model; Thermal.Model
 %                                               transient without 'ThermalOrbit'; the Model lacks what
 %                                               its options need (Eop, the attitude provider, SpaceWeather,
 %                                               Ceres, DensityScale, Exponential)
 %   NonGravForces:DynamicsSource:inputNative    the native path cannot serve the Model (geom.selfShadow
-%                                               raycast; a non-slerp attitude provider), thermal.model
+%                                               raycast; a non-slerp attitude provider), Thermal.Model
 %                                               transient with 'Native' false, or diagnostics() without
 %                                               'Native'
 %   NonGravForces:DynamicsSource:inputRange     'Parameters' outside cdScale/crScale; 'Margin_s' < 0 or
@@ -199,12 +199,12 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               not finite
 %   NonGravForces:DynamicsSource:inputShape     accel() given a non-scalar or non-finite t, or R and V
 %                                               that are not 3xm of the same size
-%   NonGravForces:DynamicsSource:unsupportedOption  erp.backend ceresClimatology or drag.density dtm2020,
+%   NonGravForces:DynamicsSource:unsupportedOption  Erp.Backend ceresClimatology or Drag.Density dtm2020,
 %                                               which have no native evaluator; use Model.accel or series instead
 %   NonGravForces:DynamicsSource:inputEpoch     no 'Epoch' (or a zoned one), or a context Epoch that disagrees
 %   NonGravForces:DynamicsSource:inputGravity   'Gravity' is not a gjToolbox.DynamicsSource, or (Native)
 %                                               publishes no NativeEntry
-%   NonGravForces:DynamicsSource:depMissing     the rhs MEX is not built (Native), or sun.source rs.de440
+%   NonGravForces:DynamicsSource:depMissing     the rhs MEX is not built (Native), or Sun.Source rs.de440
 %                                               without the Model's 'Ephemeris'. Without gjToolbox the
 %                                               class does not load at all (MATLAB's own error)
 %   NonGravForces:DynamicsSource:dataRange      the attitude nodes or 'ThermalOrbit' do not cover the
@@ -214,7 +214,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %                                               io.spaceWeather's own error
 %   NonGravForces:rhsGateway:inputSetup         prepare() with 64 native contexts alive -> release()
 %                                               sources you no longer use
-%   NonGravForces:rhsGateway:depModelLeftOut    prepare() of a Model with drag.density msis21 or drag.wind
+%   NonGravForces:rhsGateway:depModelLeftOut    prepare() of a Model with Drag.Density msis21 or Drag.Wind
 %                                               hwm14 on an evaluator built without that model's source
 %                                               (3.1.0; NonGravForces.buildMex's report .withoutModels)
 %   NonGravForces:rhsGateway:dataRange          native evaluation outside its domain: t outside the tables,
@@ -244,7 +244,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
 %   sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard", "drag.densityScale", "none"), ...
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "none"), ...
 %       'Attitude', NonGravForces.geom.AttitudeProvider(eq, q), 'Eop', eop, 'SpaceWeather', sw);
 %   e1 = referenceSystem.daySecondToEpoch([ep.day(1) ep.sec(1)], ep.scale);
 %   tai = referenceSystem.epochTo(referenceSystem.convertTimeScale(e1, "TAI"), "datetime");
@@ -362,7 +362,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             obj.BreakpointKinds = repmat("restart", 1, numel(tbl.breakpoints));
             p = numel(obj.parameters);
             obj.ParameterSpec = struct('Count', p, 'ActiveFrom', -inf(1, p), 'ActiveTo', inf(1, p), ...
-                'Id', "NonGravForces:" + strjoin([obj.parameters, string(obj.model.options.preset)], ","));
+                'Id', "NonGravForces:" + strjoin([obj.parameters, string(obj.model.options.Preset)], ","));
             obj.NativeEntry = tbl.entry;
             obj.NativeGradient = [];
             if obj.native
@@ -524,15 +524,15 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             tbl.R = reshape(Rm, 9, nT);
             tbl.Rdot = reshape(Rd, 9, nT);
             ephArgs = {};
-            if o.sun.source == "rs.de440"
+            if o.Sun.Source == "rs.de440"
                 if isempty(M.ephemeris)
-                    NonGravForces.fail(unit, "depMissing", "sun.source rs.de440 needs the Model's 'Ephemeris' -> pass referenceSystem.readEphemeris(files) at construction");
+                    NonGravForces.fail(unit, "depMissing", "Sun.Source rs.de440 needs the Model's 'Ephemeris' -> pass referenceSystem.readEphemeris(files) at construction");
                 end
                 ephArgs = {'Ephemeris', M.ephemeris};
             end
             rs = referenceSystem.geocentricBodyState("sun", epTab, ephArgs{:});
             rm = [];
-            if o.srp.lunarEclipse
+            if o.Srp.LunarEclipse
                 rm = referenceSystem.geocentricBodyState("moon", epTab, ephArgs{:});
             end
             tbl.sun = rs;
@@ -542,7 +542,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             tbl.mass = M.mass.at(epTab);
             tbl.tPanel = [];
             tbl.thT0 = 0; tbl.thDt = 0; tbl.thN = 0;
-            if o.thermal.model == "transient"
+            if o.Thermal.Model == "transient"
                 % The walls' own grid: a whole number of steps per table step, so it holds every table node.
                 nSub = max(1, ceil(dt / obj.thermalStep_s));
                 tbl.thDt = dt / nSub;
@@ -568,9 +568,9 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             tbl = obj.driverBins(tbl, e0, tTab([1 end]), grid);
             % CERES
             tbl.ceres = struct('nLat', 0, 'nLon', 0, 'nMonth', 0, 'latC', [], 'lonC', [], 'tMonth', [], 'rsut', [], 'rlut', [], 'rsdt', [], 'height', 0);
-            if o.erp.backend == "ceres"
+            if o.Erp.Backend == "ceres"
                 if isempty(M.ceres)
-                    NonGravForces.fail(unit, "inputModel", "erp.backend ceres needs the Model's 'Ceres' -> pass io.importCERES(files) at construction");
+                    NonGravForces.fail(unit, "inputModel", "Erp.Backend ceres needs the Model's 'Ceres' -> pass io.importCERES(files) at construction");
                 end
                 c = M.ceres;
                 tbl.ceres = struct('nLat', numel(c.lat_deg), 'nLon', numel(c.lon_deg), 'nMonth', numel(c.mjd), ...
@@ -588,7 +588,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         end
 
         function T = thermalTable(obj, e0, tTab)
-            %THERMALTABLE The wall temperatures of thermal.model transient at the nodes tTab of their own grid:
+            %THERMALTABLE The wall temperatures of Thermal.Model transient at the nodes tTab of their own grid:
             % Model.accel along 'ThermalOrbit', whose transient integration runs once from the steady state at the
             % orbit's first epoch, pchip'd onto the nodes (exact where a node is an orbit epoch). The C reads them by time.
             unit = "DynamicsSource";
@@ -642,7 +642,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             unit = "DynamicsSource";
             M = obj.model;
             binLength_s = obj.binLength_s;
-            needDrivers = M.options.drag.density ~= "exponential" || M.options.drag.wind == "hwm14";
+            needDrivers = M.options.Drag.Density ~= "exponential" || M.options.Drag.Wind == "hwm14";
             utc0 = referenceSystem.convertTimeScale(referenceSystem.daySecondToEpoch([double(e0.day) double(e0.sec) + window(1)], "TAI"), "UTC");
             secBin = floor(double(utc0.sec) / binLength_s) * binLength_s;
             startUtc = referenceSystem.daySecondToEpoch([double(utc0.day) secBin], "UTC");
@@ -676,7 +676,7 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             tbl.utcDay = double(utcStart.day(:))';
             if needDrivers
                 if isempty(M.spaceWeather)
-                    NonGravForces.fail(unit, "inputModel", "%s needs the Model's 'SpaceWeather' -> pass io.spaceWeather(file) at construction", M.options.drag.density);
+                    NonGravForces.fail(unit, "inputModel", "%s needs the Model's 'SpaceWeather' -> pass io.spaceWeather(file) at construction", M.options.Drag.Density);
                 end
                 q = M.spaceWeather.query(utcMid);
                 tbl.f107 = q.f107(:)';
@@ -687,19 +687,19 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         end
 
         function tbl = scaleDays(obj, tbl)
-            %SCALEDAYS drag.densityScale as one row per UTC day of the driver bins: Swarm's bracket where the
+            %SCALEDAYS Drag.DensityScale as one row per UTC day of the driver bins: Swarm's bracket where the
             % scale has one (the C interpolates it as env.densityScale does), else ONE factor for the day, taken
             % from the scale's own .at -- the driver scale's factor depends on the day alone, so the table holds
             % exactly what Model.accel evaluates. A day with neither stays "missing" and is refused by the
             % evaluator when a step reaches it, as Model.accel refuses it.
             tbl.nScaleDay = 0; tbl.scaleDay0 = 0; tbl.scale = [];
             M = obj.model;
-            if M.options.drag.densityScale == "none"
+            if M.options.Drag.DensityScale == "none"
                 return
             end
             S = M.densityScale;
             if isempty(S)
-                NonGravForces.fail("DynamicsSource", "inputModel", "drag.densityScale %s needs the Model's 'DensityScale' -> pass env.densityScale or env.densityDriverScale at construction", M.options.drag.densityScale);
+                NonGravForces.fail("DynamicsSource", "inputModel", "Drag.DensityScale %s needs the Model's 'DensityScale' -> pass env.densityScale or env.densityDriverScale at construction", M.options.Drag.DensityScale);
             end
             days = min(tbl.utcDay):max(tbl.utcDay);
             tab = zeros(6, numel(days));                    % kinds of mex/ngfRhs.h: 0 missing, 1 Swarm's bracket, 2 one factor
@@ -728,8 +728,8 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
             if ~isfile(fullfile(here, "rhsGateway." + mexext))
                 NonGravForces.fail(unit, "depMissing", "the native evaluator %s is not built -> run NonGravForces.buildMex (target rhs, which needs gjToolbox for csrc/gj_native.h), or construct with 'Native', false", fullfile(here, "rhsGateway." + mexext));
             end
-            if M.options.geom.selfShadow == "raycast"
-                NonGravForces.fail(unit, "inputNative", "the native evaluator serves geom.selfShadow none and lut, not raycast (a ray cast per direction is not an integrator's inner loop) -> use lut, or construct with 'Native', false");
+            if M.options.Geom.SelfShadow == "raycast"
+                NonGravForces.fail(unit, "inputNative", "the native evaluator serves Geom.SelfShadow none and lut, not raycast (a ray cast per direction is not an integrator's inner loop) -> use lut, or construct with 'Native', false");
             end
             s = obj.packNative(tbl);
             [handle, entryPtr] = rhsGateway('create', s);
@@ -756,31 +756,31 @@ function localRefuseUnservable(o, nv)
 % REFUSED AT CONSTRUCTION, not when the tables are packed: an option this evaluator cannot serve should
 % cost the caller nothing to discover.
 unit = "DynamicsSource";
-if o.thermal.model == "transient"
+if o.Thermal.Model == "transient"
     % The walls carry their temperatures from epoch to epoch, and the integrator calls accel
     % non-monotonically and repeatedly at one t: only a table integrated once along a reference
     % orbit can serve that, and only the native path reads one.
     if ~nv.Native
-        NonGravForces.fail(unit, "inputNative", "thermal.model transient is served by the native evaluator's temperature table only (Model.accel would restart the walls from the steady state at every call) -> construct with 'Native', true and 'ThermalOrbit'");
+        NonGravForces.fail(unit, "inputNative", "Thermal.Model transient is served by the native evaluator's temperature table only (Model.accel would restart the walls from the steady state at every call) -> construct with 'Native', true and 'ThermalOrbit'");
     end
     if ~(isscalar(nv.ThermalOrbit) && all(isfield(nv.ThermalOrbit, {'epoch', 'r', 'v'})))
-        NonGravForces.fail(unit, "inputModel", "thermal.model transient needs 'ThermalOrbit' (.epoch, .r, .v in GCRS, e.g. io.readGNV1B), along which prepare integrates the wall temperatures once -> pass the arc's reference orbit, starting well before it, or use thermal.model steadyState");
+        NonGravForces.fail(unit, "inputModel", "Thermal.Model transient needs 'ThermalOrbit' (.epoch, .r, .v in GCRS, e.g. io.readGNV1B), along which prepare integrates the wall temperatures once -> pass the arc's reference orbit, starting well before it, or use Thermal.Model steadyState");
     end
 end
 % ceresClimatology: not a question of memory -- the native path already carries three EBAF grids of the
-% same 180x360 size for erp.backend ceres. It would buy no physics: EBAF is also a 1-degree measured
+% same 180x360 size for Erp.Backend ceres. It would buy no physics: EBAF is also a 1-degree measured
 % exitance, so over an integration span the two differ in their SOURCE and reference level, not in what they
 % can express; what ceresClimatology uniquely offers (an epoch range of 1900-2101, provenance shared with
 % GROOPS) is a post-processing concern. An integrator uses ceres where the months are in hand and knocke
 % where they are not.
-if o.erp.backend == "ceresClimatology"
-    NonGravForces.fail(unit, "unsupportedOption", "erp.backend ceresClimatology has no native evaluator, by design: erp.backend ceres is the same 1-degree measured field and the native path serves it -> use ceres for an integrated arc, knocke if you do not hold the months, or ceresClimatology through Model.accel or series");
+if o.Erp.Backend == "ceresClimatology"
+    NonGravForces.fail(unit, "unsupportedOption", "Erp.Backend ceresClimatology has no native evaluator, by design: Erp.Backend ceres is the same 1-degree measured field and the native path serves it -> use ceres for an integrated arc, knocke if you do not hold the months, or ceresClimatology through Model.accel or series");
 end
 % DTM2020 has no native evaluator: mex/ngfRhs.c links the density models it evaluates, and CNES's
 % subroutines were not added to it. Refused here, for the same reason as ceresClimatology: find() in
 % localPackOptions would return empty and pack 0, "exponential".
-if o.drag.density == "dtm2020"
-    NonGravForces.fail(unit, "unsupportedOption", "drag.density dtm2020 has no native evaluator -> use msis00 or msis21 for an integrated arc, or dtm2020 through Model.accel or series");
+if o.Drag.Density == "dtm2020"
+    NonGravForces.fail(unit, "unsupportedOption", "Drag.Density dtm2020 has no native evaluator -> use msis00 or msis21 for an integrated arc, or dtm2020 through Model.accel or series");
 end
 end
 
@@ -800,13 +800,13 @@ o = M.options;
 s = struct();
 s.cLight = referenceSystem.iersConstants().speedOfLight; s.sigmaSB = c.sigmaSB; s.kB = c.kB;
 s.au = c.au; s.Rsun = c.Rsun; s.Rmoon = c.Rmoon;
-s.aEarth = ell.a; s.bEarth = ell.b; s.fEarth = ell.f; s.e2Earth = ell.e2; s.tsi = o.srp.tsi; s.amu = c.amu; s.eV = c.eV; s.torr = c.torr;
+s.aEarth = ell.a; s.bEarth = ell.b; s.fEarth = ell.f; s.e2Earth = ell.e2; s.tsi = o.Srp.Tsi; s.amu = c.amu; s.eV = c.eV; s.torr = c.torr;
 s.speciesMass = c.speciesMass(:)' / c.NA;
 s.n = M.macro.n;
 s.area = M.macro.A(:)'; s.normal = M.macro.N; s.centroid = M.macro.C;
 s.optVis = M.macro.optVis; s.optIR = M.macro.optIR;
 s.internalShare = [];
-if o.thermal.internalPower_W > 0
+if o.Thermal.InternalPower_W > 0
     s.internalShare = M.macro.internalShare(:)';
 end
 s.rcm = M.macro.centreOfMass(:)';
@@ -815,34 +815,34 @@ end
 function s = localPackOptions(s, M)
 %LOCALPACKOPTIONS The Model's options as the native setup's enum codes and coefficients, and the shadow tables.
 o = M.options;
-s.gsi = double(find(["sentman","maxwell","constantCd"] == o.drag.gsi) - 1);
-s.cd = o.drag.cd; s.specular = localOrZero(o.drag.specularFraction); s.twK = o.drag.Tw_K;
-s.cdScale = o.drag.cdScale; s.crScale = o.srp.crScale;
-s.accommodation = double(find(["fixed","pilinski2010","pilinski2011","walker2014","sesam"] == o.drag.accommodation) - 1);
-s.alphaFixed = localOrZero(o.drag.alpha); s.surfaceMassAmu = localOrZero(o.drag.surfaceMass_amu);
-s.density = double(find(["exponential","msis00","msis21"] == o.drag.density) - 1);   % dtm2020 is refused at construction
+s.gsi = double(find(["sentman","maxwell","constantCd"] == o.Drag.Gsi) - 1);
+s.cd = o.Drag.Cd; s.specular = localOrZero(o.Drag.SpecularFraction); s.twK = o.Drag.Tw_K;
+s.cdScale = o.Drag.CdScale; s.crScale = o.Srp.CrScale;
+s.accommodation = double(find(["fixed","pilinski2010","pilinski2011","walker2014","sesam"] == o.Drag.Accommodation) - 1);
+s.alphaFixed = localOrZero(o.Drag.Alpha); s.surfaceMassAmu = localOrZero(o.Drag.SurfaceMass_amu);
+s.density = double(find(["exponential","msis00","msis21"] == o.Drag.Density) - 1);   % dtm2020 is refused at construction
 s.expRho0 = 0; s.expH0 = 0; s.expH = 1;
-if o.drag.density == "exponential"
+if o.Drag.Density == "exponential"
     if isempty(M.exponential)
-        NonGravForces.fail("DynamicsSource", "inputModel", "drag.density exponential needs the Model's 'Exponential' -> pass it at construction");
+        NonGravForces.fail("DynamicsSource", "inputModel", "Drag.Density exponential needs the Model's 'Exponential' -> pass it at construction");
     end
     s.expRho0 = M.exponential.rho0_kg_m3; s.expH0 = M.exponential.h0_m; s.expH = M.exponential.H_m;
 end
-s.wind = double(find(["none","corotation","hwm14"] == o.drag.wind) - 1);
-s.eclipse = double(find(["cylindrical","conical","solaarsCF"] == o.srp.eclipse) - 1);
-s.lunar = double(o.srp.lunarEclipse);
+s.wind = double(find(["none","corotation","hwm14"] == o.Drag.Wind) - 1);
+s.eclipse = double(find(["cylindrical","conical","solaarsCF"] == o.Srp.Eclipse) - 1);
+s.lunar = double(o.Srp.LunarEclipse);
 % ceresClimatology is refused at CONSTRUCTION (localRefuseUnservable), so find() below cannot be handed a
 % name this enum lacks -- which would return empty and pack 0, i.e. "none": a Model that computes Earth
 % radiation silently becoming one that does not.
-s.erp = double(find(["none","pointSource","knocke","ceres"] == o.erp.backend) - 1);
+s.erp = double(find(["none","pointSource","knocke","ceres"] == o.Erp.Backend) - 1);
 s.nRings = 0; s.nSectors = 0;
-if any(o.erp.backend == ["knocke", "ceres"])
-    s.nRings = o.erp.grid(1); s.nSectors = o.erp.grid(2);
+if any(o.Erp.Backend == ["knocke", "ceres"])
+    s.nRings = o.Erp.Grid(1); s.nSectors = o.Erp.Grid(2);
 end
-s.thermal = double(find(["none","steadyState","transient"] == o.thermal.model) - 1);   % transient is the table (mex/ngfRhs.h)
-s.internalPower = o.thermal.internalPower_W;
-s.shadow = double(o.geom.selfShadow == "lut");
-s.lutResolution = o.geom.lutResolution;
+s.thermal = double(find(["none","steadyState","transient"] == o.Thermal.Model) - 1);   % transient is the table (mex/ngfRhs.h)
+s.internalPower = o.Thermal.InternalPower_W;
+s.shadow = double(o.Geom.SelfShadow == "lut");
+s.lutResolution = o.Geom.LutResolution;
 s.lut = [];
 [s.nChi, s.nArc] = deal(0, 0);
 [s.xChi, s.wChi, s.xArc, s.wArc] = deal([], [], [], []);
@@ -857,7 +857,7 @@ end
 [s.flowTable, s.ftN, s.ftNs, s.ftNShaded] = deal(0);
 [s.ftHalfWidthTan, s.ftT0, s.ftH, s.ftS0, s.ftHs] = deal(0);
 [s.ftShaded, s.ftPlus, s.ftMinus] = deal([]);
-if s.shadow && o.geom.flowShadow == "table" && o.drag.gsi ~= "constantCd"
+if s.shadow && o.Geom.FlowShadow == "table" && o.Drag.Gsi ~= "constantCd"
     tb = NonGravForces.geom.flowShadow(M.macro, [], [], 'Method', "table", 'TableOnly', true, 'Lut', M.lut.table);
     s.flowTable = 1; s.ftN = tb.n; s.ftNs = tb.ns; s.ftNShaded = numel(tb.shaded);
     s.ftHalfWidthTan = tb.halfWidthTan; s.ftT0 = tb.t0; s.ftH = tb.h; s.ftS0 = tb.s0; s.ftHs = tb.hs;

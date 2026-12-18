@@ -1,4 +1,4 @@
-function [events, aux] = readTHR1B(files, options)
+function [events, aux] = readTHR1B(files, varargin)
 %READTHR1B THR1B thruster-activation reader: timeSeriesPreparation.qc.eventTable impulse priors plus per-thruster on-times.
 %
 %   [events, aux] = NonGravForces.io.readTHR1B(file)
@@ -30,6 +30,9 @@ function [events, aux] = readTHR1B(files, options)
 %   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more THR1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 these are options of the target "readL1B" (NonGravForces.optionSet), given as
+%   name-value pairs, as one struct first after files, or as both; names are exact, and every
+%   problem of a call is one error (NonGravForces:options:unknownName, :badType, :badSize, :notAllowed).
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
 %   TimeRange       1x2   double|datetime   -  Inclusive window forwarded to readL1b: decimal
@@ -99,10 +102,11 @@ function [events, aux] = readTHR1B(files, options)
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.TimeRange = []
-    options.QualityBitMask (1,:) double = []
-    options.CacheDir (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.optionSet("readL1B", varargin{:});   % pairs, a struct, or both: complete and checked
 unit = "readTHR1B";
 % The event table belongs to timeSeriesPreparation; checked before any file is read.
 if isempty(which('timeSeriesPreparation.qc.eventTable'))

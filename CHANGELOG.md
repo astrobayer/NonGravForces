@@ -4,6 +4,63 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 4.0.0 (2026-12-17, MAJOR)
+
+- **The class `NonGravForces.Options` is removed; the options of a Model are a plain struct from
+  `NonGravForces.optionSet("model", ...)`** (owner: "We go for 3. If we touch it, we do it comprehensively",
+  then "Remove the class", "Switch to the engine's" identifiers, "Separate function"). The toolbox now
+  carries the common options engine of the astrobayer toolboxes (`+NonGravForces/private/optionsEngine.m`,
+  word for word as in gracefoReading and routeB, its SHA-256 pinned by `tests/tOptionsEngine.m`) and ONE
+  schema, `private/optionsSchemas.m`, that holds every option's name, default, class, range, admitted values,
+  the rules across options and the presets. What changes for a caller:
+
+  | 3.x | 4.0.0 |
+  |---|---|
+  | `NonGravForces.Options("precise")` | `NonGravForces.optionSet("model", "Preset", "precise")` |
+  | `NonGravForces.Options("fast", "drag.wind", "hwm14")` | `NonGravForces.optionSet("model", "Preset", "fast", "Drag.Wind", "hwm14")` |
+  | `opt.set("drag.cd", 2.4)` | `NonGravForces.optionSet("model", opt, "Drag.Cd", 2.4)` |
+  | `opt.toStruct()` | `opt` (it is a struct, with its stamp `opt.meta`) |
+  | `opt.drag.density`, `opt.preset` | `opt.Drag.Density`, `opt.Preset` |
+
+- Option names are UpperCamelCase (`Drag.Density`, `Srp.Tsi`, `Thermal.InternalPower_W`). The names of 3.x
+  (`"drag.density"`) are accepted as NAME-VALUE names and struct fields through 4.x, with the warning
+  `NonGravForces:options:deprecatedName`.
+- The three presets are unchanged, value by value (`tNgfCore/optionSetPresetsContract` pins them against the
+  table of 3.1.0). `"Preset"` starts an option set; beside a completed one it is refused
+  (`NonGravForces:options:badCall`), because it would relabel values it does not change.
+- Identifiers: `NonGravForces:Options:inputPreset / inputField / inputValue` are gone; the engine raises
+  `NonGravForces:options:unknownPreset`, `:unknownName` (with a "did you mean"), `:notAllowed`, `:badRange`,
+  `:badType`, `:badSize`, `:badCall`, and reports EVERY problem of a call in one error. What an option set
+  contradicts in itself (alpha beside a non-fixed accommodation, maxwell without a specular fraction,
+  walker2014 without a surface mass, the flow-shadow table beside the ray cast) is refused when the set is
+  completed, as `NonGravForces:options:rule`; until 3.1.0 `Model` refused it as
+  `NonGravForces:Model:inputOptions`, which now covers only what needs the macro model or the density scale.
+- `NonGravForces.Model(macro, options)` takes the struct, complete or not, and completes and checks it; an
+  empty struct is the standard preset. `Model.options` is that struct. `env.radiationSources` takes it too.
+- **The calibration units and the Level-1B readers take their options through the same engine.** Targets
+  `"fitCalibration"`, `"calibrate"`, `"perRevolution"` (the CHOICES of `app.fitCalibration`, `app.calibrate`,
+  `app.perRevolution`), `"readL1B"` (readACC1B, readSCA1B, readTHR1B, readMAS1B, readMAG1B, readIMU1B) and
+  `"readGNV1B"`. Each unit takes name-value pairs as before, one struct first after the positional
+  arguments, or a struct with pairs over it; defaults are unchanged. What a unit takes as DATA stays a
+  name-value argument (`Regressors`, `NoiseLaw`, `Orbit`, `Attitude`, `Config`, `QualFlags`, `Thrusters`,
+  `Effects`, `Eop`). Breaking in this: option names are exact (no abbreviation, case-sensitive); a wrong
+  value raises `NonGravForces:options:*` instead of MATLAB's validator identifiers
+  (`MATLAB:validators:mustBeMember`, ...), every problem of the call in one error.
+  `calibrate` and `perRevolution` carry the fit's options as the sub-options `Fit` (`"Fit.NBoot", 0`);
+  `'Fit', {name, value, ...}` is still taken. `fitCalibration` gains `'Noise', "law"` with the data argument
+  `'NoiseLaw'`; `'Noise', <lsqvce.Noise>` is still taken. `tools/audit_args.py` now compares each of these
+  units' help table with its schema.
+- New: `NonGravForces.optionSet("model", "-doc")` (the table of every option), `"-save"` / `"-load"` (JSON),
+  and `opt.meta.hash`, a SHA-256 of the content. `provenance.optionHash` of a Model differs from 3.1.0's
+  for the same choices (the hashed struct has other field names).
+
+Release measurements on the CI runner, committed to the release branch before the merge: the regression
+baseline PASSED at 4.0.0 (run 50155077763; every sigma as at 3.1.0: C S_xx 0.003, S_zz 0.220, worst bias
+0.187 sigma; D 0.004 / 0.090 / 0.194); benchmark at 4.0.0
+(run 50155047366) standard 19.5 / 3.53 / 0.649 ms per epoch at K = 1 / 10 / 100, fast 8.79 / 1.43 / 0.127,
+native 0.997 ms (`tools/benchmark_reference.csv`); the option struct costs nothing per epoch against 3.1.0
+(18.8 / 4.18 / 0.708, fast 8.68 / 1.38 / 0.122, native 0.981).
+
 ## 3.1.0 (2026-12-16, MINOR)
 
 - The native evaluator (`buildMex` target `rhs`) no longer needs the academic-only model sources: it links

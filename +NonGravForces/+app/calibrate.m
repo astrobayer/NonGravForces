@@ -1,4 +1,4 @@
-function res = calibrate(acc, reference, options)
+function res = calibrate(acc, reference, varargin)
 %CALIBRATE Calibrate an accelerometer arc against a NonGravForces Model or a reference arc, through timeSeriesPreparation.run and lsqvce.fit.
 %
 %   res = NonGravForces.app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att)   % a priori from the Model
@@ -75,6 +75,11 @@ function res = calibrate(acc, reference, options)
 %                                                         (a campaign: one Arc or one per arc)
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 the CHOICES among these are options of the target "calibrate" (NonGravForces.optionSet):
+%   they may be given as name-value pairs, as one struct first after the positional arguments
+%   (complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+%   abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+%   NonGravForces.optionSet("calibrate", "-doc") prints them. 'Orbit', 'Attitude', 'Config', 'QualFlags' and 'Thrusters' are data.
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
 %   Orbit              1xN   struct  -      .epoch (referenceSystem epoch, GPS), .r and .v (3xK, GCRS,
@@ -98,9 +103,11 @@ function res = calibrate(acc, reference, options)
 %   AttributionVifMax  1x1   double  -      The attribution's VIF gate (step 4); default 10. (Its old name
 %                                           'VifMax' was removed in 2.0.0.) The fit's own gate is
 %                                           'Fit', {'VifMax', v}
-%   Fit                1xN   cell    -      Name-value pairs for app.fitCalibration (BiasBasis, Scale,
-%                                           ScaleBasis for a time-varying scale, Noise, NBoot, Jumps,
-%                                           VifMax, ...); default {}
+%   Fit                1x1   struct  -      The options of app.fitCalibration as sub-options:
+%                                           "Fit.BiasBasis", "Fit.NBoot", "Fit.Jumps", ... (or a
+%                                           struct). 'Fit', {name, value, ...} is still taken, and
+%                                           is the way to hand the fit its data ('Regressors',
+%                                           'NoiseLaw'); default: the fit's defaults
 %
 % OUTPUT ARGUMENTS
 %   Name  Size  Type    Units  Description
@@ -134,7 +141,7 @@ function res = calibrate(acc, reference, options)
 %   1.1e-10 m/s^2 on the raw grid at the shadow boundary, 9.3e-13 m/s^2 after
 %   the CRN filter, 3e-5 of the filtered signal -- far below the Model's own
 %   error (density, 10-30 %). The Model is evaluated in ONE call per arc
-%   (per day in a campaign), so a transient thermal model (thermal.model
+%   (per day in a campaign), so a transient thermal model (Thermal.Model
 %   "transient", the standard preset's since PR #126) starts its walls from the
 %   steady state at the first orbit epoch used, half a CRN window before the
 %   arc; nothing carries them from one day to the next. The estimation accuracy is
@@ -176,7 +183,7 @@ function res = calibrate(acc, reference, options)
 %   aux = struct("obsNames", {n}, "variableNames", {n}, "variableFieldNames", {n}, "variableUnits", ...
 %       cell2struct({'m/s2'; 'm/s2'; 'm/s2'}, n, 1), "fileName", "ACT1B_2020-01-01_C_04.txt", "product", "ACT1B");
 %   acc = timeSeriesPreparation.Arc(referenceSystem.epochTo(epC, "j2000Nanoseconds"), a.', aux);
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"), 'Attitude', att, ...
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"), 'Attitude', att, ...
 %       'Eop', eop, 'SpaceWeather', sw, 'Exponential', struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3));
 %   res = NonGravForces.app.calibrate(acc, M, 'Orbit', struct('epoch', ep, 'r', r, 'v', v), 'Attitude', att, 'Fit', {'NBoot', 50});
 %   res.calibration.summaryTable()
@@ -188,15 +195,17 @@ function res = calibrate(acc, reference, options)
 arguments
     acc (1,:)
     reference (1,:)
-    options.Orbit = []
-    options.Attitude = []
-    options.Config = []
-    options.QualFlags = []
-    options.Thrusters = []
-    options.FitDetectedJumps (1,1) logical = false
-    options.AttributionVifMax (1,1) double {mustBePositive} = 10
-    options.Fit cell = {}
 end
+arguments (Repeating)
+    varargin
+end
+% The CHOICES are options of the target "calibrate", the fit's as its sub-options "Fit"; the rest is data.
+[choice, data] = callArguments("calibrate", ["Orbit" "Attitude" "Config" "QualFlags" "Thrusters"], varargin);
+options = struct('Orbit', [], 'Attitude', [], 'Config', [], 'QualFlags', [], 'Thrusters', [], ...
+    'FitDetectedJumps', choice.FitDetectedJumps, 'AttributionVifMax', choice.AttributionVifMax, 'Fit', []);
+options.Orbit = data.Orbit; options.Attitude = data.Attitude; options.Config = data.Config;
+options.QualFlags = data.QualFlags; options.Thrusters = data.Thrusters;
+options.Fit = fitArguments(choice, data);          % what the caller GAVE for the fit, as name-value pairs
 unit = "calibrate";
 if options.FitDetectedJumps && localHasName(options.Fit, "Jumps")
     NonGravForces.fail(unit, "inputJumps", "'FitDetectedJumps' true and 'Fit', {'Jumps', t} each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass 'Fit', {'Jumps', union(res.diagnostics.jumps, t)}");

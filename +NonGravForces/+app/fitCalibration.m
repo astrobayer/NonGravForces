@@ -1,4 +1,4 @@
-function [cal, info] = fitCalibration(obs, ref, options)
+function [cal, info] = fitCalibration(obs, ref, varargin)
 %FITCALIBRATION Estimate an accelerometer calibration from a filtered observation arc and a raw-rate model arc, through lsqvce.fit.
 %
 %   cal = NonGravForces.app.fitCalibration(obs, ref)
@@ -165,6 +165,11 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %                                                  "ACC"); with 'Kernel' [] on obs's epochs
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 the CHOICES among these are options of the target "fitCalibration" (NonGravForces.optionSet):
+%   they may be given as name-value pairs, as one struct first after the positional arguments
+%   (complete or not), or as a struct with pairs over it; names are exact (case-sensitive, no
+%   abbreviation), and every problem of a call is reported in one error (NonGravForces:options:*).
+%   NonGravForces.optionSet("fitCalibration", "-doc") prints them. 'Regressors' and 'NoiseLaw' are data.
 %   Name               Size  Type    Units  Description
 %   ----               ----  ----    -----  -----------
 %   Kernel             1x1   string, -      "crn" (default): crnKernel("ACC"); a crnKernel struct
@@ -195,8 +200,11 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   FixCrossTrack      1x1   logical -      Hold S_yy at its a-priori value; default true
 %   ScaleApriori       3x3   double  -      Values of the entries not estimated; default eye(3)
 %   Quadratic          1x1   logical -      Estimate K2 per axis; default false
-%   Noise              1x1   string  -      "white" (default) | "estimate"; or one lsqvce.Noise
-%                            or lsqvce.Noise law, declared for every axis
+%   Noise              1x1   string  -      "white" (default) | "estimate" | "law": the law given
+%                                           as 'NoiseLaw'. ('Noise', <lsqvce.Noise> is still taken
+%                                           and means "law" with that law.)
+%   NoiseLaw           1x1   lsqvce.Noise  -  One law, declared for every axis; with 'Noise' "law"
+%                                           or without 'Noise'; default none
 %   NBoot              1x1   double  -      Bootstrap replicates, 0 for none, 1 refused; below 20
 %                                           it warns (fewReplicates); default 200
 %   Seed               1x1   double  -      Bootstrap seed, and under 'Noise' "estimate" the seed of
@@ -286,8 +294,12 @@ function [cal, info] = fitCalibration(obs, ref, options)
 %   NonGravForces:fitCalibration:depMissing        lsqvce >= 8.0 (lsqvce.Options' NoiseEstimation) or
 %                                                  timeSeriesPreparation is not on the path
 %   NonGravForces:fitCalibration:inputNBoot        'NBoot' 1: one replicate has no spread
-%   NonGravForces:fitCalibration:inputNoise        'Noise' neither "white", "estimate" nor one
+%   NonGravForces:fitCalibration:inputNoise        'Noise' "law" without 'NoiseLaw', 'NoiseLaw' beside
+%                                                  another 'Noise', or a law that is not one
 %                                                  lsqvce.Noise (a v6 covariance struct)
+%   NonGravForces:options:*                        an option that is unknown (:unknownName), of the
+%                                                  wrong class or size (:badType, :badSize), out of
+%                                                  range (:badRange) or not admitted (:notAllowed)
 %   NonGravForces:fitCalibration:inputArc          obs or ref not a three-axis Arc in m/s2; one obs
 %                                                  arc with several refs; several obs arcs with
 %                                                  neither one ref nor one per arc, or not in time
@@ -347,26 +359,23 @@ function [cal, info] = fitCalibration(obs, ref, options)
 arguments
     obs (1,:)
     ref (1,:)
-    options.Kernel = "crn"
-    options.BiasBasis (1,1) string {mustBeMember(options.BiasBasis, ["constant" "linear" "hat" "pspline"])} = "linear"
-    options.BiasKnotSpacing_s (1,1) double {mustBePositive, mustBeFinite} = 10800
-    options.Scale = "diag"
-    options.ScaleBasis (1,1) string {mustBeMember(options.ScaleBasis, ["constant" "linear" "hat" "pspline"])} = "constant"
-    options.ScaleKnotSpacing_s (1,1) double {mustBePositive, mustBeFinite} = 43200
-    options.Span = int64([])
-    options.ScaleMode (1,1) string {mustBeMember(options.ScaleMode, ["common" "perArc"])} = "common"
-    options.Regressors = []
-    options.ScaleTemperature (1,1) string = ""
-    options.FixCrossTrack (1,1) logical = true
-    options.ScaleApriori (3,3) double = eye(3)
-    options.Quadratic (1,1) logical = false
-    options.Noise = "white"
-    options.NBoot (1,1) double {mustBeInteger, mustBeNonnegative} = 200
-    options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    options.VifMax (1,1) double {mustBePositive} = 10
-    options.MinWeightFraction (1,1) double {mustBePositive, mustBeLessThanOrEqual(options.MinWeightFraction, 1)} = 0.5
-    options.Jumps = zeros(1, 0, 'int64')
-    options.Robust (1,1) string {mustBeMember(options.Robust, ["none" "huber" "igg3" "bisquare"])} = "none"
+end
+arguments (Repeating)
+    varargin
+end
+% The CHOICES are options of the target "fitCalibration" (complete, checked, one error for every problem);
+% 'Regressors' and 'NoiseLaw' are data. The body below reads them from one struct, as it always did.
+[options, data] = callArguments("fitCalibration", ["Regressors" "NoiseLaw"], varargin);
+noiseAssumed = any(options.meta.assumed == "Noise");
+options = rmfield(options, 'meta');
+options.Regressors = data.Regressors;
+if ~isempty(data.NoiseLaw)
+    if ~(options.Noise == "law" || noiseAssumed)
+        NonGravForces.fail("fitCalibration", "inputNoise", "'NoiseLaw' was given and 'Noise' is ""%s"" -> pass 'Noise', ""law"" (or leave 'Noise' out) with a law, so it is not silently ignored", options.Noise);
+    end
+    options.Noise = data.NoiseLaw;
+elseif options.Noise == "law"
+    NonGravForces.fail("fitCalibration", "inputNoise", "'Noise' ""law"" needs the law itself -> pass 'NoiseLaw', lsqvce.Noise.<law>(...)");
 end
 unit = "fitCalibration";
 options = localCheckInputs(obs, ref, options, unit);

@@ -1,4 +1,4 @@
-function [epoch, field, aux] = readMAG1B(files, options)
+function [epoch, field, aux] = readMAG1B(files, varargin)
 %READMAG1B MAG1B reader: measured magnetic field and magnetorquer currents in the SRF.
 %
 %   [epoch, field, aux] = NonGravForces.io.readMAG1B(file)
@@ -40,6 +40,9 @@ function [epoch, field, aux] = readMAG1B(files, options)
 %   files    1xF   string  -      Absolute paths (or bare names on the MATLAB path) of one or more MAG1B files of ONE satellite; .gz accepted.
 %
 % NAME-VALUE ARGUMENTS
+%   Since 4.0.0 these are options of the target "readL1B" (NonGravForces.optionSet), given as
+%   name-value pairs, as one struct first after files, or as both; names are exact, and every
+%   problem of a call is one error (NonGravForces:options:unknownName, :badType, :badSize, :notAllowed).
 %   Name        Size  Type              Units  Description
 %   ----        ----  ----              -----  -----------
 %   TimeRange       1x2   double|datetime   -  Inclusive window forwarded to readL1b: decimal
@@ -112,10 +115,11 @@ function [epoch, field, aux] = readMAG1B(files, options)
 % Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.TimeRange = []
-    options.QualityBitMask (1,:) double = []
-    options.CacheDir (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.optionSet("readL1B", varargin{:});   % pairs, a struct, or both: complete and checked
 unit = "readMAG1B";
 maxField_T = 100e-6;        % twice the Earth's field at GRACE-FO's height
 maxBranch_A = 1;            % ~18 times the largest measured magnetorquer current (0.055 A)

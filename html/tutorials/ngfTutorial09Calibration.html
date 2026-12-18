@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 9 - Calibrating the accelerometer: bias and scale</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial09Calibration.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -291,7 +291,7 @@ fprintf(<span class="string">'figure "%s" with %d axes\n'</span>, fig.Name, nume
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial09Calibration_03.png" alt=""> <h2 id="8">Step 8 - The real day: ACT1B, GNV1B, SCA1B and THR1B</h2>
 <p>Now the same on real data: the first 30 minutes (1800 records at 1 Hz) of GRACE-C's ACT1B of 2020-01-01, from <tt>data/samples/multiday</tt>. Thirty, not the ten of Tutorial 1: the mask cuts every firing with a margin of half the CRN window (70.35 s) on each side, and the filter edges cost another 70 s at each end, so on ten minutes the two firings and the edges would leave less than half of the samples, and <tt>app.fitCalibration</tt> would refuse the fit (its minimum-data gate, 'MinWeightFraction', default 0.5, raises <tt>timeSeriesPreparation:observability:insufficientData</tt>). The observation must be a <tt>timeSeriesPreparation.Arc</tt> with three columns in m/s2; its product name ("ACT1B") selects the CRN preset. The reference comes from a Model evaluated along the GNV1B orbit (rotated into the GCRS with the EOP; <tt>'Orbit'</tt> is a struct with .epoch, .r and .v) with the SCA1B attitude (BODY -&gt; GCRS). THR1B, the thruster firings, is read with <tt>gracefoReading.readL1b</tt> into an Arc whose <tt>on_time_...</tt> columns (ms) the mask stage reads: every firing, widened by the preset's margin, is cut before the fit.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -323,7 +323,7 @@ THR1B: 471 records over the day, 471 with a firing, 3 of those inside the ACT1B 
 <pre class="codeinput">cls = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'</span>));
 swarm = string(f(<span class="string">'samples'</span>, <span class="string">'swarm'</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01-01_2020-01-03.csv"</span>));
 S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.Options(<span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
+M = NonGravForces.Model(NonGravForces.geom.graceFO(<span class="string">"C"</span>), NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>), <span class="string">'Attitude'</span>, att, <span class="keyword">...</span>
     <span class="string">'Eop'</span>, eop, <span class="string">'SpaceWeather'</span>, sw, <span class="string">'DensityScale'</span>, S);
 resR = NonGravForces.app.calibrate(acc, M, <span class="string">'Orbit'</span>, orb, <span class="string">'Attitude'</span>, att, <span class="string">'Thrusters'</span>, thr, <span class="string">'Fit'</span>, {<span class="string">'NBoot'</span>, 50});
 calR = resR.calibration;
@@ -566,7 +566,7 @@ fprintf('figure "%s" with %d axes\n', fig.Name, numel(findobj(fig, 'Type', 'axes
 % .r and .v) with the SCA1B attitude (BODY -> GCRS). THR1B, the thruster firings, is read with
 % |gracefoReading.readL1b| into an Arc whose |on_time_...| columns (ms) the mask stage reads: every
 % firing, widened by the preset's margin, is cut before the fit.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -611,7 +611,7 @@ fprintf('THR1B: %d records over the day, %d with a firing, %d of those inside th
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), 'Attitude', att, ...
+M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, ...
     'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 resR = NonGravForces.app.calibrate(acc, M, 'Orbit', orb, 'Attitude', att, 'Thrusters', thr, 'Fit', {'NBoot', 50});
 calR = resR.calibration;

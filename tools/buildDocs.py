@@ -55,7 +55,7 @@ HTML = os.path.join(ROOT, "html")
 PKG = os.path.join(ROOT, "+NonGravForces")
 FAIL_FILE = os.path.join(ROOT, "+NonGravForces", "fail.m")
 VERSION_FILE = os.path.join(ROOT, "+NonGravForces", "toolboxVersion.m")
-OPTIONS_FILE = os.path.join(ROOT, "+NonGravForces", "Options.m")
+OPTIONS_FILE = os.path.join(ROOT, "+NonGravForces", "private", "optionsSchemas.m")
 TEX_GENERATED = os.path.join(ROOT, "docs", "src", "generated.tex")
 TEX_API = os.path.join(ROOT, "docs", "src", "api_generated.tex")
 TEX_TESTS = os.path.join(ROOT, "docs", "src", "tests_generated.tex")
@@ -89,20 +89,29 @@ def read_taxonomy():
 
 
 def read_option_sets():
-    """The admissible value of every enumerated option, from Options.validateValue's `sets` struct.
+    """The admissible value of every enumerated option, from the "Allowed" rows of the schema
+    (private/optionsSchemas.m), keyed <family>_<option> in the lower-camel spelling the LaTeX macros carry.
 
-    That struct is the single authority the class itself validates against, so a document built
+    The schema is the single authority NonGravForces.optionSet validates against, so a document built
     from it cannot claim an option the toolbox would refuse. The theory document claimed three
     that it would (`sesam`, `langmuir`, `erp.anisotropy`) and two backends that had been removed,
     for three weeks, because nothing compared the two (LP-C, O-38).
     """
     src = open(OPTIONS_FILE, encoding="utf-8").read()
-    block = re.search(r"sets\s*=\s*struct\((.*?)\);", src, re.S)
-    if not block:
-        sys.exit("buildDocs: cannot find Options.validateValue's `sets` struct")
-    rows = re.findall(r"'(\w+)',\s*\[([^\]]*)\]", block.group(1))
+    rows = []
+    # one block per family: "function S = schemaDrag()" ... up to the next function
+    for fam, body in re.findall(r"^function S = schema(\w+)\(\)\n(.*?)(?=^function )", src, re.S | re.M):
+        if fam not in ("Drag", "Srp", "Erp", "Thermal", "Torques", "Geom", "Sun", "Series", "Partials"):   # the model families only
+            continue                                   # the families' parent: "Preset" is no model choice
+        starts = [m for m in re.finditer(r'^    "(\w+)",', body, re.M)]
+        for i, m in enumerate(starts):
+            row = body[m.start():starts[i + 1].start() if i + 1 < len(starts) else len(body)]
+            allowed = re.search(r'"Allowed",\s*\[([^\]]*)\]', row)
+            if allowed:
+                name = m.group(1)
+                rows.append((fam[0].lower() + fam[1:] + "_" + name[0].lower() + name[1:], allowed.group(1)))
     if len(rows) < 8:
-        sys.exit("buildDocs: read only %d option sets from Options.m, expected the full table" % len(rows))
+        sys.exit("buildDocs: read only %d option sets from optionsSchemas.m, expected the full table" % len(rows))
     out = []
     for key, values in rows:
         out.append((key, re.findall(r'"([^"]+)"', values)))
@@ -136,7 +145,7 @@ def render_generated_tex():
              # true, because nothing compared it with anything. Same defect as CLAUDE.md's count (F8).
              "\\newcommand{\\ngfunitcount}{%d}%s%% rows of docs/functionlist.csv"
              % (len(list(csv.DictReader(open(CSV, encoding="utf-8")))), " " * 6)]
-    lines.append("%% The admissible option values, from Options.validateValue's `sets` struct:")
+    lines.append("%% The admissible option values, from the schema (private/optionsSchemas.m):")
     for key, values in read_option_sets():
         pretty = ", ".join("\\texttt{%s}" % v for v in values)
         lines.append("\\newcommand{\\%s}{%s}" % (tex_macro_name(key), pretty))

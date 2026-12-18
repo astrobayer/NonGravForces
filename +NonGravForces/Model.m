@@ -35,7 +35,7 @@ classdef Model
 %   evaluate                                          body frame; default []. The torque is
 %                                                     m x B, so BOTH of these are needed or neither
 %                                                     is: one alone leaves the term out silently.
-%                                                     torques.magnetic must also be true.
+%                                                     Torques.Magnetic must also be true.
 %   accel       T0_K           Nx1    double  K       Initial panel temperatures for a TRANSIENT
 %   torque                                            thermal model (the standard preset), one per
 %   evaluate                                          panel; default [] and the steady state at the
@@ -43,7 +43,7 @@ classdef Model
 %                                                     last column of info.temperature_K to carry
 %                                                     the walls from one call into the next (series
 %                                                     does this between its chunks). Ignored by
-%                                                     thermal.model "none" and "steadyState".
+%                                                     Thermal.Model "none" and "steadyState".
 %                                                     torque takes it since 1.1.0 (before, its walls
 %                                                     always started from the steady state).
 %   accel       DensityFactor  1xK    double  -       A positive factor per epoch on the density and
@@ -56,7 +56,7 @@ classdef Model
 %                                                     which columns the timetable carries; a torque
 %                                                     column costs the torque reduction, which accel
 %                                                     alone does not pay for.
-%   partials    Method         1x1    string  -       "" (default: the Options' partials.method),
+%   partials    Method         1x1    string  -       "" (default: the Options' Partials.Method),
 %                                                     "analytic" or "finiteDiff". analytic uses
 %                                                     kernel.partials' closed forms; finiteDiff is a
 %                                                     central difference in the parameter, for
@@ -67,10 +67,10 @@ classdef Model
 %                                                     2026-09-08).
 %   partials    WithRespectTo  1xP    string  -       Any of "r", "v" (default ["r" "v"]),
 %                                                     "cdScale", "crScale", "alpha". alpha is
-%                                                     refused unless drag.accommodation is
+%                                                     refused unless Drag.Accommodation is
 %                                                     "fixed" (every other model computes its own),
 %                                                     and under finiteDiff when it sits on the edge
-%                                                     of [0, 1]. Under thermal.model "transient"
+%                                                     of [0, 1]. Under Thermal.Model "transient"
 %                                                     the r and v columns hold the call's own wall
 %                                                     temperatures fixed: the walls carry the
 %                                                     arc's HISTORY, not a function of the state
@@ -96,12 +96,12 @@ classdef Model
 %     1. the relative velocity            env.wind (co-rotation from referenceSystem)
 %     2. the geodetic height              referenceSystem.cartesianToGeodetic on the ITRS position
 %     3. density and composition          env.density with the space-weather drivers, times the observed
-%                                         daily scale when drag.densityScale is "swarm" (env.densityScale,
+%                                         daily scale when Drag.DensityScale is "swarm" (env.densityScale,
 %                                         observed), "driver" (env.densityDriverScale, predicted) or
 %                                         "combined" (env.densityScale with 'Fallback', the standard preset)
 %     4. the radiation source list        env.radiationSources (Sun, Earth tiles, eclipse)
 %     5. occlusion                        geom.selfShadow per radiation source; geom.flowShadow for the gas
-%                                         (Method "table" when geom.flowShadow is "table", the standard preset)
+%                                         (Method "table" when Geom.FlowShadow is "table", the standard preset)
 %     6. panel temperatures               geom.thermalState with the per-source occlusion (steady state,
 %                                         or integrated over the call's epochs for "transient")
 %     7. accommodation                    kernel.accommodation (fixed, pilinski2010/2011, walker2014, sesam)
@@ -119,8 +119,10 @@ classdef Model
 %   Name     Size  Type                            Units  Description
 %   ----     ----  ----                            -----  -----------
 %   macro    1x1   NonGravForces.geom.MacroModel   -      Packed panel geometry
-%   options  1x1   NonGravForces.Options           -      Resolved options (default "standard", which
-%                                                          evaluates only with 'DensityScale')
+%   options  1x1   struct                          -      Options of the target "model" (NonGravForces.optionSet),
+%                                                          complete or not: completed and checked here.
+%                                                          Default: the preset "standard", which evaluates
+%                                                          only with 'DensityScale'
 %
 % CONSTRUCTOR NAME-VALUE ARGUMENTS
 %   Name          Size  Type            Units  Description
@@ -135,24 +137,24 @@ classdef Model
 %                                              REQUIRED to evaluate: the geodetic height needs
 %                                              the ITRS rotation and the co-rotation its rate.
 %   SpaceWeather  1x1   struct          -      io.spaceWeather result. Required by msis00, msis21 and dtm2020,
-%                                              and by drag.wind "hwm14".
+%                                              and by Drag.Wind "hwm14".
 %   Ephemeris     1x1   struct          -      referenceSystem.readEphemeris result, required
-%                                              when sun.source is "rs.de440".
+%                                              when Sun.Source is "rs.de440".
 %   Exponential   1x1   struct          -      .rho0_kg_m3 .h0_m .H_m, required when
-%                                              drag.density is "exponential".
-%   Ceres         1x1   struct          -      io.importCERES result, required when erp.backend is "ceres".
+%                                              Drag.Density is "exponential".
+%   Ceres         1x1   struct          -      io.importCERES result, required when Erp.Backend is "ceres".
 %   Climatology   1x1   struct          -      .albedo and .longwave io.importGroopsGrid results,
-%                                              required when erp.backend is "ceresClimatology".
-%   DensityScale  1x1   struct          -      env.densityScale result (drag.densityScale "swarm"; with
+%                                              required when Erp.Backend is "ceresClimatology".
+%   DensityScale  1x1   struct          -      env.densityScale result (Drag.DensityScale "swarm"; with
 %                                              'Fallback' "combined") or env.densityDriverScale result
 %                                              ("driver"), required by those (so by the standard preset)
 %                                              and refused otherwise; its kind must match the option and it
-%                                              must have been formed for this Model's drag.density. Density and every species
+%                                              must have been formed for this Model's Drag.Density. Density and every species
 %                                              density are multiplied by S.at(epoch, geodetic height), so
 %                                              the gas force scales exactly (it is linear in them).
 %
 % PROPERTIES (read-only; set at construction)
-%   macro (geom.MacroModel), options (Options), attitude (AttitudeProvider or []), mass (struct:
+%   macro (geom.MacroModel), options (struct of the target "model", NonGravForces.optionSet), attitude (AttitudeProvider or []), mass (struct:
 %   .kind .value_kg .source .at(epoch) -> 1xK kg, or an io.massModel result), eop, spaceWeather,
 %   ephemeris, exponential, ceres, climatology, densityScale (the constructor's name-value arguments
 %   as given), lut (struct: .built, .table the self-shadow look-up table of geom.selfShadow), and
@@ -182,7 +184,7 @@ classdef Model
 %                                          (kernel.accommodation's struct, [] for constantCd),
 %                                          .lla 3xK [rad; rad; m] geodetic latitude, longitude,
 %                                          height above WGS-84, .densityFactor 1xK [-] the daily
-%                                          density scale applied (ones with drag.densityScale "none";
+%                                          density scale applied (ones with Drag.DensityScale "none";
 %                                          its old name .densityScale was removed in 2.0.0), .backends (the
 %                                          models evaluated), .provenance
 %   OUTPUT (series / budget / partials)
@@ -214,27 +216,30 @@ classdef Model
 %
 % ERRORS
 %   NonGravForces:Model:inputMacro      macro is not a MacroModel
-%   NonGravForces:Model:inputOptions    options is not an Options object, or its choices contradict each other
-%                                       (alpha beside a non-fixed accommodation, maxwell without a specular
-%                                       fraction, walker2014 without a surface mass, internal power without shares,
-%                                       geom.flowShadow table beside selfShadow raycast, a 'DensityScale' with
-%                                       drag.densityScale "none", of the other kind, or formed for another drag.density)
+%   NonGravForces:Model:inputOptions    options is not a scalar struct, or contradicts the macro model or the
+%                                       density scale (internal power without shares; a 'DensityScale' with
+%                                       Drag.DensityScale "none", of the other kind, or formed for another Drag.Density)
+%   NonGravForces:options:*             options that are incomplete are completed, and what they contradict in
+%                                       THEMSELVES is refused by NonGravForces.optionSet, which the constructor
+%                                       calls: :unknownName, :notAllowed, :badRange, :rule (alpha beside a
+%                                       non-fixed accommodation, maxwell without a specular fraction, walker2014
+%                                       without a surface mass, Geom.FlowShadow table beside SelfShadow raycast)
 %   NonGravForces:Model:inputMass       no 'Mass' and no mass on the macro model, or 'Mass' not a positive mass / massModel
 %   NonGravForces:Model:inputState      epoch, r, v or q disagree in size, or are not finite, or the attitude
 %                                       provider returned the wrong number of quaternions, or 'DensityFactor' is not
 %                                       1xK, finite and positive
 %   NonGravForces:Model:inputAttitude   no q was given and the Model has no attitude provider
 %   NonGravForces:Model:dependEop       evaluated without 'Eop'
-%   NonGravForces:Model:dependWeather   evaluated without 'SpaceWeather' for the density backend or for drag.wind hwm14
-%   NonGravForces:Model:dependExponential  evaluated with drag.density "exponential" and no 'Exponential'
+%   NonGravForces:Model:dependWeather   evaluated without 'SpaceWeather' for the density backend or for Drag.Wind hwm14
+%   NonGravForces:Model:dependExponential  evaluated with Drag.Density "exponential" and no 'Exponential'
 %                                       (changed 1.1.0: dependWeather until then)
-%   NonGravForces:Model:dependDensityScale  evaluated with drag.densityScale "swarm", "driver" or "combined" and no 'DensityScale'
-%   NonGravForces:Model:dependCeres     evaluated with erp.backend ceres and no 'Ceres', or
+%   NonGravForces:Model:dependDensityScale  evaluated with Drag.DensityScale "swarm", "driver" or "combined" and no 'DensityScale'
+%   NonGravForces:Model:dependCeres     evaluated with Erp.Backend ceres and no 'Ceres', or
 %                                       ceresClimatology and no 'Climatology'
 %   NonGravForces:Model:unsupported     a method option this Model cannot honour (partials of alpha for a
 %                                       computed accommodation or, by finiteDiff, at the edge of [0, 1]; an
 %                                       unknown 'WithRespectTo' entry or 'Method'; transient thermal under
-%                                       series.useParallel; unknown 'Quantities')
+%                                       Series.UseParallel; unknown 'Quantities')
 %   NonGravForces:<unit>:*              propagated unwrapped from the unit that refused
 %
 % REFERENCES
@@ -252,20 +257,20 @@ classdef Model
 %       'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));   % CLS's F30, the driver fallback
 %   swarm = string(fullfile(d, 'samples', 'swarm', {dir(fullfile(d, 'samples', 'swarm', '*.csv')).name}));
 %   S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), ...
+%   M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), ...
 %                           'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 %   k = 1:60;
 %   e = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
 %   [a, info] = M.accel(e, r(:, k), v(:, k), q(:, k));
 %   vecnorm(info.drag)          % ~1e-8 m/s^2 at solar minimum
 %
-% See also NonGravForces.Options, NonGravForces.geom.MacroModel, NonGravForces.app.DynamicsSource, NonGravForces.kernel.assemble.
+% See also NonGravForces.optionSet, NonGravForces.geom.MacroModel, NonGravForces.app.DynamicsSource, NonGravForces.kernel.assemble.
 %
 % KEYWORDS model accel torque series partials budget single point of access
 % Created 2026-08-27 by Claude Fable 5 (Anthropic); flow shadowing, per-source heating, honest options 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
     properties (SetAccess = private)
         macro
-        options (1,1) NonGravForces.Options
+        options (1,1) struct
         attitude
         mass struct
         eop
@@ -282,7 +287,7 @@ classdef Model
         function obj = Model(macro, options, nv)
             arguments
                 macro
-                options = NonGravForces.Options("standard")
+                options = NonGravForces.optionSet("model", "Preset", "standard")
                 nv.Attitude = []
                 nv.Mass = []
                 nv.Eop = []
@@ -293,10 +298,11 @@ classdef Model
                 nv.Climatology = []
                 nv.DensityScale = []
             end
-            if ~isa(options, 'NonGravForces.Options') || ~isscalar(options)
+            if ~isstruct(options) || ~isscalar(options)
                 NonGravForces.fail("Model", "inputOptions", ...
-                    "options must be a scalar NonGravForces.Options -> build one with NonGravForces.Options(preset)");
+                    "options must be a scalar struct of the target ""model"" -> build one with NonGravForces.optionSet(""model"", ...)");
             end
+            options = NonGravForces.optionSet("model", options);   % complete, checked, stamped (as it is when it already was)
             if ~isa(macro, 'NonGravForces.geom.MacroModel')
                 NonGravForces.fail("Model", "inputMacro", ...
                     "macro must be a NonGravForces.geom.MacroModel -> build one with geom.graceFO or geom.boxWing");
@@ -315,13 +321,13 @@ classdef Model
             localCheckDensityScale(options, nv.DensityScale);
             obj.densityScale = nv.DensityScale;
             % The self-shadow table costs a ray cast per cube-map node, so it is built once here.
-            if options.geom.selfShadow == "lut"
+            if options.Geom.SelfShadow == "lut"
                 obj.lut = struct('built', true, 'table', ...
-                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', options.geom.lutResolution));
+                    NonGravForces.geom.selfShadow(macro, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', options.Geom.LutResolution));
             else
                 obj.lut = struct('built', false, 'table', []);
             end
-            obj.provenance = NonGravForces.provenance("Model", 'Options', options.toStruct());
+            obj.provenance = NonGravForces.provenance("Model", 'Options', options);
         end
 
         function [a, info] = accel(obj, epoch, r, v, q, nv)
@@ -407,7 +413,7 @@ classdef Model
                 'VariableNames', {'effect', 'rms_x', 'rms_y', 'rms_z', 'max_x', 'max_y', 'max_z', 'rms_norm'});
             B.Properties.VariableUnits = ["", repmat("m/s^2", 1, 7)];
             B.Properties.Description = sprintf('NonGravForces.Model.budget, %s frame, %d epochs, preset %s', ...
-                nv.Frame, info.K, obj.options.preset);
+                nv.Frame, info.K, obj.options.Preset);
         end
 
         function T = series(obj, epoch, r, v, q, nv)
@@ -426,17 +432,17 @@ classdef Model
             end
             K = numel(epoch.sec);
             obj.checkState(epoch, r, v, q, K);
-            chunk = max(1, round(obj.options.series.chunk));
+            chunk = max(1, round(obj.options.Series.Chunk));
             first = 1:chunk:K;
             last = min(first + chunk - 1, K);
             nC = numel(first);
             aC = cell(1, nC); tC = cell(1, nC);
             wantA = any(nv.Quantities == "accel"); wantT = any(nv.Quantities == "torque");
-            transient = obj.options.thermal.model == "transient";
-            if obj.options.series.useParallel && transient
-                NonGravForces.fail("Model", "unsupported", "thermal.model transient integrates the panel temperatures from one chunk into the next -> set series.useParallel false, or use steadyState");
+            transient = obj.options.Thermal.Model == "transient";
+            if obj.options.Series.UseParallel && transient
+                NonGravForces.fail("Model", "unsupported", "Thermal.Model transient integrates the panel temperatures from one chunk into the next -> set Series.UseParallel false, or use steadyState");
             end
-            if obj.options.series.useParallel
+            if obj.options.Series.UseParallel
                 parfor c = 1:nC
                     [aC{c}, tC{c}] = obj.chunkEval(epoch, r, v, q, first(c), last(c), wantA, wantT, nv.Frame, []); %#ok<PFBNS>
                 end
@@ -457,7 +463,7 @@ classdef Model
                 T.tx = tq(1, :)'; T.ty = tq(2, :)'; T.tz = tq(3, :)';
             end
             T.Properties.Description = sprintf('NonGravForces.Model.series, %s frame, %d epochs in %d chunk(s), parallel %d, preset %s', ...
-                nv.Frame, K, nC, obj.options.series.useParallel, obj.options.preset);
+                nv.Frame, K, nC, obj.options.Series.UseParallel, obj.options.Preset);
         end
 
         function [J, names, info] = partials(obj, epoch, r, v, q, nv)
@@ -479,21 +485,21 @@ classdef Model
                     strjoin(bad, ", "), strjoin(known, ", "));
             end
             method = nv.Method;
-            if method == "", method = obj.options.partials.method; end
+            if method == "", method = obj.options.Partials.Method; end
             if ~any(method == ["analytic", "finiteDiff"])
                 NonGravForces.fail("Model", "unsupported", ...
                     "'Method' %s is not offered -> use analytic or finiteDiff (a complex step cannot pass MATLAB's erf/erfc or any norm, measured 2026-09-08)", method);
             end
-            if any(nv.WithRespectTo == "alpha") && obj.options.drag.accommodation ~= "fixed"
+            if any(nv.WithRespectTo == "alpha") && obj.options.Drag.Accommodation ~= "fixed"
                 NonGravForces.fail("Model", "unsupported", ...
-                    "alpha is a parameter only of accommodation fixed; %s computes it from the environment -> differentiate cdScale instead", obj.options.drag.accommodation);
+                    "alpha is a parameter only of accommodation fixed; %s computes it from the environment -> differentiate cdScale instead", obj.options.Drag.Accommodation);
             end
             K = numel(epoch.sec);
             obj.checkState(epoch, r, v, q, K);
             names = string.empty(1, 0);
             cols = {};
             scalars = intersect(nv.WithRespectTo, ["cdScale", "crScale", "alpha"], 'stable');
-            transient = obj.options.thermal.model == "transient";
+            transient = obj.options.Thermal.Model == "transient";
             stateCols = any(ismember(nv.WithRespectTo, ["r", "v"]));
             if (~isempty(scalars) && method == "analytic") || (stateCols && transient)
                 st = obj.environment(epoch, r, v, q, []);              % one pass for every scalar parameter
@@ -556,15 +562,15 @@ classdef Model
             end
             % 1. relative velocity, GCRS then body
             windArgs = {};
-            if o.drag.wind == "hwm14"
+            if o.Drag.Wind == "hwm14"
                 if isempty(obj.spaceWeather)
-                    NonGravForces.fail("Model", "dependWeather", "drag.wind hwm14 needs 'SpaceWeather' at construction for the 3-hour ap -> pass io.spaceWeather(file)");
+                    NonGravForces.fail("Model", "dependWeather", "Drag.Wind hwm14 needs 'SpaceWeather' at construction for the 3-hour ap -> pass io.spaceWeather(file)");
                 end
                 windArgs = {'SpaceWeather', obj.spaceWeather};
             end
             % The ITRS rotation is computed once and serves the co-rotation, the geodetic height and the Earth tiles
             [Ritrs, RdotItrs] = referenceSystem.rotationItrsToGcrs(epoch, 'Eop', obj.eop);
-            [vrel, windInfo] = NonGravForces.env.wind(o.drag.wind, epoch, r, v, 'Eop', obj.eop, 'RotationItrsToGcrs', Ritrs, 'RotationRateItrsToGcrs', RdotItrs, windArgs{:});
+            [vrel, windInfo] = NonGravForces.env.wind(o.Drag.Wind, epoch, r, v, 'Eop', obj.eop, 'RotationItrsToGcrs', Ritrs, 'RotationRateItrsToGcrs', RdotItrs, windArgs{:});
             R = referenceSystem.rotationFromQuaternion(q);                 % body -> GCRS
             vrelBody = reshape(pagemtimes(pagetranspose(R), reshape(vrel, 3, 1, K)), 3, K);
             % 2. geodetic height from the ITRS position
@@ -580,19 +586,19 @@ classdef Model
             srcArgs = obj.radiationSourceArgs(Ritrs);
             [src, srcInfo] = NonGravForces.env.radiationSources(epoch, r, q, o, srcArgs{:});
             % 5. occlusion: per radiation source, and flux-weighted for the gas
-            kinetic = o.drag.gsi ~= "constantCd";
+            kinetic = o.Drag.Gsi ~= "constantCd";
             [flow, fRad] = obj.occlusion(vrelBody, Tgas, src, K, kinetic);
             % 6. panel temperatures, heated source by source through that source's own occlusion
-            if ~isempty(Thold) && o.thermal.model ~= "none"
+            if ~isempty(Thold) && o.Thermal.Model ~= "none"
                 Tpanel = Thold;
             else
                 Tpanel = obj.panelTemperatures(epoch, src, fRad, K, T0);
             end
             % 7-8. accommodation and per-panel forces
             [Fdrag, acc] = obj.dragForces(rho, species, Tgas, vrelBody, flow);
-            st.Fdrag = o.drag.cdScale * Fdrag;
-            st.Frad = o.srp.crScale * NonGravForces.kernel.radiationPanelForce(obj.macro, src, 'Shadow', fRad);
-            if o.thermal.model == "none"
+            st.Fdrag = o.Drag.CdScale * Fdrag;
+            st.Frad = o.Srp.CrScale * NonGravForces.kernel.radiationPanelForce(obj.macro, src, 'Shadow', fRad);
+            if o.Thermal.Model == "none"
                 st.Fthermal = zeros(3, obj.macro.n, K);
             else
                 st.Fthermal = NonGravForces.kernel.thermalRecoil(obj.macro, Tpanel);
@@ -601,9 +607,9 @@ classdef Model
             st.vrelBody = vrelBody; st.lla = lla; st.src = src; st.nu = src.nu; st.densityScale = fScale;
             st.flow = flow; st.shadowRad = fRad; st.Tpanel = Tpanel; st.acc = acc;
             st.mass_kg = obj.mass.at(epoch);
-            st.backends = struct('density', o.drag.density, 'wind', windInfo.model, 'gsi', o.drag.gsi, ...
-                'accommodation', o.drag.accommodation, 'eclipse', o.srp.eclipse, 'erp', o.erp.backend, ...
-                'sun', srcInfo.sunSource, 'thermal', o.thermal.model, 'selfShadow', o.geom.selfShadow);
+            st.backends = struct('density', o.Drag.Density, 'wind', windInfo.model, 'gsi', o.Drag.Gsi, ...
+                'accommodation', o.Drag.Accommodation, 'eclipse', o.Srp.Eclipse, 'erp', o.Erp.Backend, ...
+                'sun', srcInfo.sunSource, 'thermal', o.Thermal.Model, 'selfShadow', o.Geom.SelfShadow);
         end
 
         function srcArgs = radiationSourceArgs(obj, Ritrs)
@@ -612,35 +618,35 @@ classdef Model
             o = obj.options;
             srcArgs = {};
             if ~isempty(obj.ephemeris), srcArgs = [srcArgs, {'Ephemeris', obj.ephemeris}]; end
-            if o.erp.backend == "knocke"
+            if o.Erp.Backend == "knocke"
                 srcArgs = [srcArgs, {'RotationItrsToGcrs', Ritrs}];     % the zonal latitude from the Earth's pole, not GCRS z
-            elseif o.erp.backend == "ceres"
+            elseif o.Erp.Backend == "ceres"
                 if isempty(obj.ceres)
-                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceres needs 'Ceres' at construction -> pass io.importCERES(files); the Earth's fluxes are never assumed");
+                    NonGravForces.fail("Model", "dependCeres", "Erp.Backend ceres needs 'Ceres' at construction -> pass io.importCERES(files); the Earth's fluxes are never assumed");
                 end
                 srcArgs = [srcArgs, {'Ceres', obj.ceres, 'RotationItrsToGcrs', Ritrs}];
-            elseif o.erp.backend == "ceresClimatology"
+            elseif o.Erp.Backend == "ceresClimatology"
                 if isempty(obj.climatology)
-                    NonGravForces.fail("Model", "dependCeres", "erp.backend ceresClimatology needs 'Climatology' at construction -> pass struct('albedo', io.importGroopsGrid(albedoFile), 'longwave', io.importGroopsGrid(longwaveFile)); the Earth's fluxes are never assumed");
+                    NonGravForces.fail("Model", "dependCeres", "Erp.Backend ceresClimatology needs 'Climatology' at construction -> pass struct('albedo', io.importGroopsGrid(albedoFile), 'longwave', io.importGroopsGrid(longwaveFile)); the Earth's fluxes are never assumed");
                 end
                 srcArgs = [srcArgs, {'Climatology', obj.climatology, 'RotationItrsToGcrs', Ritrs}];
             end
         end
 
         function Tpanel = panelTemperatures(obj, epoch, src, fRad, K, T0)
-            %PANELTEMPERATURES geom.thermalState with each source's own occlusion: NxK zeros for thermal.model
+            %PANELTEMPERATURES geom.thermalState with each source's own occlusion: NxK zeros for Thermal.Model
             %   "none", the steady state, or the transient walls from T0 (the steady state at the first epoch
             %   when T0 is empty).
             o = obj.options;
-            if o.thermal.model == "none"
+            if o.Thermal.Model == "none"
                 Tpanel = zeros(obj.macro.n, K);
                 return
             end
             thArgs = {'Exposed', fRad};
-            if o.thermal.internalPower_W > 0
-                thArgs = [thArgs, {'InternalPower_W', o.thermal.internalPower_W, 'InternalShare', obj.macro.internalShare}];
+            if o.Thermal.InternalPower_W > 0
+                thArgs = [thArgs, {'InternalPower_W', o.Thermal.InternalPower_W, 'InternalShare', obj.macro.internalShare}];
             end
-            if o.thermal.model == "transient"
+            if o.Thermal.Model == "transient"
                 if isempty(T0)
                     T0 = NonGravForces.geom.thermalState(obj.macro, localFirstEpoch(src), thArgs{1}, fRad(:, 1, :), thArgs{3:end});
                 end
@@ -689,11 +695,11 @@ classdef Model
             [~, tD] = NonGravForces.kernel.assemble(st.Fdrag, obj.macro);
             [~, tR] = NonGravForces.kernel.assemble(st.Frad, obj.macro);
             [~, tT] = NonGravForces.kernel.assemble(st.Fthermal, obj.macro);
-            o = obj.options.torques;
-            if o.gravityGradient || o.magnetic
+            o = obj.options.Torques;
+            if o.GravityGradient || o.Magnetic
                 rBody = reshape(pagemtimes(pagetranspose(st.R), reshape(st.r, 3, 1, [])), 3, []);
                 tB = NonGravForces.kernel.bodyTorques(obj.macro, rBody, ...
-                    'GravityGradient', o.gravityGradient, 'Magnetic', o.magnetic, ...
+                    'GravityGradient', o.GravityGradient, 'Magnetic', o.Magnetic, ...
                     'Bbody_T', B_body, 'Dipole_Am2', dipole);
             else
                 tB = zeros(3, st.K);
@@ -708,24 +714,24 @@ classdef Model
 
         function [rho, species, Tgas, f] = callDensity(obj, epoch, lla)
             %CALLDENSITY The density backend with the drivers the Model was given, never a default set,
-            %times the daily scale when drag.densityScale is "swarm" (observed), "driver" (predicted) or "combined".
+            %times the daily scale when Drag.DensityScale is "swarm" (observed), "driver" (predicted) or "combined".
             o = obj.options;
-            if o.drag.density == "exponential"
+            if o.Drag.Density == "exponential"
                 if isempty(obj.exponential)
-                    NonGravForces.fail("Model", "dependExponential", "drag.density exponential needs 'Exponential' at construction (.rho0_kg_m3 .h0_m .H_m) -> no scale height is assumed");
+                    NonGravForces.fail("Model", "dependExponential", "Drag.Density exponential needs 'Exponential' at construction (.rho0_kg_m3 .h0_m .H_m) -> no scale height is assumed");
                 end
                 [rho, species, T] = NonGravForces.env.density("exponential", epoch, lla, [], 'Exponential', obj.exponential);
             else
                 if isempty(obj.spaceWeather)
-                    NonGravForces.fail("Model", "dependWeather", "drag.density %s needs 'SpaceWeather' at construction -> pass io.spaceWeather(file); the drivers are never assumed", o.drag.density);
+                    NonGravForces.fail("Model", "dependWeather", "Drag.Density %s needs 'SpaceWeather' at construction -> pass io.spaceWeather(file); the drivers are never assumed", o.Drag.Density);
                 end
-                [rho, species, T] = NonGravForces.env.density(o.drag.density, epoch, lla, obj.spaceWeather);
+                [rho, species, T] = NonGravForces.env.density(o.Drag.Density, epoch, lla, obj.spaceWeather);
             end
             Tgas = T(2, :);
             f = ones(1, numel(rho));
-            if o.drag.densityScale ~= "none"
+            if o.Drag.DensityScale ~= "none"
                 if isempty(obj.densityScale)
-                    NonGravForces.fail("Model", "dependDensityScale", "drag.densityScale %s needs 'DensityScale' at construction -> pass env.densityScale(swarmFiles, sw) for swarm, env.densityDriverScale(sw, cls) for driver, env.densityScale(swarmFiles, sw, 'Fallback', D) for combined", o.drag.densityScale);
+                    NonGravForces.fail("Model", "dependDensityScale", "Drag.DensityScale %s needs 'DensityScale' at construction -> pass env.densityScale(swarmFiles, sw) for swarm, env.densityDriverScale(sw, cls) for driver, env.densityScale(swarmFiles, sw, 'Fallback', D) for combined", o.Drag.DensityScale);
                 end
                 f = reshape(obj.densityScale.at(epoch, lla(3, :)), 1, []);
                 rho = rho .* f;
@@ -738,34 +744,34 @@ classdef Model
             o = obj.options;
             shadowArgs = {};
             if ~isempty(flow), shadowArgs = {'Shadow', flow}; end
-            if o.drag.gsi == "constantCd"
+            if o.Drag.Gsi == "constantCd"
                 acc = [];
                 F = NonGravForces.kernel.dragPanelForce(obj.macro, rho, [], [], vrelBody, ...
-                    'Model', "constantCd", 'Cd', o.drag.cd, shadowArgs{:});
+                    'Model', "constantCd", 'Cd', o.Drag.Cd, shadowArgs{:});
                 return
             end
-            switch o.drag.accommodation
+            switch o.Drag.Accommodation
                 case "fixed"
-                    acc = NonGravForces.kernel.accommodation("fixed", species, Tgas, 'Alpha', o.drag.alpha);
+                    acc = NonGravForces.kernel.accommodation("fixed", species, Tgas, 'Alpha', o.Drag.Alpha);
                 case {"pilinski2010", "pilinski2011"}
-                    acc = NonGravForces.kernel.accommodation(o.drag.accommodation, species, Tgas);
+                    acc = NonGravForces.kernel.accommodation(o.Drag.Accommodation, species, Tgas);
                 case "walker2014"
-                    acc = NonGravForces.kernel.accommodation("walker2014", species, Tgas, 'SurfaceMass_amu', o.drag.surfaceMass_amu);
+                    acc = NonGravForces.kernel.accommodation("walker2014", species, Tgas, 'SurfaceMass_amu', o.Drag.SurfaceMass_amu);
                 case "sesam"
                     % SESAM's pressure is a RAM pressure, so it needs the flow. vrelBody is already
                     % the gas-relative velocity (env.wind), which is exactly the V_r of its eq. (15).
                     acc = NonGravForces.kernel.accommodation("sesam", species, Tgas, 'RelativeSpeed_m_s', vecnorm(vrelBody, 2, 1));
             end
             extra = {};
-            if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
+            if o.Drag.Gsi == "maxwell", extra = {'SpecularFraction', o.Drag.SpecularFraction}; end
             F = NonGravForces.kernel.dragPanelForce(obj.macro, rho, species, Tgas, vrelBody, ...
-                'Model', o.drag.gsi, 'Alpha', acc, 'Tw_K', o.drag.Tw_K, extra{:}, shadowArgs{:});
+                'Model', o.Drag.Gsi, 'Alpha', acc, 'Tw_K', o.Drag.Tw_K, extra{:}, shadowArgs{:});
         end
 
         function [flow, fRad] = occlusion(obj, vrelBody, Tgas, src, K, kinetic)
             %OCCLUSION geom.flowShadow for the gas stream, geom.selfShadow for every radiation source.
             N = obj.macro.n; M = size(src.dir, 2);
-            method = obj.options.geom.selfShadow;
+            method = obj.options.Geom.SelfShadow;
             if method == "none"
                 flow = []; fRad = ones(N, K, M);
                 return
@@ -775,7 +781,7 @@ classdef Model
             T = [];
             if kinetic, T = Tgas; end                                        % constantCd reads the parallel beam only
             flowArgs = args;
-            if obj.options.geom.flowShadow == "table" && kinetic
+            if obj.options.Geom.FlowShadow == "table" && kinetic
                 flowArgs{2} = "table";                                       % the lut ratios, tabulated (geom.flowShadow)
             end
             flow = NonGravForces.geom.flowShadow(obj.macro, vrelBody, T, flowArgs{:});
@@ -830,7 +836,7 @@ classdef Model
             %CHUNKEVAL One chunk of series from ONE environment pass; the transient temperatures carry over.
             % A transient chunk after the first starts ONE EPOCH EARLY, at the previous chunk's last epoch and its
             % temperatures, so the interval across the boundary is integrated as in one call; that epoch is dropped.
-            transient = obj.options.thermal.model == "transient";
+            transient = obj.options.Thermal.Model == "transient";
             lead = transient && ~isempty(T0) && i0 > 1;
             idx = i0 - lead:i1;
             ep = referenceSystem.daySecondToEpoch([epoch.day(idx) epoch.sec(idx)], epoch.scale);
@@ -853,20 +859,20 @@ classdef Model
             o = obj.options;
             switch p
                 case "cdScale"
-                    dF = st.Fdrag / o.drag.cdScale;                 % the drag force is linear in it
+                    dF = st.Fdrag / o.Drag.CdScale;                 % the drag force is linear in it
                 case "crScale"
-                    dF = st.Frad / o.srp.crScale;                   % as is the radiation force
+                    dF = st.Frad / o.Srp.CrScale;                   % as is the radiation force
                 case "alpha"
-                    if o.drag.gsi == "constantCd"
+                    if o.Drag.Gsi == "constantCd"
                         dF = zeros(size(st.Fdrag));                 % constantCd has no accommodation coefficient
                     else
                         shadowArgs = {};
                         if ~isempty(st.flow), shadowArgs = {'Shadow', st.flow}; end
                         extra = {};
-                        if o.drag.gsi == "maxwell", extra = {'SpecularFraction', o.drag.specularFraction}; end
-                        dF = o.drag.cdScale * NonGravForces.kernel.partials("drag", "alpha", obj.macro, ...
+                        if o.Drag.Gsi == "maxwell", extra = {'SpecularFraction', o.Drag.SpecularFraction}; end
+                        dF = o.Drag.CdScale * NonGravForces.kernel.partials("drag", "alpha", obj.macro, ...
                             'Rho_kg_m3', st.rho, 'Species', st.species, 'T_K', st.Tgas, 'VrelBody_m_s', st.vrelBody, ...
-                            'Model', o.drag.gsi, 'Alpha', st.acc, 'Tw_K', o.drag.Tw_K, extra{:}, shadowArgs{:});
+                            'Model', o.Drag.Gsi, 'Alpha', st.acc, 'Tw_K', o.Drag.Tw_K, extra{:}, shadowArgs{:});
                     end
             end
             d = NonGravForces.kernel.assemble(dF, obj.macro) ./ m;
@@ -876,7 +882,7 @@ classdef Model
         function d = parameterPartialNumeric(obj, p, epoch, r, v, q, frame)
             %PARAMETERPARTIALNUMERIC Central difference in a scalar option, for cross-checking the analytic form.
             base = obj.options;
-            field = struct('cdScale', "drag.cdScale", 'crScale', "srp.crScale", 'alpha', "drag.alpha");
+            field = struct('cdScale', "Drag.CdScale", 'crScale', "Srp.CrScale", 'alpha', "Drag.Alpha");
             name = field.(p);
             parts = split(name, "."); x0 = base.(parts(1)).(parts(2));
             h = max(1e-6 * abs(x0), 1e-8);
@@ -886,8 +892,8 @@ classdef Model
                     NonGravForces.fail("Model", "unsupported", "alpha = %g sits on the edge of [0, 1], where no central difference exists -> use the analytic method", x0);
                 end
             end
-            up = obj; up.options = base.set(name, x0 + h);
-            dn = obj; dn.options = base.set(name, x0 - h);
+            up = obj; up.options = NonGravForces.optionSet("model", base, name, x0 + h);
+            dn = obj; dn.options = NonGravForces.optionSet("model", base, name, x0 - h);
             aP = up.accel(epoch, r, v, q, 'Frame', frame);
             aM = dn.accel(epoch, r, v, q, 'Frame', frame);
             d = (aP - aM) / (2 * h);
@@ -917,30 +923,10 @@ mass = struct('kind', "constant", 'value_kg', m, 'source', source, 'at', @(epoch
 end
 
 function localCheckOptions(o, macro)
-%LOCALCHECKOPTIONS Choices that contradict each other are refused at construction, not ignored at evaluation.
-d = o.drag;
-if d.gsi ~= "constantCd"
-    if d.accommodation == "fixed" && isempty(d.alpha)
-        NonGravForces.fail("Model", "inputOptions", "drag.accommodation fixed needs drag.alpha -> set('drag.alpha', 0.85) or choose pilinski2010 / pilinski2011 / walker2014 / sesam");
-    end
-    if d.accommodation ~= "fixed" && ~isempty(d.alpha)
-        NonGravForces.fail("Model", "inputOptions", "drag.alpha is read only by accommodation fixed, and %s computes its own -> set('drag.alpha', []) so the value is not silently ignored", d.accommodation);
-    end
-    if d.accommodation == "walker2014" && isempty(d.surfaceMass_amu)
-        NonGravForces.fail("Model", "inputOptions", "drag.accommodation walker2014 needs drag.surfaceMass_amu -> the sources disagree (263.3223 amu Mehta et al. 2022, 65 amu Pilinski 2013); state which one you use");
-    end
-    if d.accommodation ~= "walker2014" && ~isempty(d.surfaceMass_amu)
-        NonGravForces.fail("Model", "inputOptions", "drag.surfaceMass_amu is read only by accommodation walker2014, and %s does not (sesam fixes 65 amu) -> set('drag.surfaceMass_amu', []) so the value is not silently ignored", d.accommodation);
-    end
-    if d.gsi == "maxwell" && isempty(d.specularFraction)
-        NonGravForces.fail("Model", "inputOptions", "drag.gsi maxwell needs drag.specularFraction -> set('drag.specularFraction', 0.1), say");
-    end
-end
-if o.geom.flowShadow == "table" && o.geom.selfShadow == "raycast"
-    NonGravForces.fail("Model", "inputOptions", "geom.flowShadow table tabulates the lut occlusion, and geom.selfShadow asks for the ray cast -> set('geom.flowShadow', ""exact"") to ray-cast the stream too, or use selfShadow lut");
-end
-if o.thermal.internalPower_W > 0 && any(isnan(macro.internalShare))
-    NonGravForces.fail("Model", "inputOptions", "thermal.internalPower_W > 0 needs every panel's internalShare on the macro model '%s' -> give the panels internalShare, or set the power to 0", macro.name);
+%LOCALCHECKOPTIONS What an option set contradicts in the MACRO MODEL is refused at construction, not ignored at
+%   evaluation. (What it contradicts in itself is refused by NonGravForces.optionSet: the rules of the schema.)
+if o.Thermal.InternalPower_W > 0 && any(isnan(macro.internalShare))
+    NonGravForces.fail("Model", "inputOptions", "Thermal.InternalPower_W > 0 needs every panel's internalShare on the macro model '%s' -> give the panels internalShare, or set the power to 0", macro.name);
 end
 end
 
@@ -949,17 +935,17 @@ function localCheckDensityScale(o, S)
 if isempty(S)
     return
 end
-if o.drag.densityScale == "none"
-    NonGravForces.fail("Model", "inputOptions", "'DensityScale' was given and drag.densityScale is ""none"" -> set('drag.densityScale', ""swarm"", ""driver"" or ""combined"") or leave 'DensityScale' out, so it is not silently ignored");
+if o.Drag.DensityScale == "none"
+    NonGravForces.fail("Model", "inputOptions", "'DensityScale' was given and Drag.DensityScale is ""none"" -> set Drag.DensityScale ""swarm"", ""driver"" or ""combined"" or leave 'DensityScale' out, so it is not silently ignored");
 end
 if ~isstruct(S) || ~isfield(S, 'at') || ~isfield(S, 'model') || ~isfield(S, 'kind')
     NonGravForces.fail("Model", "inputOptions", "'DensityScale' must be an env.densityScale or env.densityDriverScale result -> build it with one of them");
 end
-if S.kind ~= o.drag.densityScale
-    NonGravForces.fail("Model", "inputOptions", "the density scale is of kind %s and drag.densityScale is %s -> pass env.densityScale for swarm, env.densityDriverScale for driver", S.kind, o.drag.densityScale);
+if S.kind ~= o.Drag.DensityScale
+    NonGravForces.fail("Model", "inputOptions", "the density scale is of kind %s and Drag.DensityScale is %s -> pass env.densityScale for swarm, env.densityDriverScale for driver", S.kind, o.Drag.DensityScale);
 end
-if S.model ~= o.drag.density
-    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and drag.density is %s -> form it with 'DensityModel', ""%s""", S.model, o.drag.density, o.drag.density);
+if S.model ~= o.Drag.Density
+    NonGravForces.fail("Model", "inputOptions", "the density scale was formed for %s and Drag.Density is %s -> form it with 'DensityModel', ""%s""", S.model, o.Drag.Density, o.Drag.Density);
 end
 end
 

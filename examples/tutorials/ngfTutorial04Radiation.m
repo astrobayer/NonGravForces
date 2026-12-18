@@ -96,7 +96,7 @@ legend(models, 'Location', 'southwest'), title('Shadow entry of GRACE-C: three m
 %% Step 4 - The Moon's shadow
 % With |'Moon'| the factor also includes a lunar eclipse (always geometric-conical) and multiplies
 % the Earth's and the Moon's factors; |info.moon| is the lunar factor alone. Lunar eclipses of a
-% LEO satellite are rare and short - the option exists (|srp.lunarEclipse|), the presets leave it
+% LEO satellite are rare and short - the option exists (|Srp.LunarEclipse|), the presets leave it
 % off. On this arc:
 [nuL, infoL] = NonGravForces.env.eclipseFactor(r, rs, 'Moon', rm);
 fprintf('lunar factor along the arc: min %.6f; with the Moon the conical nu changes by at most %.1e\n', ...
@@ -114,11 +114,11 @@ fprintf('lunar factor along the arc: min %.6f; with the Moon the conical nu chan
 idx = 1:10:numel(t);
 e10 = referenceSystem.daySecondToEpoch([double(ep.day(idx)) double(ep.sec(idx))], string(ep.scale));
 q10 = att.at(e10);
-opt = NonGravForces.Options("standard");
+opt = NonGravForces.optionSet("model", "Preset", "standard");
 [src, info] = NonGravForces.env.radiationSources(e10, r(:, idx), q10, opt);
 cl = info.speedOfLight_m_s; Mt = (src.M - 1) / 2;
 Esun = cl * src.P(1, :); Ealb = cl * sum(src.P(2:1 + Mt, :), 1); Eir = cl * sum(src.P(2 + Mt:end, :), 1);
-fprintf('options: srp.eclipse %s, erp.backend %s, erp.grid %s; M = %d sources (%d vis, %d ir), %d epochs\n', ...
+fprintf('options: Srp.Eclipse %s, Erp.Backend %s, Erp.Grid %s; M = %d sources (%d vis, %d ir), %d epochs\n', ...
     info.eclipseModel, info.erpBackend, mat2str(info.grid), src.M, nnz(src.band == "vis"), nnz(src.band == "ir"), src.K);
 fprintf('sunlit: Sun %.1f W/m^2; summed over the tiles: albedo up to %.1f W/m^2, infrared %.1f .. %.1f W/m^2\n', ...
     max(Esun), max(Ealb), min(Eir), max(Eir));
@@ -130,7 +130,7 @@ legend("Sun", "Earth albedo", "Earth infrared", 'Location', 'east'), title('Radi
 %% Step 6 - The Earth's cap, tile by tile (Knocke)
 % |env.earthRadiance("knocke", epoch, grid, r)| tiles the cap of the Earth visible from the
 % satellite in RINGS of equal central angle around the sub-satellite point and SECTORS of equal
-% azimuth (|erp.grid| = [rings sectors]). Rings are needed because the sub-satellite tiles
+% azimuth (|Erp.Grid| = [rings sectors]). Rings are needed because the sub-satellite tiles
 % dominate (the flux falls with 1/distance^2): a global latitude-longitude grid of the same tile
 % count misses the flux by half at 490 km. Each tile carries Knocke, Ries & Tapley's (1988) zonal
 % albedo and emissivity, with an annual term phased from 22 December. The tile areas sum to the
@@ -150,7 +150,7 @@ fprintf('Knocke [12 24]: area-weighted albedo %.3f, emissivity %.3f over the cap
 % NASA's CERES EBAF 4.2.1 gives monthly 1-degree maps of the reflected shortwave (rsut), the
 % emitted longwave (rlut) and the incoming solar (rsdt) flux at the top of the atmosphere, in
 % W/m^2. |io.importCERES| reads the three files (December 2019 and January 2020 are committed).
-% With erp.backend = "ceres" (the precise preset) the same cap tiles take the measured albedo
+% With Erp.Backend = "ceres" (the precise preset) the same cap tiles take the measured albedo
 % rsut/rsdt and the measured longwave exitance instead of Knocke's zonal fit, interpolated in
 % space and between the two monthly nodes in time. The tiles must be found in the Earth-fixed
 % frame, so the ceres backend needs the ITRS -> GCRS rotation as well.
@@ -164,7 +164,7 @@ R10 = referenceSystem.rotationItrsToGcrs(e10, 'Eop', eop);
 tC = NonGravForces.env.earthRadiance("ceres", e1, [12 24], r(:, 1), 'Ceres', cer, 'RotationItrsToGcrs', R10(:, :, 1));
 fprintf('the cap at the first epoch: area-weighted albedo Knocke %.3f, CERES %.3f\n', ...
     sum(tK.albedo .* tK.area_m2) / sum(tK.area_m2), sum(tC.albedo .* tC.area_m2) / sum(tC.area_m2));
-optC = NonGravForces.Options("standard", "erp.backend", "ceres");
+optC = NonGravForces.optionSet("model", "Preset", "standard", "Erp.Backend", "ceres");
 srcC = NonGravForces.env.radiationSources(e10, r(:, idx), q10, optC, 'Ceres', cer, 'RotationItrsToGcrs', R10);
 EalbC = cl * sum(srcC.P(2:1 + Mt, :), 1); EirC = cl * sum(srcC.P(2 + Mt:end, :), 1);
 fprintf('along the arc, CERES / Knocke: albedo irradiance %.3f, infrared %.3f (sums over the arc)\n', sum(EalbC) / sum(Ealb), sum(EirC) / sum(Eir));

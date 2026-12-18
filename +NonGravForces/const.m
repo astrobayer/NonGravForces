@@ -41,7 +41,7 @@ function c = const()
 % ACCURACY
 %   All values are defining or nominal constants; none carries a model error.
 %   S0: the observed TSI varies by 0.1 % over a solar cycle; the toolbox
-%   therefore exposes Options.srp.tsi to override S0 per epoch if measured
+%   therefore exposes option Srp.Tsi to override S0 per epoch if measured
 %   TSI is supplied.
 %
 % ERRORS

@@ -1,10 +1,10 @@
 """Is every ADMISSIBLE OPTION VALUE described where a user would look for it?
 
-Options.validateValue holds the authority for what each dotted field accepts. This asks two
+The schema (private/optionsSchemas.m, its "Allowed" rows) holds the authority for what each option accepts. This asks two
 things of every value in it:
-  1. is it named in Options.m's own help, so `help NonGravForces.Options` lists it; and
+  1. is it named in optionSet.m's own help, so `help NonGravForces.optionSet` lists it; and
   2. is it named in the help of the UNIT that consumes it, which is where its meaning lives
-     (drag.accommodation "sesam" is explained by kernel.accommodation, not by Options).
+     (drag.accommodation "sesam" is explained by kernel.accommodation, not by optionSet).
 """
 import os
 import re
@@ -29,13 +29,23 @@ CONSUMER = {
 
 
 def main():
-    src = open(os.path.join(PKG, 'Options.m'), encoding='utf-8').read()
-    block = re.search(r"sets\s*=\s*struct\((.*?)\);", src, re.S)
-    if not block:
-        print('could not find Options.validateValue sets')
+    src = open(os.path.join(PKG, 'private', 'optionsSchemas.m'), encoding='utf-8').read()
+    pairs = []
+    for fam, body in re.findall(r"^function S = schema(\w+)\(\)\n(.*?)(?=^function )", src, re.S | re.M):
+        if fam not in ('Drag', 'Srp', 'Erp', 'Thermal', 'Torques', 'Geom', 'Sun', 'Series', 'Partials'):   # the model families only
+            continue
+        starts = [m for m in re.finditer(r'^    "(\w+)",', body, re.M)]
+        for i, m in enumerate(starts):
+            row = body[m.start():starts[i + 1].start() if i + 1 < len(starts) else len(body)]
+            allowed = re.search(r'"Allowed",\s*\[([^\]]*)\]', row)
+            if allowed:
+                name = m.group(1)
+                pairs.append((fam[0].lower() + fam[1:] + '_' + name[0].lower() + name[1:], allowed.group(1)))
+    if len(pairs) < 8:
+        print('could not find the "Allowed" rows of private/optionsSchemas.m')
         return 2
-    pairs = re.findall(r"'(\w+)',\s*\[([^\]]*)\]", block.group(1))
-    helptext = '\n'.join(l for l in src.splitlines() if l.lstrip().startswith('%'))
+    front = open(os.path.join(PKG, 'optionSet.m'), encoding='utf-8').read()
+    helptext = '\n'.join(l for l in front.splitlines() if l.lstrip().startswith('%'))
 
     findings = 0
     for key, raw in pairs:
@@ -43,7 +53,7 @@ def main():
         missing_here = [v for v in values if not re.search(r'"%s"|\b%s\b' % (re.escape(v), re.escape(v)), helptext)]
         if missing_here:
             findings += 1
-            print(f'Options.m help does not name {key} value(s): {", ".join(missing_here)}')
+            print(f'optionSet.m help does not name {key} value(s): {", ".join(missing_here)}')
         rel = CONSUMER.get(key)
         if not rel:
             continue

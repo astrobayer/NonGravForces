@@ -65,7 +65,7 @@ function report = buildMex(options)
 %             and NRLMSIS 2.1 and HWM14 WHEN THEIR SOURCES ARE ON DISK (3.1.0): both are
 %             academic-only (NonGravForces.dataCatalog), so a build without one compiles
 %             it away (NGF_RHS_NO_MSIS21, NGF_RHS_NO_HWM14), REPORTS it (.withoutModels,
-%             .message), and the evaluator refuses drag.density msis21 / drag.wind hwm14
+%             .message), and the evaluator refuses Drag.Density msis21 / Drag.Wind hwm14
 %             by name (NonGravForces:rhsGateway:depModelLeftOut); every other setup, the
 %             standard preset among them, evaluates exactly as in the full build. It
 %             compiles against gjToolbox's frozen
@@ -579,9 +579,9 @@ end
 function o = localOptionOf(model)
 %LOCALOPTIONOF The Model option that asks the rhs target for an optional model (3.1.0).
 if model == "nrlmsis21"
-    o = "drag.density msis21";
+    o = "Drag.Density msis21";
 else
-    o = "drag.wind hwm14";
+    o = "Drag.Wind hwm14";
 end
 end
 

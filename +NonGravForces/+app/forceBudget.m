@@ -27,7 +27,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 %   summing them chunk by chunk differ in association. The maxima are exact
 %   either way, and so are the shares formed from them.
 %
-%   A TRANSIENT THERMAL MODEL (thermal.model "transient", the standard preset's
+%   A TRANSIENT THERMAL MODEL (Thermal.Model "transient", the standard preset's
 %   thermal model) carries its wall temperatures from chunk to chunk: the last
 %   epoch's temperatures of one chunk are passed as 'T0_K' to Model.accel for
 %   the next, as Model.series does, so the walls are not re-started from the
@@ -55,7 +55,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 %   ----     ----  ----    -----  -----------
 %   Frame    1x1   string  -      "body" (default) or "gcrs"
 %   Chunk    1x1   double  -      Epochs per evaluation, >= 1; default the first model's
-%                                 Options.series.chunk; rounded to an integer. The
+%                                 option Series.Chunk; rounded to an integer. The
 %                                 result does not depend on it beyond the rounding
 %                                 named under ACCURACY, transient walls included
 %   Labels   1xM   string  -      One label per model, default the model's preset name with
@@ -77,7 +77,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 %   Model.accel. With one chunk the table is bitwise Model.budget's. With
 %   several chunks the RMS differs by the association of the sum alone, at the
 %   1e-16 level relative; the maxima and the shares are exact. That holds for
-%   thermal.model "none" and "steadyState", and for "transient" up to the
+%   Thermal.Model "none" and "steadyState", and for "transient" up to the
 %   rounding of the overlap epoch evaluated twice (the boundary interval is
 %   integrated as in one call; tNgfApp asserts the chunked thermal row against
 %   one chunk). Shares are formed
@@ -107,7 +107,7 @@ function [B, info] = forceBudget(models, epoch, r, v, q, options)
 %   S = NonGravForces.env.densityScale(swarmFiles, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
 %   [ep, r, v] = NonGravForces.io.readGNV1B(f('samples', 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);
 %   [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
-%   model = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("standard"), ...
+%   model = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "standard"), ...
 %       'Attitude', NonGravForces.geom.AttitudeProvider(eq, q), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 %   B = NonGravForces.app.forceBudget(model, ep, r, v, []);
 %   B(B.effect ~= "total", {'effect', 'rms_norm', 'share'})
@@ -156,7 +156,7 @@ if ~isempty(q) && ~isequal(size(q), [4 K])
     NonGravForces.fail(unit, "inputShape", "q must be 4x%d or [] -> got %s", K, mat2str(size(q)));
 end
 if isempty(options.Chunk)
-    chunk = mdl{1}.options.series.chunk;
+    chunk = mdl{1}.options.Series.Chunk;
 else
     chunk = options.Chunk;
 end
@@ -190,7 +190,7 @@ for m = 1:nModels
         ep = referenceSystem.daySecondToEpoch([epoch.day(idx) epoch.sec(idx)], epoch.scale);
         qc = []; if ~isempty(q), qc = q(:, idx); end
         [a, ai] = mdl{m}.accel(ep, r(:, idx), v(:, idx), qc, 'Frame', frame, 'T0_K', T0);
-        if mdl{m}.options.thermal.model == "transient", T0 = ai.temperature_K(:, end); end
+        if mdl{m}.options.Thermal.Model == "transient", T0 = ai.temperature_K(:, end); end
         if lead
             a = a(:, 2:end);
             for f = ["drag" "radiation" "thermal"], ai.(f) = ai.(f)(:, 2:end); end
@@ -232,7 +232,7 @@ function labels = localLabels(mdl)
 nModels = numel(mdl);
 labels = strings(1, nModels);
 for m = 1:nModels
-    labels(m) = mdl{m}.options.preset;
+    labels(m) = mdl{m}.options.Preset;
 end
 dup = labels;
 for m = 1:nModels

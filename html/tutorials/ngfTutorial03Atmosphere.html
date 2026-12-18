@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 3 - The atmosphere: density, its observed scale and the wind</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial03Atmosphere.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -94,7 +94,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </ul>
 </div>
 <p>
-<b>Requirements:</b> none - every file this tutorial reads is committed in <tt>data/</tt>. NRLMSISE-00 runs through the MEX that <tt>setupNonGravForces</tt> builds. Run time: well under a minute.</p>
+<b>Requirements:</b> none - every file this tutorial reads is committed in <tt>data/</tt>. NRLMSISE-00 runs through the MEX that <tt>setup_NonGravForces</tt> builds. Run time: well under a minute.</p>
 <p>Requirements: none</p>
 <p>NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5</p>
 <!--/introduction-->
@@ -135,7 +135,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Where the satellite is: GCRS state and geodetic position</h2>
 <p>A density model wants latitude, longitude and height above the ELLIPSOID (WGS-84): a spherical Earth is 21 km wrong at the poles, which is a factor 1.4 in density. The geodetic position comes from the Earth-fixed (ITRS) position through <tt>referenceSystem.cartesianToGeodetic</tt> with the ellipsoid named explicitly (its default is GRS80). The drag needs the inertial (GCRS) state as well. Both come from <tt>io.readGNV1B</tt> (Tutorial 2). <tt>lla</tt> is 3 x K: latitude and longitude in rad, height in m.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -155,7 +155,7 @@ height above a SPHERE of the equatorial radius instead: 507.2 .. 510.4 km
 </pre>
 <h2 id="2">Step 2 - NRLMSISE-00 along the arc</h2>
 <p>
-<tt>env.density("msis00", epoch, lla, sw)</tt> evaluates NRLMSISE-00 (Picone et al. 2002) at every epoch. The drivers are read from the space-weather struct: the observed F10.7 of the previous day, its 81-day centred mean and the 7-element ap history; <tt>info.drivers</tt> shows what was used. Outputs: <tt>rho</tt> (1 x K, kg/m^3, total mass density, anomalous oxygen included), <tt>species</tt> (8 x K, number densities in 1/m^3, in the order of <tt>NonGravForces.const().speciesName</tt>) and <tt>T</tt> (2 x K, K: exospheric temperature and temperature at the satellite). The other backends, NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from sources you place in the data pool (<tt>setupNonGravForces</tt> prints where from); the loop below uses them when they are built and prints the refusal otherwise.</p>
+<tt>env.density("msis00", epoch, lla, sw)</tt> evaluates NRLMSISE-00 (Picone et al. 2002) at every epoch. The drivers are read from the space-weather struct: the observed F10.7 of the previous day, its 81-day centred mean and the 7-element ap history; <tt>info.drivers</tt> shows what was used. Outputs: <tt>rho</tt> (1 x K, kg/m^3, total mass density, anomalous oxygen included), <tt>species</tt> (8 x K, number densities in 1/m^3, in the order of <tt>NonGravForces.const().speciesName</tt>) and <tt>T</tt> (2 x K, K: exospheric temperature and temperature at the satellite). The other backends, NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from sources you place in the data pool (<tt>setup_NonGravForces</tt> prints where from); the loop below uses them when they are built and prints the refusal otherwise.</p>
 <pre class="codeinput">[rho, sp, T, info] = NonGravForces.env.density(<span class="string">"msis00"</span>, ep, lla, sw);
 fprintf(<span class="string">'msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n'</span>, min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));
 fprintf(<span class="string">'drivers (%s): F10.7 %.1f sfu, F10.7A %.1f sfu, daily Ap %g\n'</span>, info.drivers.source, <span class="keyword">...</span>
@@ -175,8 +175,8 @@ grid <span class="string">on</span>, xlabel(<span class="string">'seconds since 
 </pre>
 <pre class="codeoutput">msis00: rho 3.249e-14 .. 5.058e-14 kg/m^3, exospheric T 763 K, T at h 763 K
 drivers (spaceWeather): F10.7 70.9 sfu, F10.7A 71.4 sfu, daily Ap 3
-msis21 / msis00 along the arc: mean 0.906
-dtm2020 / msis00 along the arc: mean 0.374
+msis21 is not available here: NonGravForces:density:depMissing
+dtm2020 is not available here: NonGravForces:density:depMissing
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_01.png" alt=""> <h2 id="3">Step 3 - Composition: which gas the satellite flies through</h2>
 <p>At GRACE-FO's height in solar minimum the air is mostly atomic oxygen and helium, not "air". The drag kernel works per species (each has its own thermal speed, so its own speed ratio), which is why the species matter, not just the total. Below: the mean number density of each species, its share of the mass (number density times molar mass over Avogadro's number) and the mean molar mass of the mixture.</p>
@@ -264,7 +264,7 @@ legend(<span class="string">"driver"</span>, <span class="string">"driver, GRACE
 on 2020-01-01: driver 0.578, with the GRACE-FO offset 0.555, Swarm 0.442
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial03Atmosphere_04.png" alt=""> <h2 id="7">Step 7 - "combined": the standard preset's scale</h2>
-<p>The standard preset uses drag.densityScale = "combined": Swarm's factor on every UTC day that has one, the driver prediction on every other day, never mixed within a day. It is <tt>env.densityScale</tt> with the driver scale as <tt>'Fallback'</tt>; <tt>C.source(epoch)</tt> says which one serves each epoch. The committed Swarm excerpt ends on 2020-01-03, so from 2020-01-04 on the driver takes over. A standard <tt>Model</tt> refuses to evaluate without this object as its <tt>'DensityScale'</tt> (Tutorial 1, Step 6) rather than run unscaled. Applied to the arc, the scaled density is the model density times <tt>C.at(epoch, h)</tt>.</p>
+<p>The standard preset uses Drag.DensityScale = "combined": Swarm's factor on every UTC day that has one, the driver prediction on every other day, never mixed within a day. It is <tt>env.densityScale</tt> with the driver scale as <tt>'Fallback'</tt>; <tt>C.source(epoch)</tt> says which one serves each epoch. The committed Swarm excerpt ends on 2020-01-03, so from 2020-01-04 on the driver takes over. A standard <tt>Model</tt> refuses to evaluate without this object as its <tt>'DensityScale'</tt> (Tutorial 1, Step 6) rather than run unscaled. Applied to the arc, the scaled density is the model density times <tt>C.at(epoch, h)</tt>.</p>
 <pre class="codeinput">C = NonGravForces.env.densityScale(swarm, sw, <span class="string">'Fallback'</span>, D);
 e5 = referenceSystem.mjdToEpoch((58849:58853)' + 0.5, <span class="string">"UTC"</span>);
 fprintf(<span class="string">'kind %s; 2020-01-01..05 at 490 km: %s from %s\n'</span>, C.kind, mat2str(C.at(e5, 490e3 * ones(1, 5)), 3), strjoin(C.source(e5), <span class="string">", "</span>));
@@ -273,13 +273,13 @@ srcArc = C.source(ep);                <span class="comment">% the day of an epoc
 fprintf(<span class="string">'along the arc the factor comes from: %s (%d epochs from the driver)\n'</span>, strjoin(unique(srcArc), <span class="string">", "</span>), nnz(srcArc == <span class="string">"driver"</span>));
 fprintf(<span class="string">'along the arc: factor %.3f .. %.3f, scaled density %.3e kg/m^3 on average (unscaled %.3e)\n'</span>, <span class="keyword">...</span>
     min(fArc), max(fArc), mean(rho .* fArc), mean(rho));
-opt = NonGravForces.Options(<span class="string">"standard"</span>);
-fprintf(<span class="string">'the standard preset: drag.density %s, drag.densityScale %s\n'</span>, opt.drag.density, opt.drag.densityScale);
+opt = NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>);
+fprintf(<span class="string">'the standard preset: Drag.Density %s, Drag.DensityScale %s\n'</span>, opt.Drag.Density, opt.Drag.DensityScale);
 </pre>
 <pre class="codeoutput">kind combined; 2020-01-01..05 at 490 km: [0.442 0.434 0.452 0.585 0.589] from swarm, swarm, swarm, driver, driver
 along the arc the factor comes from: driver, swarm (18 epochs from the driver)
 along the arc: factor 0.406 .. 0.578, scaled density 1.661e-14 kg/m^3 on average (unscaled 3.989e-14)
-the standard preset: drag.density msis00, drag.densityScale combined
+the standard preset: Drag.Density msis00, Drag.DensityScale combined
 </pre>
 <h2 id="8">Step 8 - An independent check: GRACE-FO's own densities</h2>
 <p>TU Delft derives thermosphere densities from the GRACE-FO 1 (GRACE-C) accelerometer itself (ESA TOLEOS, 10 s); six hours of 2020-01-01 are committed. They are not the input of the scale above, so they test it: if Swarm's factor is right at GRACE-FO, the TOLEOS density over the NRLMSISE-00 density at the same positions should be close to <tt>C.at</tt> there. They are not expected to agree exactly - TOLEOS densities rest on their own aerodynamic model of the satellite, and the GRACE-FO offset of Step 6 is this very difference measured over years.</p>
@@ -365,7 +365,7 @@ walker2014 coverage 0.020, sesam coverage 0.062 (mean)
 % * what |kernel.accommodation| computes, and why the computed models warn at GRACE-FO.
 %
 % *Requirements:* none - every file this tutorial reads is committed in |data/|. NRLMSISE-00
-% runs through the MEX that |setupNonGravForces| builds. Run time: well under a minute.
+% runs through the MEX that |setup_NonGravForces| builds. Run time: well under a minute.
 %
 % Requirements: none
 %
@@ -378,7 +378,7 @@ walker2014 coverage 0.020, sesam coverage 0.062 (mean)
 % ellipsoid named explicitly (its default is GRS80). The drag needs the inertial (GCRS) state as
 % well. Both come from |io.readGNV1B| (Tutorial 2). |lla| is 3 x K: latitude and longitude in
 % rad, height in m.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -401,7 +401,7 @@ fprintf('height above a SPHERE of the equatorial radius instead: %.1f .. %.1f km
 % (8 x K, number densities in 1/m^3, in the order of |NonGravForces.const().speciesName|) and
 % |T| (2 x K, K: exospheric temperature and temperature at the satellite). The other backends,
 % NRLMSIS 2.1 ("msis21") and CNES's DTM2020 ("dtm2020", academic licence), are compiled from
-% sources you place in the data pool (|setupNonGravForces| prints where from); the loop below uses them when they are built and
+% sources you place in the data pool (|setup_NonGravForces| prints where from); the loop below uses them when they are built and
 % prints the refusal otherwise.
 [rho, sp, T, info] = NonGravForces.env.density("msis00", ep, lla, sw);
 fprintf('msis00: rho %.3e .. %.3e kg/m^3, exospheric T %.0f K, T at h %.0f K\n', min(rho), max(rho), mean(T(1, :)), mean(T(2, :)));
@@ -507,7 +507,7 @@ ylabel('factor on NRLMSISE-00'), title('Predicted (driver) and measured (Swarm) 
 legend("driver", "driver, GRACE-FO offset", "Swarm at 490 km", 'Location', 'best')
 
 %% Step 7 - "combined": the standard preset's scale
-% The standard preset uses drag.densityScale = "combined": Swarm's factor on every UTC day that
+% The standard preset uses Drag.DensityScale = "combined": Swarm's factor on every UTC day that
 % has one, the driver prediction on every other day, never mixed within a day. It is
 % |env.densityScale| with the driver scale as |'Fallback'|; |C.source(epoch)| says which one
 % serves each epoch. The committed Swarm excerpt ends on 2020-01-03, so from 2020-01-04 on the
@@ -522,8 +522,8 @@ srcArc = C.source(ep);                % the day of an epoch is its UTC day: GPS 
 fprintf('along the arc the factor comes from: %s (%d epochs from the driver)\n', strjoin(unique(srcArc), ", "), nnz(srcArc == "driver"));
 fprintf('along the arc: factor %.3f .. %.3f, scaled density %.3e kg/m^3 on average (unscaled %.3e)\n', ...
     min(fArc), max(fArc), mean(rho .* fArc), mean(rho));
-opt = NonGravForces.Options("standard");
-fprintf('the standard preset: drag.density %s, drag.densityScale %s\n', opt.drag.density, opt.drag.densityScale);
+opt = NonGravForces.optionSet("model", "Preset", "standard");
+fprintf('the standard preset: Drag.Density %s, Drag.DensityScale %s\n', opt.Drag.Density, opt.Drag.DensityScale);
 
 %% Step 8 - An independent check: GRACE-FO's own densities
 % TU Delft derives thermosphere densities from the GRACE-FO 1 (GRACE-C) accelerometer itself

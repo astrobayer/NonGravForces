@@ -39,11 +39,11 @@ fprintf('silhouette defect |sum A_k n_k| = %.3e m^2\n', norm(macro.silhouetteDef
 fprintf('   (zero for any CLOSED body; the printed handbook areas do not close on each other)\n');
 
 head("Step 4: the options and the model");
-opt = NonGravForces.Options("standard");
+opt = NonGravForces.optionSet("model", "Preset", "standard");
 S   = NonGravForces.env.densityScale(swarmFiles, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
 M   = NonGravForces.Model(macro, opt, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 fprintf('preset standard: density %s x scale %s, gsi %s, accommodation %s (alpha %.2f), erp %s, thermal %s\n', ...
-    opt.drag.density, opt.drag.densityScale, opt.drag.gsi, opt.drag.accommodation, opt.drag.alpha, opt.erp.backend, opt.thermal.model);
+    opt.Drag.Density, opt.Drag.DensityScale, opt.Drag.Gsi, opt.Drag.Accommodation, opt.Drag.Alpha, opt.Erp.Backend, opt.Thermal.Model);
 
 head("Step 5: evaluate over an arc");
 idx = 1:200;

@@ -10,7 +10,7 @@
 % *What you will learn*
 %
 % * how the fast and standard presets differ on a real arc, and what one changed option
-%   (|thermal.model|) does;
+%   (|Thermal.Model|) does;
 % * the per-effect table of |Model.budget| and the multi-model table of |app.forceBudget|;
 % * how |Model.series| chunks an arc and why a transient thermal model must carry its wall
 %   temperatures across chunks (|'T0_K'|);
@@ -34,7 +34,7 @@
 %   drag coefficient, no Earth radiation, no thermal recoil, no self-shadowing;
 % * |standard| as shipped: NRLMSISE-00 times the observed daily density scale (|'DensityScale'|),
 %   Sentman, Earth radiation from cap tiles, self-shadowing, TRANSIENT wall temperatures;
-% * |standard| with ONE option changed, |thermal.model = "steadyState"|: the walls follow the
+% * |standard| with ONE option changed, |Thermal.Model = "steadyState"|: the walls follow the
 %   heating instantly, as the preset did until 0.18.0.
 %
 % |precise| (NRLMSIS 2.1, HWM14 winds, CERES fluxes, the DE440 Sun) is not evaluated here: its
@@ -52,15 +52,15 @@ att = NonGravForces.geom.AttitudeProvider(eq, q);
 macro = NonGravForces.geom.graceFO("C");
 expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
 
-optF = NonGravForces.Options("fast");
-optS = NonGravForces.Options("standard");
-optT = optS.set("thermal.model", "steadyState");
+optF = NonGravForces.optionSet("model", "Preset", "fast");
+optS = NonGravForces.optionSet("model", "Preset", "standard");
+optT = NonGravForces.optionSet("model", optS, "Thermal.Model", "steadyState");
 Mf = NonGravForces.Model(macro, optF, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'Exponential', expo);
 Ms = NonGravForces.Model(macro, optS, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 Mt = NonGravForces.Model(macro, optT, 'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 
-fields = ["drag.density" "drag.densityScale" "drag.gsi" "erp.backend" "geom.selfShadow" "thermal.model"];
-optP = NonGravForces.Options("precise");
+fields = ["Drag.Density" "Drag.DensityScale" "Drag.Gsi" "Erp.Backend" "Geom.SelfShadow" "Thermal.Model"];
+optP = NonGravForces.optionSet("model", "Preset", "precise");
 opts = {optF, optS, optT, optP};
 fprintf('%-18s %-12s %-12s %-14s %-12s\n', 'option', 'fast', 'standard', 'std, steady', 'precise');
 for k = 1:numel(fields)
@@ -123,11 +123,11 @@ fprintf('%d chunks of %d epochs\n', bi.chunks, bi.chunkSize);
 %% Step 5 - Model.series: a long arc in chunks
 % |M.series(epoch, r, v)| returns a timetable (|ax|, |ay|, |az| in m/s^2; with
 % |'Quantities', ["accel" "torque"]| also |tx|, |ty|, |tz|) and evaluates in chunks of
-% |series.chunk| epochs (8640 by default; 100 here to make the point). The result does not depend on
+% |Series.Chunk| epochs (8640 by default; 100 here to make the point). The result does not depend on
 % the chunking beyond rounding, transient walls included: each chunk after the first starts one
 % epoch early, at the previous chunk's last epoch and temperatures, and drops that epoch. Its
 % Description records how it was computed.
-Mc = NonGravForces.Model(macro, optS.set("series.chunk", 100), 'Attitude', att, 'Eop', eop, ...
+Mc = NonGravForces.Model(macro, NonGravForces.optionSet("model", optS, "Series.Chunk", 100), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 Ts = Mc.series(e, rr, vv);
 fprintf('%s\n', Ts.Properties.Description);
@@ -167,11 +167,11 @@ title('radial thermal recoil, transient walls'), legend("one call", "three calls
 % |M.torque(epoch, r, v)| returns the torque about the centre of mass in N m, body frame: the
 % surface torques of drag, radiation and thermal recoil (|info.torque.drag|, |info.torque.radiation|,
 % |info.torque.thermal|, reductions of the same per-panel forces as |accel|) plus the BODY torques,
-% which no preset enables. |torques.gravityGradient = true| adds 3 GM/|r|^5 r x (I r) with the
+% which no preset enables. |Torques.GravityGradient = true| adds 3 GM/|r|^5 r x (I r) with the
 % handbook inertia, in |info.bodyTorque|; the magnetic torque would also need |'B_body'| and
 % |'Dipole_Am2'| at the call. The gravity gradient acts on the attitude, never on the
 % accelerometer.
-Mg = NonGravForces.Model(macro, optS.set("torques.gravityGradient", true), 'Attitude', att, 'Eop', eop, ...
+Mg = NonGravForces.Model(macro, NonGravForces.optionSet("model", optS, "Torques.GravityGradient", true), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 [tau, tq] = Mg.torque(e, rr, vv);
 fprintf('%-18s %10s %10s %10s  (RMS, N m)\n', 'torque', 'x', 'y', 'z');
@@ -185,7 +185,7 @@ fprintf('%-18s %10.3e %10.3e %10.3e\n', 'total', sqrt(mean(tau .^ 2, 2)));
 % |[J, names] = M.partials(epoch, r, v, 'WithRespectTo', ...)| returns d a / d p as 3 x P x K
 % (m/s^2 per unit of the parameter, body frame). Three scalar parameters have closed forms:
 % |cdScale| and |crScale| scale the whole drag and the whole radiation force, so their partials
-% ARE those forces divided by the current scale; |alpha| (only for |drag.accommodation = "fixed"|)
+% ARE those forces divided by the current scale; |alpha| (only for |Drag.Accommodation = "fixed"|)
 % goes through |kernel.partials|. |'r'| and |'v'| are central differences of |accel|. The
 % |'Method', "finiteDiff"| route differentiates the scalar options numerically and exists to
 % check the analytic one.
@@ -201,13 +201,13 @@ fprintf('d a / d cdScale vs info.drag: max difference %.1e m/s^2\n', max(abs(squ
 
 %% Step 9 - What the partials are for: estimating scale factors
 % Calibration and drag studies ask "which drag scale does the measurement want?" Here the
-% answer is planted: the "measurement" is the standard model with |drag.cdScale| 0.9 and
-% |srp.crScale| 1.05. The difference to the nominal model is LINEAR in both scales, so one
+% answer is planted: the "measurement" is the standard model with |Drag.CdScale| 0.9 and
+% |Srp.CrScale| 1.05. The difference to the nominal model is LINEAR in both scales, so one
 % least-squares solve with the two partial columns, stacked over all epochs and axes, recovers
 % the planted changes to rounding. On real data the same columns enter the calibration of
 % Tutorial 9 beside a bias and an accelerometer scale, and |tools/dragScaleMonth.m| estimates
 % k_drag over whole months this way.
-Mp = NonGravForces.Model(macro, optS.set("drag.cdScale", 0.9).set("srp.crScale", 1.05), 'Attitude', att, ...
+Mp = NonGravForces.Model(macro, NonGravForces.optionSet("model", optS, "Drag.CdScale", 0.9, "Srp.CrScale", 1.05), 'Attitude', att, ...
     'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
 aMeas = Mp.accel(e, rr, vv);
 A = [reshape(J(:, 1, :), [], 1), reshape(J(:, 2, :), [], 1)];

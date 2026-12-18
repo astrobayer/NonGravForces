@@ -1,6 +1,6 @@
 package,name,kind,level,wp,status,h1
 NonGravForces,Model,class,L5,WP-14,done,Single point of access: accel | torque | evaluate | series | partials | budget
-NonGravForces,Options,class,L0,WP-00,done,Validated option set with fidelity presets
+NonGravForces,optionSet,function,L0,WP-00,done,Options of a unit complete checked and stamped (target model with the presets fast standard precise)
 NonGravForces,const,function,L0,WP-00,done,Constants owned by the toolbox
 NonGravForces,toolboxVersion,function,L0,WP-00,done,Semantic version (single authority)
 NonGravForces,dependencyReport,function,L0,WP-01,done,Presence and version of the ecosystem toolboxes

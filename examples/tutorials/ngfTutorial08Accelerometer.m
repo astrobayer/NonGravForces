@@ -42,7 +42,7 @@ S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.dens
 [epa, act] = NonGravForces.io.readACC1B(f('samples', 'ACT1B_2020-01-01_C_04.txt'));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 macro = NonGravForces.geom.graceFO("C");
-M = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+M = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 K = 600; idx = 1:K;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);

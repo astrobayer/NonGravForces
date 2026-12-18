@@ -52,19 +52,19 @@ for k = 1:numel(d)
 end
 
 %% Step 3 - Presets: the fidelity ladder
-% A |NonGravForces.Options| object fixes every modelling choice. It starts from one of three
-% PRESETS and is changed one dotted field at a time (|opt.set("srp.tsi", 1367)|); an unknown
+% A |NonGravForces.optionSet("model")| object fixes every modelling choice. It starts from one of three
+% PRESETS and is changed one dotted field at a time (|NonGravForces.optionSet("model", opt, "Srp.Tsi", 1367)|); an unknown
 % field or value is refused, so a typo can never select a default silently. "fast" is an
 % exponential atmosphere and a constant drag coefficient for quick looks; "standard" is the
 % reference for GRACE-FO work (NRLMSISE-00 times an OBSERVED daily density scale from Swarm,
 % Sentman's gas-surface model, Earth radiation, transient wall temperatures); "precise" takes
 % the slower models (NRLMSIS 2.1, CERES, JPL's DE440 Sun) and needs data the pool provides.
 presets = ["fast" "standard" "precise"];
-fields = ["drag.density" "drag.densityScale" "drag.gsi" "srp.eclipse" "erp.backend" "thermal.model"];
+fields = ["Drag.Density" "Drag.DensityScale" "Drag.Gsi" "Srp.Eclipse" "Erp.Backend" "Thermal.Model"];
 T = table('Size', [numel(fields) 3], 'VariableTypes', repmat("string", 1, 3), ...
     'VariableNames', presets, 'RowNames', fields);
 for p = presets
-    s = NonGravForces.Options(p).toStruct();
+    s = NonGravForces.optionSet("model", "Preset", p);
     for k = 1:numel(fields)
         part = split(fields(k), ".");
         T{fields(k), p} = string(s.(part(1)).(part(2)));
@@ -111,7 +111,7 @@ fprintf('SCA1B: %d quaternions, interpolated by %s\n', size(q, 2), att.method)
 cls = NonGravForces.io.spaceWeather(f('spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 swarm = string(f('samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-M = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+M = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
 disp(M)
 

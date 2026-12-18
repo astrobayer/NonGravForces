@@ -40,10 +40,10 @@
 extern "C" {
 #endif
 
-/* option enumerations, each the position of the value in Options' member list */
+/* option enumerations, each the position of the value in the option's admitted list (private/optionsSchemas.m) */
 enum { NGF_DENS_EXPONENTIAL = 0, NGF_DENS_MSIS00 = 1, NGF_DENS_MSIS21 = 2 };
 enum { NGF_WIND_NONE = 0, NGF_WIND_COROTATION = 1, NGF_WIND_HWM14 = 2 };
-/* The order is Options.validateValue's `sets.drag_accommodation`, which app.DynamicsSource
+/* The order is the "Allowed" list of Drag.Accommodation in the schema, which app.DynamicsSource
  * indexes into. A value inserted in MATLAB and not here evaluates a DIFFERENT model on the
  * native path with nothing to say so, which is why the two move in one commit. */
 enum { NGF_ACC_FIXED = 0, NGF_ACC_PILINSKI2010 = 1, NGF_ACC_PILINSKI2011 = 2,
@@ -96,7 +96,7 @@ typedef struct {
     double thT0, thDt; int thN;                       /* their own grid thT0 + (0:thN-1) thDt, s from the run epoch (TAI) */
     int shadow, lutResolution; const double *lut;     /* n x 6(res+1)^2 */
     int nChi, nArc; const double *xChi, *wChi, *xArc, *wArc;   /* Gauss-Legendre on [-1, 1] */
-    /* geom.flowShadow Method "table" (Options geom.flowShadow): trilinear over (v_y/|v_x|, v_z/|v_x|, s_O),
+    /* geom.flowShadow Method "table" (option Geom.FlowShadow): trilinear over (v_y/|v_x|, v_z/|v_x|, s_O),
        one table per cone (+x, -x), P = 24 * ftNShaded rows (plate, species, ratio) by ftN^2 ftNs nodes */
     int flowTable, ftN, ftNs, ftNShaded; double ftHalfWidthTan, ftT0, ftH, ftS0, ftHs;
     const double *ftShaded, *ftPlus, *ftMinus;       /* 1-based plate numbers; P x nodes, column-major */

@@ -83,7 +83,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   backend  1x1   string  -      "knocke" | "pointSource" | "ceres" | "ceresClimatology"
 %   epoch    1x1   struct  -      referenceSystem epoch struct, K entries, any scale
 %   grid     1x2   double  -      [nRings nSectors], positive integers (Options
-%                                 erp.grid). pointSource does not read it and
+%                                 Erp.Grid). pointSource does not read it and
 %                                 accepts anything; pass [].
 %   r        3xK   double  m      Satellite position (Earth-centred, GCRS); the
 %                                 cap is centred on r/|r|.
@@ -196,7 +196,7 @@ function tiles = earthRadiance(backend, epoch, grid, r, nv)
 %   t = NonGravForces.env.earthRadiance("knocke", ep, [12 24], r);
 %   sum(t.area_m2) / (2*pi*t.radius_m^2*(1 - cos(t.capAngle_rad)))     % 1
 %
-% See also NonGravForces.env.radiationSources, NonGravForces.Options.
+% See also NonGravForces.env.radiationSources, NonGravForces.optionSet.
 %
 % KEYWORDS albedo emissivity Knocke CERES Earth radiation tiles cap
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); ceres 2026-09-15 by Claude Opus 5 (Anthropic).

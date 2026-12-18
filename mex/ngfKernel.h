@@ -223,11 +223,11 @@ int ngfAssemble(const ngfMacro *macro, const double *Fk, const double *rcm,
  * each by the mass and Model.budget reports them one by one; summing them here
  * would force the caller to re-split what it needs.
  *
- *   cdScale, crScale   Options.drag.cdScale and Options.srp.crScale, applied to
+ *   cdScale, crScale   the options Drag.CdScale and Srp.CrScale, applied to
  *                      the gas and radiation per-panel forces exactly where
  *                      Model.evaluate applies them
  *   tPanel             [n] K panel temperatures, or NULL for no thermal recoil
- *                      (Options.thermal.model == "none")
+ *                      (option Thermal.Model == "none")
  */
 typedef struct {
     const ngfMacro     *macro;

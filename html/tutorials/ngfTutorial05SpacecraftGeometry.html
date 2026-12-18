@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 5 - The spacecraft: panels, shadows and wall temperatures</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial05SpacecraftGeometry.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -262,7 +262,7 @@ nadir plate, 85 deg from nadir: ray cast 0.700, table 0.644; largest difference 
 </pre>
 <img vspace="5" hspace="5" src="ngfTutorial05SpacecraftGeometry_02.png" alt=""> <h2 id="7">Step 7 - The gas has its own shadow: geom.flowShadow</h2>
 <p>Molecules do not arrive as a parallel beam. Relative to the satellite the gas is a Maxwellian drifting at the relative velocity, so molecules come from a spread of directions of angular width about 1/s, s the speed ratio (about 8 for atomic oxygen, 3.5 for helium at 500 km). Sentman's coefficients are integrals over that spread, which is why an edge-on or even leeward plate feels a force; an obstruction must act INSIDE those integrals, weighted by the flux each direction delivers. <tt>geom.flowShadow(macro, vrel_body, T_K, ...)</tt> returns per plate, epoch and species the ratios (with obstruction) / (without) of the number, normal-momentum and tangential-momentum fluxes, and <tt>S.beam</tt>, the parallel-beam occlusion along v_rel. Method "lut" integrates them directly on the occlusion table; Method "table" (the standard preset) reads them from a grid over the stream direction and s_O that is built once per session (a few seconds) and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.</p>
-<pre class="codeinput">root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+<pre class="codeinput">root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 f = @(varargin) fullfile(root, <span class="string">'data'</span>, varargin{:});
 eop = referenceSystem.readEop(f(<span class="string">'eop'</span>, <span class="string">'finals2000A_2019-09_2020-03.all'</span>));
 sw = NonGravForces.io.spaceWeather(f(<span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>));
@@ -296,7 +296,7 @@ ylabel(<span class="string">'number-flux ratio (obstructed / free)'</span>), leg
 title(<span class="string">'Flow shadow per plate along the arc'</span>)
 </pre>
 <pre class="codeoutput">v_rel in the body frame: mean [-7588.7 366.0 106.1] m/s; gas temperature 764 K
-60 epochs: "lut" 0.04 s (lut); "table" 0.01 s the first time (builds the grid), 0.002 s again; 0 fallback epochs
+60 epochs: "lut" 0.07 s (lut); "table" 0.02 s the first time (builds the grid), 0.003 s again; 0 fallback epochs
 nadir plate, atomic oxygen (speed ratio 8.5): beam 0.9661, number 0.9869, normal 0.9933, tangential 0.9869
 table vs lut, largest difference over every plate and species: number 2.8e-04, normal 2.1e-04, tangential 2.8e-04
 </pre>
@@ -315,7 +315,7 @@ table vs lut, largest difference over every plate and species: number 2.8e-04, n
 att30 = NonGravForces.geom.AttitudeProvider(eq30, q30);
 i30 = 1:10:numel(ep30.day);
 e30 = referenceSystem.daySecondToEpoch([double(ep30.day(i30)) double(ep30.sec(i30))], string(ep30.scale));
-src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.Options(<span class="string">"standard"</span>));
+src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>));
 Ts = NonGravForces.geom.thermalState(macro, src);
 [Tt, it] = NonGravForces.geom.thermalState(macro, src, <span class="string">'Model'</span>, <span class="string">"transient"</span>, <span class="string">'Epoch'</span>, e30, <span class="string">'T0_K'</span>, Ts(:, 1)');
 t30 = double(ep30.sec(i30)' - ep30.sec(1));
@@ -506,7 +506,7 @@ legend("ray cast, 40 samples", "cube-map table", 'Location', 'southwest'), title
 % from a grid over the stream direction and s_O that is built once per session (a few seconds)
 % and falls back to "lut" outside it. The inputs here are real: the relative velocity of Tutorial
 % 3 (co-rotation removed) rotated into the body frame, and the NRLMSISE-00 gas temperature.
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
 eop = referenceSystem.readEop(f('eop', 'finals2000A_2019-09_2020-03.all'));
 sw = NonGravForces.io.spaceWeather(f('spaceweather', 'SW-All_2019-09_2020-03.csv'));
@@ -561,7 +561,7 @@ md = f('samples', 'multiday');
 att30 = NonGravForces.geom.AttitudeProvider(eq30, q30);
 i30 = 1:10:numel(ep30.day);
 e30 = referenceSystem.daySecondToEpoch([double(ep30.day(i30)) double(ep30.sec(i30))], string(ep30.scale));
-src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.Options("standard"));
+src = NonGravForces.env.radiationSources(e30, r30(:, i30), att30.at(e30), NonGravForces.optionSet("model", "Preset", "standard"));
 Ts = NonGravForces.geom.thermalState(macro, src);
 [Tt, it] = NonGravForces.geom.thermalState(macro, src, 'Model', "transient", 'Epoch', e30, 'T0_K', Ts(:, 1)');
 t30 = double(ep30.sec(i30)' - ep30.sec(1));

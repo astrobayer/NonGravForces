@@ -14,13 +14,13 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   3xMxK / MxK array.
 %
 %   SUN. Position from referenceSystem.geocentricBodyState ("sofa" analytic
-%   for Options.sun.source "rs.analytic"; "mice" with a furnished ephemeris
+%   for option Sun.Source "rs.analytic"; "mice" with a furnished ephemeris
 %   for "rs.de440", which must be passed as 'Ephemeris'). Pressure
 %   P = tsi/c (au/|r_sun - r|)^2 nu with nu from eclipseFactor (Options
-%   srp.eclipse; the lunar factor when srp.lunarEclipse is true; 'SpinAxis'
+%   Srp.Eclipse; the lunar factor when Srp.LunarEclipse is true; 'SpinAxis'
 %   is passed on to it).
 %
-%   EARTH (Options.erp.backend). knocke: earthRadiance's cap tiles (erp.grid =
+%   EARTH (option Erp.Backend). knocke: earthRadiance's cap tiles (Erp.Grid =
 %   [rings sectors] around the sub-satellite point; the zonal latitude from the
 %   Earth's pole when 'RotationItrsToGcrs' is given); for
 %   tile j with normal n_j, area A_j, at distance rho from the satellite with
@@ -49,28 +49,29 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %   epoch         1x1   struct                  -      referenceSystem epoch struct, K entries
 %   r             3xK   double                  m      Satellite position, GCRS
 %   q_body2gcrs   4xK   double                  -      Unit quaternions BODY->GCRS, scalar first
-%   opts          1x1   NonGravForces.Options   -      srp.*, erp.*, sun.source are read
+%   opts          1x1   struct  -      options of the target "model" (NonGravForces.optionSet): Srp.*, Erp.*,
+%                                        Sun.Source are read; completed and checked here when not stamped yet
 %
 % NAME-VALUE ARGUMENTS
 %   Name                Size     Type    Units  Description
 %   ----                ----     ----    -----  -----------
 %   Ephemeris           1x1      struct  -      referenceSystem.readEphemeris result; required
-%                                               for sun.source "rs.de440". Default [].
+%                                               for Sun.Source "rs.de440". Default [].
 %   Sun                 3xK      double  m      Caller-supplied Earth -> Sun vector (GCRS) that
 %                                               REPLACES the ephemeris (info.sunSource "caller"):
 %                                               for tests and external ephemerides. Default [].
 %   Moon                3xK      double  m      Caller-supplied Earth -> Moon vector, used with
-%                                               'Sun' when srp.lunarEclipse is true. Default [].
+%                                               'Sun' when Srp.LunarEclipse is true. Default [].
 %   SpinAxis            3xK|3x1  double  -      The Earth's spin axis in the GCRS, passed on to
-%                                               eclipseFactor (read by srp.eclipse solaarsCF only):
+%                                               eclipseFactor (read by Srp.Eclipse solaarsCF only):
 %                                               R(:, 3, k) of referenceSystem.rotationItrsToGcrs.
 %                                               Default [] = eclipseFactor's GCRS z (41 m in rE).
 %   (EclipticNormal, not used since 1.1.0, was removed in 2.0.0.)
-%   Ceres               1x1      struct  -      io.importCERES result; erp.backend ceres only.
+%   Ceres               1x1      struct  -      io.importCERES result; Erp.Backend ceres only.
 %                                               Default [].
 %   Climatology         1x1      struct  -      .albedo and .longwave io.importGroopsGrid results;
-%                                               erp.backend ceresClimatology only. Default [].
-%   RotationItrsToGcrs  3x3xK    double  -      ITRS->GCRS rotation; required by erp.backend ceres
+%                                               Erp.Backend ceresClimatology only. Default [].
+%   RotationItrsToGcrs  3x3xK    double  -      ITRS->GCRS rotation; required by Erp.Backend ceres
 %                                               and ceresClimatology; for knocke it puts the zonal
 %                                               latitude on the Earth's pole (Model passes it;
 %                                               without it the latitude is measured from GCRS z,
@@ -110,12 +111,14 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 % ERRORS
 %   NonGravForces:radiationSources:inputShape      epoch not an epoch struct, r not 3xK, q not 4xK, or
 %                                                  K differs from epoch; a caller 'Sun' not a finite
-%                                                  3xK, or given without 'Moon' (srp.lunarEclipse)
+%                                                  3xK, or given without 'Moon' (Srp.LunarEclipse)
 %   NonGravForces:radiationSources:numericNaN      NaN/Inf in r or q
-%   NonGravForces:radiationSources:depKernel       sun.source rs.de440 without 'Ephemeris'
-%   NonGravForces:radiationSources:inputCeres      'Ceres' or 'Climatology' given with erp.backend none
-%   NonGravForces:radiationSources:inputRotation   'RotationItrsToGcrs' given with erp.backend none
+%   NonGravForces:radiationSources:depKernel       Sun.Source rs.de440 without 'Ephemeris'
+%   NonGravForces:radiationSources:inputCeres      'Ceres' or 'Climatology' given with Erp.Backend none
+%   NonGravForces:radiationSources:inputRotation   'RotationItrsToGcrs' given with Erp.Backend none
 %   NonGravForces:earthRadiance:inputCeres         ceres inputs missing, or given to another backend
+%   NonGravForces:options:*                        opts that are not stamped are completed and checked by
+%                                                  NonGravForces.optionSet (:unknownName, :notAllowed, ...)
 %   NonGravForces:earthRadiance:inputRotation      the rotation missing for ceres or ceresClimatology,
 %                                                  malformed, or given with pointSource
 %   NonGravForces:earthRadiance:inputClimatology   ceresClimatology inputs missing, or given to another backend
@@ -128,10 +131,10 @@ function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
 %
 % EXAMPLE
 %   ep = referenceSystem.mjdToEpoch(58849.5, "GPS"); r = [6.88e6; 0; 0]; q = [1; 0; 0; 0];
-%   src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"));
+%   src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard"));
 %   size(src.dir), src.band(1), src.P(1)          % [3 577], "vis", 4.70e-6 Pa
 %
-% See also NonGravForces.env.eclipseFactor, NonGravForces.env.earthRadiance, NonGravForces.Options.
+% See also NonGravForces.env.eclipseFactor, NonGravForces.env.earthRadiance, NonGravForces.optionSet.
 %
 % KEYWORDS radiation sources SRP albedo longwave source list body frame CERES
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); ceres 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
@@ -139,7 +142,7 @@ arguments
     epoch (1,1) struct
     r double
     q_body2gcrs double
-    opts (1,1) NonGravForces.Options
+    opts (1,1) struct
     options.Ephemeris = []
     options.Sun = []
     options.Moon = []
@@ -149,6 +152,9 @@ arguments
     options.RotationItrsToGcrs = []
 end
 unit = "radiationSources";
+if ~isfield(opts, 'meta')
+    opts = NonGravForces.optionSet("model", opts);    % not stamped yet: complete and check (a Model hands its stamped set)
+end
 if ~all(isfield(epoch, ["day","sec","scale"]))
     NonGravForces.fail(unit, "inputShape", "epoch must be a referenceSystem epoch struct -> build one with mjdToEpoch or daySecondToEpoch");
 end
@@ -167,15 +173,15 @@ cLight = referenceSystem.iersConstants().speedOfLight;
 % --- Sun (and Moon) positions
 [rs, rm, sunSource] = localSunMoon(unit, epoch, opts, options, K);
 % --- shadow and solar pressure
-shadowArgs = {'Model', opts.srp.eclipse, 'Moon', rm};
+shadowArgs = {'Model', opts.Srp.Eclipse, 'Moon', rm};
 if ~isempty(options.SpinAxis)
     shadowArgs = [shadowArgs, {'SpinAxis', options.SpinAxis}];
 end
 [nu, ecl] = NonGravForces.env.eclipseFactor(r, rs, shadowArgs{:});
 d = rs - r; nd = vecnorm(d);
 sunUnitSat = d ./ nd;                                              % 3xK, satellite -> Sun
-Psun = opts.srp.tsi / cLight * (c.au ./ nd).^2 .* nu;               % 1xK
-S_earth = opts.srp.tsi * (c.au ./ vecnorm(rs)).^2;                  % 1xK irradiance at the Earth
+Psun = opts.Srp.Tsi / cLight * (c.au ./ nd).^2 .* nu;               % 1xK
+S_earth = opts.Srp.Tsi * (c.au ./ vecnorm(rs)).^2;                  % 1xK irradiance at the Earth
 sHat = rs ./ vecnorm(rs);                                           % 3xK, Earth -> Sun
 % --- Earth sources
 R = ecl.radiusEarth_m;
@@ -193,30 +199,30 @@ src.frame = "body";
 info.sunSource = sunSource;
 info.sunDistance_m = nd;
 info.sunUnit_gcrs = sHat;
-info.eclipseModel = opts.srp.eclipse;
+info.eclipseModel = opts.Srp.Eclipse;
 info.eclipse = ecl;
-info.lunarEclipse = opts.srp.lunarEclipse;
-info.erpBackend = opts.erp.backend;
-info.grid = opts.erp.grid;
+info.lunarEclipse = opts.Srp.LunarEclipse;
+info.erpBackend = opts.Erp.Backend;
+info.grid = opts.Erp.Grid;
 info.tiles = tiles;
-info.tsi_W_m2 = opts.srp.tsi;
+info.tsi_W_m2 = opts.Srp.Tsi;
 info.earthRadius_m = R;
 info.speedOfLight_m_s = cLight;
-info.provenance = NonGravForces.provenance("env.radiationSources", 'Options', opts.toStruct());
+info.provenance = NonGravForces.provenance("env.radiationSources", 'Options', opts);
 src.meta = info;
 end
 
 function [rs, rm, sunSource] = localSunMoon(unit, epoch, opts, options, K)
-%LOCALSUNMOON Earth -> Sun and Earth -> Moon vectors (3xK, GCRS; rm [] without srp.lunarEclipse): the caller's, or the ephemeris'.
-sunSource = opts.sun.source;
+%LOCALSUNMOON Earth -> Sun and Earth -> Moon vectors (3xK, GCRS; rm [] without Srp.LunarEclipse): the caller's, or the ephemeris'.
+sunSource = opts.Sun.Source;
 if ~isempty(options.Sun)
     if ~(ismatrix(options.Sun) && isequal(size(options.Sun), [3 K])) || any(~isfinite(options.Sun(:)))
         NonGravForces.fail(unit, "inputShape", "Sun must be a finite 3x%d array -> one Earth->Sun vector per epoch", K);
     end
     rs = options.Sun;
-    if opts.srp.lunarEclipse
+    if opts.Srp.LunarEclipse
         if ~(ismatrix(options.Moon) && isequal(size(options.Moon), [3 K]))
-            NonGravForces.fail(unit, "inputShape", "srp.lunarEclipse with a caller Sun needs 'Moon' 3x%d as well -> pass both or neither", K);
+            NonGravForces.fail(unit, "inputShape", "Srp.LunarEclipse with a caller Sun needs 'Moon' 3x%d as well -> pass both or neither", K);
         end
         rm = options.Moon;
     else
@@ -225,22 +231,22 @@ if ~isempty(options.Sun)
     sunSource = "caller";
     return
 end
-switch opts.sun.source
+switch opts.Sun.Source
     case "rs.analytic"
         rs = referenceSystem.geocentricBodyState("sun", epoch);
-        if opts.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch); else, rm = []; end
+        if opts.Srp.LunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch); else, rm = []; end
     case "rs.de440"
         if ~(isstruct(options.Ephemeris) && ~isempty(options.Ephemeris))
-            NonGravForces.fail(unit, "depKernel", "sun.source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setup_NonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
+            NonGravForces.fail(unit, "depKernel", "Sun.Source rs.de440 needs furnished kernels -> place the kernel in <pool>/SPICE (setup_NonGravForces prints where from), then pass 'Ephemeris', referenceSystem.readEphemeris(files)");
         end
         rs = referenceSystem.geocentricBodyState("sun", epoch, 'Ephemeris', options.Ephemeris);
-        if opts.srp.lunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Ephemeris', options.Ephemeris); else, rm = []; end
+        if opts.Srp.LunarEclipse, rm = referenceSystem.geocentricBodyState("moon", epoch, 'Ephemeris', options.Ephemeris); else, rm = []; end
 end
 end
 
 function [tiles, M, dirE, PE, bandE] = localEarthSources(epoch, r, opts, options, S_earth, sHat, R, cLight, K)
 %LOCALEARTHSOURCES Albedo (vis) and longwave (ir) sources of the Earth: directions 3xMxK GCRS, pressures MxK [Pa].
-switch opts.erp.backend
+switch opts.Erp.Backend
     case "none"
         localNoCeres(options);
         tiles = []; M = 0;
@@ -258,7 +264,7 @@ switch opts.erp.backend
         PE = [Ealb; Eir] / cLight;
         bandE = ["vis", "ir"];
     otherwise                                          % knocke, ceres and ceresClimatology: tiles on a cap
-        tiles = NonGravForces.env.earthRadiance(opts.erp.backend, epoch, opts.erp.grid, r, 'Ceres', options.Ceres, 'Climatology', options.Climatology, 'RotationItrsToGcrs', options.RotationItrsToGcrs);
+        tiles = NonGravForces.env.earthRadiance(opts.Erp.Backend, epoch, opts.Erp.Grid, r, 'Ceres', options.Ceres, 'Climatology', options.Climatology, 'RotationItrsToGcrs', options.RotationItrsToGcrs);
         Mt = tiles.M;
         p = tiles.radius_m * tiles.n;                               % 3xMtxK tile centres (ceres: the 20 km reference sphere)
         rho = reshape(r, 3, 1, K) - p;                              % 3xMtxK tile -> satellite

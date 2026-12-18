@@ -200,7 +200,7 @@ end
 % absorbed flux per panel, from which |geom.thermalState| forms the panel temperatures (here
 % the steady state; the standard preset integrates them in time) and |kernel.thermalRecoil|
 % the recoil of their Lambertian emission, F_k = -(2/3) eps sigma T^4 A / c n_k.
-opt = NonGravForces.Options("standard");
+opt = NonGravForces.optionSet("model", "Preset", "standard");
 src = NonGravForces.env.radiationSources(e1, r1, q1, opt);
 bands = string(src.band);
 fprintf('%d beams: %d "vis", %d "ir"; Sun pressure %.3e Pa\n', numel(bands), nnz(bands == "vis"), nnz(bands == "ir"), src.P(1));
@@ -251,16 +251,16 @@ if rep.present && rep.upToDate
         max(abs(Fse - Fml) ./ max(abs(Fml), [], 1), [], 'all'));
 
     expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
-    Mfast = NonGravForces.Model(macro, NonGravForces.Options("fast"), 'Attitude', att, 'Eop', eop, ...
+    Mfast = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "fast"), 'Attitude', att, 'Eop', eop, ...
         'SpaceWeather', sw, 'Exponential', expo);
     o = Mfast.options;
     [aRef, ai] = Mfast.accel(e1, r1, v1, q1);
-    vrf = NonGravForces.env.wind(o.drag.wind, e1, r1, v1, 'Eop', eop);
+    vrf = NonGravForces.env.wind(o.Drag.Wind, e1, r1, v1, 'Eop', eop);
     [rf, spf, Tf] = NonGravForces.env.density("exponential", e1, lla, [], 'Exponential', expo);
     srcF = NonGravForces.env.radiationSources(e1, r1, q1, o);
     gasF = struct('rho', rf, 'species', spf, 'T_K', Tf(2), 'vrel_body', R' * vrf, 'shadow', []);
-    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], 'Model', o.drag.gsi, 'Cd', o.drag.cd, ...
-        'CdScale', o.drag.cdScale, 'CrScale', o.srp.crScale);
+    Ff = NonGravForces.kernel.singleEpoch(macro, gasF, srcF, [], 'Model', o.Drag.Gsi, 'Cd', o.Drag.Cd, ...
+        'CdScale', o.Drag.CdScale, 'CrScale', o.Srp.CrScale);
     got = Ff / ai.mass_kg;
     want = [ai.drag, ai.radiation, ai.thermal];
     fprintf('singleEpoch vs Model.accel (fast preset): max difference %.1e of the largest effect\n', ...

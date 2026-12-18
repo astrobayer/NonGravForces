@@ -27,7 +27,7 @@
 %% Step 1 - Two models: NRLMSISE-00 with and without the observed scale
 % The standard preset multiplies NRLMSISE-00 by an OBSERVED daily density scale - Swarm's density
 % over the model's, interpolated in height to the satellite (Tutorial 3). A second model is the
-% same preset with |drag.densityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
+% same preset with |Drag.DensityScale = "none"|: plain NRLMSISE-00. |info.rho| (kg/m^3) is the
 % density each model flew through, |info.densityFactor| the factor applied (1 for "none").
 root = fileparts(which('setup_NonGravForces'));
 f = @(varargin) fullfile(root, 'data', varargin{:});
@@ -40,9 +40,9 @@ S = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.dens
 [eq, q] = NonGravForces.io.readSCA1B(f('samples', 'SCA1B_2020-01-01_C_04.txt'));
 att = NonGravForces.geom.AttitudeProvider(eq, q);
 macro = NonGravForces.geom.graceFO("C");
-Ms = NonGravForces.Model(macro, NonGravForces.Options("standard"), 'Attitude', att, 'Eop', eop, ...
+Ms = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), 'Attitude', att, 'Eop', eop, ...
     'SpaceWeather', sw, 'DensityScale', S);
-Mu = NonGravForces.Model(macro, NonGravForces.Options("standard").set("drag.densityScale", "none"), ...
+Mu = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard", "Drag.DensityScale", "none"), ...
     'Attitude', att, 'Eop', eop, 'SpaceWeather', sw);
 K = 600; idx = 1:K;
 e = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], ep.scale);

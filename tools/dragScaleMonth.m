@@ -34,7 +34,7 @@ function R = dragScaleMonth(options)
 %   NonGravForces.dataCatalog row swarm), env.densityScale gives each day f = sum(rho_Swarm) /
 %   sum(rho_model) per satellite at Swarm's own positions. Three variants: the preset's drag times
 %   Swarm B's factor (~515 km, above GRACE-FO) and times A+C's (~450 km, below) -- exact, because the
-%   gas force is linear in the species densities -- and the Model option drag.densityScale "swarm",
+%   gas force is linear in the species densities -- and the Model option Drag.DensityScale "swarm",
 %   which interpolates log f in height to GRACE-FO's geodetic height at every epoch.
 %
 %   FLUX CORRECTION (O-19 step 2, 2026-10-28): with the driver variants, when 'FluxRecord' exists, the
@@ -43,12 +43,12 @@ function R = dragScaleMonth(options)
 %   for its "day trimmed flux" set: an exospheric temperature correction whose height profile is MSIS's own.
 %
 %   COMBINED SCALE (2026-10-29): with Swarm and F30 both in the pool, the variant
-%   "drag.densityScale combined" -- env.densityScale with the driver scale as 'Fallback' -- and the count of
+%   "Drag.DensityScale combined" -- env.densityScale with the driver scale as 'Fallback' -- and the count of
 %   epochs it took from the fallback (none when Swarm covers every day of the month).
 %
 %   DRIVER DENSITY SCALE (O-19, 2026-10-28): when the pool holds CLS's adjusted F30
 %   (<Pool>/SpaceWeather/F30/radio_flux_adjusted_observation.txt), two Model variants with
-%   drag.densityScale "driver" -- env.densityDriverScale's prediction from F30, Ap and season, at
+%   Drag.DensityScale "driver" -- env.densityDriverScale's prediction from F30, Ap and season, at
 %   Swarm's level (Offset 0) and at GRACE-FO 1's (Offset -0.041). They need no density observation
 %   of the month, so they are the extrapolable correction judged against the same ACT1B.
 %
@@ -140,14 +140,14 @@ fprintf('dragScaleMonth: space weather %s, EOP %s\n', swFile, eopFile);
 days = localL1bDays(monthDir, options.Month);      % the day archives as downloaded (DATA_POOL.md section 2)
 if ~isempty(options.Days), days = days(ismember(str2double(extractAfter(days, 8)), options.Days)); end
 
-% The reference row is the preset UNSCALED (the standard preset takes drag.densityScale "combined" since 0.17.0):
+% The reference row is the preset UNSCALED (the standard preset takes Drag.DensityScale "combined" since 0.17.0):
 % every density-scale variant below is measured against the model density itself; the preset as shipped is
-% the "drag.densityScale combined" row.
-o = NonGravForces.Options(options.Preset).set("drag.densityScale", "none");
+% the "Drag.DensityScale combined" row.
+o = NonGravForces.optionSet("model", "Preset", options.Preset, "Drag.DensityScale", "none");
 vName = ["preset" "msis21" "constantCd 2.4" "msis21 + Cd 2.4" "dtm2020" "dtm2020 + Cd 2.4"];
-vOpt = {o, o.set("drag.density", "msis21"), o.set("drag.gsi", "constantCd").set("drag.cd", 2.4), ...
-    o.set("drag.density", "msis21").set("drag.gsi", "constantCd").set("drag.cd", 2.4), ...
-    o.set("drag.density", "dtm2020"), o.set("drag.density", "dtm2020").set("drag.gsi", "constantCd").set("drag.cd", 2.4)};
+vOpt = {o, NonGravForces.optionSet("model", o, "Drag.Density", "msis21"), NonGravForces.optionSet("model", o, "Drag.Gsi", "constantCd", "Drag.Cd", 2.4), ...
+    NonGravForces.optionSet("model", o, "Drag.Density", "msis21", "Drag.Gsi", "constantCd", "Drag.Cd", 2.4), ...
+    NonGravForces.optionSet("model", o, "Drag.Density", "dtm2020"), NonGravForces.optionSet("model", o, "Drag.Density", "dtm2020", "Drag.Gsi", "constantCd", "Drag.Cd", 2.4)};
 nM = numel(vName);                              % variants that are a Model of their own
 macro = NonGravForces.geom.graceFO(options.Satellite);
 models = cell(1, nM);
@@ -160,7 +160,7 @@ f30File = fullfile(options.Pool, "SpaceWeather", "F30", "radio_flux_adjusted_obs
 haveDriver = isfile(f30File);
 if haveDriver
     cls = NonGravForces.io.spaceWeather(f30File);
-    oD = o.set("drag.densityScale", "driver");
+    oD = NonGravForces.optionSet("model", o, "Drag.DensityScale", "driver");
     for off = [0 -0.041]
         D = NonGravForces.env.densityDriverScale(sw, cls, 'Offset', off);
         vName = [vName sprintf("densityScale driver %+.3f", off)]; %#ok<AGROW>
@@ -198,15 +198,15 @@ swFiles = string(fullfile(options.Pool, "Swarm", "DNSxPOD", extractBefore(option
 haveSwarm = all(isfile(swFiles));
 S = [];
 if haveSwarm
-    S = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.drag.density);
-    % drag.densityScale "combined" (PR #120): Swarm's factor on its days, the driver scale (Offset 0) on the rest
+    S = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.Drag.Density);
+    % Drag.DensityScale "combined" (PR #120): Swarm's factor on its days, the driver scale (Offset 0) on the rest
     if haveDriver
-        C = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.drag.density, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-        vName = [vName "drag.densityScale combined"];
-        models{end + 1} = NonGravForces.Model(macro, o.set("drag.densityScale", "combined"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', C);
+        C = NonGravForces.env.densityScale(swFiles, sw, 'DensityModel', o.Drag.Density, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
+        vName = [vName "Drag.DensityScale combined"];
+        models{end + 1} = NonGravForces.Model(macro, NonGravForces.optionSet("model", o, "Drag.DensityScale", "combined"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', C);
     end
-    vName = [vName "drag.densityScale swarm"];
-    models{end + 1} = NonGravForces.Model(macro, o.set("drag.densityScale", "swarm"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
+    vName = [vName "Drag.DensityScale swarm"];
+    models{end + 1} = NonGravForces.Model(macro, NonGravForces.optionSet("model", o, "Drag.DensityScale", "swarm"), 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', S);
     nM = numel(vName);
     vName = [vName "swarm B scale" "swarm A+C scale"];
 end
@@ -323,7 +323,7 @@ fprintf('  preset median daily rms y / z: %.2f / %.2f nm/s^2; k_drag per day min
 SW = cell2table(swRows, 'VariableNames', {'day', 'fB', 'fAC', 'fModelMean', 'hGraceFO_m'});
 if haveSwarm
     fprintf('  Swarm density scale rho_Swarm / rho_%s per day, B / A+C / the Model option over the kept epochs: median %.3f / %.3f / %.3f (min..max %.3f..%.3f)\n', ...
-        o.drag.density, median(SW.fB), median(SW.fAC), median(SW.fModelMean), min(SW.fModelMean), max(SW.fModelMean));
+        o.Drag.Density, median(SW.fB), median(SW.fAC), median(SW.fModelMean), min(SW.fModelMean), max(SW.fModelMean));
     fprintf('  mean heights A / B / C over the month: %.1f / %.1f / %.1f km, GRACE-FO (geodetic) %.1f km\n', ...
         mean(S.height_m(1, :), 'omitnan') / 1e3, mean(S.height_m(2, :), 'omitnan') / 1e3, mean(S.height_m(3, :), 'omitnan') / 1e3, mean(SW.hGraceFO_m) / 1e3);
     if haveDriver

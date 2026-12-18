@@ -215,7 +215,7 @@ classdef tNgfGeometry < NgfTestCase
         end
         function thermalStateContract(tc)
             [ep, r, ~, q] = tc.sampleState(); ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS");
-            src = NonGravForces.env.radiationSources(ep5, r(:, 1:5), q(:, 1:5), NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(ep5, r(:, 1:5), q(:, 1:5), NonGravForces.optionSet("model", "Preset", "standard"));
             [T, info] = NonGravForces.geom.thermalState(tc.mm, src);
             tc.verifySize(T, [8 5]); tc.verifyTrue(all(T(:) >= 0 & T(:) < 400)); tc.verifyEqual(info.model, "steadyState");
             tc.verifySize(info.absorbed_W_m2, [8 5]); tc.verifySize(info.emitted_W_m2, [8 5]); tc.verifyEqual(info.provenance.unit, "geom.thermalState");
@@ -395,7 +395,7 @@ classdef tNgfGeometry < NgfTestCase
             % F2 (LP-C): the absorbed flux with per-source occlusion is the flux radiationPanelForce forms from the same
             % sources and the same occlusion, source by source; and a panel facing away from the Sun keeps its Earth heating.
             [ep, r, ~, q] = tc.sampleState(); ep5 = referenceSystem.daySecondToEpoch([ep.day(1:5) ep.sec(1:5)], "GPS");
-            src = NonGravForces.env.radiationSources(ep5, r(:, 1:5), q(:, 1:5), NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(ep5, r(:, 1:5), q(:, 1:5), NonGravForces.optionSet("model", "Preset", "standard"));
             [~, K] = size(src.P); M = size(src.dir, 2);
             lut = NonGravForces.geom.selfShadow(tc.mm, [], 'Method', "lut", 'TableOnly', true, 'LutResolution', 8, 'Samples', 20);
             X = reshape(NonGravForces.geom.selfShadow(tc.mm, reshape(src.dir, 3, []), 'Method', "lut", 'Lut', lut), tc.mm.n, M, K);
@@ -560,7 +560,7 @@ classdef tNgfGeometry < NgfTestCase
         function thermalStateVectorization(tc)
             [ep, r, ~, q] = tc.sampleState(); idx = [1 50 200 600];
             epI = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], "GPS");
-            src = NonGravForces.env.radiationSources(epI, r(:, idx), q(:, idx), NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(epI, r(:, idx), q(:, idx), NonGravForces.optionSet("model", "Preset", "standard"));
             T = NonGravForces.geom.thermalState(tc.mm, src);
             for k = 1:4
                 s1 = struct('dir', src.dir(:, :, k), 'P', src.P(:, k), 'band', src.band);
@@ -705,7 +705,7 @@ classdef tNgfGeometry < NgfTestCase
     % ===================================================================== metamorphic
     methods (Test, TestTags = {'metamorphic'})
         function flowShadowTableMetamorphic(tc)
-            % Switching geom.flowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
+            % Switching Geom.FlowShadow from exact to table may move the DRAG and nothing else: radiation and thermal
             % recoil are bitwise unchanged, and the drag moves, but by no more than the table's error carries.
             [ep, r, v, q] = tc.sampleState();
             eop = referenceSystem.readEop(fullfile(tc.root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
@@ -713,7 +713,7 @@ classdef tNgfGeometry < NgfTestCase
             k = 1:20:numel(ep.sec);
             e = referenceSystem.daySecondToEpoch([ep.day(k) ep.sec(k)], ep.scale);
             Mt = NonGravForces.Model(tc.mm, NgfTestCase.standardUnscaled(), 'Eop', eop, 'SpaceWeather', sw);
-            Me = NonGravForces.Model(tc.mm, NgfTestCase.standardUnscaled().set("geom.flowShadow", "exact"), 'Eop', eop, 'SpaceWeather', sw);
+            Me = NonGravForces.Model(tc.mm, NonGravForces.optionSet("model", NgfTestCase.standardUnscaled(), "Geom.FlowShadow", "exact"), 'Eop', eop, 'SpaceWeather', sw);
             [~, it] = Mt.accel(e, r(:, k), v(:, k), q(:, k)); [~, ie] = Me.accel(e, r(:, k), v(:, k), q(:, k));
             tc.verifyEqual(it.radiation, ie.radiation); tc.verifyEqual(it.thermal, ie.thermal);
             tc.verifyFalse(any(it.flowShadow.tableFallback)); tc.verifyEmpty(ie.flowShadow.tableFallback);
@@ -808,7 +808,7 @@ classdef tNgfGeometry < NgfTestCase
             % steady temperature by 2^(1/4); a transient run from the steady state stays there.
             [ep, r, ~, q] = tc.sampleState(); idx = 1:20:600;
             epI = referenceSystem.daySecondToEpoch([ep.day(idx) ep.sec(idx)], "GPS");
-            src = NonGravForces.env.radiationSources(epI, r(:, idx), q(:, idx), NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(epI, r(:, idx), q(:, idx), NonGravForces.optionSet("model", "Preset", "standard"));
             share = zeros(1, 8); share(7) = 0.9; share([1 2 4 6]) = 0.025;
             [~, info] = NonGravForces.geom.thermalState(tc.mm, src, 'InternalPower_W', 250, 'InternalShare', share);
             balance = abs(info.emitted_W_m2 - info.absorbed_W_m2 - info.internal_W_m2) ./ (info.absorbed_W_m2 + info.internal_W_m2);
@@ -902,7 +902,7 @@ classdef tNgfGeometry < NgfTestCase
             % Transient over the steady state for the 600-epoch sample: the RK4 loop with dt <= tau/10 substeps.
             % Measured 2026-09-07: 0.02 s for 400 epochs; bound 20x the steady state.
             [ep, r, ~, q] = tc.sampleState();
-            src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"));
+            src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard"));
             T0 = NonGravForces.geom.thermalState(tc.mm, struct('dir', src.dir(:, :, 1), 'P', src.P(:, 1), 'band', src.band));
             ratio = tc.speedRatio(@() NonGravForces.geom.thermalState(tc.mm, src, 'Model', "transient", 'Epoch', ep, 'T0_K', T0'), @() NonGravForces.geom.thermalState(tc.mm, src));
             tc.verifyBoundAndRecord("thermalState transient / steady time ratio (600 epochs)", ratio, 20, "-", "RK4 substeps");

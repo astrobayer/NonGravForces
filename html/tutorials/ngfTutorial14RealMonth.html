@@ -9,7 +9,7 @@ To make changes, update the MATLAB code and republish this document.
 <title>Tutorial 14 - A real month from the data pool</title>
 <meta name="generator" content="MATLAB 26.1">
 <link rel="schema.DC" href="http://purl.org/dc/elements/1.1/">
-<meta name="DC.date" content="2026-12-05">
+<meta name="DC.date" content="2026-12-17">
 <meta name="DC.source" content="ngfTutorial14RealMonth.m">
 <style type="text/css">
 html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,tt,var,b,u,i,center,dl,dt,dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}body{line-height:1}ol,ul{list-style:none}blockquote,q{quotes:none}blockquote:before,blockquote:after,q:before,q:after{content:'';content:none}:focus{outine:0}ins{text-decoration:none}del{text-decoration:line-through}table{border-collapse:collapse;border-spacing:0}
@@ -78,7 +78,7 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 <div class="content">
 <h1>Tutorial 14 - A real month from the data pool</h1>
 <!--introduction-->
-<p>The committed excerpts are minutes long; a calibration that means something is days long. Whole days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the environment variable DATAPOOL names (downloaded by the user as <tt>setupNonGravForces</tt> prints; the toolbox installer is deprecated). This tutorial reads five days of January 2020 for both GRACE-FO satellites from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with the standard Model and the thruster firings of THR1B masked, and looks at the residual day by day. The days are chosen to contain a known event: GRACE-D came out of a safe mode on 2020-01-22 and re-acquired its attitude on thrusters.</p>
+<p>The committed excerpts are minutes long; a calibration that means something is days long. Whole days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the environment variable DATAPOOL names (downloaded by the user as <tt>setup_NonGravForces</tt> prints; the toolbox installer is deprecated). This tutorial reads five days of January 2020 for both GRACE-FO satellites from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with the standard Model and the thruster firings of THR1B masked, and looks at the residual day by day. The days are chosen to contain a known event: GRACE-D came out of a safe mode on 2020-01-22 and re-acquired its attitude on thrusters.</p>
 <p>
 <b>What you will learn</b>
 </p>
@@ -124,9 +124,9 @@ table td { padding:7px 5px; text-align:left; vertical-align:top; border:1px soli
 </div>
 <h2 id="1">Step 1 - Resolve the pool</h2>
 <p>
-<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, else the preference astrobayer/dataPool, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when none is set - nothing is ever written into the toolbox folder as a fallback. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/</tt> for the Level-1B day archives as downloaded, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
+<tt>NonGravForces.dataPool</tt> returns the pool root: an explicit argument, else DATAPOOL, and it REFUSES (<tt>NonGravForces:dataPool:dataPoolUnset</tt>) when neither is set. It is the caller's helper: no toolbox function looks the pool up, the tools take it as <tt>'Pool'</tt>. The layout is by product: <tt>GRACEFO/L1B/RL04/&lt;yyyy&gt;/</tt> for the Level-1B day archives as downloaded, <tt>EOP/finals2000A.all</tt>, <tt>SpaceWeather/SW-All.csv</tt> and <tt>SpaceWeather/F30/</tt>, <tt>Swarm/DNSxPOD/&lt;yyyy&gt;/</tt>.</p>
 <pre class="codeinput">pool = NonGravForces.dataPool();
-root = fileparts(which(<span class="string">'setupNonGravForces'</span>));
+root = fileparts(which(<span class="string">'setup_NonGravForces'</span>));
 monthDir = fullfile(pool, <span class="string">"GRACEFO"</span>, <span class="string">"L1B"</span>, <span class="string">"RL04"</span>, <span class="string">"2020"</span>);
 eopFile = fullfile(pool, <span class="string">"EOP"</span>, <span class="string">"finals2000A.all"</span>);
 swFile = fullfile(pool, <span class="string">"SpaceWeather"</span>, <span class="string">"SW-All.csv"</span>);
@@ -134,8 +134,8 @@ swFile = fullfile(pool, <span class="string">"SpaceWeather"</span>, <span class=
 <span class="keyword">if</span> ~isfile(swFile), swFile = fullfile(root, <span class="string">'data'</span>, <span class="string">'spaceweather'</span>, <span class="string">'SW-All_2019-09_2020-03.csv'</span>); <span class="keyword">end</span>
 swarm = string(fullfile(pool, <span class="string">"Swarm"</span>, <span class="string">"DNSxPOD"</span>, <span class="string">"2020"</span>, <span class="string">"SW_OPER_DNS"</span> + [<span class="string">"A"</span> <span class="string">"B"</span> <span class="string">"C"</span>] + <span class="string">"POD_2_2020-01.csv"</span>));
 f30 = fullfile(pool, <span class="string">"SpaceWeather"</span>, <span class="string">"F30"</span>, <span class="string">"radio_flux_adjusted_observation.txt"</span>);
-assert(isfolder(monthDir), <span class="string">'the pool holds no GRACE-FO Level-1B for 2020: download the month as setupNonGravForces prints'</span>);
-assert(all(isfile(swarm)) &amp;&amp; isfile(f30), <span class="string">'the pool lacks the Swarm month 2020-01 or CLS F30: download them as setupNonGravForces prints'</span>);
+assert(isfolder(monthDir), <span class="string">'the pool holds no GRACE-FO Level-1B for 2020: download the month as setup_NonGravForces prints'</span>);
+assert(all(isfile(swarm)) &amp;&amp; isfile(f30), <span class="string">'the pool lacks the Swarm month 2020-01 or CLS F30: download them as setup_NonGravForces prints'</span>);
 fprintf(<span class="string">'pool %s\nEOP %s\nspace weather %s\n'</span>, pool, eopFile, swFile);
 days = <span class="string">"2020-01-"</span> + compose(<span class="string">"%02d"</span>, 22:26);
 fprintf(<span class="string">'days: %s\n'</span>, strjoin(days, <span class="string">', '</span>));
@@ -149,10 +149,10 @@ days: 2020-01-22, 2020-01-23, 2020-01-24, 2020-01-25, 2020-01-26
 <p>The EOP rotate GNV1B (Earth-fixed) into the GCRS; the space weather drives NRLMSISE-00. The standard preset multiplies the density by an observed daily scale: Swarm's density over NRLMSISE-00's on every day Swarm flew, a scale predicted from the F30 solar flux otherwise ('Fallback'). 'DensityModel' names the density backend the scale is formed for, and it must be the preset's.</p>
 <pre class="codeinput">eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
-o = NonGravForces.Options(<span class="string">"standard"</span>);
+o = NonGravForces.optionSet(<span class="string">"model"</span>, <span class="string">"Preset"</span>, <span class="string">"standard"</span>);
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'DensityModel'</span>, o.drag.density, <span class="string">'Fallback'</span>, D);
-fprintf(<span class="string">'preset standard: density %s x scale %s, thermal %s\n'</span>, o.drag.density, o.drag.densityScale, o.thermal.model);
+S = NonGravForces.env.densityScale(swarm, sw, <span class="string">'DensityModel'</span>, o.Drag.Density, <span class="string">'Fallback'</span>, D);
+fprintf(<span class="string">'preset standard: density %s x scale %s, thermal %s\n'</span>, o.Drag.Density, o.Drag.DensityScale, o.Thermal.Model);
 </pre>
 <pre class="codeoutput">preset standard: density msis00 x scale combined, thermal transient
 </pre>
@@ -242,7 +242,7 @@ Warning: checkAlignment: lin_accl_x (-6.002 s), lin_accl_z (2.21 s): lag above
 the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-C (151 s): S_xx 1.0083 +- 0.0033, S_zz 1.0952 +- 0.0039 (day bootstrap), 5 of 5 days used
+GRACE-C (239 s): S_xx 1.0083 +- 0.0033, S_zz 1.0952 +- 0.0039 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.95 0.53 2.13] nm/s^2
 Warning: checkAlignment: lin_accl_x (-3.482 s), lin_accl_y (-1.106 s),
 lin_accl_z (2.204 s): lag above the 1 s threshold; nothing was shifted. 
@@ -256,7 +256,7 @@ Warning: checkAlignment: lin_accl_x (-2.747 s), lin_accl_y (3.095 s), lin_accl_z
 (5.522 s): lag above the 1 s threshold; nothing was shifted. 
 Warning: a bootstrap over 5 days estimates the common scale's spread from 5
 independent draws -&gt; read its sigma as indicative, or use 10 days or more 
-GRACE-D (133 s): S_xx 1.0101 +- 0.0013, S_zz 1.1101 +- 0.0034 (day bootstrap), 5 of 5 days used
+GRACE-D (208 s): S_xx 1.0101 +- 0.0013, S_zz 1.1101 +- 0.0034 (day bootstrap), 5 of 5 days used
    residual RMS over the days [1.86 0.62 2.35] nm/s^2
 </pre>
 <h2 id="5">Step 5 - The residual day by day</h2>
@@ -380,7 +380,7 @@ GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, r
 %% Tutorial 14 - A real month from the data pool
 % The committed excerpts are minutes long; a calibration that means something is days long. Whole
 % days and months live in the DATA POOL, the folder shared by every astrobayer toolbox that the
-% environment variable DATAPOOL names (downloaded by the user as |setupNonGravForces| prints; the toolbox
+% environment variable DATAPOOL names (downloaded by the user as |setup_NonGravForces| prints; the toolbox
 % installer is deprecated). This tutorial reads five days of January 2020 for both GRACE-FO satellites
 % from the pool, calibrates each satellite jointly over the days - one scale, a bias per day - with
 % the standard Model and the thruster firings of THR1B masked, and looks at the residual day by
@@ -407,13 +407,13 @@ GRACE-D over 28 days of 2020-01: S_xx 1.0071 +- 0.0020, S_zz 1.0786 +- 0.0052, r
 % NonGravForces v0.20 | 12-Nov-2026 | Claude Opus 5.5
 
 %% Step 1 - Resolve the pool
-% |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, else the
-% preference astrobayer/dataPool, and it REFUSES (|NonGravForces:dataPool:dataPoolUnset|) when none is
-% set - nothing is ever written into the toolbox folder as a fallback. The layout is by product:
+% |NonGravForces.dataPool| returns the pool root: an explicit argument, else DATAPOOL, and it REFUSES
+% (|NonGravForces:dataPool:dataPoolUnset|) when neither is set. It is the caller's helper: no toolbox
+% function looks the pool up, the tools take it as |'Pool'|. The layout is by product:
 % |GRACEFO/L1B/RL04/<yyyy>/| for the Level-1B day archives as downloaded, |EOP/finals2000A.all|,
 % |SpaceWeather/SW-All.csv| and |SpaceWeather/F30/|, |Swarm/DNSxPOD/<yyyy>/|.
 pool = NonGravForces.dataPool();
-root = fileparts(which('setupNonGravForces'));
+root = fileparts(which('setup_NonGravForces'));
 monthDir = fullfile(pool, "GRACEFO", "L1B", "RL04", "2020");
 eopFile = fullfile(pool, "EOP", "finals2000A.all");
 swFile = fullfile(pool, "SpaceWeather", "SW-All.csv");
@@ -421,8 +421,8 @@ if ~isfile(eopFile), eopFile = fullfile(root, 'data', 'eop', 'finals2000A_2019-0
 if ~isfile(swFile), swFile = fullfile(root, 'data', 'spaceweather', 'SW-All_2019-09_2020-03.csv'); end
 swarm = string(fullfile(pool, "Swarm", "DNSxPOD", "2020", "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01.csv"));
 f30 = fullfile(pool, "SpaceWeather", "F30", "radio_flux_adjusted_observation.txt");
-assert(isfolder(monthDir), 'the pool holds no GRACE-FO Level-1B for 2020: download the month as setupNonGravForces prints');
-assert(all(isfile(swarm)) && isfile(f30), 'the pool lacks the Swarm month 2020-01 or CLS F30: download them as setupNonGravForces prints');
+assert(isfolder(monthDir), 'the pool holds no GRACE-FO Level-1B for 2020: download the month as setup_NonGravForces prints');
+assert(all(isfile(swarm)) && isfile(f30), 'the pool lacks the Swarm month 2020-01 or CLS F30: download them as setup_NonGravForces prints');
 fprintf('pool %s\nEOP %s\nspace weather %s\n', pool, eopFile, swFile);
 days = "2020-01-" + compose("%02d", 22:26);
 fprintf('days: %s\n', strjoin(days, ', '));
@@ -435,10 +435,10 @@ fprintf('days: %s\n', strjoin(days, ', '));
 % preset's.
 eop = referenceSystem.readEop(eopFile);
 sw = NonGravForces.io.spaceWeather(swFile);
-o = NonGravForces.Options("standard");
+o = NonGravForces.optionSet("model", "Preset", "standard");
 D = NonGravForces.env.densityDriverScale(sw, NonGravForces.io.spaceWeather(f30));
-S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.drag.density, 'Fallback', D);
-fprintf('preset standard: density %s x scale %s, thermal %s\n', o.drag.density, o.drag.densityScale, o.thermal.model);
+S = NonGravForces.env.densityScale(swarm, sw, 'DensityModel', o.Drag.Density, 'Fallback', D);
+fprintf('preset standard: density %s x scale %s, thermal %s\n', o.Drag.Density, o.Drag.DensityScale, o.Thermal.Model);
 
 %% Step 3 - Read the days of both satellites
 % Each day is the archive |gracefo_1B_<yyyy-mm-dd>_RL04.ascii.noLRI.tgz| as the server serves it; the

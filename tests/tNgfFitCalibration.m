@@ -132,6 +132,33 @@ classdef tNgfFitCalibration < NgfTestCase
         end
     end
     methods (Test, TestTags = {'contract'})
+        function fitCalibrationOptionsContract(tc)
+            % (4.0.0) The choices are options of the target "fitCalibration": pairs, a struct, or a struct with
+            % pairs over it give the same fit; a wrong option is refused before anything is computed, every
+            % problem in one error; data ('Regressors', 'NoiseLaw') stay name-value arguments.
+            [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
+            a = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0, 'BiasBasis', "constant");
+            b = NonGravForces.app.fitCalibration(obs, ref, struct('NBoot', 0, 'BiasBasis', "constant"));
+            o = NonGravForces.optionSet("fitCalibration", "NBoot", 0);
+            c = NonGravForces.app.fitCalibration(obs, ref, o, 'BiasBasis', "constant");
+            tc.verifyEqual(b.scale, a.scale); tc.verifyEqual(c.scale, a.scale);
+            tc.verifyEqual(b.bias.coef, a.bias.coef); tc.verifyEqual(c.bias.coef, a.bias.coef);
+            tc.verifyEqual(o.BiasBasis, "linear"); tc.verifyEqual(o.NBoot, 0); tc.verifyEqual(o.Jumps, zeros(1, 0, 'int64'));
+            f = @(varargin) NonGravForces.app.fitCalibration(obs, ref, varargin{:});
+            tc.verifyErrorId(@() f('NBoot', 0, 'BiasBasis', "cubic"), 'NonGravForces:options:notAllowed');
+            tc.verifyErrorId(@() f('NBoot', 0, 'BiasBasiss', "linear"), 'NonGravForces:options:unknownName');
+            tc.verifyErrorId(@() f('NBoot', -1), 'NonGravForces:options:badRange');
+            tc.verifyErrorId(@() f('NBoot', 0, 'Scale', "upper"), 'NonGravForces:fitCalibration:inputScale');
+            tc.verifyErrorId(@() f('NBoot', 0, 'Kernel', "fir"), 'NonGravForces:fitCalibration:inputKernel');
+            tc.verifyErrorId(@() f('NBoot', 0, 'Span', int64([5 1])), 'NonGravForces:fitCalibration:inputSpan');
+            tc.verifyErrorId(@() f('NBoot', 0, 'Noise', "law"), 'NonGravForces:fitCalibration:inputNoise');
+            try
+                f('NBoot', -1, 'Robust', "tukey", 'VifMaxx', 3);
+                tc.verifyFail('three wrong options were accepted');
+            catch err
+                tc.verifyEqual(numel(err.cause), 3);
+            end
+        end
         function fitCalibrationContract(tc)
             [obs, ref] = NonGravForces.app.syntheticPair('Days', 0.05, 'Seed', 2);
             [cal, info] = NonGravForces.app.fitCalibration(obs, ref, 'NBoot', 0);

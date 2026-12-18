@@ -32,9 +32,9 @@ function [T, info] = thermalState(macro, src, options)
 %                a zero-order hold that delayed the walls by dt/2).
 %
 %   This unit defaults to steadyState; the standard and precise presets' Models
-%   ask for "transient" since 2026-10-31 (Options thermal.model; Model.accel takes
+%   ask for "transient" since 2026-10-31 (Options Thermal.Model; Model.accel takes
 %   'T0_K', Model.series carries the walls across its chunks), and the fast
-%   preset computes no temperatures at all (thermal.model "none").
+%   preset computes no temperatures at all (Thermal.Model "none").
 %
 % INPUT ARGUMENTS
 %   Name     Size  Type                          Units  Description
@@ -107,7 +107,7 @@ function [T, info] = thermalState(macro, src, options)
 %   eop = referenceSystem.readEop(fullfile(root, 'data', 'eop', 'finals2000A_2019-09_2020-03.all'));
 %   [ep, r] = NonGravForces.io.readGNV1B(fullfile(d, 'GNV1B_2020-01-01_C_04.txt'), 'Eop', eop);   % 600 s, GCRS
 %   [~, q] = NonGravForces.io.readSCA1B(fullfile(d, 'SCA1B_2020-01-01_C_04.txt'));               % BODY->GCRS
-%   mm = NonGravForces.geom.graceFO("C"); src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.Options("standard"));
+%   mm = NonGravForces.geom.graceFO("C"); src = NonGravForces.env.radiationSources(ep, r, q, NonGravForces.optionSet("model", "Preset", "standard"));
 %   T = NonGravForces.geom.thermalState(mm, src);            % 8x600 K, 114-342 K; 0 K where a panel absorbs nothing (zenith, Sun hidden)
 %
 % See also NonGravForces.env.radiationSources, NonGravForces.geom.selfShadow, NonGravForces.kernel.thermalRecoil.

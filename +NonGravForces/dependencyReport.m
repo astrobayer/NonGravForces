@@ -81,9 +81,9 @@ spec = { ...
 % lsqvce.TaskDefinition (7.0).
   "lsqvce",          false, "9.0",  "setup_lsqvce", "least squares: app.fitCalibration (N-02b)", @() string(lsqvce.util.toolboxVersion()); ...
 % MICE, OPTIONAL and not a repository (NAIF's platform MEX, managed per site; "on the MATLAB path" is the
-% instruction): sun.source rs.de440. Its version CSPICE_N0067 is not a dotted number, so the minimum is
+% instruction): Sun.Source rs.de440. Its version CSPICE_N0067 is not a dotted number, so the minimum is
 % documentation. cspice_tkvrsn takes a CHAR: with a string it throws and MICE would read as absent.
-  "mice",            false, "N0067", "(on the MATLAB path)", "SPICE kernels for sun.source rs.de440", @() string(cspice_tkvrsn('TOOLKIT'))};
+  "mice",            false, "N0067", "(on the MATLAB path)", "SPICE kernels for Sun.Source rs.de440", @() string(cspice_tkvrsn('TOOLKIT'))};
 n = size(spec,1);
 deps = repmat(struct('name',"",'required',false,'present',false,'version',"",'minimum',"", ...
     'comparable',false,'belowMinimum',false,'setup',"",'role',""), 1, n);

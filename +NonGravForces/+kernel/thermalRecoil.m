@@ -49,12 +49,12 @@ function [F, info] = thermalRecoil(macro, Tpanel_K)
 %       not lead to improvements". Modelling it hurts.
 %   The standard and precise presets follow the first (standard with Hladczuk's
 %   further step, the transient walls of geom.thermalState, since 2026-10-31, both;
-%   fast sets thermal.model "none"), for reasons that
+%   fast sets Thermal.Model "none"), for reasons that
 %   are about the evidence and not about preference: it is the right satellite, it is four years later, and its
 %   whole Section 3 is devoted to repairing the cross-track calibration that
 %   Vielberg & Kusche name as a possible cause of their own result (they also
 %   name neglected horizontal winds in the drag model, which this toolbox models
-%   through env.wind). A user who wants the other position sets thermal.model
+%   through env.wind). A user who wants the other position sets Thermal.Model
 %   "none". It is a genuine open question in the field, not a settled one.
 %
 % ERRORS

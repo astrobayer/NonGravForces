@@ -162,7 +162,7 @@ if options.Verbose
         fprintf('MEX  %-14s %s\n', gw, state);
     end
     fprintf('%s', info.report);
-    fprintf('Try:\n  M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.Options("fast"));\n');
+    fprintf('Try:\n  M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"));\n');
     fprintf('  runTest_NonGravForces("fast", ''DataPool'', <absolute pool>)   %% the tests\n');
 end
 end

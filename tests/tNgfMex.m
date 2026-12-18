@@ -46,7 +46,7 @@ classdef tNgfMex < NgfTestCase
             [eps2, qq] = NonGravForces.io.readSCA1B(f('data', 'samples', 'SCA1B_2020-01-01_C_04.txt'));
             tc.att = NonGravForces.geom.AttitudeProvider(eps2, qq);
             tc.expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
-            tc.Mfast = NonGravForces.Model(tc.mm, NonGravForces.Options("fast"), ...
+            tc.Mfast = NonGravForces.Model(tc.mm, NonGravForces.optionSet("model", "Preset", "fast"), ...
                 'Attitude', tc.att, 'Eop', tc.eop, 'SpaceWeather', tc.sw, 'Exponential', tc.expo);
         end
     end
@@ -296,8 +296,8 @@ classdef tNgfMex < NgfTestCase
             % Model.evaluate composes it, hands one epoch to the compiled kernel, and requires the
             % acceleration back to be the one Model.accel returns for that epoch.
             %
-            % The fast preset is used deliberately: it sets geom.selfShadow "none" and
-            % thermal.model "none", so the shadow arrays are all ones and the recoil is zero, and
+            % The fast preset is used deliberately: it sets Geom.SelfShadow "none" and
+            % Thermal.Model "none", so the shadow arrays are all ones and the recoil is zero, and
             % what is left under test is the composition itself rather than two more interpolators.
             o = tc.Mfast.options;
             idx = 7;                                            % an arbitrary epoch of the real arc
@@ -307,7 +307,7 @@ classdef tNgfMex < NgfTestCase
             [aRef, ai] = tc.Mfast.accel(ep, rr, vv, q);
 
             % --- the same environment, through the same public units, in the same order
-            vrel = NonGravForces.env.wind(o.drag.wind, ep, rr, vv, 'Eop', tc.eop);
+            vrel = NonGravForces.env.wind(o.Drag.Wind, ep, rr, vv, 'Eop', tc.eop);
             R = referenceSystem.rotationFromQuaternion(q);
             vrelBody = R' * vrel;
             Ritrs = referenceSystem.rotationItrsToGcrs(ep, 'Eop', tc.eop);
@@ -317,7 +317,7 @@ classdef tNgfMex < NgfTestCase
             gas = struct('rho', rho, 'species', sp, 'T_K', T(2), 'vrel_body', vrelBody, 'shadow', []);
 
             [F, ~, info] = NonGravForces.kernel.singleEpoch(tc.mm, gas, src, [], ...
-                'Model', o.drag.gsi, 'Cd', o.drag.cd, 'CdScale', o.drag.cdScale, 'CrScale', o.srp.crScale);
+                'Model', o.Drag.Gsi, 'Cd', o.Drag.Cd, 'CdScale', o.Drag.CdScale, 'CrScale', o.Srp.CrScale);
             m = ai.mass_kg;
             got = [F(:, 1) / m, F(:, 2) / m, F(:, 3) / m];
             want = [ai.drag, ai.radiation, ai.thermal];

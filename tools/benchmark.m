@@ -131,7 +131,7 @@ end
 att = NonGravForces.geom.AttitudeProvider(epAtt, qq);
 macro = NonGravForces.geom.graceFO("C");
 expo = struct('rho0_kg_m3', 3e-12, 'h0_m', 450e3, 'H_m', 60e3);
-fastModel = NonGravForces.Model(macro, NonGravForces.Options("fast"), ...
+fastModel = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "fast"), ...
     'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'Exponential', expo);
 % The standard preset takes the combined observed density scale (since 0.17.0): Swarm's daily factor
 % where it has one, the F30 driver fit elsewhere. Both come from the committed excerpts of 2020-01.
@@ -139,7 +139,7 @@ f = @(varargin) fullfile(root, varargin{:});
 swarm = string(f('data', 'samples', 'swarm', "SW_OPER_DNS" + ["A" "B" "C"] + "POD_2_2020-01-01_2020-01-03.csv"));
 cls = NonGravForces.io.spaceWeather(f('data', 'spaceweather', 'radio_flux_adjusted_observation_2007-09_2008-03_2019-09_2020-03.txt'));
 scale = NonGravForces.env.densityScale(swarm, sw, 'Fallback', NonGravForces.env.densityDriverScale(sw, cls));
-stdModel = NonGravForces.Model(macro, NonGravForces.Options("standard"), ...
+stdModel = NonGravForces.Model(macro, NonGravForces.optionSet("model", "Preset", "standard"), ...
     'Attitude', att, 'Eop', eop, 'SpaceWeather', sw, 'DensityScale', scale);
 % The compiled single-epoch path needs its inputs composed once, outside the timing: what is
 % being measured is the kernel, not env.radiationSources. Built from epoch 1 and independent of
@@ -147,7 +147,7 @@ stdModel = NonGravForces.Model(macro, NonGravForces.Options("standard"), ...
 ep1 = referenceSystem.daySecondToEpoch([ep.day(1) ep.sec(1)], ep.scale);
 q1 = att.at(ep1);
 o = fastModel.options;
-vrel = NonGravForces.env.wind(o.drag.wind, ep1, r(:, 1), v(:, 1), 'Eop', eop);
+vrel = NonGravForces.env.wind(o.Drag.Wind, ep1, r(:, 1), v(:, 1), 'Eop', eop);
 R = referenceSystem.rotationFromQuaternion(q1);
 vrelBody = R(:, :, 1)' * vrel(:, 1);
 Ritrs = referenceSystem.rotationItrsToGcrs(ep1, 'Eop', eop);
@@ -189,7 +189,7 @@ rhsReport = NonGravForces.buildMex('Check', true, 'Target', "rhs");   % built (c
 % The two POINTWISE paths, timed once: they take one state whatever 'Epochs' says, so repeating
 % them per batch size would present run-to-run noise as if it were batch scaling.
 pointwise = { ...
-    "kernel.singleEpoch (compiled)", @() NonGravForces.kernel.singleEpoch(macro, gas1, src1, [], 'Model', o.drag.gsi, 'Cd', o.drag.cd), ...
+    "kernel.singleEpoch (compiled)", @() NonGravForces.kernel.singleEpoch(macro, gas1, src1, [], 'Model', o.Drag.Gsi, 'Cd', o.Drag.Cd), ...
         "one epoch in C, environment composed outside the timing"};
 if isempty(which('gjToolbox.DynamicsSource')) || ~rhsReport.present
     pointwise(end+1, :) = {"app.DynamicsSource.accel (native)", [], ...
