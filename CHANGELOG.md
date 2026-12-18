@@ -4,6 +4,19 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 4.0.1 (2026-12-18, PATCH)
+
+- **A preset is no longer lost for a family whose options a STRUCT gives in part.**
+  `NonGravForces.optionSet("model", struct('Preset', "fast", 'Drag', struct('Cd', 2.4)))` returned the
+  STANDARD values for the rest of `Drag` (`Drag.Density "msis00"`, `Drag.Gsi "sentman"`,
+  `Drag.DensityScale "combined"`) under the label "fast": the options engine 1.1.0 took a given sub-struct
+  in place of the preset's part of that family instead of over it. The name-value form
+  (`"Preset", "fast", "Drag.Cd", 2.4`) was always right, and it is the only form the toolbox, its tests,
+  its tutorials and routeB use, so no result of 4.0.0 is affected. Fixed in the engine (1.1.1: precedence
+  per option at every depth), carried here word for word and re-pinned; `tNgfCore/optionSetPresetsContract`
+  now checks the struct form against the name-value form for every preset. Found while moving
+  orbitintegration's options onto the engine (its model mode passes a nested struct of overrides).
+
 ## 4.0.0 (2026-12-17, MAJOR)
 
 - **The class `NonGravForces.Options` is removed; the options of a Model are a plain struct from

@@ -30,7 +30,7 @@ classdef tOptionsEngine < matlab.unittest.TestCase
         % SHA-256 of optionsEngine.m, line ends normalised to LF, trailing
         % blank lines dropped. Changes ONLY together with the engine, in
         % every toolbox at once.
-        EngineSha256 = "f9d14357b8360d5e2ce025346239b09a51b4dad815d927422291b74f435b8698"
+        EngineSha256 = "ed62e8a92ffeef5a609c09470e9fd0d8d1a689018433c51903dd583239808d04"
     end
 
     properties
@@ -114,6 +114,19 @@ classdef tOptionsEngine < matlab.unittest.TestCase
             tc.verifyEqual(o.ArcLength_h, 6, 'from the preset');
             tc.verifyEqual(o.Overlap_h, 2, 'the user over the preset');
             tc.verifyFalse(any(o.meta.assumed == "ArcLength_h"));
+        end
+
+        function tPresetFillsBelowAGivenSubOption(tc)
+            % precedence is per option, also inside sub-options: a struct that gives one
+            % sub-option keeps the preset's value for the other (1.1.1)
+            o = tc.Fn(iStage(), struct("integrate", struct("Order", 10)), "WorkDir", tc.Dir, ...
+                "-preset", "coarse");
+            tc.verifyEqual(o.integrate.Order, 10, 'the struct over the preset');
+            tc.verifyEqual(o.integrate.Step_s, 60, 'the preset where the struct says nothing');
+            q = tc.Fn(iStage(), "WorkDir", tc.Dir, "integrate.Order", 10, "-preset", "coarse");
+            tc.verifyEqual(rmfield(q.integrate, 'meta'), rmfield(o.integrate, 'meta'), ...
+                'as with the dotted name');
+            tc.verifyEqual(tc.Fn(iStage(), o).integrate, o.integrate, 'a completed struct is kept');
         end
 
         % --------------------------------------------------- refusals
@@ -481,6 +494,7 @@ S.rules = {
         @(o) o.AccProduct == iAccProduct(o.Satellite)
     };
 S.presets.short = struct('ArcLength_h', 6, 'Overlap_h', 1);
+S.presets.coarse = struct('integrate', struct('Step_s', 60, 'Order', 4));
 end
 
 function S = iKernel()
