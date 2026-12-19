@@ -69,7 +69,7 @@ classdef tNgfApp < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Chunk', 0), 'NonGravForces:forceBudget:inputRange');
             tc.verifyErrorId(@() NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Chunk', NaN), 'NonGravForces:forceBudget:inputRange');
             tc.verifyErrorId(@() NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Labels', ["a" "b"]), 'NonGravForces:forceBudget:inputShape');
-            tc.verifyError(@() NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Frame', "rsw"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() NonGravForces.app.forceBudget(tc.Mfast, e, rr, vv, [], 'Frame', "rsw"), 'NonGravForces:options:notAllowed');
         end
     end
 
@@ -273,7 +273,7 @@ classdef tNgfApp < NgfTestCase
             tc.verifyErrorId(@() D(tc.Mfast, e, rr, vv, qq, bad), 'NonGravForces:densityInversion:numericNaN');
             tc.verifyErrorId(@() D(tc.Mfast, e, rr, vv, qq, a, 'Chunk', 0), 'NonGravForces:densityInversion:inputRange');
             tc.verifyErrorId(@() D(tc.Mfast, e, rr, vv, qq, a, 'MinDrag', -1), 'NonGravForces:densityInversion:inputRange');
-            tc.verifyError(@() D(tc.Mfast, e, rr, vv, qq, a, 'Frame', "rsw"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() D(tc.Mfast, e, rr, vv, qq, a, 'Frame', "rsw"), 'NonGravForces:options:notAllowed');
         end
     end
     methods (Test, TestTags = {'reference'})
