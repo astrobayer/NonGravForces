@@ -56,12 +56,12 @@ def schema_names(target):
         re.search(r"registry\.%s = @(\w+);" % target, src)      # the generator's form (5.0.0)
     if not fn:
         return []
-    body = re.search(r"^function S = %s\(\)\n(.*?)(?=^function )" % fn.group(1), src, re.S | re.M)
+    body = re.search(r"^function S = %s\(\)\n(.*?)(?=^function |\Z)" % fn.group(1), src, re.S | re.M)
     if not body:
         return []
     names = re.findall(r'^    "(\w+)",', body.group(1), re.M)
     for helper in re.findall(r'\b(i\w+Rows)\(\)', body.group(1)):      # rows several targets share
-        rows = re.search(r"^function rows = %s\(\)\n(.*?)(?=^function )" % helper, src, re.S | re.M)
+        rows = re.search(r"^function rows = %s\(\)\n(.*?)(?=^function |\Z)" % helper, src, re.S | re.M)
         names += re.findall(r'^    "(\w+)",', rows.group(1), re.M) if rows else []
     return names
 
