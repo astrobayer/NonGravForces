@@ -209,7 +209,7 @@ end
 arguments (Repeating)
     varargin
 end
-[nv, dataPairs] = NonGravForces.internal.optionsEntry( ...
+[~, dataPairs] = NonGravForces.internal.optionsEntry( ...
     "earthRadiance", ["Ceres" "RotationItrsToGcrs" "Climatology"], varargin);
 data = dataArguments(dataPairs{:});
 unit = "earthRadiance";

@@ -100,7 +100,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs] = NonGravForces.internal.optionsEntry("igrfCoefficients", "Epoch", varargin);
+[~, dataPairs] = NonGravForces.internal.optionsEntry("igrfCoefficients", "Epoch", varargin);
 data = dataArguments(dataPairs{:});
 unit = "igrfCoefficients";
 file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path

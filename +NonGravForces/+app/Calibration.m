@@ -327,7 +327,7 @@ classdef Calibration
             arguments (Repeating)
                 varargin
             end
-            [nv, dataPairs] = NonGravForces.internal.optionsEntry( ...
+            [~, dataPairs] = NonGravForces.internal.optionsEntry( ...
                 "Calibration_apply", "Regressors", varargin);
             data = dataArguments_Calibration_apply(dataPairs{:});
             unit = "Calibration";
