@@ -1,5 +1,5 @@
 % NONGRAVFORCES  Non-gravitational forces, torques and partials for LEO satellites.
-% Version 5.0.0  19-Dec-2026
+% Version 5.0.1  19-Dec-2026
 %
 % Single point of access
 %   Model              - Configure once, evaluate many: accel | torque | evaluate |

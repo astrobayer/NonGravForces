@@ -365,7 +365,10 @@ arguments (Repeating)
 end
 % The CHOICES are options of the target "fitCalibration" (complete, checked, one error for every problem);
 % 'Regressors' and 'NoiseLaw' are data. The body below reads them from one struct, as it always did.
-[options, data] = callArguments("fitCalibration", ["Regressors" "NoiseLaw"], varargin);
+names = ["Regressors" "NoiseLaw"];
+args = calibrationShorthands("fitCalibration", names, varargin);
+[options, dataPairs] = NonGravForces.internal.optionsEntry("fitCalibration", names, args);
+data = dataArguments(dataPairs{:});
 noiseAssumed = any(options.meta.assumed == "Noise");
 options = rmfield(options, 'meta');
 options.Regressors = data.Regressors;
@@ -1407,4 +1410,13 @@ o = options;
 if isstruct(o.Kernel), o.Kernel = "struct " + string(o.Kernel.preset); end
 if isa(o.Noise, 'lsqvce.Noise'), o.Noise = "declared " + o.Noise.Law; end
 if ~isempty(o.Regressors), o.Regressors = "regressors " + strjoin(unique([o.Regressors.names]), " "); end
+end
+
+function data = dataArguments(data)
+%DATAARGUMENTS The data of fitCalibration, by name (R-163): what NonGravForces.internal.optionsEntry
+%   returned as dataPairs; a name not given is [].
+arguments
+    data.Regressors = []
+    data.NoiseLaw = []
+end
 end

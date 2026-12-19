@@ -89,17 +89,19 @@ def declared(src):
             if g:
                 pos.append(g.group(1))
     # A unit whose options live in the schema (4.0.0): its NAME-VALUE arguments are the top-level rows of its
-    # options target plus the data names it declares, both named in its call of callArguments. This is the
+    # options target plus the data names it declares, both named in its call of internal.optionsEntry (until 5.0.0
+    # callArguments; R-163 folded it in). This is the
     # help-versus-schema comparison: a row of the help that the schema lacks, or the reverse, is a finding.
-    call = re.search(r'callArguments\("(\w+)",\s*(\[[^\]]*\]|"[^"]*")', src) or \
-        re.search(r'internal\.optionsEntry\(\s*(?:\.\.\.\s*)?"(\w+)",\s*(?:\.\.\.\s*)?(\[[^\]]*\]|"[^"]*"|string\.empty)', src, re.S)
+    names = re.search(r'^names = (\[[^\]]*\]);', src, re.M)   # the data names, when held in a variable
+    call = re.search(r'internal\.optionsEntry\(\s*(?:\.\.\.\s*)?"(\w+)",\s*(?:\.\.\.\s*)?(\[[^\]]*\]|"[^"]*"|string\.empty|names\b)', src, re.S)
     if call:
         # 5.0.0: optional leading positionals checked in leadingArguments (the generator's helper)
         lead = re.search(r'^function \[?[^=\n]*\]?\s*=\s*leadingArguments\w*\(([^)]*)\)', src, re.M)
         leading = [x.strip() for x in lead.group(1).split(',') if x.strip()] if lead else []
     front = re.search(r'^options = NonGravForces\.optionSet\("(\w+)", varargin', src, re.M)
     if call:
-        nvs = schema_names(call.group(1)) + re.findall(r'"(\w+)"', call.group(2))
+        given = names.group(1) if call.group(2) == 'names' and names else call.group(2)
+        nvs = schema_names(call.group(1)) + re.findall(r'"(\w+)"', given)
         pos = [p for p in pos if p != 'varargin'] + leading
     elif front:
         # the io readers: the options target, and the data names a line `dataNames = ...;` declares

@@ -25,8 +25,9 @@ function registry = optionsSchemas()
 %     of the three calibration units of the app layer (basis, knot spacing,
 %     noise treatment, bootstrap size, gates). What those units take as DATA
 %     (arcs, regressors, an lsqvce.Noise law, a Config) is no option and stays
-%     a name-value argument of the unit; app/private/callArguments separates
-%     the two. "calibrate" and "perRevolution" carry the fit's options as the
+%     a name-value argument of the unit; NonGravForces.internal.optionsEntry
+%     separates the two (app/private/calibrationShorthands writes out the
+%     3.x shorthands first). "calibrate" and "perRevolution" carry the fit's options as the
 %     sub-options "Fit" ("Fit.NBoot").
 %
 %     Target "readL1B" is the option set the Level-1B readers of the io layer

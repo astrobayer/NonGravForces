@@ -1,5 +1,5 @@
 % APP  NonGravForces.app - L8 layer.
-% Version 5.0.0  19-Dec-2026
+% Version 5.0.1  19-Dec-2026
 %
 %   DynamicsSource       - The acceleration as gjToolbox's integrator interface (native C entry)
 %   calibrate            - Accelerometer calibration of an Arc against a Model or a reference Arc: timeSeriesPreparation.run then lsqvce.fit; attribution
