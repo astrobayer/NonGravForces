@@ -302,7 +302,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifySize(nuS, [1 3]); tc.verifyEqual(nuS(1), 0); tc.verifyTrue(nuS(2) > 0 && nuS(2) < 1); tc.verifyEqual(nuS(3), 1);
             ell = referenceSystem.ellipsoidParameters("WGS84");
             tc.verifyEqual(infoS.solaars.clampedCount, 0); tc.verifyEqual(infoS.solaars.oblatenessScale, repmat(ell.a / ell.b, 1, 3), 'a/b_p = a/b with the Sun in the equator');
-            tc.verifyError(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "flat"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "flat"), 'NonGravForces:options:notAllowed');
         end
         function earthRadianceContract(tc)
             ep = referenceSystem.mjdToEpoch([58849.5; 58850.5], "UTC"); r = [[6.88e6; 0; 0] [0; 0; 7e6]];
@@ -452,7 +452,7 @@ classdef tNgfEnv < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'GjToolboxSource', "csrc"), 'NonGravForces:buildMex:inputPathNotAbsolute');
             tc.verifyErrorId(@() NonGravForces.buildMex('Check', true, 'DataPool', "pool"), 'NonGravForces:buildMex:inputPathNotAbsolute');
             tc.verifyEqual(all2(6).sourceDir, "", 'the kernel has no third-party source');
-            tc.verifyError(@() NonGravForces.buildMex('Check', true, 'Target', "nosuch", 'DataPool', NgfTestCase.modelPool()), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() NonGravForces.buildMex('Check', true, 'Target', "nosuch", 'DataPool', NgfTestCase.modelPool()), 'NonGravForces:options:notAllowed');
         end
     end
 
@@ -1168,7 +1168,7 @@ classdef tNgfEnv < NgfTestCase
             % complex inputs are refused: vecnorm and atan2 dropped the imaginary part silently until 2026-12-04
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor([-6.868e6; 1i; 0], s), 'NonGravForces:eclipseFactor:inputNotReal');
             tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s + 1i), 'NonGravForces:eclipseFactor:inputNotReal');
-            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'SpinAxis', [0; 1i; 1]), 'NonGravForces:eclipseFactor:inputNotReal');
+            tc.verifyErrorId(@() NonGravForces.env.eclipseFactor(r, s, 'Model', "solaarsCF", 'SpinAxis', [0; 1i; 1]), 'NonGravForces:options:badType');   % an option: the engine refuses complex (5.0.0)
             % solaarsCF with the Sun ALONG the spin axis (declination 90 deg): the silhouette is a circle of radius a,
             % the map the identity -- regular, no division by the vanishing projected axis
             [~, iP] = NonGravForces.env.eclipseFactor([6.9e6; 0; -2.56e6], [0; 0; tc.au], 'Model', "solaarsCF");

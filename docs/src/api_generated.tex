@@ -2134,7 +2134,8 @@ info & 1x1 & struct & - & .model, .earth (1xK Earth factor), .moon (1xK or []), 
 \subsubsection*{ERRORS}
 \begin{description}[leftmargin=1.2em,style=nextline,itemsep=0pt]
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputShape}] r not 3xK; r\_sun, Moon or SpinAxis (solaarsCF) not 3xK / 3x1
-\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputNotReal}] a complex r, r\_sun, Moon or SpinAxis
+\item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputNotReal}] a complex r or r\_sun (a complex Moon or SpinAxis is
+\item[\texttt{NonGravForces:\allowbreak{}options:\allowbreak{}badType}] since 5.0.0)
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}numericNaN}] NaN/Inf in r, r\_sun, Moon or SpinAxis (solaarsCF)
 \item[\texttt{NonGravForces:\allowbreak{}eclipseFactor:\allowbreak{}inputSpinAxis}] SpinAxis not unit (solaarsCF)
 \item[\texttt{referenceSystem:\allowbreak{}*}] propagated unwrapped

@@ -124,7 +124,8 @@ function [nu, info] = eclipseFactor(r, r_sun, varargin)
 % ERRORS
 %   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon or SpinAxis (solaarsCF)
 %                                                    not 3xK / 3x1
-%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun, Moon or SpinAxis
+%   NonGravForces:eclipseFactor:inputNotReal         a complex r or r_sun (a complex Moon or SpinAxis is
+%                                                    NonGravForces:options:badType since 5.0.0)
 %   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon or SpinAxis (solaarsCF)
 %   NonGravForces:eclipseFactor:inputSpinAxis        SpinAxis not unit (solaarsCF)
 %   referenceSystem:*                                propagated unwrapped
@@ -142,6 +143,7 @@ function [nu, info] = eclipseFactor(r, r_sun, varargin)
 %
 % KEYWORDS eclipse shadow penumbra umbra conical cylindrical SOLAARS
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% Help revised 2026-12-19 by Claude Opus 5.5 (Anthropic): a complex option is the engine's badType.
 arguments
     r double
     r_sun double
