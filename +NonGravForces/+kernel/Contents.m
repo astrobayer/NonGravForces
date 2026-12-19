@@ -1,5 +1,5 @@
 % KERNEL  NonGravForces.kernel - L4 layer.
-% Version 5.0.1  19-Dec-2026
+% Version 5.0.2  19-Dec-2026
 %
 %   gsiCoefficients      - Normal and tangential plate coefficients: sentman maxwell constantCd (cll/schamberg refuse)
 %   accommodation        - Energy accommodation per epoch: fixed or either Pilinski fit or the Walker/Mehta adsorbate mixture or SESAM
