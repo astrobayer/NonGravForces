@@ -1,0 +1,52 @@
+{
+ "Model": {
+  "Ceres": "data",
+  "Climatology": "data",
+  "DensityScale": "data",
+  "Eop": "data",
+  "Ephemeris": "data",
+  "Exponential": "data",
+  "Mass": "data",
+  "SpaceWeather": "data"
+ },
+ "attitudeQuality": {
+  "Orbit": "data"
+ },
+ "density": {
+  "Drivers": "data",
+  "Exponential": "data",
+  "LocalSolarTime_h": "data"
+ },
+ "densityScale": {
+  "Fallback": "data"
+ },
+ "downloadData": {
+  "Transport": "data"
+ },
+ "earthRadiance": {
+  "Ceres": "data",
+  "Climatology": "data"
+ },
+ "igrfCoefficients": {
+  "Epoch": "data"
+ },
+ "massModel": {
+  "GasEpoch": "data"
+ },
+ "radiationSources": {
+  "Ceres": "data",
+  "Climatology": "data",
+  "Ephemeris": "data",
+  "Moon": "data",
+  "RotationItrsToGcrs": "data",
+  "SpinAxis": "data",
+  "Sun": "data"
+ },
+ "thermalState": {
+  "Epoch": "data"
+ },
+ "wind": {
+  "Eop": "data",
+  "SpaceWeather": "data"
+ }
+}

@@ -54,6 +54,8 @@ for dp, dn, fn in os.walk(PKG):
         if not f.endswith(".m") or f == "Contents.m":
             continue
         p = os.path.normpath(os.path.join(dp, f))
+        if os.path.basename(dp) == "+internal" and f == "optionsEntry.m":
+            continue                    # carried word for word (the options standard), pinned
         if os.path.basename(dp) == "private":
             private.add(p)
         else:

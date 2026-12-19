@@ -1,4 +1,4 @@
-function [coeff, aux] = igrfCoefficients(file, options)
+function [coeff, aux] = igrfCoefficients(file, varargin)
 %IGRFCOEFFICIENTS IGRF-14 Schmidt semi-normalised spherical-harmonic coefficients, with the model's own time rule.
 %
 %   coeff = NonGravForces.io.igrfCoefficients(file)
@@ -96,8 +96,12 @@ function [coeff, aux] = igrfCoefficients(file, options)
 % Created 2026-09-09 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     file (1,1) string
-    options.Epoch = []
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("igrfCoefficients", "Epoch", varargin);
+data = dataArguments(dataPairs{:});
 unit = "igrfCoefficients";
 file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path
 if ~isfile(file)
@@ -149,8 +153,8 @@ coeff.g = [];
 coeff.h = [];
 coeff.year = NaN;
 
-if ~isempty(options.Epoch)
-    y = localDecimalYear(unit, options.Epoch);
+if ~isempty(data.Epoch)
+    y = localDecimalYear(unit, data.Epoch);
     [coeff.g, coeff.h] = localInterpolate(unit, coeff, y);
     coeff.year = y;
 end
@@ -238,4 +242,11 @@ t.TimeZone = 'UTC';
 y0 = datetime(year(t), 1, 1, 'TimeZone', 'UTC');
 y1 = datetime(year(t) + 1, 1, 1, 'TimeZone', 'UTC');
 y = year(t) + days(t - y0) / days(y1 - y0);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Epoch = []
+end
 end

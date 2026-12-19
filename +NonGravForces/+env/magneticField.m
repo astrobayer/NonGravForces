@@ -1,4 +1,4 @@
-function [B, info] = magneticField(coeff, rItrs, options)
+function [B, info] = magneticField(coeff, rItrs, varargin)
 %MAGNETICFIELD IGRF main geomagnetic field at Earth-fixed positions, in tesla, Earth-fixed or rotated to any frame.
 %
 %   B = NonGravForces.env.magneticField(coeff, rItrs)
@@ -89,9 +89,11 @@ function [B, info] = magneticField(coeff, rItrs, options)
 arguments
     coeff (1,1) struct
     rItrs double
-    options.MaxDegree double = []
-    options.RotationFromItrs double = []
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("magneticField", string.empty, varargin);
 unit = "magneticField";
 if ~all(isfield(coeff, ["g" "h" "nMax" "year"])) || isempty(coeff.g) || ~isequal(size(coeff.g), size(coeff.h)) || size(coeff.g, 1) < 2
     NonGravForces.fail(unit, "inputCoefficients", "coeff must be io.igrfCoefficients(file, 'Epoch', t): the coefficients AT an epoch -> the tables alone have no time");

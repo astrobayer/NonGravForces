@@ -1,4 +1,4 @@
-function [T, info] = densityInversion(model, epoch, r, v, q, aMeasured, options)
+function [T, info] = densityInversion(model, epoch, r, v, varargin)
 %DENSITYINVERSION Thermosphere density from calibrated non-gravitational accelerations.
 %
 %   T = NonGravForces.app.densityInversion(model, epoch, r, v, q, aMeasured)
@@ -153,13 +153,13 @@ arguments
     epoch (1,1) struct
     r double
     v double
-    q double = []
-    aMeasured double = []
-    options.Frame (1,1) string {mustBeMember(options.Frame, ["body","gcrs"])} = "body"
-    options.Chunk double = []
-    options.MinDrag (1,1) double = 1e-12
-    options.MaxEvaluations (1,1) double = 50
 end
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = NonGravForces.internal.optionsEntry( ...
+    "densityInversion", string.empty, varargin, 2);
+[q, aMeasured] = leadingArguments(leading{:});
 [K, chunk] = localCheckInputs(model, epoch, r, v, q, aMeasured, options);
 % A computed accommodation depends on the densities, so the force is not linear in them: iterate.
 iterate = model.options.Drag.Gsi ~= "constantCd" && model.options.Drag.Accommodation ~= "fixed";
@@ -288,4 +288,12 @@ while any(abs(s(act) - 1) > tol)
     perp(act) = perpJ(act);
 end
 scale = densityFactor .* s;
+end
+
+function [q, aMeasured] = leadingArguments(q, aMeasured)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+    aMeasured double = []
+end
 end

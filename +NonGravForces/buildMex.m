@@ -1,4 +1,4 @@
-function report = buildMex(options)
+function report = buildMex(varargin)
 %BUILDMEX Compile the MEX gateways in mex/ into their package private folders, or report their state.
 %
 %   report = NonGravForces.buildMex                          % build every target
@@ -218,17 +218,10 @@ function report = buildMex(options)
 %
 % KEYWORDS mex build compiler nrlmsise nrlmsis dtm2020 gfortran kernel
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); second target 2026-09-08, msis21 2026-09-15 by Claude Opus 5 (Anthropic); dtm2020 2026-10-27 by Claude (Anthropic); an absent model skipped under "all" 2026-11-28; <pool>/ModelSources searched (1.0.0) 2026-11-30 by Claude Opus 5.5 (Anthropic); the model sources read as downloaded, the NRLMSIS 2.1 tarball extracted into the cache, 2026-12-01; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic); 3.1.0 (rhs without the academic models, OutputFolder) 2026-12-16 by Claude Opus 5.5 (Anthropic).
-arguments
-    options.Check (1,1) logical = false
-    options.Target (1,1) string {mustBeMember(options.Target, ["all","nrlmsise00","nrlmsis21","hwm14","dtm2020","rhs","kernel"])} = "all"
-    options.MsisSource (1,1) string = ""
-    options.Msis21Source (1,1) string = ""
-    options.Hwm14Source (1,1) string = ""
-    options.Dtm2020Source (1,1) string = ""
-    options.GjToolboxSource (1,1) string = ""
-    options.DataPool (1,1) string = ""
-    options.OutputFolder (1,1) string = ""
+arguments (Repeating)
+    varargin
 end
+options = NonGravForces.internal.optionsEntry("buildMex", string.empty, varargin);
 unit = "buildMex";
 for name = ["MsisSource" "Msis21Source" "Hwm14Source" "Dtm2020Source" "GjToolboxSource" "DataPool" "OutputFolder"]
     if strlength(options.(name)) > 0

@@ -1,4 +1,4 @@
-function [cer, aux] = importCERES(files, options)
+function [cer, aux] = importCERES(files, varargin)
 %IMPORTCERES CERES EBAF TOA monthly fluxes (obs4MIPs netCDF) as the grids env.earthRadiance("ceres") evaluates.
 %
 %   cer = NonGravForces.io.importCERES(files)
@@ -93,8 +93,11 @@ function [cer, aux] = importCERES(files, options)
 % Created 2026-08-27 by Claude Fable 5 (Anthropic) as a stub; implemented 2026-09-15 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files string
-    options.Period datetime = datetime.empty
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("importCERES", string.empty, varargin);
 unit = "importCERES";
 need = ["rsut" "rlut" "rsdt"];
 files = files(:)';

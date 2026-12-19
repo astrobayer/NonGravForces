@@ -1,4 +1,4 @@
-function mm = grace(satellite, options)
+function mm = grace(satellite, varargin)
 %GRACE GRACE-A/B macro model from the GRACE Product Specification Document (Bettadpur 2012), Sec. I.5.3.
 %
 %   mm = NonGravForces.geom.grace("A")
@@ -99,9 +99,11 @@ function mm = grace(satellite, options)
 % Created 2026-09-22 by Claude Opus 5.5 (Anthropic); the shared body moved to +geom/private/graceBody.m 2026-12-05.
 arguments
     satellite (1,1) string {mustBeMember(satellite, ["A","B"])}
-    options.SolarArrayOperating (1,1) logical = true
 end
-% the eight plates are those of geom.graceFO, from R-5's dimensions (Figs 3-4); origin at the C.o.G.
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("grace", string.empty, varargin);
 Lx = 3.123; Hz = 0.720; Wt = 0.694;     % Figs 3-4 [m]
 zNadir = 0.275; zZenith = zNadir - Hz;  % Fig 3: C.o.G. 275 mm above the nadir plane
 panels = graceBody(Lx, Hz, Wt, zNadir, zZenith, options.SolarArrayOperating);   % nadir half-width 0.9512 m

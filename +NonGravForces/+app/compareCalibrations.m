@@ -1,4 +1,4 @@
-function [T, info] = compareCalibrations(obs, ref, specs, options)
+function [T, info] = compareCalibrations(obs, ref, specs, varargin)
 %COMPARECALIBRATIONS Rank candidate calibration models by blocked cross-validation, per axis.
 %
 %   T = NonGravForces.app.compareCalibrations(obs, ref, specs)
@@ -130,11 +130,12 @@ arguments
     obs (1,1)
     ref (1,1)
     specs
-    options.Names string = string.empty
-    options.Fit cell = {}
-    options.Folds (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(options.Folds, 2)} = 5
-    options.Gap double {mustBeScalarOrEmpty, mustBeInteger, mustBeNonnegative} = []
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("compareCalibrations", "Fit", varargin);
+data = dataArguments(dataPairs{:});
 unit = "compareCalibrations";
 if isempty(which('timeSeriesPreparation.crossval'))
     NonGravForces.fail(unit, "depMissing", "the folds come from timeSeriesPreparation.crossval -> run setup_timeSeriesPreparation");
@@ -148,11 +149,11 @@ if isempty(live), live = 1:numel(obs.t); end
 span = [obs.t(live(1)), obs.t(live(end))];
 args = cell(1, C);
 for c = 1:C
-    args{c} = [localMerge(options.Fit, specs{c}), {'NBoot', 0, 'Span', span}];
+    args{c} = [localMerge(data.Fit, specs{c}), {'NBoot', 0, 'Span', span}];
 end
 
 % The buffer: the dependence of the observation, and at least the filter's reach.
-K = localKernel(options.Fit);
+K = localKernel(data.Fit);
 dt = double(median(diff(obs.t))) / 1e9;            % the observation's sample spacing, s
 gap = options.Gap;
 if isempty(gap)
@@ -308,5 +309,12 @@ for k = 1:2:numel(common)
         elseif isstruct(kv), K = kv;
         end
     end
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Fit cell = {}
 end
 end

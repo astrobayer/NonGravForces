@@ -1,4 +1,4 @@
-function [T, report] = dataCatalog(options)
+function [T, report] = dataCatalog(varargin)
 %DATACATALOG Every product NonGravForces reads: where to download it, which files, the folder below the pool.
 %
 %   T = NonGravForces.dataCatalog
@@ -98,9 +98,10 @@ function [T, report] = dataCatalog(options)
 %
 % KEYWORDS catalogue data pool download instructions licence model sources
 % Created 2026-11-06 by Claude Opus 5.5 (Anthropic) as fetchCatalog; renamed dataCatalog 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
-arguments
-    options.DataPool (1,1) string = ""
+arguments (Repeating)
+    varargin
 end
+options = NonGravForces.internal.optionsEntry("dataCatalog", string.empty, varargin);
 T = localRows();
 if strlength(options.DataPool) > 0
     NonGravForces.absolutePath(options.DataPool, "dataCatalog", "DataPool");

@@ -1,4 +1,4 @@
-function [epoch, lla, rho, aux] = readHapiDensity(files, options)
+function [epoch, lla, rho, aux] = readHapiDensity(files, varargin)
 %READHAPIDENSITY Thermosphere density from VirES HAPI CSV: Swarm POD-only, CHAMP/GRACE/GRACE-FO accelerometer.
 %
 %   [epoch, lla, rho, aux] = NonGravForces.io.readHapiDensity(file)
@@ -115,8 +115,11 @@ function [epoch, lla, rho, aux] = readHapiDensity(files, options)
 % Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.TimeRange double = []
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("readHapiDensity", string.empty, varargin);
 unit = "readHapiDensity";
 files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
 mustBeFile(files);

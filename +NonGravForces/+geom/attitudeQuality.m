@@ -1,4 +1,4 @@
-function Q = attitudeQuality(epochSca, qSca, epochImu, angleImu, gyroId, options)
+function Q = attitudeQuality(epochSca, qSca, epochImu, angleImu, gyroId, varargin)
 %ATTITUDEQUALITY Attitude-quality diagnostic: star-camera rates against the IMU gyros, attitude against the nominal frame, 1 and 2 cpr.
 %
 %   Q = NonGravForces.geom.attitudeQuality(epochSca, qSca, epochImu, angleImu, gyroId)
@@ -126,11 +126,14 @@ arguments
     epochImu (1,1) struct
     angleImu double
     gyroId double
-    options.Orbit = []
-    options.AlongVelocity (1,1) logical = false
-    options.Period_s (1,1) double = NaN
-    options.MaxGap_s (1,1) double {mustBePositive} = 2
-    options.JumpThreshold_rad (1,1) double {mustBePositive} = deg2rad(1)
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("attitudeQuality", "Orbit", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "attitudeQuality";
 isEpoch = @(e) all(isfield(e, ["day","sec","scale"]));
@@ -284,5 +287,12 @@ for i = 1:size(y, 1)
     X = [ones(size(tt)), cos(w * tt), sin(w * tt), cos(2 * w * tt), sin(2 * w * tt)];
     c = lsqminnorm(X, y(i, ok)');                     % a short arc leaves the sinusoids ill-determined
     amp(i, :) = [hypot(c(2), c(3)), hypot(c(4), c(5))];
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Orbit = []
 end
 end

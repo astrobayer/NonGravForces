@@ -1,4 +1,4 @@
-function [nu, info] = eclipseFactor(r, r_sun, options)
+function [nu, info] = eclipseFactor(r, r_sun, varargin)
 %ECLIPSEFACTOR Shadow function nu in [0,1]: cylindrical, conical or SOLAARS-CF Earth shadow, optional lunar shadow.
 %
 %   nu = NonGravForces.env.eclipseFactor(r, r_sun)                       % conical
@@ -145,10 +145,11 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 arguments
     r double
     r_sun double
-    options.Model (1,1) string {mustBeMember(options.Model, ["cylindrical","conical","solaarsCF"])} = "conical"
-    options.Moon double = []
-    options.SpinAxis double = [0; 0; 1]
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("eclipseFactor", string.empty, varargin);
 unit = "eclipseFactor";
 if ~(isreal(r) && isreal(r_sun) && isreal(options.Moon) && isreal(options.SpinAxis))
     NonGravForces.fail(unit, "inputNotReal", "a position or direction is complex -> pass real values (the imaginary part would be dropped)");

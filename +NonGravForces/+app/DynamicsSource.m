@@ -282,19 +282,18 @@ classdef DynamicsSource < gjToolbox.DynamicsSource
         binLength_s = 10800
     end
     methods
-        function obj = DynamicsSource(model, nv)
+        function obj = DynamicsSource(model, varargin)
             arguments
                 model
-                nv.Epoch (1,1) datetime = NaT
-                nv.AttitudeSource (1,1) string {mustBeMember(nv.AttitudeSource, ["", "provider", "nominal"])} = ""
-                nv.AlongVelocity (1,1) logical = true
-                nv.Parameters string = strings(1, 0)
-                nv.Native (1,1) logical = true
-                nv.Gravity = []
-                nv.Margin_s (1,1) double = 3600
-                nv.TableStep_s (1,1) double = 60
-                nv.ThermalStep_s (1,1) double = 5
-                nv.ThermalOrbit struct = struct()
+            end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, dataPairs] = NonGravForces.internal.optionsEntry( ...
+                "DynamicsSource", ["Gravity" "ThermalOrbit"], varargin);
+            data = dataArguments_DynamicsSource(dataPairs{:});
+            for dataName = string(fieldnames(data))'
+                nv.(dataName) = data.(dataName);
             end
             unit = "DynamicsSource";
             if ~isa(model, 'NonGravForces.Model') || ~isscalar(model)
@@ -904,4 +903,12 @@ b = (1:n-1) ./ sqrt(4 * (1:n-1).^2 - 1);
 [x, i] = sort(diag(D));
 x = x';
 w = 2 * V(1, i).^2;
+end
+
+function data = dataArguments_DynamicsSource(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Gravity = []
+    data.ThermalOrbit struct = struct()
+end
 end

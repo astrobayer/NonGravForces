@@ -1,4 +1,4 @@
-function [f, files] = plotAttribution(T, A, info, options)
+function [f, files] = plotAttribution(T, A, info, varargin)
 %PLOTATTRIBUTION Figure of the per-revolution attribution: scales over time, scales against drivers, verdict.
 %
 %   f = NonGravForces.app.plotAttribution(T, A, info)
@@ -72,10 +72,11 @@ arguments
     T table
     A table
     info (1,1) struct
-    options.MaxDrivers (1,1) double {mustBeInteger, mustBePositive} = 3
-    options.Visible (1,1) string {mustBeMember(options.Visible, ["on" "off"])} = "on"
-    options.ExportTo (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("plotAttribution", string.empty, varargin);
 unit = "plotAttribution";
 if ~all(ismember(["tMid" "scale"], string(T.Properties.VariableNames))) || ~all(ismember(["parameter" "verdict"], string(A.Properties.VariableNames)))
     NonGravForces.fail(unit, "inputTable", "T must be app.perRevolution's table and A app.attributeRevolutions' -> check the arguments' order");

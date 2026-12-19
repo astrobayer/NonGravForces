@@ -1,4 +1,4 @@
-function pool = dataPool(explicit, options)
+function pool = dataPool(varargin)
 %DATAPOOL Optional helper: the root of the shared data pool, the argument else DATAPOOL, checked.
 %
 %   pool = NonGravForces.dataPool                      % the folder DATAPOOL names
@@ -69,11 +69,11 @@ function pool = dataPool(explicit, options)
 %
 % KEYWORDS data pool DATAPOOL environment helper absolute folder
 % Created 2026-11-08 by Claude Opus 5.5 (Anthropic); the preference and READING_DATA_POOL 2026-11-28..30; an optional helper that nothing in the toolbox calls, no preference, an absolute existing folder (2.0.0) 2026-12-11 by Claude Opus 5.5 (Anthropic).
-arguments
-    explicit (1,1) string = ""
-    options.Required (1,1) logical = true
-    options.Option (1,1) string = "DataPool"
+arguments (Repeating)
+    varargin
 end
+[options, ~, leading] = NonGravForces.internal.optionsEntry("dataPool", string.empty, varargin, 1);
+explicit = leadingArguments(leading{:});
 unit = "dataPool";
 pool = strtrim(explicit);
 if strlength(pool) == 0
@@ -91,5 +91,12 @@ end
 NonGravForces.absolutePath(pool, unit, options.Option);
 if ~isfolder(pool)
     NonGravForces.fail(unit, "dataNoSuchFolder", "the data pool %s does not exist -> create the folder, or name an existing one", pool);
+end
+end
+
+function explicit = leadingArguments(explicit)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    explicit (1,1) string = ""
 end
 end

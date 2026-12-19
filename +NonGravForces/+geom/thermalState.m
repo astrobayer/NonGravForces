@@ -1,4 +1,4 @@
-function [T, info] = thermalState(macro, src, options)
+function [T, info] = thermalState(macro, src, varargin)
 %THERMALSTATE Per-panel surface temperatures from the radiation source list: steady state or transient lumped wall.
 %
 %   [T, info] = NonGravForces.geom.thermalState(macro, src)                          % steady state
@@ -117,13 +117,12 @@ function [T, info] = thermalState(macro, src, options)
 arguments
     macro
     src (1,1) struct
-    options.Model (1,1) string {mustBeMember(options.Model, ["steadyState","transient"])} = "steadyState"
-    options.Exposed double = []
-    options.InternalPower_W (1,1) double {mustBeNonnegative} = 0
-    options.InternalShare double = []
-    options.Epoch = []
-    options.T0_K double = []
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("thermalState", "Epoch", varargin);
+data = dataArguments(dataPairs{:});
 unit = "thermalState";
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> geom.graceFO, geom.grace or geom.boxWing");
@@ -169,7 +168,7 @@ switch options.Model
         if any(~isfinite(Cw)) || any(Cw <= 0)
             NonGravForces.fail(unit, "inputMacro", "transient needs a positive heatCapacity_J_m2K on every panel -> geom.graceFO and geom.grace carry Wöske's; boxWing takes 'HeatCapacity_J_m2K'");
         end
-        [T, info.substeps] = localTransient(q, Cw, epsIR, sigma, options.Epoch, options.T0_K, unit);
+        [T, info.substeps] = localTransient(q, Cw, epsIR, sigma, data.Epoch, options.T0_K, unit);
         info.timeConstant_s = Cw ./ (4 * epsIR * sigma .* max(T, 1).^3);
 end
 if any(~isfinite(T(:)))
@@ -241,5 +240,12 @@ for j = 1:K-1                                       % interval j: epochs j -> j 
         Tj = Tj + h / 6 * (k1 + 2*k2 + 2*k3 + k4);
     end
     T(:, j + 1) = max(0, Tj);
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Epoch = []
 end
 end

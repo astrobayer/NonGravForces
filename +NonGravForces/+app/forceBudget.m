@@ -1,4 +1,4 @@
-function [B, info] = forceBudget(models, epoch, r, v, q, options)
+function [B, info] = forceBudget(models, epoch, r, v, varargin)
 %FORCEBUDGET Per-effect per-axis acceleration budget over an arc, in chunks, for one or several models.
 %
 %   B = NonGravForces.app.forceBudget(model, epoch, r, v, q)
@@ -121,11 +121,13 @@ arguments
     epoch (1,1) struct
     r double
     v double
-    q double = []
-    options.Frame (1,1) string {mustBeMember(options.Frame, ["body","gcrs"])} = "body"
-    options.Chunk double = []
-    options.Labels string = string.empty
 end
+arguments (Repeating)
+    varargin
+end
+[options, ~, leading] = NonGravForces.internal.optionsEntry( ...
+    "forceBudget", string.empty, varargin, 1);
+q = leadingArguments(leading{:});
 [mdl, K, chunk, labels] = localCheckInputs(models, epoch, r, v, q, options);
 nModels = numel(mdl);
 eff = ["drag"; "radiation"; "thermal"; "total"];
@@ -239,5 +241,12 @@ for m = 1:nModels
     if nnz(dup == dup(m)) > 1
         labels(m) = dup(m) + "#" + m;
     end
+end
+end
+
+function q = leadingArguments(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
 end
 end

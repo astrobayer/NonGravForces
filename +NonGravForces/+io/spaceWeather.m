@@ -1,4 +1,4 @@
-function sw = spaceWeather(files, options)
+function sw = spaceWeather(files, varargin)
 %SPACEWEATHER Space-weather provider: CelesTrak SW-All, SET SOLFSMY+DTCFILE, Kyoto Dst or CLS F30, with query(epoch).
 %
 %   sw = NonGravForces.io.spaceWeather(swAllCsv)                       % family celestrak
@@ -187,8 +187,11 @@ function sw = spaceWeather(files, options)
 % leap seconds and empty files 2026-12-04 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     files (1,:) string {mustBeNonempty}
-    options.Format (1,1) string {mustBeMember(options.Format, ["auto","celestrak","jb2008","dst","f30"])} = "auto"
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("spaceWeather", string.empty, varargin);
 unit = "spaceWeather";
 files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
 mustBeFile(files);

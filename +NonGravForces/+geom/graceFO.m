@@ -1,4 +1,4 @@
-function mm = graceFO(satellite, options)
+function mm = graceFO(satellite, varargin)
 %GRACEFO GRACE-FO macro model from JPL D-56935 (Wen et al. 2019), Tables 4 and 5.
 %
 %   mm = NonGravForces.geom.graceFO("C")
@@ -90,9 +90,11 @@ function mm = graceFO(satellite, options)
 % Created 2026-08-27 by Claude Fable 5 (Anthropic); polygons, centroids and heat capacities 2026-09-07 by Claude Fable 5.1; the shared body moved to +geom/private/graceBody.m 2026-12-05 by Claude Opus 5.5.
 arguments
     satellite (1,1) string {mustBeMember(satellite, ["C","D"])}
-    options.SolarArrayOperating (1,1) logical = true
 end
-% the eight plates are those of geom.grace, from this satellite's dimensions (Figs 2-3); origin mid-height
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("graceFO", string.empty, varargin);
 Lx = 3.1225; Hz = 0.7210; Wt = 0.6950;
 panels = graceBody(Lx, Hz, Wt, Hz/2, -Hz/2, options.SolarArrayOperating);   % nadir half-width 0.9525 m
 if satellite == "C"      % Table 4, FM1

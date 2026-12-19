@@ -1,4 +1,4 @@
-function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, options)
+function [vrel, info] = wind(model, epoch, r_gcrs, v_gcrs, varargin)
 %WIND Velocity of the satellite relative to the air, GCRS: co-rotation, optional thermospheric wind.
 %
 %   [vrel, info] = NonGravForces.env.wind("corotation", epoch, r, v, 'Eop', eop)
@@ -139,13 +139,15 @@ arguments
     epoch (1,1) struct
     r_gcrs double
     v_gcrs double
-    options.Eop = []
-    options.Wind_m_s double = []
-    options.SpaceWeather = []
-    options.Ap3h double = []
-    options.Disturbed (1,1) logical = true
-    options.RotationItrsToGcrs double = []
-    options.RotationRateItrsToGcrs double = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry( ...
+    "wind", ["Eop" "SpaceWeather"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "wind";
 if model ~= "hwm14" && (~isempty(options.SpaceWeather) || ~isempty(options.Ap3h))
@@ -260,5 +262,13 @@ if options.Disturbed
     end
 elseif ~isempty(options.SpaceWeather) || ~isempty(options.Ap3h)
     NonGravForces.fail(unit, "inputAp", "'Disturbed' is false, so no ap is read -> remove 'SpaceWeather' and 'Ap3h'");
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Eop = []
+    data.SpaceWeather = []
 end
 end

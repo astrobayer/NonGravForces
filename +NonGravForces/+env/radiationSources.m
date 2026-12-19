@@ -1,4 +1,4 @@
-function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, options)
+function [src, info] = radiationSources(epoch, r, q_body2gcrs, opts, varargin)
 %RADIATIONSOURCES Source list {dir, P, band} in the body frame: Sun (with shadow) plus Earth albedo and longwave tiles.
 %
 %   [src, info] = NonGravForces.env.radiationSources(epoch, r, q, opts)
@@ -143,13 +143,16 @@ arguments
     r double
     q_body2gcrs double
     opts (1,1) struct
-    options.Ephemeris = []
-    options.Sun = []
-    options.Moon = []
-    options.SpinAxis = []
-    options.Ceres = []
-    options.Climatology = []
-    options.RotationItrsToGcrs = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry( ...
+    "radiationSources", ...
+    ["Ephemeris" "Sun" "Moon" "SpinAxis" "Ceres" "Climatology" "RotationItrsToGcrs"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "radiationSources";
 if ~isfield(opts, 'meta')
@@ -294,5 +297,18 @@ if ~isempty(options.RotationItrsToGcrs)
 end
 if ~isempty(options.Ceres) || ~isempty(options.Climatology)
     NonGravForces.fail("radiationSources", "inputCeres", "'Ceres' and 'Climatology' belong to the gridded erp backends -> remove them, or choose ceres or ceresClimatology");
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ephemeris = []
+    data.Sun = []
+    data.Moon = []
+    data.SpinAxis = []
+    data.Ceres = []
+    data.Climatology = []
+    data.RotationItrsToGcrs = []
 end
 end

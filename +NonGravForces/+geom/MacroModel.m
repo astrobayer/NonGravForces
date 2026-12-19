@@ -156,16 +156,14 @@ classdef MacroModel
         reference (1,1) string = ""
     end
     methods
-        function obj = MacroModel(panels, nv)
+        function obj = MacroModel(panels, varargin)
             arguments
                 panels (1,:) struct
-                nv.Name (1,1) string = ""
-                nv.Inertia (3,3) double = nan(3)
-                nv.CentreOfMass (3,1) double = zeros(3,1)
-                nv.ProofMassOffset (3,1) double = zeros(3,1)
-                nv.Reference (1,1) string = ""
-                nv.Mass_kg (1,1) double = NaN
             end
+            arguments (Repeating)
+                varargin
+            end
+            nv = NonGravForces.internal.optionsEntry("MacroModel", string.empty, varargin);
             req = ["name","kind","area_m2","normal","centroid_m","absVis","specVis","diffVis","emisIR","specIR","diffIR","group"];
             missing = setdiff(req, string(fieldnames(panels)));
             if ~isempty(missing)
