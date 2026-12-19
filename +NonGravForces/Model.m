@@ -340,10 +340,11 @@ classdef Model
             arguments (Repeating)
                 varargin
             end
-            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
-                "Model_accel", string.empty, varargin, 1);
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_accel", "DensityFactor", varargin, 1);
             q = leadingArguments_Model_accel(leading{:});
-            st = obj.environment(epoch, r, v, q, nv.T0_K, nv.DensityFactor);
+            data = dataArguments_Model_accel(dataPairs{:});
+            st = obj.environment(epoch, r, v, q, nv.T0_K, data.DensityFactor);
             [a, info] = obj.reduceAccel(st, nv.Frame);
             if nargout > 1, info.provenance = localStamp(obj.provenance, "Model.accel"); end
         end
@@ -359,11 +360,12 @@ classdef Model
             arguments (Repeating)
                 varargin
             end
-            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
-                "Model_torque", string.empty, varargin, 1);
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_torque", "B_body", varargin, 1);
             q = leadingArguments_Model_torque(leading{:});
+            data = dataArguments_Model_field(dataPairs{:});
             st = obj.environment(epoch, r, v, q, nv.T0_K);
-            [tau, info] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
+            [tau, info] = obj.reduceTorque(st, nv.Frame, data.B_body, nv.Dipole_Am2);
             if nargout > 1
                 % the per-effect torques where evaluate puts them (under .drag .radiation .thermal until 2.0.0)
                 info.torque = struct('drag', info.drag, 'radiation', info.radiation, 'thermal', info.thermal);
@@ -383,12 +385,13 @@ classdef Model
             arguments (Repeating)
                 varargin
             end
-            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
-                "Model_evaluate", string.empty, varargin, 1);
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_evaluate", "B_body", varargin, 1);
             q = leadingArguments_Model_evaluate(leading{:});
+            data = dataArguments_Model_field(dataPairs{:});
             st = obj.environment(epoch, r, v, q, nv.T0_K);
             [a, info] = obj.reduceAccel(st, nv.Frame);
-            [tau, ti] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
+            [tau, ti] = obj.reduceTorque(st, nv.Frame, data.B_body, nv.Dipole_Am2);
             info.bodyTorque = ti.bodyTorque;
             info.torque = struct('drag', ti.drag, 'radiation', ti.radiation, 'thermal', ti.thermal);
             info.provenance = localStamp(obj.provenance, "Model.evaluate");
@@ -1034,5 +1037,19 @@ function q = leadingArguments_Model_partials(q)
 % The optional positional arguments, as the arguments block declared them.
 arguments
     q double = []
+end
+end
+
+function data = dataArguments_Model_accel(data)
+% The data accel takes by name: the per-epoch density factor (5.0.0: data, never stamped).
+arguments
+    data.DensityFactor double = []
+end
+end
+
+function data = dataArguments_Model_field(data)
+% The data torque and evaluate take by name: the per-epoch field (5.0.0: data, never stamped).
+arguments
+    data.B_body double = []
 end
 end

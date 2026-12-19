@@ -124,7 +124,7 @@ function [nu, info] = eclipseFactor(r, r_sun, varargin)
 % ERRORS
 %   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon or SpinAxis (solaarsCF)
 %                                                    not 3xK / 3x1
-%   NonGravForces:eclipseFactor:inputNotReal         a complex r or r_sun (a complex Moon or SpinAxis is
+%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun or Moon (a complex SpinAxis is
 %                                                    NonGravForces:options:badType since 5.0.0)
 %   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon or SpinAxis (solaarsCF)
 %   NonGravForces:eclipseFactor:inputSpinAxis        SpinAxis not unit (solaarsCF)
@@ -151,7 +151,11 @@ end
 arguments (Repeating)
     varargin
 end
-options = NonGravForces.internal.optionsEntry("eclipseFactor", string.empty, varargin);
+[options, dataPairs] = NonGravForces.internal.optionsEntry("eclipseFactor", "Moon", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 unit = "eclipseFactor";
 if ~(isreal(r) && isreal(r_sun) && isreal(options.Moon) && isreal(options.SpinAxis))
     NonGravForces.fail(unit, "inputNotReal", "a position or direction is complex -> pass real values (the imaginary part would be dropped)");
@@ -291,4 +295,11 @@ T = [1,  0.1715,    -0.1423,     0.01061,  -0.01443;   % a1
      2,  0.002047,   6.409,      0,         0;         % a6
      1,  61.98,     -0.1629,     27.87,    -0.02217;   % a7
      1,  6.413,     -0.0002593, -0.01479,  -0.1318];   % a8
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Moon double = []                      % per epoch: data, never stamped (5.0.0)
+end
 end

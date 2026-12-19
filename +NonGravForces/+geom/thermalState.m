@@ -114,6 +114,7 @@ function [T, info] = thermalState(macro, src, varargin)
 %
 % KEYWORDS thermal temperature steady state transient TRP
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); UTC epochs through TAI 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% Exposed is data (per plate, epoch and source; hashing it into the stamp failed on a 30 h arc) 2026-12-19 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     src (1,1) struct
@@ -121,7 +122,7 @@ end
 arguments (Repeating)
     varargin
 end
-[options, dataPairs] = NonGravForces.internal.optionsEntry("thermalState", "Epoch", varargin);
+[options, dataPairs] = NonGravForces.internal.optionsEntry("thermalState", ["Epoch" "Exposed"], varargin);
 data = dataArguments(dataPairs{:});
 unit = "thermalState";
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
@@ -138,8 +139,8 @@ cosI = max(0, reshape(pagemtimes(macro.N', src.dir), nPlates, M, K));
 E = reshape(c * src.P, 1, M, K);                                           % irradiance W/m^2, 1xMxK
 absorptivity = alphaVis .* isVis' + epsIR .* (~isVis');                    % NxM
 w = absorptivity .* cosI .* E;                                             % NxMxK
-if ~isempty(options.Exposed)
-    X = options.Exposed;
+if ~isempty(data.Exposed)
+    X = data.Exposed;
     if ~isequal(size(X, 1:3), [nPlates K M]) || any(~isfinite(X(:))) || any(X(:) < 0 | X(:) > 1)
         NonGravForces.fail(unit, "inputShape", "Exposed must be %dx%dx%d (plates x epochs x sources) in [0,1] -> geom.selfShadow for every source direction", nPlates, K, M);
     end
@@ -247,5 +248,6 @@ function data = dataArguments(data)
 % The data this function takes by name: what is no option (options standard, section 2).
 arguments
     data.Epoch = []
+    data.Exposed double = []     % per plate, epoch and source: data, never stamped (5.0.0)
 end
 end

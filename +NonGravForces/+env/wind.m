@@ -144,7 +144,8 @@ arguments (Repeating)
     varargin
 end
 [options, dataPairs] = NonGravForces.internal.optionsEntry( ...
-    "wind", ["Eop" "SpaceWeather"], varargin);
+    "wind", ["Eop" "SpaceWeather" "Wind_m_s" "Ap3h" "RotationItrsToGcrs" ...
+    "RotationRateItrsToGcrs"], varargin);
 data = dataArguments(dataPairs{:});
 for dataName = string(fieldnames(data))'
     options.(dataName) = data.(dataName);
@@ -270,5 +271,9 @@ function data = dataArguments(data)
 arguments
     data.Eop = []
     data.SpaceWeather = []
+    data.Wind_m_s double = []                  % per epoch: data, never stamped (5.0.0)
+    data.Ap3h double = []
+    data.RotationItrsToGcrs double = []
+    data.RotationRateItrsToGcrs double = []
 end
 end

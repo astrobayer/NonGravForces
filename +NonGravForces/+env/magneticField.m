@@ -93,7 +93,11 @@ end
 arguments (Repeating)
     varargin
 end
-options = NonGravForces.internal.optionsEntry("magneticField", string.empty, varargin);
+[options, dataPairs] = NonGravForces.internal.optionsEntry("magneticField", "RotationFromItrs", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 unit = "magneticField";
 if ~all(isfield(coeff, ["g" "h" "nMax" "year"])) || isempty(coeff.g) || ~isequal(size(coeff.g), size(coeff.h)) || size(coeff.g, 1) < 2
     NonGravForces.fail(unit, "inputCoefficients", "coeff must be io.igrfCoefficients(file, 'Epoch', t): the coefficients AT an epoch -> the tables alone have no time");
@@ -203,4 +207,11 @@ if any(~isfinite(M(:)))
     NonGravForces.fail(unit, "numericNaN", "RotationFromItrs contains NaN/Inf -> check the attitude and the Earth orientation");
 end
 B = reshape(pagemtimes(M, reshape(Bitrs, 3, 1, K)), 3, K);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.RotationFromItrs double = []          % per epoch: data, never stamped (5.0.0)
+end
 end
