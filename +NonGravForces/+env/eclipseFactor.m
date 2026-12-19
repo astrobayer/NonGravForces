@@ -1,4 +1,4 @@
-function [nu, info] = eclipseFactor(r, r_sun, options)
+function [nu, info] = eclipseFactor(r, r_sun, varargin)
 %ECLIPSEFACTOR Shadow function nu in [0,1]: cylindrical, conical or SOLAARS-CF Earth shadow, optional lunar shadow.
 %
 %   nu = NonGravForces.env.eclipseFactor(r, r_sun)                       % conical
@@ -124,7 +124,8 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 % ERRORS
 %   NonGravForces:eclipseFactor:inputShape           r not 3xK; r_sun, Moon or SpinAxis (solaarsCF)
 %                                                    not 3xK / 3x1
-%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun, Moon or SpinAxis
+%   NonGravForces:eclipseFactor:inputNotReal         a complex r, r_sun or Moon (a complex SpinAxis is
+%                                                    NonGravForces:options:badType since 5.0.0)
 %   NonGravForces:eclipseFactor:numericNaN           NaN/Inf in r, r_sun, Moon or SpinAxis (solaarsCF)
 %   NonGravForces:eclipseFactor:inputSpinAxis        SpinAxis not unit (solaarsCF)
 %   referenceSystem:*                                propagated unwrapped
@@ -142,12 +143,18 @@ function [nu, info] = eclipseFactor(r, r_sun, options)
 %
 % KEYWORDS eclipse shadow penumbra umbra conical cylindrical SOLAARS
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% Help revised 2026-12-19 by Claude Opus 5.5 (Anthropic): a complex option is the engine's badType.
 arguments
     r double
     r_sun double
-    options.Model (1,1) string {mustBeMember(options.Model, ["cylindrical","conical","solaarsCF"])} = "conical"
-    options.Moon double = []
-    options.SpinAxis double = [0; 0; 1]
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("eclipseFactor", "Moon", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "eclipseFactor";
 if ~(isreal(r) && isreal(r_sun) && isreal(options.Moon) && isreal(options.SpinAxis))
@@ -288,4 +295,11 @@ T = [1,  0.1715,    -0.1423,     0.01061,  -0.01443;   % a1
      2,  0.002047,   6.409,      0,         0;         % a6
      1,  61.98,     -0.1629,     27.87,    -0.02217;   % a7
      1,  6.413,     -0.0002593, -0.01479,  -0.1318];   % a8
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Moon double = []                      % per epoch: data, never stamped (5.0.0)
+end
 end

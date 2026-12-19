@@ -1,4 +1,4 @@
-function [B, info] = magneticField(coeff, rItrs, options)
+function [B, info] = magneticField(coeff, rItrs, varargin)
 %MAGNETICFIELD IGRF main geomagnetic field at Earth-fixed positions, in tesla, Earth-fixed or rotated to any frame.
 %
 %   B = NonGravForces.env.magneticField(coeff, rItrs)
@@ -89,8 +89,14 @@ function [B, info] = magneticField(coeff, rItrs, options)
 arguments
     coeff (1,1) struct
     rItrs double
-    options.MaxDegree double = []
-    options.RotationFromItrs double = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("magneticField", "RotationFromItrs", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "magneticField";
 if ~all(isfield(coeff, ["g" "h" "nMax" "year"])) || isempty(coeff.g) || ~isequal(size(coeff.g), size(coeff.h)) || size(coeff.g, 1) < 2
@@ -201,4 +207,11 @@ if any(~isfinite(M(:)))
     NonGravForces.fail(unit, "numericNaN", "RotationFromItrs contains NaN/Inf -> check the attitude and the Earth orientation");
 end
 B = reshape(pagemtimes(M, reshape(Bitrs, 3, 1, K)), 3, K);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.RotationFromItrs double = []          % per epoch: data, never stamped (5.0.0)
+end
 end

@@ -191,19 +191,13 @@ classdef Electrostatic < NonGravForces.sensor.Sensor
         noiseCorner (1,1) double = 5e-3
     end
     methods
-        function obj = Electrostatic(bias, S, dr, kernel, options)
-            arguments
-                bias double = zeros(3, 1)
-                S double = eye(3)
-                dr double = zeros(3, 1)
-                kernel = "crn"
-                options.RotationBodyToSensor double = []
-                options.SampleRate (1,1) double {mustBePositive, mustBeFinite} = 10
-                options.OutputRate double {mustBeScalarOrEmpty} = []
-                options.NoiseAsd double = [1e-10; 1e-9; 1e-10]
-                options.NoiseCorner (1,1) double {mustBePositive} = 5e-3
-                options.Name (1,1) string = "electrostatic"
+        function obj = Electrostatic(varargin)
+            arguments (Repeating)
+                varargin
             end
+            [options, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "Electrostatic", string.empty, varargin, 4);
+            [bias, S, dr, kernel] = leadingArguments_Electrostatic(leading{:});
             rotation = localRotation(options);
             [b, S, d, asd] = localCheckArgs(bias, S, dr, rotation, options.NoiseAsd);
             [k, src] = NonGravForces.sensor.Electrostatic.resolveKernel(kernel, options.SampleRate);
@@ -535,5 +529,15 @@ if ~isvector(kernel) || mod(numel(k), 2) ~= 1
 end
 if ~all(isfinite(k)) || sum(k) == 0
     NonGravForces.fail("Electrostatic", "inputKernel", "the filter kernel must be finite and must not sum to zero -> a zero-sum kernel removes the signal this sensor measures");
+end
+end
+
+function [bias, S, dr, kernel] = leadingArguments_Electrostatic(bias, S, dr, kernel)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    bias double = zeros(3, 1)
+    S double = eye(3)
+    dr double = zeros(3, 1)
+    kernel = "crn"
 end
 end

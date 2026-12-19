@@ -1,4 +1,4 @@
-function info = downloadData(products, options)
+function info = downloadData(varargin)
 %DOWNLOADDATA Download the products NonGravForces reads into the data pool, after stating their size and licences.
 %
 %   info = NonGravForces.downloadData(products, DataPool=folder)
@@ -186,22 +186,16 @@ function info = downloadData(products, options)
 %
 % KEYWORDS download fetch data pool model sources licence network
 % Created 2026-12-01 by Claude Opus 5.5 (Anthropic), from the download code setupNonGravForces held until 0.22.0 (2026-08-27..2026-11-28, Claude Fable 5, Opus 5 and Opus 5.5); 2.0.0 (unified setup) 2026-12-11; 3.0.0 (products by catalogue id, Days/Months, licences shown and academic ones accepted, Level-1B by its owner) 2026-12-16 by Claude Opus 5.5 (Anthropic).
-arguments
-    products (1,:) string = strings(1, 0)
-    options.DataPool (1,1) string = ""
-    options.Days (1,:) string = strings(1, 0)
-    options.Months (1,:) string = strings(1, 0)
-    options.Overwrite (1,1) logical = false
-    options.AcceptLicences (1,:) string = strings(1, 0)
-    options.DryRun (1,1) logical = false
-    options.Verbose (1,1) logical = true
-    options.Downloader = []
-    options.Transport = []
-    options.Today (1,1) datetime = NaT
+arguments (Repeating)
+    varargin
 end
-% THE PINS AND URLS LIVE HERE AND IN NonGravForces.dataCatalog's TEXT, which
-% tNgfDownloadData/downloadDataReference compares (R1). Moving a pin is an act with a run behind it.
-% NRLMSISE-00: bc9a2fe is "gtd7: fix output at 32.5 km". No --depth: the server speaks dumb HTTP.
+[options, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+    "downloadData", ["Downloader" "Transport"], varargin, 1);
+products = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
+end
 P.MSIS_URL = "https://git.linta.de/~brodo/nrlmsise-00.git";
 P.MSIS_COMMIT = "bc9a2feba4344e74201281e563332688a4d09cc3";
 % NRLMSIS 2.1: NRL's release tarball of 2022-04-04, digest measured 2026-09-15.
@@ -1153,5 +1147,20 @@ for attempt = 1:2
                 first, string(err.message), url);
         end
     end
+end
+end
+
+function products = leadingArguments(products)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    products (1,:) string = strings(1, 0)
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Downloader = []
+    data.Transport = []
 end
 end

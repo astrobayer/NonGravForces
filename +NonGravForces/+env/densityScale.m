@@ -1,4 +1,4 @@
-function S = densityScale(files, sw, options)
+function S = densityScale(files, sw, varargin)
 %DENSITYSCALE Observed daily scale on a model density from Swarm's POD-only densities.
 %
 %   S = NonGravForces.env.densityScale(files, sw)
@@ -127,10 +127,14 @@ function S = densityScale(files, sw, options)
 arguments
     files (1,:) string {mustBeNonempty}
     sw (1,1) struct
-    options.DensityModel string {mustBeScalarOrEmpty} = string.empty
-    options.Stride (1,1) double {mustBeInteger, mustBePositive} = 10
-    options.MinRecords (1,1) double {mustBeInteger, mustBePositive} = 100
-    options.Fallback = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("densityScale", "Fallback", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "densityScale";
 files = NonGravForces.filePath(files, unit, "files");   % rule 4: absolute, or a bare name on the MATLAB path
@@ -274,4 +278,11 @@ function src = localSource(days, low, high, F, epoch)
 src = repmat("swarm", size(utcDay));
 src(bad) = "none";
 if ~isempty(F), src(bad) = "driver"; end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Fallback = []
+end
 end

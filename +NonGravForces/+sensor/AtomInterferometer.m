@@ -148,19 +148,13 @@ classdef AtomInterferometer < NonGravForces.sensor.Sensor
         phaseAsd (1,1) double = 1e-3
     end
     methods
-        function obj = AtomInterferometer(kEff, T, cycle, beam, options)
-            arguments
-                kEff (1,1) double = 1.610e7
-                T (1,1) double = 0.5
-                cycle (1,1) double = 2
-                beam double = [1; 0; 0]
-                options.Coriolis logical {mustBeScalarOrEmpty} = logical([])
-                options.SampleRate (1,1) double = 1
-                options.PhaseBias (1,1) double = 0
-                options.GainError (1,1) double = 0
-                options.PhaseAsd (1,1) double = 1e-3
-                options.Name (1,1) string = "atomInterferometer"
+        function obj = AtomInterferometer(varargin)
+            arguments (Repeating)
+                varargin
             end
+            [options, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "AtomInterferometer", string.empty, varargin, 4);
+            [kEff, T, cycle, beam] = leadingArguments_AtomInterferometer(leading{:});
             unit = "AtomInterferometer";
             n = beam(:);
             if ~isequal(size(n), [3 1])
@@ -321,5 +315,15 @@ function tf = localCoriolis(options)
 tf = options.Coriolis;
 if isempty(tf)
     tf = false;
+end
+end
+
+function [kEff, T, cycle, beam] = leadingArguments_AtomInterferometer(kEff, T, cycle, beam)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    kEff (1,1) double = 1.610e7
+    T (1,1) double = 0.5
+    cycle (1,1) double = 2
+    beam double = [1; 0; 0]
 end
 end

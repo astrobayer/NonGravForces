@@ -1,4 +1,4 @@
-function mm = boxWing(dims, optics, options)
+function mm = boxWing(dims, optics, varargin)
 %BOXWING Generic box-wing macro model: a rectangular bus of six plates and optional solar-array plates.
 %
 %   mm = NonGravForces.geom.boxWing([Lx Ly Lz], optics)
@@ -66,13 +66,14 @@ function mm = boxWing(dims, optics, options)
 arguments
     dims (1,3) double
     optics (1,1) struct
-    options.SolarArray struct = struct([])
-    options.Name (1,1) string = "boxWing"
-    options.Mass_kg (1,1) double = NaN
-    options.HeatCapacity_J_m2K (1,2) double = [NaN NaN]
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("boxWing", "SolarArray", varargin);
+data = dataArguments(dataPairs{:});
 unit = "boxWing";
-arrays = options.SolarArray;
+arrays = data.SolarArray;
 if any(~isfinite(dims)) || any(dims < 1e-3) || any(dims > 1e3)
     % physical edge lengths only: until 2026-12-04 any positive value passed, a 1e-300 m edge included,
     % whose face areas (1e-300 m^2 and below) are no spacecraft's and underflow in products
@@ -137,4 +138,11 @@ if numel(o.vis) ~= 3 || numel(o.ir) ~= 3
 end
 pnl.absVis = o.vis(1); pnl.specVis = o.vis(2); pnl.diffVis = o.vis(3);
 pnl.emisIR = o.ir(1); pnl.specIR = o.ir(2); pnl.diffIR = o.ir(3);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.SolarArray struct = struct([])
+end
 end

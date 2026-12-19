@@ -1,4 +1,4 @@
-function [S, info] = flowShadow(macro, vrel_body, T_K, options)
+function [S, info] = flowShadow(macro, vrel_body, T_K, varargin)
 %FLOWSHADOW Self-shadowing of a free-molecular gas stream: flux-weighted occlusion ratios per plate, epoch and species.
 %
 %   S = NonGravForces.geom.flowShadow(macro, vrel_body, T_K, 'Method', "lut", 'Lut', lut)
@@ -160,12 +160,14 @@ arguments
     macro
     vrel_body double
     T_K double
-    options.Method (1,1) string {mustBeMember(options.Method, ["raycast","lut","table"])} = "raycast"
-    options.Samples (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(options.Samples, 2)} = 40
-    options.Lut struct = struct([])
-    options.Quadrature double = [12 16]
-    options.Integrals (1,1) logical = false
-    options.TableOnly (1,1) logical = false
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("flowShadow", "Lut", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "flowShadow";
 if ~isa(macro, 'NonGravForces.geom.MacroModel') || ~macro.hasVertices
@@ -531,4 +533,11 @@ b = (1:n-1) ./ sqrt(4 * (1:n-1).^2 - 1);
 [x, i] = sort(diag(D));
 x = x';
 w = 2 * V(1, i).^2;
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Lut struct = struct([])
+end
 end

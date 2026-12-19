@@ -1,0 +1,10 @@
+# The public functions that keep their arguments block, and why (options
+# standard R1). function <name> <reason>   target <name> <reason>
+function kernel.accommodation per-epoch kernel
+function kernel.assemble per-epoch kernel
+function kernel.bodyTorques per-epoch kernel
+function kernel.dragPanelForce per-epoch kernel
+function kernel.gsiCoefficients per-epoch kernel
+function kernel.partials per-epoch kernel
+function kernel.radiationPanelForce per-epoch kernel
+function kernel.singleEpoch per-epoch kernel

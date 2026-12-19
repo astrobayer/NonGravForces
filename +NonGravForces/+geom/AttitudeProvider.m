@@ -115,12 +115,16 @@ classdef AttitudeProvider
         provenance struct
     end
     methods
-        function obj = AttitudeProvider(epochNodes, qNodes, options)
+        function obj = AttitudeProvider(epochNodes, qNodes, varargin)
             arguments
                 epochNodes (1,1) struct
                 qNodes double
-                options.Method (1,1) string {mustBeMember(options.Method, ["slerp","squad"])} = "slerp"
             end
+            arguments (Repeating)
+                varargin
+            end
+            options = NonGravForces.internal.optionsEntry( ...
+                "AttitudeProvider", string.empty, varargin);
             unit = "AttitudeProvider";
             if ~all(isfield(epochNodes, ["day","sec","scale"]))
                 NonGravForces.fail(unit, "inputNodes", "epochNodes must be a referenceSystem epoch struct (.day .sec .scale) -> io.readSCA1B returns one");
@@ -155,12 +159,16 @@ classdef AttitudeProvider
         end
     end
     methods (Static)
-        function obj = fromItsg(files, options)
+        function obj = fromItsg(files, varargin)
             %FROMITSG A provider over TU Graz's operational attitude files, the quaternion conjugated exactly once.
             arguments
                 files (1,:) string {mustBeNonempty}
-                options.Method (1,1) string {mustBeMember(options.Method, ["slerp","squad"])} = "slerp"
             end
+            arguments (Repeating)
+                varargin
+            end
+            options = NonGravForces.internal.optionsEntry( ...
+                "AttitudeProvider_fromItsg", string.empty, varargin);
             files = NonGravForces.filePath(files, "AttitudeProvider", "files");   % rule 4 (2.0.0)
             t = zeros(0, 2); qf = zeros(0, 4);
             for iFile = 1:numel(files)

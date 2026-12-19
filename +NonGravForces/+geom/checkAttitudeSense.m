@@ -1,4 +1,4 @@
-function [ok, report] = checkAttitudeSense(q_body2gcrs, r, v, options)
+function [ok, report] = checkAttitudeSense(q_body2gcrs, r, v, varargin)
 %CHECKATTITUDESENSE Physics test of a BODY->GCRS quaternion series: body +Z must point to nadir, body +X along the flight line.
 %
 %   [ok, report] = NonGravForces.geom.checkAttitudeSense(q, r, v)
@@ -71,8 +71,11 @@ arguments
     q_body2gcrs double
     r double
     v double
-    options.NadirTolerance_deg (1,1) double {mustBePositive} = 5
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("checkAttitudeSense", string.empty, varargin);
 unit = "checkAttitudeSense";
 K = size(q_body2gcrs, 2);
 if ~(ismatrix(q_body2gcrs) && size(q_body2gcrs, 1) == 4 && isequal(size(r), [3 K]) && isequal(size(v), [3 K]))

@@ -19,6 +19,7 @@ classdef tNgfCore < NgfTestCase
             % One per package folder plus the root, derived rather than written down: a literal 8
             % here went stale the day O-47 deleted +qc (2026-10-15).
             pkgs = dir(fullfile(fileparts(here), '+NonGravForces', '+*'));
+            pkgs = pkgs(~strcmp({pkgs.name}, '+internal'));   % the carried entry helper (5.0.0): not public
             tc.verifyEqual(numel(cfiles), 1 + nnz([pkgs.isdir]));
             for k = 1:numel(cfiles)
                 txt = fileread(fullfile(cfiles(k).folder, cfiles(k).name));

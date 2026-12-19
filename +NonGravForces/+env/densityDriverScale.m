@@ -1,4 +1,4 @@
-function S = densityDriverScale(sw, cls, options)
+function S = densityDriverScale(sw, cls, varargin)
 %DENSITYDRIVERSCALE Daily scale on NRLMSISE-00 from solar and geomagnetic drivers alone, for any date.
 %
 %   S = NonGravForces.env.densityDriverScale(sw, cls)
@@ -102,9 +102,11 @@ function S = densityDriverScale(sw, cls, options)
 arguments
     sw (1,1) struct
     cls (1,1) struct
-    options.DensityModel string {mustBeScalarOrEmpty} = string.empty
-    options.Offset (1,1) double {mustBeFinite} = 0
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("densityDriverScale", string.empty, varargin);
 unit = "densityDriverScale";
 if isempty(options.DensityModel)
     options.DensityModel = "msis00";                   % the default

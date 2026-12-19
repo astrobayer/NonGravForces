@@ -1,4 +1,4 @@
-function [A, info] = attributeRevolutions(T, options)
+function [A, info] = attributeRevolutions(T, varargin)
 %ATTRIBUTEREVOLUTIONS Attribute per-revolution scale variations to drivers: density, geometry or sensor.
 %
 %   A = NonGravForces.app.attributeRevolutions(T, 'Orbit', orb, 'SpaceWeather', sw)
@@ -122,15 +122,15 @@ function [A, info] = attributeRevolutions(T, options)
 % Created 2026-10-15 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     T table
-    options.Orbit struct = struct([])
-    options.SpaceWeather = []
-    options.Drivers table = table()
-    options.Families struct = struct()
-    options.Significance (1,1) double {mustBePositive} = 3
-    options.VifMax (1,1) double {mustBeGreaterThanOrEqual(options.VifMax, 1)} = 10
-    options.NBoot (1,1) double {mustBeInteger, mustBePositive} = 1000
-    options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 0
-    options.BlockLength double {mustBeScalarOrEmpty, mustBeInteger, mustBePositive} = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry( ...
+    "attributeRevolutions", ["Orbit" "SpaceWeather" "Drivers" "Families"], varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "attributeRevolutions";
 if ~all(ismember(["t0" "t1" "tMid" "scale"], string(T.Properties.VariableNames))) || size(T.scale, 2) ~= 3
@@ -245,4 +245,14 @@ for w = 1:R
     end
 end
 Z = table(betaPrime, eclipseFraction);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Orbit struct = struct([])
+    data.SpaceWeather = []
+    data.Drivers table = table()
+    data.Families struct = struct()
+end
 end

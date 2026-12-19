@@ -284,20 +284,19 @@ classdef Model
         provenance struct
     end
     methods
-        function obj = Model(macro, options, nv)
+        function obj = Model(macro, varargin)
             arguments
                 macro
-                options = NonGravForces.optionSet("model", "Preset", "standard")
-                nv.Attitude = []
-                nv.Mass = []
-                nv.Eop = []
-                nv.SpaceWeather = []
-                nv.Ephemeris = []
-                nv.Exponential = []
-                nv.Ceres = []
-                nv.Climatology = []
-                nv.DensityScale = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [~, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model", ...
+                ["Attitude", "Mass", "Eop", "SpaceWeather", "Ephemeris", "Exponential", "Ceres", ...
+                 "Climatology", "DensityScale"], varargin, 1);
+            options = leadingArguments_Model(leading{:});
+            data = dataArguments_Model(dataPairs{:});
             if ~isstruct(options) || ~isscalar(options)
                 NonGravForces.fail("Model", "inputOptions", ...
                     "options must be a scalar struct of the target ""model"" -> build one with NonGravForces.optionSet(""model"", ...)");
@@ -310,16 +309,16 @@ classdef Model
             localCheckOptions(options, macro);
             obj.macro = macro;
             obj.options = options;
-            obj.attitude = nv.Attitude;
-            obj.mass = localMass(nv.Mass, macro);
-            obj.eop = nv.Eop;
-            obj.spaceWeather = nv.SpaceWeather;
-            obj.ephemeris = nv.Ephemeris;
-            obj.exponential = nv.Exponential;
-            obj.ceres = nv.Ceres;
-            obj.climatology = nv.Climatology;
-            localCheckDensityScale(options, nv.DensityScale);
-            obj.densityScale = nv.DensityScale;
+            obj.attitude = data.Attitude;
+            obj.mass = localMass(data.Mass, macro);
+            obj.eop = data.Eop;
+            obj.spaceWeather = data.SpaceWeather;
+            obj.ephemeris = data.Ephemeris;
+            obj.exponential = data.Exponential;
+            obj.ceres = data.Ceres;
+            obj.climatology = data.Climatology;
+            localCheckDensityScale(options, data.DensityScale);
+            obj.densityScale = data.DensityScale;
             % The self-shadow table costs a ray cast per cube-map node, so it is built once here.
             if options.Geom.SelfShadow == "lut"
                 obj.lut = struct('built', true, 'table', ...
@@ -330,38 +329,43 @@ classdef Model
             obj.provenance = NonGravForces.provenance("Model", 'Options', options);
         end
 
-        function [a, info] = accel(obj, epoch, r, v, q, nv)
+        function [a, info] = accel(obj, epoch, r, v, varargin)
             %ACCEL Non-gravitational acceleration, body frame by default.
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
-                nv.T0_K double = []
-                nv.DensityFactor double = []
             end
-            st = obj.environment(epoch, r, v, q, nv.T0_K, nv.DensityFactor);
+            arguments (Repeating)
+                varargin
+            end
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_accel", "DensityFactor", varargin, 1);
+            q = leadingArguments_Model_accel(leading{:});
+            data = dataArguments_Model_accel(dataPairs{:});
+            st = obj.environment(epoch, r, v, q, nv.T0_K, data.DensityFactor);
             [a, info] = obj.reduceAccel(st, nv.Frame);
             if nargout > 1, info.provenance = localStamp(obj.provenance, "Model.accel"); end
         end
 
-        function [tau, info] = torque(obj, epoch, r, v, q, nv)
+        function [tau, info] = torque(obj, epoch, r, v, varargin)
             %TORQUE Non-gravitational surface torque about the centre of mass, plus the enabled body torques.
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
-                nv.B_body double = []
-                nv.Dipole_Am2 double = []
-                nv.T0_K double = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_torque", "B_body", varargin, 1);
+            q = leadingArguments_Model_torque(leading{:});
+            data = dataArguments_Model_field(dataPairs{:});
             st = obj.environment(epoch, r, v, q, nv.T0_K);
-            [tau, info] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
+            [tau, info] = obj.reduceTorque(st, nv.Frame, data.B_body, nv.Dipole_Am2);
             if nargout > 1
                 % the per-effect torques where evaluate puts them (under .drag .radiation .thermal until 2.0.0)
                 info.torque = struct('drag', info.drag, 'radiation', info.radiation, 'thermal', info.thermal);
@@ -370,37 +374,43 @@ classdef Model
             end
         end
 
-        function [a, tau, info] = evaluate(obj, epoch, r, v, q, nv)
+        function [a, tau, info] = evaluate(obj, epoch, r, v, varargin)
             %EVALUATE Acceleration AND torque from one environment pass (principle P2 at the method level).
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
-                nv.B_body double = []
-                nv.Dipole_Am2 double = []
-                nv.T0_K double = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_evaluate", "B_body", varargin, 1);
+            q = leadingArguments_Model_evaluate(leading{:});
+            data = dataArguments_Model_field(dataPairs{:});
             st = obj.environment(epoch, r, v, q, nv.T0_K);
             [a, info] = obj.reduceAccel(st, nv.Frame);
-            [tau, ti] = obj.reduceTorque(st, nv.Frame, nv.B_body, nv.Dipole_Am2);
+            [tau, ti] = obj.reduceTorque(st, nv.Frame, data.B_body, nv.Dipole_Am2);
             info.bodyTorque = ti.bodyTorque;
             info.torque = struct('drag', ti.drag, 'radiation', ti.radiation, 'thermal', ti.thermal);
             info.provenance = localStamp(obj.provenance, "Model.evaluate");
         end
 
-        function B = budget(obj, epoch, r, v, q, nv)
+        function B = budget(obj, epoch, r, v, varargin)
             %BUDGET Per-effect, per-axis accelerations as a table; the effects add back to accel bitwise.
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
             end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_budget", string.empty, varargin, 1);
+            q = leadingArguments_Model_budget(leading{:});
             [a, info] = obj.accel(epoch, r, v, q, 'Frame', nv.Frame);
             eff = ["drag"; "radiation"; "thermal"; "total"];
             vals = {info.drag, info.radiation, info.thermal, a};
@@ -416,17 +426,20 @@ classdef Model
                 nv.Frame, info.K, obj.options.Preset);
         end
 
-        function T = series(obj, epoch, r, v, q, nv)
+        function T = series(obj, epoch, r, v, varargin)
             %SERIES accel (and optionally torque) over many epochs, in chunks, optionally under parfor.
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.Quantities (1,:) string = "accel"
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
             end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_series", string.empty, varargin, 1);
+            q = leadingArguments_Model_series(leading{:});
             if ~all(ismember(nv.Quantities, ["accel", "torque"]))
                 NonGravForces.fail("Model", "unsupported", "'Quantities' must be accel and/or torque -> got %s", strjoin(nv.Quantities, ", "));
             end
@@ -466,18 +479,20 @@ classdef Model
                 nv.Frame, K, nC, obj.options.Series.UseParallel, obj.options.Preset);
         end
 
-        function [J, names, info] = partials(obj, epoch, r, v, q, nv)
+        function [J, names, info] = partials(obj, epoch, r, v, varargin)
             %PARTIALS Derivatives of the acceleration with respect to the state and the estimated parameters.
             arguments
                 obj
                 epoch (1,1) struct
                 r double
                 v double
-                q double = []
-                nv.WithRespectTo (1,:) string = ["r", "v"]
-                nv.Method (1,1) string = ""
-                nv.Frame (1,1) string {mustBeMember(nv.Frame, ["body","gcrs"])} = "body"
             end
+            arguments (Repeating)
+                varargin
+            end
+            [nv, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "Model_partials", string.empty, varargin, 1);
+            q = leadingArguments_Model_partials(leading{:});
             known = ["r", "v", "cdScale", "crScale", "alpha"];
             bad = setdiff(nv.WithRespectTo, known);
             if ~isempty(bad)
@@ -959,4 +974,82 @@ function s = localFirstEpoch(src)
 %LOCALFIRSTEPOCH The source list of the first epoch only, for the steady state that starts a transient.
 s = src;
 s.dir = src.dir(:, :, 1); s.P = src.P(:, 1); s.nu = src.nu(1); s.K = 1;
+end
+
+function options = leadingArguments_Model(options)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    options = NonGravForces.optionSet("model", "Preset", "standard")
+end
+end
+
+function data = dataArguments_Model(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Attitude = []
+    data.Mass = []
+    data.Eop = []
+    data.SpaceWeather = []
+    data.Ephemeris = []
+    data.Exponential = []
+    data.Ceres = []
+    data.Climatology = []
+    data.DensityScale = []
+end
+end
+
+function q = leadingArguments_Model_accel(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function q = leadingArguments_Model_torque(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function q = leadingArguments_Model_evaluate(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function q = leadingArguments_Model_budget(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function q = leadingArguments_Model_series(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function q = leadingArguments_Model_partials(q)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    q double = []
+end
+end
+
+function data = dataArguments_Model_accel(data)
+% The data accel takes by name: the per-epoch density factor (5.0.0: data, never stamped).
+arguments
+    data.DensityFactor double = []
+end
+end
+
+function data = dataArguments_Model_field(data)
+% The data torque and evaluate take by name: the per-epoch field (5.0.0: data, never stamped).
+arguments
+    data.B_body double = []
+end
 end

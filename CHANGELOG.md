@@ -4,6 +4,19 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 5.0.0 (2026-12-19, MAJOR)
+
+- **Every public function with name-value options takes them through the common options engine**
+  (ci-admin `docs/OPTIONS_STANDARD.md`). 50 more functions have a target of their name in
+  `NonGravForces.optionSet`: the `app`, `env`, `geom`, `io` and `sensor` layers, `Model` and its methods,
+  `downloadData` and the package helpers. Names are exact and case-sensitive; a wrong value raises
+  `NonGravForces:options:<kind>` instead of MATLAB's validator identifiers. Data passed by name (drivers,
+  EOP, space weather, ephemerides, CERES grids, orbits, epochs, handles) are passed as before.
+- The eight `+kernel` functions keep their arguments blocks: they are per-epoch kernels
+  (`tests/optionsExempt.txt`).
+- The common engine 1.3.3, its entry helper `NonGravForces.internal.optionsEntry` and the carried
+  `tests/tOptionsConformance.m`.
+
 ## 4.0.1 (2026-12-18, PATCH)
 
 - **A preset is no longer lost for a family whose options a STRUCT gives in part.**

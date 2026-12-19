@@ -107,6 +107,12 @@ function out = optionsEngine(registry, prefix, target, varargin)
 %
 %   NOTES
 %     - "meta" is a reserved field name at every level; it is not hashed.
+%     - A vector, or an empty, is turned to the orientation its row asks for
+%       (1.2.0); a row of size [NaN NaN] admits any size, an N-D array
+%       included; any other size mismatch is refused (badSize). An empty
+%       double [] given for a row of a non-numeric class is the empty of
+%       that class (1.3.0); a scalar for a fixed size is expanded to it (1.3.2).
+%       These are the rules of MATLAB's arguments blocks.
 %     - The fast path does not look at the disk again: a file deleted after a
 %       "resources" check is not noticed.
 %     - A "struct" row without "Sub" is free-form: only its class is checked,
@@ -123,6 +129,27 @@ function out = optionsEngine(registry, prefix, target, varargin)
 %   same day: datetime, several classes, "Validate", identifiers of a schema.
 %   1.1.1, 2026-12-18 07:00 UTC: a struct that gives some sub-options no
 %   longer discards a preset's values for the other sub-options.
+%   1.2.0, 2026-12-18 19:30 UTC (Claude Opus 5.5): a vector (or an empty)
+%   given for a row (size [1 n] or [1 NaN]) is turned into a row, one given
+%   for a column into a column, and [NaN NaN] admits an N-D array, as
+%   MATLAB's arguments blocks do; the options standard
+%   (ci-admin docs/OPTIONS_STANDARD.md) converts every arguments block to a
+%   schema, and this keeps the calls that passed before passing.
+%   1.3.0, 2026-12-18 22:30 UTC (Claude Opus 5.5): [] given for a row whose
+%   classes are not numeric (string, datetime, logical, struct) is the empty
+%   of its first class, as an arguments block converts it; "[] = not given"
+%   keeps working where a schema typed a name its block left untyped.
+%   1.3.1, 2026-12-18 22:55 UTC (Claude Opus 5.5): duplicateName also for an
+%   option given as a pair under its name and under a former name; it fired
+%   only inside a struct, and such pairs passed silently. One name twice
+%   stays allowed: the last wins, as in MATLAB.
+%   1.3.2, 2026-12-18 23:55 UTC (Claude Opus 5.5): a scalar given for a row of
+%   a fixed size (such as [1 2]) is expanded to it, as an arguments block does.
+%   1.3.3, 2026-12-19 02:50 UTC (Claude Opus 5.5): an unknown name for a target
+%   without options is refused as unknownName (it compared the name with an empty
+%   double: shAnalysis's forwarding methods, whose names are all data).
+%   1.3.4, 2026-12-19 04:10 UTC (Claude Opus 5.5): a complex value for a numeric
+%   option says so ("got complex double"; it read "must be double, got double").
 
 prefix = string(prefix);
 if nargin < 3 || (~isstruct(target) && all(strlength(string(target)) == 0))
@@ -328,7 +355,7 @@ problems = struct('kind', {}, 'name', {}, 'message', {});
 assumed = strings(1, 0);
 o = struct();
 F = S.fields;
-names = [F.name];
+names = string([F.name]);   % strings(1, 0) for a target without options (1.3.3)
 if ~isstruct(base) || ~isscalar(base)
     problems(end + 1) = iProblem("badType", where, iLabel(where, S.name) + ...
         " must be a scalar struct, got a " + iSizeText(size(base)) + " " + class(base));
@@ -370,13 +397,23 @@ for name = string(fieldnames(base))'
     end
     given.(canon) = base.(name);
 end
+seenCanon = strings(1, 0);
+seenAs = strings(1, 0);
 for k = 1:size(nv, 1)
     parts = split(nv{k, 1}, ".")';
     [canon, problems] = iResolveName(parts(1), S, where, problems);
     if strlength(canon) == 0
         continue
     end
+    if isscalar(parts) && any(seenCanon == canon & seenAs ~= parts(1))
+        % one name twice: the last wins, as in MATLAB; the name and a former name for
+        % one option: refused, as inside a struct (1.3.1)
+        problems(end + 1) = iProblem("duplicateName", where + canon, where + canon + ...
+            " is given twice, under its name and under a former name"); %#ok<AGROW>
+    end
     if isscalar(parts)
+        seenCanon(end + 1) = canon; %#ok<AGROW>
+        seenAs(end + 1) = parts(1); %#ok<AGROW>
         given.(canon) = nv{k, 2};
     elseif isempty(F(names == canon).sub)
         problems(end + 1) = iProblem("unknownName", where + nv{k, 1}, where + nv{k, 1} + ...
@@ -493,7 +530,7 @@ end
 function [canon, problems] = iResolveName(name, S, where, problems)
 % A given name as the schema's name: itself, through an alias (warned), or "".
 F = S.fields;
-names = [F.name];
+names = string([F.name]);   % strings(1, 0) for a target without options (1.3.3)
 canon = "";
 if any(name == names)
     canon = name;
@@ -523,6 +560,10 @@ if loading
     v = iLoadCoerce(f.class(1), v);
 end
 ok = false;
+if isa(v, 'double') && isempty(v) && ~any(ismember(f.class, ["double" "single" "int8" ...
+        "int16" "int32" "int64" "uint8" "uint16" "uint32" "uint64"]))
+    v = iEmptyOf(f.class(1), size(v));   % [] as the empty of the class (1.3.0)
+end
 for cls = f.class
     [w, ok] = iAsClass(cls, v);
     if ok
@@ -531,14 +572,29 @@ for cls = f.class
     end
 end
 if ~ok
+    got = string(class(v));
+    if isnumeric(v) && ~isreal(v)
+        got = "complex " + got;                  % "double" is real (1.3.4)
+    end
     p(1) = iProblem("badType", full, full + " must be " + strjoin(f.class, " or ") + ...
-        ", got " + class(v));
+        ", got " + got);
     return
 end
 if f.allowEmpty && (isempty(v) || (isstring(v) && isscalar(v) && strlength(v) == 0))
     return
 end
-if ~ismatrix(v) || ~all(isnan(f.size) | size(v) == f.size)
+if isscalar(v) && ~any(isnan(f.size)) && ~isequal(f.size, [1 1]) && ~isstruct(v)
+    v = repmat(v, f.size);           % a scalar for a fixed size: expanded, as an arguments
+                                     % block expands it (1.3.2)
+end
+if all(isnan(f.size))
+    % any size, an N-D array included, as an arguments block without a size
+elseif (isvector(v) || isempty(v)) && numel(f.size) == 2 && f.size(1) == 1 && ~isrow(v)
+    v = reshape(v, 1, []);           % a column (or an empty) for a row: turned, as an
+elseif (isvector(v) || isempty(v)) && numel(f.size) == 2 && f.size(2) == 1 && ~iscolumn(v)
+    v = reshape(v, [], 1);           % arguments block does; a row for a column likewise
+end
+if ~all(isnan(f.size)) && (~ismatrix(v) || ~all(isnan(f.size) | size(v) == f.size))
     p(1) = iProblem("badSize", full, full + " must have size " + iSizeText(f.size) + ...
         ", got " + iSizeText(size(v)));
     return
@@ -588,6 +644,18 @@ if f.kind ~= "value"
         p(1) = iProblem("path:notAbsolute", full, full + " must be an absolute path, got """ + ...
             strjoin(t(~isAbs)', """, """) + """");
     end
+end
+end
+
+function v = iEmptyOf(cls, sz)
+% The empty value of a class, of the size of the [] it replaces, as an arguments block
+% converts [] to its declared class.
+switch cls
+    case "string",   v = strings(sz);
+    case "logical",  v = false(sz);
+    case "struct",   v = repmat(struct(), sz);
+    case "datetime", v = NaT(sz);
+    otherwise,       v = zeros(sz);
 end
 end
 
@@ -687,7 +755,7 @@ end
 
 function v = iEngineVersion()
 % This file's version; part of every stamp.
-v = "1.1.1";
+v = "1.3.4";
 end
 
 function r = iRank(level)

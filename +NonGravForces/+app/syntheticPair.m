@@ -1,4 +1,4 @@
-function [obs, ref, truth] = syntheticPair(options)
+function [obs, ref, truth] = syntheticPair(varargin)
 %SYNTHETICPAIR Truth generator: a 10 Hz model arc and its CRN-filtered 1 Hz observation, with every planted value.
 %
 %   [obs, ref, truth] = NonGravForces.app.syntheticPair()
@@ -134,25 +134,14 @@ function [obs, ref, truth] = syntheticPair(options)
 %
 % KEYWORDS synthetic truth generator calibration accelerometer CRN test
 % Created 2026-10-14 by Claude (Anthropic) for Matthias Weigelt; 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
-arguments
-    options.Days (1,1) double {mustBePositive, mustBeFinite} = 1
-    options.Start (1,1) int64 = int64(7305 * 86400 - 43200 + 18) * int64(1e9)
-    options.Seed (1,1) double {mustBeInteger, mustBeNonnegative} = 1
-    options.Scale double = diag([0.96 0.98 0.95])
-    options.ScaleDrift double = zeros(3)
-    options.RegressorFcn = []
-    options.RegressorCoupling double = zeros(3, 0)
-    options.ScaleTemperature double = zeros(3)
-    options.ScaleTemperatureReference double = []
-    options.Bias double = [2e-7; -1e-7; 5e-8]
-    options.BiasDrift double = [1e-9; 0; -5e-10]
-    options.Quadratic double = zeros(3, 1)
-    options.NoiseAsd double = [1e-10; 1e-9; 1e-10]
-    options.NoiseCorner (1,1) double {mustBePositive, mustBeFinite} = 5e-3
-    options.Spikes (1,1) double {mustBeInteger, mustBeNonnegative} = 3
-    options.SpikeAmplitude (1,1) double {mustBeFinite} = 5e-8
-    options.Gap_s (1,1) double {mustBeNonnegative, mustBeFinite} = 30
-    options.OrbitPeriod_s (1,1) double {mustBePositive, mustBeFinite} = 5640
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry( ...
+    "syntheticPair", "RegressorFcn", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "syntheticPair";
 if isempty(which('timeSeriesPreparation.crnApply'))
@@ -310,4 +299,11 @@ function o = localHashable(options)
 %LOCALHASHABLE The options as provenance hashes them: a function handle by its text.
 o = options;
 if ~isempty(o.RegressorFcn), o.RegressorFcn = string(func2str(o.RegressorFcn)); end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.RegressorFcn = []
+end
 end

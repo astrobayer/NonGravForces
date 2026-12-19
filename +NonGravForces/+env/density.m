@@ -1,4 +1,4 @@
-function [rho, species, T, info] = density(model, epoch, lla, sw, options)
+function [rho, species, T, info] = density(model, epoch, lla, varargin)
 %DENSITY Thermosphere density and composition: exponential, NRLMSISE-00, NRLMSIS 2.1 or DTM2020 (compiled).
 %
 %   [rho, species, T, info] = NonGravForces.env.density("msis21", epoch, lla, sw)
@@ -193,11 +193,16 @@ arguments
     model (1,1) string {mustBeMember(model, ["exponential","msis00","msis21","dtm2020"])}
     epoch (1,1) struct
     lla double
-    sw = []
-    options.Drivers = []
-    options.AnomalousOxygen (1,1) logical = true
-    options.Exponential = []
-    options.LocalSolarTime_h = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs, leading] = NonGravForces.internal.optionsEntry( ...
+    "density", ["Drivers" "Exponential" "LocalSolarTime_h"], varargin, 1);
+sw = leadingArguments(leading{:});
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "density";
 if ~all(isfield(epoch, ["day","sec","scale"]))
@@ -414,5 +419,21 @@ if isvector(ap) && numel(ap) == 7 && K == 1, ap = ap(:); end
 if isrow(ap) && numel(ap) == K && size(ap, 1) == 1, ap = reshape(ap, 1, K); end
 if ~(numel(f107) == K && numel(f107a) == K && size(ap, 2) == K && any(size(ap, 1) == [1 7]))
     NonGravForces.fail(unit, "inputDrivers", "Drivers must be 1x%d (f107, f107a) and 1x%d or 7x%d (ap) -> match the epoch count", K, K, K);
+end
+end
+
+function sw = leadingArguments(sw)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    sw = []
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Drivers = []
+    data.Exponential = []
+    data.LocalSolarTime_h = []
 end
 end

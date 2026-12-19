@@ -1,4 +1,4 @@
-function [f, files] = plotCalibration(cal, t, options)
+function [f, files] = plotCalibration(cal, t, varargin)
 %PLOTCALIBRATION Figure of an accelerometer calibration: scale and bias with their bands, residual ACF.
 %
 %   f = NonGravForces.app.plotCalibration(cal, t)
@@ -80,12 +80,12 @@ function [f, files] = plotCalibration(cal, t, options)
 arguments
     cal (1,1)
     t
-    options.Residual = []
-    options.Order (1,1) double {mustBeInteger, mustBePositive} = 5
-    options.MaxLag (1,1) double {mustBeInteger, mustBePositive} = 300
-    options.Visible (1,1) string {mustBeMember(options.Visible, ["on" "off"])} = "on"
-    options.ExportTo (1,1) string = ""
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("plotCalibration", "Residual", varargin);
+data = dataArguments(dataPairs{:});
 unit = "plotCalibration";
 if ~isa(cal, 'NonGravForces.app.Calibration')
     NonGravForces.fail(unit, "inputCalibration", "cal must be an app.Calibration -> got a %s", class(cal));
@@ -93,7 +93,7 @@ end
 if ~isa(t, 'int64') || isempty(t) || ~isvector(t)
     NonGravForces.fail(unit, "inputEpochs", "t must be a non-empty int64 vector of ns past 2000-01-01 12:00:00 GPS -> got a %s %s", class(t), mat2str(size(t)));
 end
-res = options.Residual;
+res = data.Residual;
 if ~isempty(res) && (~isa(res, 'timeSeriesPreparation.Arc') || size(res.obs, 2) ~= 3)
     NonGravForces.fail(unit, "inputResidual", "'Residual' must be app.fitCalibration's info.residual, a 3-column Arc -> got a %s", class(res));
 end
@@ -186,5 +186,12 @@ for r = 1:numel(s)
     w = filter([1, -m.ar], 1, seg);
     w(1:min(p, numel(w))) = NaN;                       % the filter's start-up, not an innovation
     e(s(r):k(r)) = w;
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Residual = []
 end
 end

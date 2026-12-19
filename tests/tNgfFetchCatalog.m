@@ -60,8 +60,8 @@ classdef tNgfFetchCatalog < NgfTestCase
             end
             tc.verifyEqual(T.notice == "", T.licence == "unreviewed");
             % the selection options and outputs of 0.x are gone with the downloads
-            tc.verifyError(@() NonGravForces.dataCatalog('PoolDays', "2020-01-01"), 'MATLAB:TooManyInputs');
-            tc.verifyError(@() NonGravForces.dataCatalog('Items', "itsg"), 'MATLAB:TooManyInputs');
+            tc.verifyError(@() NonGravForces.dataCatalog('PoolDays', "2020-01-01"), 'NonGravForces:options:unknownName');
+            tc.verifyError(@() NonGravForces.dataCatalog('Items', "itsg"), 'NonGravForces:options:unknownName');
             tc.verifyError(@() localThree(), 'MATLAB:TooManyOutputs');
             % 'DataPool' adds the column present, and nothing else
             T2 = NonGravForces.dataCatalog('DataPool', string(tempname));

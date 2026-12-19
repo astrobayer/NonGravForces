@@ -1,4 +1,4 @@
-function [f, info] = selfShadow(macro, dir_body, options)
+function [f, info] = selfShadow(macro, dir_body, varargin)
 %SELFSHADOW Unobstructed fraction of every plate toward body-frame directions: ray cast or cube-map table.
 %
 %   [f, info] = NonGravForces.geom.selfShadow(macro, dir_body)                       % ray cast
@@ -130,12 +130,14 @@ function [f, info] = selfShadow(macro, dir_body, options)
 arguments
     macro
     dir_body double
-    options.Method (1,1) string {mustBeMember(options.Method, ["raycast","lut"])} = "raycast"
-    options.Samples (1,1) double {mustBeInteger, mustBeGreaterThanOrEqual(options.Samples, 2)} = 40
-    options.LutResolution double = []
-    options.Lut struct = struct([])
-    options.Plate double = []
-    options.TableOnly (1,1) logical = false
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("selfShadow", "Lut", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "selfShadow";
 if ~isa(macro, 'NonGravForces.geom.MacroModel') || ~macro.hasVertices
@@ -471,4 +473,11 @@ f = T(:, c00) + wx .* Dx(:, c00) + wy .* Dy(:, c00) + (wx .* wy) .* Dxy(:, c00);
 % A convex combination of values in [0, 1] can land one ulp outside; the clamp restores what the
 % algebra guarantees. A non-finite value cannot arise: every factor is finite by construction.
 f = min(1, max(0, f));
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Lut struct = struct([])
+end
 end

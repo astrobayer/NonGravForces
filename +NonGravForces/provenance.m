@@ -1,4 +1,4 @@
-function p = provenance(unit, options)
+function p = provenance(unit, varargin)
 %PROVENANCE Metadata record that travels with every NonGravForces result (rule R2).
 %
 %   p = NonGravForces.provenance("Model.accel")
@@ -50,14 +50,11 @@ function p = provenance(unit, options)
 % Created 2026-08-27 by Claude Fable 5 (Anthropic).
 arguments
     unit (1,1) string
-    options.Files (1,:) string = string.empty(1,0)
-    options.Options struct = struct()
-    options.Warnings (1,:) string = string.empty(1,0)
-    options.Note (1,1) string = ""
 end
-% The dependency versions are read once per MATLAB session and cached: dependencyReport
-% calls each dependency's version function and is far too slow to run per provenance record. A session
-% that swaps a dependency underneath itself must `clear functions` to see the new version.
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("provenance", string.empty, varargin);
 persistent depCache
 if isempty(depCache)
     d = NonGravForces.dependencyReport('Verbose', false);

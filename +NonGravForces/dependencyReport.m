@@ -1,4 +1,4 @@
-function deps = dependencyReport(options)
+function deps = dependencyReport(varargin)
 %DEPENDENCYREPORT Presence and version of the five ecosystem toolboxes and MICE.
 %
 %   deps = NonGravForces.dependencyReport
@@ -52,12 +52,10 @@ function deps = dependencyReport(options)
 %
 % KEYWORDS dependencies versions ecosystem
 % Created 2026-08-27 by Claude Fable 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
-arguments
-    options.Verbose (1,1) logical = true
+arguments (Repeating)
+    varargin
 end
-% One row per dependency: name, required, MINIMUM (MAJOR.MINOR, astrobayer/ci-actions VERSIONING.md), setup,
-% role, version probe. The comment above each row states why the minimum is what it is; the history of every
-% minimum is in HANDOVER Part I.
+options = NonGravForces.internal.optionsEntry("dependencyReport", string.empty, varargin);
 spec = { ...
 % referenceSystem 9.0: the unified setup setup_referenceSystem (runTest_NonGravForces calls it) and
 % downloadData's required DataPool (2.0.0); 8.0's manifest column State; 7.0's j2000NanosecondsToEpoch /

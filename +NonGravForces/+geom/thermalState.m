@@ -1,4 +1,4 @@
-function [T, info] = thermalState(macro, src, options)
+function [T, info] = thermalState(macro, src, varargin)
 %THERMALSTATE Per-panel surface temperatures from the radiation source list: steady state or transient lumped wall.
 %
 %   [T, info] = NonGravForces.geom.thermalState(macro, src)                          % steady state
@@ -114,16 +114,16 @@ function [T, info] = thermalState(macro, src, options)
 %
 % KEYWORDS thermal temperature steady state transient TRP
 % Created 2026-09-07 by Claude Fable 5.1 (Anthropic); UTC epochs through TAI 2026-12-05 by Claude Opus 5.5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
+% Exposed is data (per plate, epoch and source; hashing it into the stamp failed on a 30 h arc) 2026-12-19 by Claude Opus 5.5 (Anthropic).
 arguments
     macro
     src (1,1) struct
-    options.Model (1,1) string {mustBeMember(options.Model, ["steadyState","transient"])} = "steadyState"
-    options.Exposed double = []
-    options.InternalPower_W (1,1) double {mustBeNonnegative} = 0
-    options.InternalShare double = []
-    options.Epoch = []
-    options.T0_K double = []
 end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("thermalState", ["Epoch" "Exposed"], varargin);
+data = dataArguments(dataPairs{:});
 unit = "thermalState";
 if ~isa(macro, 'NonGravForces.geom.MacroModel')
     NonGravForces.fail(unit, "inputMacro", "macro must be a NonGravForces.geom.MacroModel -> geom.graceFO, geom.grace or geom.boxWing");
@@ -139,8 +139,8 @@ cosI = max(0, reshape(pagemtimes(macro.N', src.dir), nPlates, M, K));
 E = reshape(c * src.P, 1, M, K);                                           % irradiance W/m^2, 1xMxK
 absorptivity = alphaVis .* isVis' + epsIR .* (~isVis');                    % NxM
 w = absorptivity .* cosI .* E;                                             % NxMxK
-if ~isempty(options.Exposed)
-    X = options.Exposed;
+if ~isempty(data.Exposed)
+    X = data.Exposed;
     if ~isequal(size(X, 1:3), [nPlates K M]) || any(~isfinite(X(:))) || any(X(:) < 0 | X(:) > 1)
         NonGravForces.fail(unit, "inputShape", "Exposed must be %dx%dx%d (plates x epochs x sources) in [0,1] -> geom.selfShadow for every source direction", nPlates, K, M);
     end
@@ -169,7 +169,7 @@ switch options.Model
         if any(~isfinite(Cw)) || any(Cw <= 0)
             NonGravForces.fail(unit, "inputMacro", "transient needs a positive heatCapacity_J_m2K on every panel -> geom.graceFO and geom.grace carry Wöske's; boxWing takes 'HeatCapacity_J_m2K'");
         end
-        [T, info.substeps] = localTransient(q, Cw, epsIR, sigma, options.Epoch, options.T0_K, unit);
+        [T, info.substeps] = localTransient(q, Cw, epsIR, sigma, data.Epoch, options.T0_K, unit);
         info.timeConstant_s = Cw ./ (4 * epsIR * sigma .* max(T, 1).^3);
 end
 if any(~isfinite(T(:)))
@@ -241,5 +241,13 @@ for j = 1:K-1                                       % interval j: epochs j -> j 
         Tj = Tj + h / 6 * (k1 + 2*k2 + 2*k3 + k4);
     end
     T(:, j + 1) = max(0, Tj);
+end
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Epoch = []
+    data.Exposed double = []     % per plate, epoch and source: data, never stamped (5.0.0)
 end
 end

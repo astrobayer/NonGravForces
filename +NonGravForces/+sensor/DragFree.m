@@ -139,17 +139,13 @@ classdef DragFree < NonGravForces.sensor.Sensor
         thrusterAsd (3,1) double = 1e-11 * ones(3, 1)
     end
     methods
-        function obj = DragFree(bandwidth_Hz, order, options)
-            arguments
-                bandwidth_Hz (1,1) double = 1e-3
-                order (1,1) double = 1
-                options.Authority (1,1) double = Inf
-                options.SampleRate (1,1) double = 1
-                options.Bias double = zeros(3, 1)
-                options.GainError (1,1) double = 0
-                options.ThrusterAsd double = 1e-11 * ones(3, 1)
-                options.Name (1,1) string = "dragFree"
+        function obj = DragFree(varargin)
+            arguments (Repeating)
+                varargin
             end
+            [options, ~, leading] = NonGravForces.internal.optionsEntry( ...
+                "DragFree", string.empty, varargin, 2);
+            [bandwidth_Hz, order] = leadingArguments_DragFree(leading{:});
             unit = "DragFree";
             b = options.Bias(:);
             asd = options.ThrusterAsd(:);
@@ -311,4 +307,12 @@ classdef DragFree < NonGravForces.sensor.Sensor
             end
         end
     end
+end
+
+function [bandwidth_Hz, order] = leadingArguments_DragFree(bandwidth_Hz, order)
+% The optional positional arguments, as the arguments block declared them.
+arguments
+    bandwidth_Hz (1,1) double = 1e-3
+    order (1,1) double = 1
+end
 end

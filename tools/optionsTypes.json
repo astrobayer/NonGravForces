@@ -1,0 +1,72 @@
+{
+ "Model": {
+  "Ceres": "data",
+  "Climatology": "data",
+  "DensityScale": "data",
+  "Eop": "data",
+  "Ephemeris": "data",
+  "Exponential": "data",
+  "Mass": "data",
+  "SpaceWeather": "data"
+ },
+ "Model_accel": {
+  "DensityFactor": "data"
+ },
+ "Model_evaluate": {
+  "B_body": "data"
+ },
+ "Model_torque": {
+  "B_body": "data"
+ },
+ "attitudeQuality": {
+  "Orbit": "data"
+ },
+ "density": {
+  "Drivers": "data",
+  "Exponential": "data",
+  "LocalSolarTime_h": "data"
+ },
+ "densityScale": {
+  "Fallback": "data"
+ },
+ "downloadData": {
+  "Transport": "data"
+ },
+ "earthRadiance": {
+  "Ceres": "data",
+  "Climatology": "data"
+ },
+ "eclipseFactor": {
+  "Moon": "data"
+ },
+ "igrfCoefficients": {
+  "Epoch": "data"
+ },
+ "magneticField": {
+  "RotationFromItrs": "data"
+ },
+ "massModel": {
+  "GasEpoch": "data"
+ },
+ "radiationSources": {
+  "Ceres": "data",
+  "Climatology": "data",
+  "Ephemeris": "data",
+  "Moon": "data",
+  "RotationItrsToGcrs": "data",
+  "SpinAxis": "data",
+  "Sun": "data"
+ },
+ "thermalState": {
+  "Epoch": "data",
+  "Exposed": "data"
+ },
+ "wind": {
+  "Ap3h": "data",
+  "Eop": "data",
+  "RotationItrsToGcrs": "data",
+  "RotationRateItrsToGcrs": "data",
+  "SpaceWeather": "data",
+  "Wind_m_s": "data"
+ }
+}

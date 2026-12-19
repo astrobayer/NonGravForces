@@ -52,15 +52,16 @@ def help_names(src, title):
 def schema_names(target):
     """The top-level option names of an options target, from private/optionsSchemas.m."""
     src = open(os.path.join(PKG, 'private', 'optionsSchemas.m'), encoding='utf-8').read()
-    fn = re.search(r"'%s',\s*@(\w+)" % target, src)
+    fn = re.search(r"'%s',\s*@(\w+)" % target, src) or \
+        re.search(r"registry\.%s = @(\w+);" % target, src)      # the generator's form (5.0.0)
     if not fn:
         return []
-    body = re.search(r"^function S = %s\(\)\n(.*?)(?=^function )" % fn.group(1), src, re.S | re.M)
+    body = re.search(r"^function S = %s\(\)\n(.*?)(?=^function |\Z)" % fn.group(1), src, re.S | re.M)
     if not body:
         return []
     names = re.findall(r'^    "(\w+)",', body.group(1), re.M)
     for helper in re.findall(r'\b(i\w+Rows)\(\)', body.group(1)):      # rows several targets share
-        rows = re.search(r"^function rows = %s\(\)\n(.*?)(?=^function )" % helper, src, re.S | re.M)
+        rows = re.search(r"^function rows = %s\(\)\n(.*?)(?=^function |\Z)" % helper, src, re.S | re.M)
         names += re.findall(r'^    "(\w+)",', rows.group(1), re.M) if rows else []
     return names
 
@@ -90,18 +91,23 @@ def declared(src):
     # A unit whose options live in the schema (4.0.0): its NAME-VALUE arguments are the top-level rows of its
     # options target plus the data names it declares, both named in its call of callArguments. This is the
     # help-versus-schema comparison: a row of the help that the schema lacks, or the reverse, is a finding.
-    call = re.search(r'callArguments\("(\w+)",\s*(\[[^\]]*\]|"[^"]*")', src)
+    call = re.search(r'callArguments\("(\w+)",\s*(\[[^\]]*\]|"[^"]*")', src) or \
+        re.search(r'internal\.optionsEntry\(\s*(?:\.\.\.\s*)?"(\w+)",\s*(?:\.\.\.\s*)?(\[[^\]]*\]|"[^"]*"|string\.empty)', src, re.S)
+    if call:
+        # 5.0.0: optional leading positionals checked in leadingArguments (the generator's helper)
+        lead = re.search(r'^function \[?[^=\n]*\]?\s*=\s*leadingArguments\w*\(([^)]*)\)', src, re.M)
+        leading = [x.strip() for x in lead.group(1).split(',') if x.strip()] if lead else []
     front = re.search(r'^options = NonGravForces\.optionSet\("(\w+)", varargin', src, re.M)
     if call:
         nvs = schema_names(call.group(1)) + re.findall(r'"(\w+)"', call.group(2))
-        pos = [p for p in pos if p != 'varargin']
+        pos = [p for p in pos if p != 'varargin'] + leading
     elif front:
         # the io readers: the options target, and the data names a line `dataNames = ...;` declares
         names = re.search(r'^dataNames = (\[[^\]]*\]|"[^"]*");', src, re.M)
         nvs = schema_names(front.group(1)) + (re.findall(r'"(\w+)"', names.group(1)) if names else [])
         pos = [p for p in pos if p != 'varargin']
     if not pos:
-        pos = list(ins)
+        pos = [i for i in ins if not (call and i == 'varargin')]
     pos = [p for p in pos if p not in containers]            # only the NAME-VALUE container is dropped
     return outs, pos, nvs
 
@@ -109,7 +115,7 @@ def declared(src):
 def main():
     findings, files = [], []
     for dirpath, _d, names in os.walk(PKG):
-        if os.path.basename(dirpath) == 'private':
+        if os.path.basename(dirpath) in ('private', '+internal'):   # +internal: the carried entry helper
             continue
         files += [os.path.join(dirpath, n) for n in sorted(names) if n.endswith('.m') and n != 'Contents.m']
 

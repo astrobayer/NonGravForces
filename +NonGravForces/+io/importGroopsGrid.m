@@ -1,4 +1,4 @@
-function [grid, aux] = importGroopsGrid(file, options)
+function [grid, aux] = importGroopsGrid(file, varargin)
 %IMPORTGROOPSGRID Read a GROOPS binary gridded-data file: global grid (GEOCENTRIC latitudes), solid angles, values.
 %
 %   grid = NonGravForces.io.importGroopsGrid(file)
@@ -135,8 +135,11 @@ function [grid, aux] = importGroopsGrid(file, options)
 % Created 2026-09-17 by Claude Opus 5 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     file (1,1) string
-    options.TimeRange double = []
 end
+arguments (Repeating)
+    varargin
+end
+options = NonGravForces.internal.optionsEntry("importGroopsGrid", string.empty, varargin);
 unit = "importGroopsGrid";
 file = NonGravForces.filePath(file, unit, "file");   % rule 4: absolute, or a bare name on the MATLAB path
 if ~isfile(file)

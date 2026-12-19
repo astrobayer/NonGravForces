@@ -1,4 +1,4 @@
-function tiles = earthRadiance(backend, epoch, grid, r, nv)
+function tiles = earthRadiance(backend, epoch, grid, r, varargin)
 %EARTHRADIANCE Earth albedo and longwave emission on a cap of tiles around the sub-satellite point (Knocke or CERES), or as a point source.
 %
 %   tiles = NonGravForces.env.earthRadiance("knocke", epoch, [12 24], r)
@@ -205,10 +205,13 @@ arguments
     epoch (1,1) struct
     grid double
     r double
-    nv.Ceres = []
-    nv.RotationItrsToGcrs = []
-    nv.Climatology = []
 end
+arguments (Repeating)
+    varargin
+end
+[~, dataPairs] = NonGravForces.internal.optionsEntry( ...
+    "earthRadiance", ["Ceres" "RotationItrsToGcrs" "Climatology"], varargin);
+data = dataArguments(dataPairs{:});
 unit = "earthRadiance";
 if ~all(isfield(epoch, ["day","sec","scale"]))
     NonGravForces.fail(unit, "inputShape", "epoch must be a referenceSystem epoch struct -> build one with mjdToEpoch or daySecondToEpoch");
@@ -223,16 +226,16 @@ end
 if any(~isfinite(r(:)))
     NonGravForces.fail(unit, "numericNaN", "r contains NaN/Inf -> screen the positions");
 end
-if backend == "pointSource" && ~isempty(nv.RotationItrsToGcrs)
+if backend == "pointSource" && ~isempty(data.RotationItrsToGcrs)
     NonGravForces.fail(unit, "inputRotation", "'RotationItrsToGcrs' is read by knocke, ceres and ceresClimatology, not by pointSource -> remove it, or choose a tiled backend");
 end
-if backend == "knocke" && ~isempty(nv.RotationItrsToGcrs)
-    localCheckRotation(unit, nv.RotationItrsToGcrs, K, "knocke", ", or omit it to measure the latitude from the z axis of the frame of r");
+if backend == "knocke" && ~isempty(data.RotationItrsToGcrs)
+    localCheckRotation(unit, data.RotationItrsToGcrs, K, "knocke", ", or omit it to measure the latitude from the z axis of the frame of r");
 end
-if backend ~= "ceres" && ~isempty(nv.Ceres)
+if backend ~= "ceres" && ~isempty(data.Ceres)
     NonGravForces.fail(unit, "inputCeres", "'Ceres' belongs to backend ceres -> remove it, or choose ceres");
 end
-if backend ~= "ceresClimatology" && ~isempty(nv.Climatology)
+if backend ~= "ceresClimatology" && ~isempty(data.Climatology)
     NonGravForces.fail(unit, "inputClimatology", "'Climatology' belongs to backend ceresClimatology -> remove it, or choose ceresClimatology");
 end
 co = localCoefficients();
@@ -243,10 +246,10 @@ seasonal = cos(2 * pi / co.period_days * days);            % 1xK
 ell = referenceSystem.ellipsoidParameters("WGS84");
 radiusRef_m = ell.a;                                       % the radius of the tiled sphere
 if backend == "ceres"
-    cer = localCheckCeres(unit, nv.Ceres, nv.RotationItrsToGcrs, K);
+    cer = localCheckCeres(unit, data.Ceres, data.RotationItrsToGcrs, K);
     radiusRef_m = radiusRef_m + cer.referenceHeight_m;      % the product's flux reference level
 elseif backend == "ceresClimatology"
-    clm = localCheckClimatology(unit, nv.Climatology, nv.RotationItrsToGcrs, K, ell);
+    clm = localCheckClimatology(unit, data.Climatology, data.RotationItrsToGcrs, K, ell);
     radiusRef_m = radiusRef_m + clm.referenceHeight_m;      % MEASURED from the file, not declared
 end
 nr = vecnorm(r);
@@ -272,11 +275,11 @@ switch backend
         tiles = localCapTiles(tiles, grid, r, nr, radiusRef_m, K);
         M = tiles.M;
         if backend == "knocke"
-            tiles = localKnocke(tiles, co, seasonal, nv.RotationItrsToGcrs, M, K);
+            tiles = localKnocke(tiles, co, seasonal, data.RotationItrsToGcrs, M, K);
         elseif backend == "ceres"
-            tiles = localCeres(unit, tiles, cer, nv.RotationItrsToGcrs, utc, ell, M, K);
+            tiles = localCeres(unit, tiles, cer, data.RotationItrsToGcrs, utc, ell, M, K);
         else
-            tiles = localClimatology(unit, tiles, clm, nv.RotationItrsToGcrs, utc, M, K);
+            tiles = localClimatology(unit, tiles, clm, data.RotationItrsToGcrs, utc, M, K);
         end
 end
 tiles.provenance = NonGravForces.provenance("env.earthRadiance", 'Options', struct('backend', backend, 'grid', grid));
@@ -534,4 +537,13 @@ function co = localCoefficients()
 % tests/oracles/pyxcheck/knocke_coefficients.csv, an independent restatement.
 co = struct('a0', 0.34, 'a1', 0.10, 'a2', 0.29, 'e0', 0.68, 'e1', -0.07, 'e2', -0.18, ...
             'period_days', 365.25, 't0', "1981-12-22");
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Ceres = []
+    data.RotationItrsToGcrs = []
+    data.Climatology = []
+end
 end

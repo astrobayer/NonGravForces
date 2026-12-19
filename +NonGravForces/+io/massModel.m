@@ -1,4 +1,4 @@
-function mass = massModel(satellite, options)
+function mass = massModel(satellite, varargin)
 %MASSMODEL Spacecraft mass model: handbook constant, or MAS1B-driven variation about it.
 %
 %   mass = NonGravForces.io.massModel("C")
@@ -99,10 +99,14 @@ function mass = massModel(satellite, options)
 % Created 2026-09-06 by Claude Fable 5.1 (Anthropic); 2.0.0 (unified setup, deprecated names removed) 2026-12-11 by Claude Opus 5.5 (Anthropic).
 arguments
     satellite (1,1) string {mustBeMember(satellite, ["C","D"])}
-    options.Mode (1,1) string {mustBeMember(options.Mode, ["constant","mas1b"])} = "constant"
-    options.GasEpoch = []
-    options.GasMass_kg (1,:) double = []
-    options.Anchor_kg double = []
+end
+arguments (Repeating)
+    varargin
+end
+[options, dataPairs] = NonGravForces.internal.optionsEntry("massModel", "GasEpoch", varargin);
+data = dataArguments(dataPairs{:});
+for dataName = string(fieldnames(data))'
+    options.(dataName) = data.(dataName);
 end
 unit = "massModel";
 minSpacecraft_kg = 500;     % a GRACE-FO satellite weighs ~601 kg, its cold gas ~30 kg: the bound separates them
@@ -180,4 +184,11 @@ if ~(isstruct(epoch) && all(isfield(epoch, ["day","sec","scale"])))
     NonGravForces.fail(unit, "inputEpoch", "at() takes a referenceSystem epoch struct (.day .sec .scale) -> build one with daySecondToEpoch or mjdToEpoch");
 end
 K = numel(epoch.day);
+end
+
+function data = dataArguments(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.GasEpoch = []
+end
 end

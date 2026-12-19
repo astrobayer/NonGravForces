@@ -259,7 +259,7 @@ classdef tNgfGeometry < NgfTestCase
             tc.verifyErrorId(@() NonGravForces.geom.AttitudeProvider(struct('x', 1), q), 'NonGravForces:AttitudeProvider:inputNodes');
             tc.verifyErrorId(@() ap.at(struct('x', 1)), 'NonGravForces:AttitudeProvider:inputEpoch');
             tc.verifyError(@() ap.at(referenceSystem.daySecondToEpoch([58849 700], "GPS")), 'referenceSystem:interpolateQuaternions:queryOutOfRange');
-            tc.verifyError(@() NonGravForces.geom.AttitudeProvider(epS, q, 'Method', "linear"), 'MATLAB:validators:mustBeMember');
+            tc.verifyError(@() NonGravForces.geom.AttitudeProvider(epS, q, 'Method', "linear"), 'NonGravForces:options:notAllowed');
             qn = NonGravForces.geom.AttitudeProvider.nominal(r(:, 1:4), v(:, 1:4), false); tc.verifySize(qn, [4 4]); tc.verifyLessThan(max(abs(vecnorm(qn) - 1)), 1e-14);
             tc.verifyErrorId(@() NonGravForces.geom.AttitudeProvider.nominal(r(:, 1:4), v(:, 1:3), false), 'NonGravForces:AttitudeProvider:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.AttitudeProvider.nominal([7e6; 0; 0], [7e3; 0; 0], true), 'NonGravForces:AttitudeProvider:inputShape');
@@ -275,7 +275,7 @@ classdef tNgfGeometry < NgfTestCase
             % no epoch: refused (until 2026-12-04 ok came back 1x0, which "if ok" reads as false and "ok == false" as empty)
             tc.verifyErrorId(@() NonGravForces.geom.checkAttitudeSense(zeros(4, 0), zeros(3, 0), zeros(3, 0)), 'NonGravForces:checkAttitudeSense:inputShape');
             tc.verifyErrorId(@() NonGravForces.geom.checkAttitudeSense([q(:, 1:599) [NaN; 0; 0; 0]], r, v), 'NonGravForces:checkAttitudeSense:inputShape');
-            tc.verifyError(@() NonGravForces.geom.checkAttitudeSense(q, r, v, 'NadirTolerance_deg', -1), 'MATLAB:validators:mustBePositive');
+            tc.verifyError(@() NonGravForces.geom.checkAttitudeSense(q, r, v, 'NadirTolerance_deg', -1), 'NonGravForces:options:badRange');
         end
     end
 

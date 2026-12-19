@@ -54,11 +54,11 @@ function v = toolboxVersion(format)
 arguments
     format (1,1) string {mustBeMember(format, ["struct","string","char"])} = "struct"
 end
-major = uint16(4); minor = uint16(0); patch = uint16(1);
+major = uint16(5); minor = uint16(0); patch = uint16(0);
 v = struct('major', major, 'minor', minor, 'patch', patch, ...
            'semantic', string(sprintf('%d.%d.%d', major, minor, patch)), ...
-           'date', "2026-12-18", 'concept', uint8(3), ...
-           'model', "Claude Fable 5.2 (Anthropic)");
+           'date', "2026-12-19", 'concept', uint8(3), ...
+           'model', "Claude Opus 5.5 (Anthropic)");
 if format == "string"
     v = v.semantic;
 elseif format == "char"

@@ -318,13 +318,18 @@ classdef Calibration
             b = obj.bias.coef * B.';
         end
 
-        function out = apply(obj, arc, nv)
+        function out = apply(obj, arc, varargin)
             %APPLY Calibrated accelerations from a measured arc, in the arc's own epochs.
             arguments
                 obj
                 arc
-                nv.Regressors = []
             end
+            arguments (Repeating)
+                varargin
+            end
+            [~, dataPairs] = NonGravForces.internal.optionsEntry( ...
+                "Calibration_apply", "Regressors", varargin);
+            data = dataArguments_Calibration_apply(dataPairs{:});
             unit = "Calibration";
             if ~isa(arc, 'timeSeriesPreparation.Arc') || ~isscalar(arc) || size(arc.obs, 2) ~= 3
                 NonGravForces.fail(unit, "inputArc", "apply takes one timeSeriesPreparation.Arc with three acceleration columns -> got a %s", class(arc));
@@ -338,13 +343,13 @@ classdef Calibration
             y = arc.obs.';                                     % 3xK
             b = obj.biasAt(arc.t);
             if ~isempty(obj.regressors.names)
-                b = b + obj.regressorTermAt(arc.t, nv.Regressors);
+                b = b + obj.regressorTermAt(arc.t, data.Regressors);
             end
             if obj.isTimeVarying() || obj.isTemperatureDependent()
                 % One 3x3 solve per epoch, as pages: the curve, or the temperature, gives every epoch
                 % its own S.
                 if obj.isTemperatureDependent()
-                    S3 = obj.scaleAtTemperature(obj.temperatureAt(arc.t, nv.Regressors));
+                    S3 = obj.scaleAtTemperature(obj.temperatureAt(arc.t, data.Regressors));
                 else
                     S3 = obj.scaleAt(arc.t);
                 end
@@ -853,4 +858,11 @@ end
 function Si = inv3(S)
 %INV3 The inverse of a regular 3x3 by a solve, not inv(): one LU, the same rounding as S \ I.
 Si = S \ eye(3);
+end
+
+function data = dataArguments_Calibration_apply(data)
+% The data this function takes by name: what is no option (options standard, section 2).
+arguments
+    data.Regressors = []
+end
 end
