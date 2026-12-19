@@ -4,6 +4,12 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 5.0.2 (2026-12-19, PATCH)
+
+- The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small
+  name-value pairs, or only a stamped options struct, is answered from a memo of what the
+  engine returned for the same input. No result changes.
+
 ## 5.0.1 (2026-12-19, PATCH)
 
 - **One entry helper.** `app.calibrate`, `app.fitCalibration` and `app.perRevolution` take their options
