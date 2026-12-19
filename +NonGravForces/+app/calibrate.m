@@ -200,12 +200,15 @@ arguments (Repeating)
     varargin
 end
 % The CHOICES are options of the target "calibrate", the fit's as its sub-options "Fit"; the rest is data.
-[choice, data] = callArguments("calibrate", ["Orbit" "Attitude" "Config" "QualFlags" "Thrusters"], varargin);
+names = ["Orbit" "Attitude" "Config" "QualFlags" "Thrusters"];
+[args, fitData] = calibrationShorthands("calibrate", names, varargin);
+[choice, dataPairs] = NonGravForces.internal.optionsEntry("calibrate", names, args);
+data = dataArguments(dataPairs{:});
 options = struct('Orbit', [], 'Attitude', [], 'Config', [], 'QualFlags', [], 'Thrusters', [], ...
     'FitDetectedJumps', choice.FitDetectedJumps, 'AttributionVifMax', choice.AttributionVifMax, 'Fit', []);
 options.Orbit = data.Orbit; options.Attitude = data.Attitude; options.Config = data.Config;
 options.QualFlags = data.QualFlags; options.Thrusters = data.Thrusters;
-options.Fit = fitArguments(choice, data);          % what the caller GAVE for the fit, as name-value pairs
+options.Fit = fitArguments(choice, fitData);          % what the caller GAVE for the fit, as name-value pairs
 unit = "calibrate";
 if options.FitDetectedJumps && localHasName(options.Fit, "Jumps")
     NonGravForces.fail(unit, "inputJumps", "'FitDetectedJumps' true and 'Fit', {'Jumps', t} each give the bias steps, and one list would replace the other -> pass one of them; to fit both, run once and pass 'Fit', {'Jumps', union(res.diagnostics.jumps, t)}");
@@ -474,4 +477,16 @@ end
 function q = localFloorDiv(a, b)
 %LOCALFLOORDIV floor(a / b) of int64 epochs, exact.
 q = idivide(a, b, 'floor');
+end
+
+function data = dataArguments(data)
+%DATAARGUMENTS The data of calibrate, by name (R-163): what NonGravForces.internal.optionsEntry
+%   returned as dataPairs; a name not given is [].
+arguments
+    data.Orbit = []
+    data.Attitude = []
+    data.Config = []
+    data.QualFlags = []
+    data.Thrusters = []
+end
 end

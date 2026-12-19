@@ -113,10 +113,12 @@ arguments (Repeating)
     varargin
 end
 % The CHOICES are options of the target "perRevolution", the fit's as its sub-options "Fit"; 'Effects' is data.
-[choice, data] = callArguments("perRevolution", "Effects", varargin);
+[args, fitData] = calibrationShorthands("perRevolution", "Effects", varargin);
+[choice, dataPairs] = NonGravForces.internal.optionsEntry("perRevolution", "Effects", args);
+data = dataArguments(dataPairs{:});
 options = struct('OrbitPeriod_s', choice.OrbitPeriod_s, 'MinWindowFraction', choice.MinWindowFraction, ...
     'NBoot', choice.NBoot, 'Seed', choice.Seed, 'Fit', [], 'Effects', []);
-options.Fit = fitArguments(choice, data);          % what the caller GAVE for the fit, as name-value pairs
+options.Fit = fitArguments(choice, fitData);          % what the caller GAVE for the fit, as name-value pairs
 options.Effects = struct('name', {}, 'arc', {});
 if ~isempty(data.Effects)
     if ~isstruct(data.Effects)
@@ -218,5 +220,13 @@ for i = 1:3
     row.bias(i) = cal.bias.coef(i, 1);
     if ~isempty(cal.bias.cov{i}), row.sigmaBias(i) = sqrt(cal.bias.cov{i}(1, 1)); end
     gate(i) = cal.gates.verdict(i);
+end
+end
+
+function data = dataArguments(data)
+%DATAARGUMENTS The data of perRevolution, by name (R-163): what NonGravForces.internal.optionsEntry
+%   returned as dataPairs; a name not given is [].
+arguments
+    data.Effects = []
 end
 end

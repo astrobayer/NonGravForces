@@ -4,6 +4,13 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 5.0.1 (2026-12-19, PATCH)
+
+- **One entry helper.** `app.calibrate`, `app.fitCalibration` and `app.perRevolution` take their options
+  through `NonGravForces.internal.optionsEntry`, like every other function; the second helper
+  `app/private/callArguments` is gone. The 3.x shorthands (`'Fit', {name, value, ...}` and a law given
+  as `'Noise'`) keep their meaning. No result changes.
+
 ## 5.0.0 (2026-12-19, MAJOR)
 
 - **Every public function with name-value options takes them through the common options engine**
