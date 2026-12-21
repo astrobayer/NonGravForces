@@ -48,6 +48,9 @@ function info = setup_NonGravForces(options)
 %   DataPool   1x1   string   -      Absolute path of the data pool, an existing folder. Default "":
 %                                    nothing inspected, the catalogue printed with <pool>, and no model
 %                                    source found for the build.
+%   FileID     1x1   double   -      File identifier from fopen the printed lines also go to; -1
+%                                    (default) none (ci-admin R8, NonGravForces.internal.logbook).
+%   ShowOnScreen 1x1 logical  -      Print the lines on screen (default true).
 %   (The 0.x download options were removed from the setup in 1.0.0 and are refused by MATLAB as
 %   unknown names since 2.0.0; NonGravForces.downloadData fetches by catalogue id since 3.0.0.)
 %
@@ -100,7 +103,11 @@ arguments
     options.Save (1,1) logical = true
     options.Build (1,1) string {mustBeMember(options.Build, ["auto","always","never"])} = "auto"
     options.DataPool (1,1) string = ""
+    options.FileID (1,1) double {mustBeInteger} = -1
+    options.ShowOnScreen (1,1) logical = true
 end
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 unit = "setup_NonGravForces";
 root = fileparts(mfilename('fullpath'));
 pool = strtrim(options.DataPool);
@@ -140,7 +147,7 @@ if options.Save
         % optional; the pages are readable without it
     end
 end
-info.build = localBuild(options.Build, pool, options.Verbose);
+info.build = localBuild(options.Build, pool, options.Verbose, options);
 info.mex = NonGravForces.buildMex('Check', true, 'DataPool', pool);      % 1xT: one element per target, after the build
 [info.catalog, info.report] = NonGravForces.dataCatalog('DataPool', pool);   % the report the setup prints
 if strlength(pool) > 0
@@ -149,7 +156,7 @@ else
     info.missing = info.catalog.id';
 end
 if options.Verbose
-    fprintf('PATH %s\n', localSavedText(options.Save, info.saved));
+    say('PATH %s\n', localSavedText(options.Save, info.saved));
     for m = 1:numel(info.mex)
         if info.mex(m).upToDate, state = 'built, current';
         elseif info.mex(m).present && strlength(pool) == 0, state = 'built (currency not checked: pass ''DataPool'' to compare with the sources)';
@@ -159,11 +166,11 @@ if options.Verbose
         [~, gw] = fileparts(info.mex(m).file);
         b = info.build([info.build.target] == info.mex(m).target);
         if ~isempty(b) && b(1).action ~= "current", state = [state ' [' char(b(1).action) ']']; end %#ok<AGROW>
-        fprintf('MEX  %-14s %s\n', gw, state);
+        say('MEX  %-14s %s\n', gw, state);
     end
-    fprintf('%s', info.report);
-    fprintf('Try:\n  M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"));\n');
-    fprintf('  runTest_NonGravForces("fast", ''DataPool'', <absolute pool>)   %% the tests\n');
+    say('%s', info.report);
+    say('Try:\n  M = NonGravForces.Model(NonGravForces.geom.graceFO("C"), NonGravForces.optionSet("model", "Preset", "fast"));\n');
+    say('  runTest_NonGravForces("fast", ''DataPool'', <absolute pool>)   %% the tests\n');
 end
 end
 
@@ -175,13 +182,13 @@ else, t = "on the path for this session only: savepath failed (warning NonGravFo
 end
 end
 
-function b = localBuild(mode, pool, verbose)
+function b = localBuild(mode, pool, verbose, options)
 %LOCALBUILD Build the MEX gateways; REPORT every outcome, raise none, print only when verbose.
 %   "auto": every target that is not current and whose sources are on disk, one at a time, so one
 %   that fails (a missing gfortran, gjToolbox absent for rhs) leaves the others built. "always":
 %   NonGravForces.buildMex() over all targets, which skips and reports a target whose model is absent.
 %   "never": the check alone.
-say = @(varargin) localSay(verbose, varargin{:});
+say = @(varargin) localSay(verbose, options, varargin{:});
 b = struct('target', {}, 'action', {}, 'message', {});
 check = NonGravForces.buildMex('Check', true, 'DataPool', pool);
 for c = check
@@ -226,7 +233,7 @@ for k = 1:numel(check)
 end
 end
 
-function localSay(verbose, varargin)
+function localSay(verbose, options, varargin)
 %LOCALSAY One line of progress when Verbose.
-if verbose, fprintf(varargin{:}); end
+if verbose, NonGravForces.internal.logbook(sprintf(varargin{:}), options.FileID, options.ShowOnScreen); end
 end

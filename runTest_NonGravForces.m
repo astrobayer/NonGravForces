@@ -61,6 +61,9 @@ function result = runTest_NonGravForces(varargin)
 %   Exit            1x1   logical  -      End MATLAB with status 0 (green) or 1 (red or an error)
 %                                         instead of returning or raising, for matlab -batch (default
 %                                         false).
+%   FileID          1x1   double   -      File identifier from fopen the printed lines also go to; -1
+%                                         (default) none (ci-admin R8, NonGravForces.internal.logbook).
+%   ShowOnScreen    1x1   logical  -      Print the lines on screen (default true).
 %
 % OUTPUT ARGUMENTS
 %   Name    Size  Type    Units  Description
@@ -116,12 +119,14 @@ if mod(numel(args), 2) == 1
     end
 end
 options = localOptions(args{:});
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 if options.Exit
     try
         result = localRun(unit, tier, options);
         exit(0);
     catch err
-        fprintf(2, "%s\n%s\n", err.identifier, err.message);
+        say("%s\n%s\n", err.identifier, err.message);
         exit(1);
     end
 end
@@ -136,11 +141,15 @@ arguments
     options.Parallel logical {mustBeScalarOrEmpty} = logical.empty
     options.Name (1,1) string = "tNgf*"
     options.Exit (1,1) logical = false
+    options.FileID (1,1) double {mustBeInteger} = -1
+    options.ShowOnScreen (1,1) logical = true
 end
 end
 
 function result = localRun(unit, tier, options)
 %LOCALRUN Steps 1-6 of the help; every change to the session is undone on return.
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 here = string(fileparts(mfilename('fullpath')));
 NonGravForces.absolutePath(options.DependencyRoot, unit, "DependencyRoot");
 % 1. what is put back on return, also after an error
@@ -151,7 +160,7 @@ pathdefBefore = '';
 if ~isempty(pathdefFile) && isfile(pathdefFile)
     pathdefBefore = fileread(pathdefFile);
 end
-restorePathdef = onCleanup(@() localRestorePathdef(pathdefFile, pathdefBefore)); %#ok<NASGU>
+restorePathdef = onCleanup(@() localRestorePathdef(pathdefFile, pathdefBefore, options)); %#ok<NASGU>
 poolBefore = string(getenv("DATAPOOL"));
 hadPool = isenv("DATAPOOL");
 restorePool = onCleanup(@() localSetPool(hadPool, poolBefore)); %#ok<NASGU>
@@ -176,7 +185,7 @@ for d = deps
         NonGravForces.fail(unit, "depMissing", "%s not found -> check out astrobayer/%s next to this repository (or pass 'DependencyRoot')", file, d.repo);
     end
     addpath(folder);
-    fprintf("runTest_NonGravForces: setup_%s from %s\n", d.repo, folder);
+    say("runTest_NonGravForces: setup_%s from %s\n", d.repo, folder);
     feval("setup_" + d.repo, d.args{:});
 end
 addpath(here, fullfile(here, "tests"));
@@ -186,11 +195,11 @@ if tier == "deep"
     if exist('cspice_tkvrsn', 'file') == 0
         NonGravForces.fail(unit, "depMissing", "NAIF MICE is not on the MATLAB path -> the deep tier evaluates Sun.Source rs.de440, the precise preset's default; install MICE or add it to the path");
     end
-    fprintf("runTest_NonGravForces: MICE %s\n", string(cspice_tkvrsn('TOOLKIT')));
+    say("runTest_NonGravForces: MICE %s\n", string(cspice_tkvrsn('TOOLKIT')));
 end
 odeRoot = char(fullfile(options.DependencyRoot, "odeSuite"));
 if ~gjToolbox.nativeStepper("available") || gjToolboxBuild.mexState(odeRoot).Stale
-    fprintf("runTest_NonGravForces: building gjToolbox's native stepping kernel in %s\n", odeRoot);
+    say("runTest_NonGravForces: building gjToolbox's native stepping kernel in %s\n", odeRoot);
     back = pwd;
     try
         cd(odeRoot);
@@ -209,8 +218,8 @@ info = setup_NonGravForces('Verbose', true, 'Build', "never", 'Save', false, 'Da
 addpath(fullfile(here, "tests"));                % the setup puts the toolbox on the path, not its tests
 result.mex = NonGravForces.buildMex('DataPool', pool);
 for m = result.mex
-    fprintf("runTest_NonGravForces: MEX %s (%s) current=%d, built with %s\n", m.file, m.target, m.upToDate, m.compiler);
-    if strlength(m.message) > 0, fprintf("runTest_NonGravForces:   %s\n", m.message); end
+    say("runTest_NonGravForces: MEX %s (%s) current=%d, built with %s\n", m.file, m.target, m.upToDate, m.compiler);
+    if strlength(m.message) > 0, say("runTest_NonGravForces:   %s\n", m.message); end
 end
 notBuilt = [result.mex(~[result.mex.upToDate]).target];
 if ~isempty(notBuilt)
@@ -233,7 +242,7 @@ elseif strlength(options.DataPool) > 0
 end
 engineTier = "fast";
 if tier == "deep", engineTier = "all"; end
-fprintf("runTest_NonGravForces: tier %s, DATAPOOL ""%s"", model sources below ""%s""\n", tier, getenv("DATAPOOL"), pool);
+say("runTest_NonGravForces: tier %s, DATAPOOL ""%s"", model sources below ""%s""\n", tier, getenv("DATAPOOL"), pool);
 r = runNgfTests('Tier', engineTier, 'Name', options.Name, 'Parallel', options.Parallel, 'Strict', false, 'ModelPool', pool);
 % 6. the verdict
 reasons = strings(0, 1);
@@ -243,7 +252,7 @@ short = r.audit(~r.audit.complete, :);          % an exemption for one category 
 if ~isempty(short), reasons(end+1) = "category audit shortfall: " + strjoin(short.unit, ", "); end
 if ~isfile(r.logFile), reasons(end+1) = string(r.logFile) + " was not written"; end
 if r.passed == 0, reasons(end+1) = "no test passed (suite not discovered?)"; end
-fprintf("runTest_NonGravForces: tier %s, %d passed, %d failed, %d incomplete (%d realdata), %d exempt units, GREEN %s\n", ...
+say("runTest_NonGravForces: tier %s, %d passed, %d failed, %d incomplete (%d realdata), %d exempt units, GREEN %s\n", ...
     tier, r.passed, r.failed, r.incomplete, r.incomplete - numel(r.incompleteOther), nnz(r.audit.exempt), string(isempty(reasons)));
 if ~isempty(reasons)
     % "red" is a verdict, not a failure class of the taxonomy (fail's), so it is raised directly, as ciGate did
@@ -266,8 +275,10 @@ else
 end
 end
 
-function localRestorePathdef(file, before)
+function localRestorePathdef(file, before, options)
 %LOCALRESTOREPATHDEF Put the saved path back if a dependency setup rewrote it (none should: Save false).
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 if isempty(before)
     return
 end
@@ -276,7 +287,7 @@ try
         fid = fopen(file, 'w');
         closer = onCleanup(@() fclose(fid)); %#ok<NASGU>
         fwrite(fid, before, 'char');
-        fprintf("runTest_NonGravForces: restored the saved MATLAB path, which a dependency setup rewrote\n");
+        say("runTest_NonGravForces: restored the saved MATLAB path, which a dependency setup rewrote\n");
     end
 catch err
     warning("NonGravForces:runTest_NonGravForces:pathNotRestored", ...

@@ -4,6 +4,14 @@ The release history of NonGravForces, newest first. `HANDOVER.md` Part I holds t
 measurements, run ids); this file says what changed for a user. Versions follow astrobayer/ci-actions
 `VERSIONING.md`: MAJOR a breaking interface, MINOR added functionality, PATCH a fix.
 
+## 5.1.0 (2026-12-21, MINOR)
+
+- Messaging through the common logbook (ci-admin `docs/OPTIONS_STANDARD.md` R8): every message goes
+  through `NonGravForces.internal.logbook`, carried word for word with `tests/tLogbook.m` and
+  `tests/tOptionsConformance.m` 1.3.0. `dependencyReport`, `downloadData`, `setup_NonGravForces` and
+  `runTest_NonGravForces` take `FileID` (default -1, none) and `ShowOnScreen` (default true). Nothing
+  changes for a caller who gives neither.
+
 ## 5.0.2 (2026-12-19, PATCH)
 
 - The common entry helper `optionsEntry` 1.3.0 (ci-admin #69): a call that gives only small

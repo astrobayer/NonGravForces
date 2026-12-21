@@ -19,6 +19,9 @@ function deps = dependencyReport(varargin)
 %
 % NAME-VALUE ARGUMENTS
 %   Verbose   1x1  logical  -  Print a table (default true).
+%   FileID    1x1  double   -  File identifier from fopen the table also goes to; -1 (default) none
+%                              (ci-admin R8, NonGravForces.internal.logbook).
+%   ShowOnScreen 1x1 logical -  Print the table on screen (default true).
 %
 % OUTPUT ARGUMENTS
 %   Name     Size   Type   Units  Description
@@ -56,6 +59,8 @@ arguments (Repeating)
     varargin
 end
 options = NonGravForces.internal.optionsEntry("dependencyReport", string.empty, varargin);
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 spec = { ...
 % referenceSystem 9.0: the unified setup setup_referenceSystem (runTest_NonGravForces calls it) and
 % downloadData's required DataPool (2.0.0); 8.0's manifest column State; 7.0's j2000NanosecondsToEpoch /
@@ -107,7 +112,7 @@ for k = 1:n
     end
 end
 if options.Verbose
-    fprintf('%-18s %-9s %-9s %-12s %-9s %s\n','dependency','required','present','version','minimum','role');
+    say('%-18s %-9s %-9s %-12s %-9s %s\n','dependency','required','present','version','minimum','role');
     for k = 1:n
         minShown = deps(k).minimum;
         if deps(k).present && ~deps(k).comparable
@@ -115,7 +120,7 @@ if options.Verbose
         elseif deps(k).belowMinimum
             minShown = minShown + " BELOW";
         end
-        fprintf('%-18s %-9s %-9s %-12s %-9s %s\n', deps(k).name, string(deps(k).required), ...
+        say('%-18s %-9s %-9s %-12s %-9s %s\n', deps(k).name, string(deps(k).required), ...
             string(deps(k).present), deps(k).version, minShown, deps(k).role);
     end
 end

@@ -5,7 +5,7 @@
 %
 % \input-able from a report-class document; it opens no document and no chapter.
 
-\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 5.0.2.
+\noindent This reference is generated from the catalogue \texttt{docs/functionlist.csv} and from the help block of each unit, by \texttt{tools/buildDocs.py}. It is therefore what \texttt{help NonGravForces.\textless{}unit\textgreater{}} prints, and cannot drift from it: \texttt{tools/auditPackage.py} re-renders this file and refuses a stale one. 69 units, toolbox version 5.1.0.
 
 \section{L0 \texttt{core} --- constants, options, provenance, uniform errors and the MEX build}
 
@@ -176,6 +176,8 @@ deps = NonGravForces.dependencyReport('Verbose', false)
 \bottomrule
 \endlastfoot
 Verbose & 1x1 & logical & - & Print a table (default true). \\
+FileID & 1x1 & double & - & File identifier from fopen the table also goes to; -1 (default) none (ci-admin R8, NonGravForces.internal.logbook). \\
+ShowOnScreen & 1x1 & logical & - & Print the table on screen (default true). \\
 \end{longtable}
 
 \subsubsection*{OUTPUT ARGUMENTS}
@@ -669,6 +671,8 @@ Overwrite & 1x1 & logical & - & Fetch every selected item again, also when prese
 AcceptLicences & 1xA & string & - & The academic-only products whose terms you accept: their ids, or "academic" for all. Default none. \\
 DryRun & 1x1 & logical & - & Print and return the plan and the licences; fetch nothing, refuse nothing for want of acceptance (default false). Each item reads "present" or "planned". \\
 Verbose & 1x1 & logical & - & Print the plan, the licences, each transfer and the outcome (default true). \\
+FileID & 1x1 & double & - & File identifier from fopen the printed lines also go to; -1 (default) none (ci-admin R8, logbook). \\
+ShowOnScreen & 1x1 & logical & - & Print the lines on screen (default true). \\
 Downloader & 1x1 & function\_\allowbreak{}handle & - & Called as Downloader(url, target, timeout\_s); it writes target or raises. Default [] (an https/ftp transfer, 60 s timeout, one retry). Passed on to referenceSystem.downloadData for EOP and the kernel, whose signature it is. The tests inject one that never reaches the network. \\
 Transport & 1x1 & struct & - & Passed on to gracefoReading.downloadL1b for the Level-1B days (fields listing, head, get; its signature). Default [] (gracefoReading's own). The tests inject one. \\
 Today & 1x1 & datetime & - & The date "all" and "in the future" are judged against; default today (UTC). The tests pass a fixed date. \\

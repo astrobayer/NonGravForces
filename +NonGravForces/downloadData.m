@@ -102,6 +102,9 @@ function info = downloadData(varargin)
 %                                                 false). Each item reads "present" or "planned".
 %   Verbose         1x1   logical          -      Print the plan, the licences, each transfer and the
 %                                                 outcome (default true).
+%   FileID          1x1   double           -      File identifier from fopen the printed lines also go
+%                                                 to; -1 (default) none (ci-admin R8, logbook).
+%   ShowOnScreen    1x1   logical          -      Print the lines on screen (default true).
 %   Downloader      1x1   function_handle  -      Called as Downloader(url, target, timeout_s); it writes
 %                                                 target or raises. Default [] (an https/ftp transfer, 60 s
 %                                                 timeout, one retry). Passed on to referenceSystem.downloadData
@@ -317,9 +320,9 @@ info.plan = plan;
 info.download_MB = sum(plan.download_MB);
 info.licences = licences;
 v = options.Verbose;
-say = @(varargin) localSay(v, varargin{:});
+say = @(varargin) localSay(v, options, varargin{:});
 if v
-    localPrintPlan(info);
+    localPrintPlan(info, options);
 end
 % ---- THE LICENCE GATE: an academic-only product not accepted is refused before anything moves
 refused = ~plan.accepted;
@@ -349,7 +352,7 @@ else
 end
 info.records = records;
 if v
-    localPrintOutcome(info);
+    localPrintOutcome(info, options);
 end
 bad = startsWith([records.action], ["failed" "incomplete"]);
 if any(bad) && ~options.DryRun
@@ -901,49 +904,53 @@ end
 end
 
 % ================================================================================= the printing
-function localPrintPlan(info)
+function localPrintPlan(info, options)
 %LOCALPRINTPLAN The plan and the licences, before anything moves.
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 p = info.plan;
-fprintf('NonGravForces.downloadData: %s into %s\n', localIf(info.dryRun, "plan (DryRun: nothing is fetched)", "plan"), info.dataPool);
+say('NonGravForces.downloadData: %s into %s\n', localIf(info.dryRun, "plan (DryRun: nothing is fetched)", "plan"), info.dataPool);
 if ~isempty(info.days) || ~isempty(info.months)
-    fprintf('  period: Days %s; Months %s\n', localList(info.days), localList(info.months));
+    say('  period: Days %s; Months %s\n', localList(info.days), localList(info.months));
 end
-fprintf('  %-16s %6s %8s %9s %10s  %s\n', 'product', 'items', 'present', 'to fetch', 'MB', 'note');
+say('  %-16s %6s %8s %9s %10s  %s\n', 'product', 'items', 'present', 'to fetch', 'MB', 'note');
 for k = 1:height(p)
     note = "";
     if p.outside(k) > 0, note = sprintf('%d selected date(s) outside its span', p.outside(k)); end
     if p.items(k) == 0 && p.selection(k) ~= "none", note = "no selected date in its span"; end
-    fprintf('  %-16s %6d %8d %9d %10.1f  %s\n', p.id(k), p.items(k), p.present(k), p.toFetch(k), p.download_MB(k), note);
+    say('  %-16s %6d %8d %9d %10.1f  %s\n', p.id(k), p.items(k), p.present(k), p.toFetch(k), p.download_MB(k), note);
 end
-fprintf('  total: %d item(s) to fetch, about %.0f MB (%.2f GB)\n', sum(p.toFetch), info.download_MB, info.download_MB / 1024);
+say('  total: %d item(s) to fetch, about %.0f MB (%.2f GB)\n', sum(p.toFetch), info.download_MB, info.download_MB / 1024);
 L = info.licences;
-fprintf('Licences of the selected products (THIRD_PARTY_NOTICES.md; not legal advice):\n');
+say('Licences of the selected products (THIRD_PARTY_NOTICES.md; not legal advice):\n');
 for k = 1:height(L)
-    fprintf('  %-16s %-10s %s\n', L.id(k), L.licence(k), L.licenceText(k));
+    say('  %-16s %-10s %s\n', L.id(k), L.licence(k), L.licenceText(k));
     if strlength(L.attribution(k)) > 0
-        fprintf('  %-16s %-10s credit: %s\n', '', '', L.attribution(k));
+        say('  %-16s %-10s credit: %s\n', '', '', L.attribution(k));
     end
     if L.licence(k) == "academic"
         if L.accepted(k)
-            fprintf('  %-16s %-10s accepted (AcceptLicences)\n', '', '');
+            say('  %-16s %-10s accepted (AcceptLicences)\n', '', '');
         else
-            fprintf('  %-16s %-10s NOT ACCEPTED: refused unless AcceptLicences names "%s" (or "academic")\n', '', '', L.id(k));
+            say('  %-16s %-10s NOT ACCEPTED: refused unless AcceptLicences names "%s" (or "academic")\n', '', '', L.id(k));
         end
     end
 end
 end
 
-function localPrintOutcome(info)
+function localPrintOutcome(info, options)
 %LOCALPRINTOUTCOME One line per item that was fetched or failed (a DryRun: the counts alone), then what to do next.
+say = @(varargin) NonGravForces.internal.logbook(sprintf(varargin{:}), ...
+    options.FileID, options.ShowOnScreen);                 % R8
 r = info.records;
 for k = find(~ismember([r.action], ["present" "planned"]))
-    fprintf('  %-40s %s\n', r(k).name, r(k).action);
+    say('  %-40s %s\n', r(k).name, r(k).action);
 end
 n = @(a) nnz(startsWith([r.action], a));
-fprintf('NonGravForces.downloadData: %d present, %d fetched, %d planned, %d failed or incomplete\n', ...
+say('NonGravForces.downloadData: %d present, %d fetched, %d planned, %d failed or incomplete\n', ...
     n("present"), n("fetched"), n("planned"), n("failed") + n("incomplete"));
 if any([r.action] == "fetched" & ismember([r.id], ["nrlmsise00" "nrlmsis21" "hwm14" "dtm2020"]))
-    fprintf('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex(''DataPool'', <pool>) (or setup_NonGravForces(''DataPool'', <pool>))\n');
+    say('NonGravForces.downloadData: model sources arrived -> build them with NonGravForces.buildMex(''DataPool'', <pool>) (or setup_NonGravForces(''DataPool'', <pool>))\n');
 end
 end
 
@@ -1026,9 +1033,9 @@ else
 end
 end
 
-function localSay(verbose, varargin)
-%LOCALSAY One line of progress when Verbose.
-if verbose, fprintf(varargin{:}); end
+function localSay(verbose, options, varargin)
+%LOCALSAY One line of progress when Verbose, through the carried logbook (ci-admin R8).
+if verbose, NonGravForces.internal.logbook(sprintf(varargin{:}), options.FileID, options.ShowOnScreen); end
 end
 
 function tf = localPoolContent(file, pattern, gz)
