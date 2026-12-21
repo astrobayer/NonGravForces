@@ -141,7 +141,7 @@ end
 args = localPreset(target, varargin);
 out = optionsEngine(optionsSchemas(), "NonGravForces", target, args{:});
 if nargout == 0 && istable(out)
-    disp(out);
+    NonGravForces.internal.logbook(formattedDisplayText(out));   % R8
 else
     varargout{1} = out;
 end

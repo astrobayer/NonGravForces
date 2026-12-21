@@ -1,4 +1,4 @@
-# NonGravForces 5.0.2
+# NonGravForces 5.1.0
 
 Non-gravitational forces, torques and partials for LEO satellites (GRACE-FO reference case; classic GRACE-A/B macro model since N-07). Third concept, designed from scratch after the audits of `SatelliteNonGravToolbox` v1 and `NonGravToolbox` v0.1.1.
 
